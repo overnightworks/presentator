@@ -457,7 +457,7 @@ class Settings(
     # Empty: the client address is the ASGI peer. A list is the peers whose
     # X-Forwarded-For this instance believes.
     trusted_proxies: Annotated[str, AfterValidator(_a_proxy_list)] = ""
-    # The `azp` of the access tokens `/api/` takes, hal's client ids: a token
+    # The `azp` of the access tokens `/api/` takes, the realm's token clients: a token
     # opens `/api/` as the person and `/api/admin/` for an admin. Empty: no
     # token client is admitted and the admin routes do not exist; the agents
     # client of `/mcp` is no token client and never opens them.
