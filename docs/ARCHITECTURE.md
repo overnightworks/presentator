@@ -134,14 +134,14 @@ code and exit status 1 (`presentator`) or 2 (`presentator-worker`). Co-presenter
 carries a language tag, no sentence. The overlay owns its pair ([co-presenter](co-presenter.md)).
 
 **Trust.** A deck author's code, git remotes and people's input are untrusted. The operator's
-settings and hal's token clients are trusted. The shared speech service gets readiness, PCM,
+settings and the realm's token clients are trusted. The shared speech service gets readiness, PCM,
 transcripts, spoken sentences and two tokens (the person's access token and presentator's workload
 token) over its plain `http` origin; cookies are not forwarded, and what the service keeps is the
 shared section `#sprachdienst`. No operator blessing narrows this model, so an audit keeps the
 default. The platform confines the worker's pod; presentator's k3d CI job applies the platform's
 manifests to run the worker's self-check.
 
-A bearer enters the lobby through two paths besides hal's token clients, both limited to `/mcp` and
+A bearer enters the lobby through two paths besides the realm's token clients, both limited to `/mcp` and
 the routes marked as tools, never one that deletes, shares, publishes, sends outward or is admin: the
 `agents` client's token, which acts as its subject's person, and a service account's token in the
 realm's agent group, whose first call creates an agent account that owns and sees no deck. Without
