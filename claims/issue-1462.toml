@@ -1,0 +1,7 @@
+claim_id = "2dd048bb166845e3b633ca14353744be"
+agent = "Claude 3b819897-983d-4532-bec7-aeb676b027da"
+role = "builder"
+base = "48027539742577f95a391750a11564a6b039645f"
+branch = "claude/issue-1462-a-talk-route-case-failed-once-with-the-l"
+scope = ["tests/presentator/api/test_copresenter_talk_route.py", "tests/support/talk_drive.py"]
+opened_commit = "3914cf7fbb456de7b05c0d6b9ca6a559a1aab810"
