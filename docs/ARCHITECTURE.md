@@ -141,11 +141,11 @@ shared section `#sprachdienst`. No operator blessing narrows this model, so an a
 default. The platform confines the worker's pod; presentator's k3d CI job applies the platform's
 manifests to run the worker's self-check.
 
-A bearer enters the lobby through two paths besides the realm's token clients, both limited to `/mcp` and
-the routes marked as tools, never one that deletes, shares, publishes, sends outward or is admin: the
-`agents` client's token, which acts as its subject's person, and a service account's token in the
-realm's agent group, whose first call creates an agent account that owns and sees no deck. Without
-a bearer the cookie session and its CSRF check decide.
+A bearer enters the lobby through two paths besides the realm's token clients, both limited to
+`/mcp` and the routes marked as tools, never one that deletes, shares, publishes, sends outward or
+is admin: the `agents` client's token, which acts as its subject's person, and a service account's
+token in the realm's agent group, whose first call creates an agent account that owns and sees no
+deck. Without a bearer the cookie session and its CSRF check decide.
 
 **Proof.** A test sits at the layer that owns the behaviour: pure logic runs with fakes at the
 ports, an adapter against a temporary real dependency, routes through the real app in `TestClient`.
