@@ -1,5 +1,5 @@
 claim_id = "92da1b040ea3482684e77a14208ebc26"
-agent = "Claude 3b819897-983d-4532-bec7-aeb676b027da"
+agent = "Claude 30fc9c63-b010-4478-b50d-c4ac3474c86f"
 role = "builder"
 base = "04d58a8cdedc919f20f40132084f9e0fa49dfc0c"
 branch = "claude/issue-1428-a-live-journey-of-the-lobby-holds-across"
