@@ -324,6 +324,20 @@ def _logout_page_text(
     )
 
 
+def _sign_in_pages(
+    preferences: Preferences, sessions: SessionRecordStore
+) -> SignInPages:
+    return SignInPages(
+        refused=lambda _request, refusal: RedirectResponse(
+            sign_in_refusal_path(refusal.page), status_code=HTTPStatus.SEE_OTHER
+        ),
+        logout_page_text=lambda request: _logout_page_text(
+            request, preferences, sessions
+        ),
+        ui_language=lambda request: language_of(request, sessions),
+    )
+
+
 def lobby_web_auth(  # noqa: PLR0913 - the host's one call names each input of the lobby's auth
     *,
     config: WebAuthConfig,
@@ -365,15 +379,7 @@ def lobby_web_auth(  # noqa: PLR0913 - the host's one call names each input of t
             sign_in_paths=LOBBY_SIGN_IN,
             keeps_id_token=True,
             groups=admission,
-            pages=SignInPages(
-                refused=lambda _request, refusal: RedirectResponse(
-                    sign_in_refusal_path(refusal.page), status_code=HTTPStatus.SEE_OTHER
-                ),
-                logout_page_text=lambda request: _logout_page_text(
-                    request, preferences, sessions
-                ),
-                ui_language=lambda request: language_of(request, sessions),
-            ),
+            pages=_sign_in_pages(preferences, sessions),
             issuer_calls=issuer_calls,
         ),
         front=ServedBehind.SHARED_FRONT,
