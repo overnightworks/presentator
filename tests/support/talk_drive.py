@@ -276,9 +276,13 @@ def a_talk(
         ) as socket,
     ):
         socket.send_bytes(b"first")
-        assert cues.connected.wait(THREAD_WAIT_SECONDS)
+        assert cues.connected.wait(THREAD_WAIT_SECONDS), (
+            "the speech service never opened"
+        )
         for _ in range(2):
-            assert service.arrived.acquire(timeout=THREAD_WAIT_SECONDS)
+            assert service.arrived.acquire(timeout=THREAD_WAIT_SECONDS), (
+                f"the speech service got {len(service.events)} of 2 client events"
+            )
         yield Talking(socket=socket, cues=cues, instance=instance)
 
 
