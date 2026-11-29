@@ -51,6 +51,7 @@ from webauth.ports import SessionRecordStore, SignInTransaction
 from webauth.sign_in_routes import LogoutPageText, RefusalPage, SignInPaths
 from webauth.web_auth import (
     IssuerCalls,
+    OidcSignIn,
     ServedBehind,
     SignInPages,
     WebAuth,
@@ -346,9 +347,6 @@ def lobby_web_auth(  # noqa: PLR0913 - the host's one call names each input of t
     return WebAuth.build(
         WebAuthSettings(
             config=config,
-            client=client,
-            sign_in_paths=LOBBY_SIGN_IN,
-            keeps_id_token=True,
             max_sessions=None,
             security_headers=SecurityHeadersPolicy(
                 content_security_policy=content_security_policy(shell),
@@ -362,15 +360,21 @@ def lobby_web_auth(  # noqa: PLR0913 - the host's one call names each input of t
             rate_limit=LOBBY_RATE_LIMIT,
         ),
         stores=WebAuthStores(sign_in=sign_in, sessions=lambda: nullcontext(sessions)),
-        groups=admission,
-        pages=SignInPages(
-            refused=lambda _request, refusal: RedirectResponse(
-                sign_in_refusal_path(refusal.page), status_code=HTTPStatus.SEE_OTHER
+        oidc=OidcSignIn(
+            client=client,
+            sign_in_paths=LOBBY_SIGN_IN,
+            keeps_id_token=True,
+            groups=admission,
+            pages=SignInPages(
+                refused=lambda _request, refusal: RedirectResponse(
+                    sign_in_refusal_path(refusal.page), status_code=HTTPStatus.SEE_OTHER
+                ),
+                logout_page_text=lambda request: _logout_page_text(
+                    request, preferences, sessions
+                ),
+                ui_language=lambda request: language_of(request, sessions),
             ),
-            logout_page_text=lambda request: _logout_page_text(
-                request, preferences, sessions
-            ),
-            ui_language=lambda request: language_of(request, sessions),
+            issuer_calls=issuer_calls,
         ),
         front=ServedBehind.SHARED_FRONT,
         gate=SessionGate(
@@ -380,7 +384,6 @@ def lobby_web_auth(  # noqa: PLR0913 - the host's one call names each input of t
         ),
         # Added inside the gates, so a body is read once the person is known.
         inside=(Middleware(StorableJsonBodies, own_readers=own_body_readers),),
-        issuer_calls=issuer_calls,
     )
 
 
