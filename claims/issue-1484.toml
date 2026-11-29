@@ -1,0 +1,8 @@
+claim_id = "e45075f1bb0944c4991acf5c4764c4d1"
+agent = "Claude 060e2f99-3b60-478c-82c7-e848e7ab37d5"
+role = "builder"
+base = "48027539742577f95a391750a11564a6b039645f"
+branch = "claude/issue-1484-take-webauth-v0-47-0"
+scope = ["pyproject.toml", "src/presentator/api/auth.py", "src/presentator/api/talk.py", "uv.lock"]
+opened_commit = "55d0ec51433e78149d7367fe7834528bf2d3dbd0"
+whole_reason = "One version step: the pin and the call sites it breaks land together or CI is red."
