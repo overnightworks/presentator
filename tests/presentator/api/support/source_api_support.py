@@ -378,6 +378,22 @@ def check(client: TestClient, headers: dict[str, str] | None = None) -> Response
     return client.post(CHECK, json=checked_body(), headers=headers)
 
 
+def a_passed_check(
+    client: TestClient,
+    changes: dict[str, object] | None = None,
+    *,
+    headers: dict[str, str] | None = None,
+) -> dict[str, object]:
+    """The body of a source whose Check this client has passed, fingerprint included."""
+    body = checked_body(
+        **{"name": A_SOURCE_NAME} | ({} if changes is None else changes)
+    )
+    body["fingerprint"] = client.post(CHECK, json=body, headers=headers).json()[
+        "fingerprint"
+    ]
+    return body
+
+
 def a_created_source(
     client: TestClient,
     changes: dict[str, object] | None = None,
@@ -385,12 +401,7 @@ def a_created_source(
     headers: dict[str, str] | None = None,
 ) -> str:
     """Create the source through the API; the webhook secret it came with."""
-    body = checked_body(
-        **{"name": A_SOURCE_NAME} | ({} if changes is None else changes)
-    )
-    body["fingerprint"] = client.post(CHECK, json=body, headers=headers).json()[
-        "fingerprint"
-    ]
+    body = a_passed_check(client, changes, headers=headers)
     answer = client.post(LIST, json=body, headers=headers)
     assert answer.status_code == HTTPStatus.CREATED
     return answer.json()["webhook_secret"]
