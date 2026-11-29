@@ -1,0 +1,8 @@
+claim_id = "94fdbdf031934b20b8f535d9e02e2a15"
+agent = "Claude 060e2f99-3b60-478c-82c7-e848e7ab37d5"
+role = "builder"
+base = "48027539742577f95a391750a11564a6b039645f"
+branch = "claude/issue-1481-lane-review-of-1479-six-findings-outside"
+scope = ["src/presentator/api/source_api.py", "src/presentator/application/decks.py", "tests/presentator/adapters/test_decks_folder_flow.py", "tests/presentator/adapters/test_postgres_source_owner.py", "tests/presentator/api/support/source_api_support.py", "tests/presentator/api/test_deck_list_api.py", "tests/presentator/api/test_decks_owner.py", "tests/presentator/api/test_source_api_check.py", "tests/presentator/api/test_source_api_create.py", "tests/presentator/api/test_source_api_folder.py", "tests/presentator/api/test_source_api_owner.py", "tests/presentator/application/support/decks_support.py", "tests/presentator/application/test_decks.py"]
+opened_commit = "bd5f362cbec845e259af05aaa53ec9962588e5a9"
+whole_reason = "The three findings are one naming and test polish pass over the source check and its tests; split, each would touch the same builders and callers twice."
