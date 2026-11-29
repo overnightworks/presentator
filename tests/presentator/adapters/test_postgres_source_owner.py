@@ -32,7 +32,7 @@ def test_an_ssh_source_an_admin_creates_for_a_member_belongs_to_the_member(
     decks = replace(decks_over(), sources=sources, key_drafts=drafts)
     draft = decks.source_key_draft(owner_id=ADMIN.id)
     checked = decks.check_connection(
-        url=_ADDRESS, secret="", owner_id=ADMIN.id, key_draft_id=draft.id
+        url=_ADDRESS, secret="", prover_id=ADMIN.id, key_draft_id=draft.id
     )
     assert isinstance(checked, ConnectionCheckResult)
 

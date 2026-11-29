@@ -125,7 +125,7 @@ def added_with_folder(
 ) -> AddedSource | SourceRefusal:
     """Check the address without a folder, then create the source with one."""
     checked = decks.check_connection(
-        url=url, secret=secret, owner_id=owner_id, key_draft_id=""
+        url=url, secret=secret, prover_id=owner_id, key_draft_id=""
     )
     assert isinstance(checked, ConnectionCheckResult)
     return decks.add_source(
