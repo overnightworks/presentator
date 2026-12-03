@@ -1,8 +1,0 @@
-claim_id = "661e3d7296814679aff420b2cf6b6829"
-agent = "Claude 1095d8e6-c35b-4063-abb9-de533414b70e"
-role = "builder"
-base = "fb62abfbffcf4a847f840be79267282bff69700e"
-branch = "fix/npm-advisories"
-scope = ["frontend/package.json", "frontend/pnpm-lock.yaml", "frontend/pnpm-workspace.yaml", "slidev/package.json", "slidev/pnpm-lock.yaml", "slidev/pnpm-workspace.yaml"]
-opened_commit = "3575d891cda5736c540abed3c77efd6240654641"
-whole_reason = "One advisory fix moves the same three transitive packages in both lockfiles."
