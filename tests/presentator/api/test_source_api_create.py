@@ -39,6 +39,7 @@ from tests.presentator.api.support.source_api_support import (
     a_created_source,
     a_lobby_over,
     a_member_over,
+    a_passed_check,
     a_scene_that_must_not_run,
     a_world,
     an_admin_over,
@@ -351,7 +352,7 @@ def test_a_refused_create_names_its_reason_and_makes_nothing(refused: _Refused) 
 def test_the_fingerprint_of_another_address_is_not_a_check_of_this_one() -> None:
     world = a_world()
     client = an_admin_over(world.decks).client
-    other_proof = client.post(CHECK, json=checked_body(url=_OTHER_URL)).json()
+    other_proof = a_passed_check(client, {"url": _OTHER_URL})
 
     answer = create(client, fingerprint=other_proof["fingerprint"])
 
@@ -536,7 +537,7 @@ def _refused_in_the_log(
 
 
 def _other_urls_fingerprint_in_the_log(_world: World, lobby: Lobby) -> Response:
-    other_proof = lobby.client.post(CHECK, json=checked_body(url=_OTHER_URL)).json()
+    other_proof = a_passed_check(lobby.client, {"url": _OTHER_URL})
     return create(lobby.client, fingerprint=other_proof["fingerprint"])
 
 
@@ -656,8 +657,7 @@ def test_a_store_that_raises_is_the_plain_server_error_with_no_source() -> None:
 
 
 def _proof_of(lobby: Lobby) -> str:
-    checked = lobby.client.post(CHECK, json=checked_body()).json()
-    return checked["fingerprint"]
+    return str(a_passed_check(lobby.client)["fingerprint"])
 
 
 def test_a_first_fetch_that_raises_leaves_the_source_and_renewal_recovers_it() -> None:

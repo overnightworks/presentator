@@ -12,6 +12,7 @@ from tests.presentator.api.support.source_api_support import (
     CHECK,
     LIST,
     SENT,
+    a_passed_check,
     a_world,
     an_admin_over,
     assert_problem,
@@ -24,10 +25,9 @@ _ANOTHER_NAME = "another"
 
 def create(client: TestClient, **changes: object) -> Response:
     """Check the values without a folder, then create with the rest of them."""
-    body = checked_body(**{"name": A_SOURCE_NAME} | changes)
-    probe = {key: value for key, value in body.items() if key != "folder"}
-    body["fingerprint"] = client.post(CHECK, json=probe).json()["fingerprint"]
-    return client.post(LIST, json=body)
+    without_folder = {key: value for key, value in changes.items() if key != "folder"}
+    checked = a_passed_check(client, without_folder)
+    return client.post(LIST, json=checked | changes)
 
 
 def test_a_check_gives_one_proof_whether_or_not_the_request_names_a_folder() -> None:

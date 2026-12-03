@@ -99,6 +99,10 @@ entry = "slidev/"
 reason = "the Slidev addon and its pnpm toolchain, built apart from the Python package"
 ends = "#1495"
 
+[[root.allow]]
+entry = "mise.toml"
+reason = "platform's live-check runs the live journey as a mise task and finds the task file at the checkout root"
+
 [[layout.allow]]
 path = "tests/presentator/api/fixtures/lobby_build/_app/announcer-style-hash"
 rule = "file-suffix"

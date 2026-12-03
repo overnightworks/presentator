@@ -29,6 +29,7 @@ from tests.support.lobby import (
     Lobby,
     a_configured_source,
     a_decks,
+    account_id_of,
     put_a_built_deck,
 )
 from tests.support.lobby_app import a_lobby
@@ -165,7 +166,9 @@ def test_a_deck_is_listed_with_its_slug_title_state_and_stored_instant() -> None
 
 def test_only_the_readers_own_decks_are_listed_even_for_an_admin() -> None:
     lobby = signed_in_lobby(
-        a_deck("mine"), a_deck("hers", owner=f"id-of-{NEIGHBOUR}"), a_deck("mine-too")
+        a_deck("mine"),
+        a_deck("hers", owner=account_id_of(NEIGHBOUR)),
+        a_deck("mine-too"),
     )
 
     answer = lobby.client.get(DECK_LIST_PATH, headers=asking_for_json())

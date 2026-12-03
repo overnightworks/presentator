@@ -406,7 +406,7 @@ class _SourceData:
         checked = self.decks.check_connection(
             url=probe.url,
             secret=secret,
-            owner_id=admin.id,
+            prover_id=admin.id,
             key_draft_id=key_draft_id,
         )
         if isinstance(checked, SourceRefusal):
