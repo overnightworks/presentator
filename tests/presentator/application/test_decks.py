@@ -43,8 +43,10 @@ from tests.presentator.application.support.build_runner_fake import (
 )
 from tests.presentator.application.support.decks_support import (
     COMMIT,
+    HTTPS_URL,
     NOW,
     OWNER,
+    READ_ONLY,
     SHORT_COMMIT,
     SOURCE,
     DecksFakes,
@@ -55,12 +57,6 @@ from tests.presentator.application.support.decks_support import (
     decks_over,
     having,
     probed,
-)
-from tests.presentator.application.support.decks_support import (
-    HTTPS_URL as _HTTPS_URL,
-)
-from tests.presentator.application.support.decks_support import (
-    READ_ONLY as _READ_ONLY,
 )
 from tests.presentator.application.support.fakes import (
     PATIENCE,
@@ -927,8 +923,8 @@ def _add(
     decks: Decks,
     *,
     name: str = "talks",
-    url: str = _HTTPS_URL,
-    secret: str = _READ_ONLY,
+    url: str = HTTPS_URL,
+    secret: str = READ_ONLY,
 ) -> AddedSource | SourceRefusal:
     checked = decks.check_connection(
         url=url,
@@ -946,8 +942,8 @@ def _add_on_proof(  # noqa: PLR0913 - each argument is one field of the draft a 
     decks: Decks,
     fingerprint: str,
     *,
-    url: str = _HTTPS_URL,
-    secret: str = _READ_ONLY,
+    url: str = HTTPS_URL,
+    secret: str = READ_ONLY,
     key_draft_id: str = "",
     name: str = "talks",
 ) -> AddedSource | SourceRefusal:
@@ -994,10 +990,10 @@ def test_adding_a_source_stores_it_fetches_it_and_returns_a_webhook_secret() -> 
 
     assert isinstance(added, AddedSource)
     assert added.source.name == "talks"
-    assert added.source.url == _HTTPS_URL
+    assert added.source.url == HTTPS_URL
     assert added.source.ref == "main"
     assert added.source.owner_id == OWNER
-    assert added.webhook_secret != _READ_ONLY
+    assert added.webhook_secret != READ_ONLY
     stored_hash = store.hook_secret_hash("talks")
     assert stored_hash is not None
     assert (
@@ -1119,71 +1115,71 @@ def test_a_refresh_sweeps_drafts_a_day_old() -> None:
     [
         pytest.param(
             "Talks",
-            _HTTPS_URL,
-            _READ_ONLY,
+            HTTPS_URL,
+            READ_ONLY,
             SourceRefusal.MALFORMED_NAME,
             id="uppercase",
         ),
         pytest.param(
             "new",
-            _HTTPS_URL,
-            _READ_ONLY,
+            HTTPS_URL,
+            READ_ONLY,
             SourceRefusal.MALFORMED_NAME,
             id="the form's own path",
         ),
         pytest.param(
             "-talks",
-            _HTTPS_URL,
-            _READ_ONLY,
+            HTTPS_URL,
+            READ_ONLY,
             SourceRefusal.MALFORMED_NAME,
             id="leading hyphen",
         ),
         pytest.param(
             "t" * 65,
-            _HTTPS_URL,
-            _READ_ONLY,
+            HTTPS_URL,
+            READ_ONLY,
             SourceRefusal.MALFORMED_NAME,
             id="too long",
         ),
         pytest.param(
             "talks",
             "https://user:token@git.example.invalid/talks.git",
-            _READ_ONLY,
+            READ_ONLY,
             SourceRefusal.UNKNOWN_ACCESS,
             id="password in the URL",
         ),
         pytest.param(
             "talks",
             "http://git.example.invalid/talks.git",
-            _READ_ONLY,
+            READ_ONLY,
             SourceRefusal.UNKNOWN_ACCESS,
             id="http URL",
         ),
         pytest.param(
             "talks",
             "https://git.example.invalid/talks.git\x00evil",
-            _READ_ONLY,
+            READ_ONLY,
             SourceRefusal.UNKNOWN_ACCESS,
             id="nul in the URL",
         ),
         pytest.param(
             "talks",
             "https://git.example.invalid/talks.git\nevil",
-            _READ_ONLY,
+            READ_ONLY,
             SourceRefusal.UNKNOWN_ACCESS,
             id="newline in the URL",
         ),
         pytest.param(
             "talks",
             "https://git.example.invalid/talks.git\tevil",
-            _READ_ONLY,
+            READ_ONLY,
             SourceRefusal.UNKNOWN_ACCESS,
             id="tab in the URL",
         ),
         pytest.param(
             "talks",
             "https://[::1/r.git",
-            _READ_ONLY,
+            READ_ONLY,
             SourceRefusal.UNKNOWN_ACCESS,
             id="unclosed bracket in an https URL",
         ),
@@ -1762,7 +1758,7 @@ def test_an_address_naming_no_access_is_refused_whatever_an_earlier_check_proved
     )
 
     checked = decks.check_connection(
-        url=url, secret=_READ_ONLY, prover_id=OWNER, key_draft_id=""
+        url=url, secret=READ_ONLY, prover_id=OWNER, key_draft_id=""
     )
 
     def read_as_https(_url: str) -> AccessKind:
