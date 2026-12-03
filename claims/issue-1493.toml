@@ -3,5 +3,5 @@ agent = "Claude 1095d8e6-c35b-4063-abb9-de533414b70e"
 role = "builder"
 base = "e5841e7f072cfc9662298a5966459e95c7e33d32"
 branch = "claude/issue-1493-architecture-names-speech"
-scope = ["docs/ARCHITECTURE.md"]
+scope = ["docs/ARCHITECTURE.md", "scripts/answer_start_live"]
 opened_commit = "1135c60b309258f637541748e2cb9445b818a946"
