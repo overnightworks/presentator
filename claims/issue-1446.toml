@@ -1,0 +1,8 @@
+claim_id = "bcc8fb40486d47b9ab1b9cdc37e7b978"
+agent = "Claude 1095d8e6-c35b-4063-abb9-de533414b70e"
+role = "builder"
+base = "fb62abfbffcf4a847f840be79267282bff69700e"
+branch = "claude/issue-1446-presentator-pins-quality-v0-30-0"
+scope = [".github/workflows/ci.yml", ".github/workflows/code-scanning.yml", ".github/workflows/release.yml", "docs", "frontend", "pyproject.toml", "quality/baseline.toml", "quality/config.toml", "slidev", "src", "tests"]
+opened_commit = "5ea2200bc2e59b4b6b9612831dce32719804260f"
+whole_reason = "the pin does not move before the list is recorded, so the pin, the conversion of documents and citations and the recorded list move in one pull request."
