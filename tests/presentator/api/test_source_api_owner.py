@@ -5,21 +5,19 @@ from http import HTTPStatus
 from typing import Final
 
 import pytest
-from fastapi.testclient import TestClient
 
 from presentator.application.decks import SourceRefusal
 from tests.presentator.api.support.source_api_support import (
     A_SOURCE_NAME,
-    CHECK,
     LIST,
     PAGE,
     SENT,
     World,
     a_created_source,
+    a_passed_check,
     a_world,
     an_admin_over,
     assert_problem,
-    checked_body,
     draft,
 )
 from tests.presentator.application.support.decks_support import a_folder
@@ -47,13 +45,6 @@ def a_world_of_members() -> World:
     return replace(
         world, decks=replace(world.decks, members=_DIRECTORY, folders=folders)
     )
-
-
-def a_passed_check(client: TestClient, **changes: object) -> dict[str, object]:
-    """The body of a source whose Check this client has passed."""
-    body = checked_body(name=A_SOURCE_NAME, **changes)
-    body["fingerprint"] = client.post(CHECK, json=body).json()["fingerprint"]
-    return body
 
 
 @pytest.mark.parametrize(
@@ -101,7 +92,9 @@ def test_a_corrected_owner_creates_an_ssh_source_on_the_same_check_and_key() -> 
     world = a_world_of_members()
     client = an_admin_over(world.decks).client
     drafted = draft(client).json()
-    body = a_passed_check(client, url=_SSH, secret=None, key_draft_id=drafted["id"])
+    body = a_passed_check(
+        client, {"url": _SSH, "secret": None, "key_draft_id": drafted["id"]}
+    )
 
     refused = client.post(LIST, json=body | {"owner": "nobody"})
     created = client.post(LIST, json=body | {"owner": NEIGHBOUR})

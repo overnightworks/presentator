@@ -29,13 +29,14 @@ from tests.support.lobby import (
     THE_EXAMPLE_RUN,
     GivenDecks,
     a_configured_source,
+    account_id_of,
 )
 from tests.support.lobby_app import a_lobby
 from tests.support.lobby_reads import deck_list, listed_titles
 from tests.support.talk_support import cookies_without_values, two_hosts
 
 _COMMIT: Final = "a3f19c2b8d4e5f60718293a4b5c6d7e8f9012345"
-_B: Final = f"id-of-{NEIGHBOUR}"
+_B: Final = account_id_of(NEIGHBOUR)
 _A_SOURCE_URL: Final = "git@heimserver:decks.git"
 _B_SOURCE_URL: Final = "https://git.example.invalid/b-talks.git"
 _THE_UNKNOWN: Final = "no-deck"
