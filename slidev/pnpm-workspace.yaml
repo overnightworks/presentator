@@ -1,9 +1,14 @@
 # Registry packages resolve only to releases at least seven days old (minutes).
 minimumReleaseAge: 10080
 
+# cross-spawn below 7.1.0 (GHSA-ghv9-86vm-4v8m) is fixed by a release younger than
+# seven days; delete this exclusion on 2026-12-06, when 7.1.2 is seven days old.
+minimumReleaseAgeExclude:
+  - cross-spawn@7.1.2
+
 # Security pins for transitive dependencies; pnpm reads overrides only from here.
 overrides:
-  dompurify: 3.4.17
+  dompurify: 3.4.18
   image-size: ^2.0.3
   '@hono/node-server': ^2.1.6
   hono: ^4.13.16
