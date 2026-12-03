@@ -16,12 +16,12 @@ import { words as englishWords } from '../words/en'
 import { closeFrame, frame, hasCloseFrame } from './websocket-frames'
 
 const run = promisify(execFile)
-const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url))
-const slidevRoot = join(repositoryRoot, 'slidev')
+const repositoryRoot = fileURLToPath(new URL('../../..', import.meta.url))
+const slidevRoot = join(repositoryRoot, 'packages/slidev')
 export const addonRootDirectory = slidevRoot
 // The generated words by language: a case reads the word of the language it serves by key.
 export const wordsOf = { de: germanWords, en: englishWords }
-const exampleDeckDirectory = join(repositoryRoot, 'examples/copresenter-deck')
+const exampleDeckDirectory = join(repositoryRoot, 'docs/examples/copresenter-deck')
 const addonFixtureDeck = fileURLToPath(new URL('./fixtures/addon-fixture.md', import.meta.url))
 const providedBuild = process.env.PRESENTER_RETURN_BUILD_DIR
 const evidenceDirectory = process.env.PRESENTER_RETURN_EVIDENCE_DIR

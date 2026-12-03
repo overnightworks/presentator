@@ -4,7 +4,7 @@ import { coverageConfigDefaults, defineConfig } from 'vitest/config'
 
 // SonarCloud reads coverage paths from the repository root, so the run is
 // rooted there and the report lands where the CI artifact is picked up.
-const repositoryRoot = fileURLToPath(new URL('..', import.meta.url))
+const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url))
 
 export default defineConfig({
   root: repositoryRoot,
@@ -13,14 +13,14 @@ export default defineConfig({
     // repository folder, and Slidev writes generated files into it.
     fileParallelism: false,
     sequence: { shuffle: true },
-    include: ['slidev/tests/**/*.test.ts'],
+    include: ['packages/slidev/tests/**/*.test.ts'],
     coverage: {
       // Istanbul counts the same branches in the instrumented deck the browser
       // tests run, so `pnpm coverage:merge` can add the two reports up.
       provider: 'istanbul',
       reporter: ['text', 'json'],
       reportsDirectory: 'reports/slidev-coverage',
-      exclude: [...coverageConfigDefaults.exclude, '**/package.json', 'slidev/tests/**'],
+      exclude: [...coverageConfigDefaults.exclude, '**/package.json', 'packages/slidev/tests/**'],
       thresholds: {
         lines: 100,
         statements: 100,

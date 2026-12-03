@@ -23,7 +23,7 @@ Authors outside this repository rely on these rules. Local assets,
 More on DK-3: It hears the other offered languages as well.
 
 - DK-4: The build has no network and writes nothing outside the deck, so a
-  deck builds only with the themes and addons `slidev/package.json` carries and
+  deck builds only with the themes and addons `packages/slidev/package.json` carries and
   with the files it carries itself.
 - DK-5: The co-presenter is the one headmatter line
   `addons: [slidev-addon-presentator]`, and a deck copies none of its files.

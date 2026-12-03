@@ -17,9 +17,9 @@
   "scripts": {
     "lint": "eslint .",
     "typecheck": "vue-tsc --noEmit",
-    "test": "rm -rf ../reports/slidev-browser-coverage && OVERLAY_INSTRUMENTED=1 vitest run --coverage",
+    "test": "rm -rf ../../reports/slidev-browser-coverage && OVERLAY_INSTRUMENTED=1 vitest run --coverage",
     "coverage:merge": "node scripts/merge-coverage.ts",
-    "build:example": "slidev build ../examples/hello-deck/slides.md --out dist"
+    "build:example": "slidev build ../../docs/examples/hello-deck/slides.md --out dist"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

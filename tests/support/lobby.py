@@ -119,7 +119,7 @@ def _write_throwaway_file(content: str) -> Path:
 
 NOW: Final = datetime(2026, 1, 15, 9, tzinfo=UTC)
 _FIXTURES: Final = Path(__file__).parents[1] / "presentator" / "api" / "fixtures"
-# The files of a built `examples/hello-deck` that the tests read.
+# The files of a built `docs/examples/hello-deck` that the tests read.
 BUILT_TALK: Final = _FIXTURES / "built_talk"
 AN_ASSET: Final = "assets/index-mRcVgIkQ.js"
 EXPORTED_PDF: Final = _FIXTURES / "exported_deck.pdf"

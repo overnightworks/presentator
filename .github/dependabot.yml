@@ -25,7 +25,7 @@ updates:
       # Dependabot looks a direct git reference up on PyPI by name, so a name taken there later could propose a package against the git pin
       - dependency-name: "overnightworks-*"
   - package-ecosystem: npm
-    directory: /slidev
+    directory: /packages/slidev
     schedule:
       interval: weekly
     cooldown:

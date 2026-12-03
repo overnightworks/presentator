@@ -16,14 +16,14 @@ fails.
 ## Fix
 
 1. Confirm `pnpm` is on `PATH` and the Node version is one that
-   `engines.node` in `slidev/package.json` allows, and that
+   `engines.node` in `packages/slidev/package.json` allows, and that
    `PRESENTATOR_TOOLCHAIN` names the project carrying Slidev (default
    `slidev`; [configuration](../configuration.md)). Rollback: none, this step
    changes nothing.
-2. In `slidev/`, run `pnpm install --frozen-lockfile`. Rollback: delete
-   `slidev/node_modules`.
+2. In `packages/slidev/`, run `pnpm install --frozen-lockfile`. Rollback: delete
+   `packages/slidev/node_modules`.
 3. As the user the server runs as, run `pnpm exec playwright install chromium`
-   in `slidev/`. The browser lands under that user's home directory.
+   in `packages/slidev/`. The browser lands under that user's home directory.
    Rollback: delete the browser directory it created there.
 4. Push a deck change again and re-run the Check.
 

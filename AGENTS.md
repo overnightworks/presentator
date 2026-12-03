@@ -3,13 +3,13 @@
 ## Commands
 
 - `uv run --locked pytest <module or -k expression>` from the root: runs the Python tests; run one module, CI runs the rest. A test that needs Postgres or Redis finds the server in `PRESENTATOR_TEST_POSTGRES_URL` or `PRESENTATOR_TEST_REDIS_URL` ([configuration](docs/configuration.md)) and fails without it.
-- `pnpm exec vitest run <file>` from `slidev/` or `frontend/`: runs one front-end test file; needs `pnpm install --frozen-lockfile` there first.
+- `pnpm exec vitest run <file>` from `packages/slidev/` or `frontend/`: runs one front-end test file; needs `pnpm install --frozen-lockfile` there first.
 - `uv run --locked ruff check` and `uv run --locked ruff format --check` from the root: lint and format.
 - `uv run --locked pyright` and `uv run --locked vulture` from the root: types and dead code.
 - `uv run --locked python scripts/check_catalog_purity.py` from the root: finds literal page text.
 - `pnpm lint` and `pnpm check` from `frontend/`: lint and types of the lobby pages.
-- `uv run --locked design-catalogs` from the root, and `uv run --locked --project .. design-catalogs` from `slidev/`: write the words of the lobby and of the overlay from their catalogs; `--check` holds them current.
-- `pnpm lint` and `pnpm typecheck` from `slidev/`: lint and types of the deck build.
+- `uv run --locked design-catalogs` from the root, and `uv run --locked --project ../.. design-catalogs` from `packages/slidev/`: write the words of the lobby and of the overlay from their catalogs; `--check` holds them current.
+- `pnpm lint` and `pnpm typecheck` from `packages/slidev/`: lint and types of the deck build.
 - `mise run live:journeys --origin <origin> --storage-state <file>` from the root: runs the lobby's live journey; platform's live-check runs it ([runbook](docs/runbooks/run-the-live-journeys.md)), CI never does.
 - `uv run --locked python -m tests.support.lobby_drive openapi frontend/src/lib/api/openapi.json` from the root, then `pnpm generate:types` from `frontend/`: regenerates the OpenAPI document and the wire types.
 
@@ -19,7 +19,7 @@
 - `sonar-project.properties` carries only the keys the quality gate allows.
 - A new root entry is declared in `quality/config.toml` with a reason, or lives in its owner's directory.
 - A change to the lobby API regenerates `openapi.json` and `types.ts`; CI diffs them.
-- Page text comes from the generated words of `frontend/src/lib/catalogs/*.po` (`design-catalogs` writes `frontend/src/lib/words/` and `src/presentator/contracts/words.py`), never a literal in a `.svelte` file. The overlay is its own catalog owner: its words come from `slidev/catalogs/*.po`, written to `slidev/words/`, and never from the lobby's.
+- Page text comes from the generated words of `frontend/src/lib/catalogs/*.po` (`design-catalogs` writes `frontend/src/lib/words/` and `src/presentator/contracts/words.py`), never a literal in a `.svelte` file. The overlay is its own catalog owner: its words come from `packages/slidev/catalogs/*.po`, written to `packages/slidev/words/`, and never from the lobby's.
 - `legal/` changes only by wording the operator released.
 
 ## Owners
