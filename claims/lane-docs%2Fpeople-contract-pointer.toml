@@ -1,8 +1,0 @@
-claim_id = "3c6252a184de4d70a2450e2b9623efd1"
-agent = "Claude 1095d8e6-c35b-4063-abb9-de533414b70e"
-role = "builder"
-base = "48027539742577f95a391750a11564a6b039645f"
-branch = "docs/people-contract-pointer"
-scope = ["docs/ARCHITECTURE.md", "docs/people.md", "src/presentator/api/people.py", "src/presentator/host/config.py", "tests/presentator/api/support/source_api_support.py", "tests/presentator/api/test_auth_person_token.py", "tests/presentator/api/test_people_erasure_route.py", "tests/presentator/api/test_people_export_route.py", "tests/support/lobby_drive.py"]
-opened_commit = "f43375a35fad429b08a8bd00b292e81560fe9ebb"
-whole_reason = "Every stale naming of hal or edge as the people contract's owner or caller is one wording change; fixed apart, the page and its code would disagree on who owns the contract."
