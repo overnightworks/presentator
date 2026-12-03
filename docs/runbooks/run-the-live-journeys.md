@@ -22,7 +22,8 @@ tests under `tests/e2e/live`; CI collects them and never runs them.
 ## Check
 
 The task `live:journeys` ends with exit 0 when every round held, 1 when a round
-failed, and a non-zero exit with no round run when `--origin` or
+failed, 3 when the test person owns no ready deck (the talk journey), and a
+non-zero exit with no round run when `--origin` or
 `--storage-state` is missing (mise's exit 1) or the state names no readable file
 (exit 4). Its output is codes and counts only, such as
 `rounds=32 failed=0` (the talk's adds `reconnected=<count>`), or the failing steps as `step=status` counts. The JUnit

@@ -10,16 +10,11 @@ from urllib.parse import urlsplit
 import pytest
 from playwright.sync_api import BrowserContext, Page
 
-from tests.support.live_rounds import (
-    PRECONDITION_MISSING_EXIT,
-    load_page,
-    read,
-    report,
-    run_rounds,
-)
+from tests.support.live_rounds import load_page, read, report, run_rounds
 
 pytestmark = pytest.mark.live
 
+PRECONDITION_MISSING_EXIT = 3
 _READY = "ready"
 _SERVICE_RESTART = 1012
 _OPEN = "open"
@@ -50,14 +45,15 @@ class _Talk:
         self.hearing = "/copresenter/hear"
 
 
-def _found_talk(context: BrowserContext, origin: str) -> _Talk:
-    """Find the person's first ready deck, or end the run naming the missing deck."""
+def found_talk(context: BrowserContext, origin: str) -> _Talk:
+    """Find the person's first ready deck; end the run naming a missing one.
+
+    An address that answers no success fails the run with its step and status.
+    """
     listed = context.request.get(origin + "/api/decks")
-    ready = (
-        [deck for deck in listed.json()["decks"] if deck["state"] == _READY]
-        if listed.ok
-        else []
-    )
+    if not listed.ok:
+        report(0, Counter([f"decks={listed.status}"]))
+    ready = [deck for deck in listed.json()["decks"] if deck["state"] == _READY]
     if not ready:
         pytest.exit(
             "the test person owns no ready deck: an admin creates a source it owns",
@@ -66,10 +62,7 @@ def _found_talk(context: BrowserContext, origin: str) -> _Talk:
     slug = ready[0]["slug"]
     view = context.request.get(f"{origin}/api/decks/{slug}")
     if not view.ok:
-        pytest.exit(
-            f"the test person's deck answers {view.status}",
-            returncode=PRECONDITION_MISSING_EXIT,
-        )
+        report(0, Counter([f"deck={view.status}"]))
     return _Talk(origin, slug, view.json()["talk"])
 
 
@@ -109,7 +102,7 @@ def _round(context: BrowserContext, talk: _Talk, hearing: _Hearing) -> Counter[s
 def test_talk_holds_round_after_round(
     context: BrowserContext, origin: str, loop_span: int
 ) -> None:
-    talk = _found_talk(context, origin)
+    talk = found_talk(context, origin)
     page = context.new_page()
     page.goto(talk.page, wait_until="networkidle")
     hearing = _Hearing(page, talk.hearing)

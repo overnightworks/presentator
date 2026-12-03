@@ -16,7 +16,6 @@ from playwright.sync_api import BrowserContext, Error, Response
 
 UNANSWERED = 0
 SIGNED_OUT = "signed-out"
-PRECONDITION_MISSING_EXIT = 3
 _FIRST_ERROR_STATUS = 400
 
 
@@ -80,6 +79,7 @@ def run_rounds(
 def report(rounds: int, failures: Counter[str], note: str = "") -> None:
     """Print the run's counts and fail it when a round failed."""
     steps = ", ".join(f"{key} x{count}" for key, count in sorted(failures.items()))
-    print(f"rounds={rounds} failed={1 if failures else 0} {note} {steps}".strip())
+    parts = [f"rounds={rounds} failed={1 if failures else 0}", note, steps]
+    print(" ".join(part for part in parts if part))
     if failures:
         pytest.fail("a round failed", pytrace=False)
