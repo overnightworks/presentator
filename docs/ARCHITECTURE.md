@@ -80,7 +80,7 @@ flowchart LR
         worker[build workers x2<br/>StatefulSet, TCP behind kernel filters]
         web <-- keyed hello over TCP --> worker
     end
-    web -- http --> speech[speech-runtime]
+    web -- http --> speech[speech]
     web -- http --> gateway[LiteLLM front]
     web -- https --> keycloak[Keycloak]
 ```
