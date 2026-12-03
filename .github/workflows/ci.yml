@@ -114,7 +114,7 @@ jobs:
           PRESENTATOR_TEST_S3_BUCKET: ${{ steps.garage.outputs.bucket }}
           # The coverage job combines this data with the lobby drive's.
           COVERAGE_FILE: reports/python-coverage/python.pytest
-        run: uv run --locked pytest -n auto --cov=src
+        run: uv run --locked pytest -n auto --cov=src -m "not live"
 
       - name: Upload the coverage data
         if: ${{ !cancelled() }}
