@@ -931,7 +931,7 @@ def _add(
     checked = decks.check_connection(
         url=url,
         secret=secret,
-        owner_id=OWNER,
+        prover_id=OWNER,
         key_draft_id="",
     )
     fingerprint = (
@@ -1736,7 +1736,7 @@ def test_check_refuses_an_address_off_the_grammar(url: str) -> None:
     checked = decks.check_connection(
         url=url,
         secret="",
-        owner_id=OWNER,
+        prover_id=OWNER,
         key_draft_id=draft.id,
     )
 
@@ -1760,7 +1760,7 @@ def test_an_address_naming_no_access_is_refused_whatever_an_earlier_check_proved
     )
 
     checked = decks.check_connection(
-        url=url, secret=_READ_ONLY, owner_id=OWNER, key_draft_id=""
+        url=url, secret=_READ_ONLY, prover_id=OWNER, key_draft_id=""
     )
 
     def read_as_https(_url: str) -> AccessKind:

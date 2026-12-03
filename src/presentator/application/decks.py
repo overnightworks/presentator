@@ -386,7 +386,7 @@ class Decks:
         *,
         url: str,
         secret: str,
-        owner_id: str,
+        prover_id: str,
         key_draft_id: str,
     ) -> ConnectionCheckResult | SourceRefusal:
         """Probe the Add form's own URL and secret, writing nothing down.
@@ -403,7 +403,7 @@ class Decks:
         deploy_key = None
         if kind is AccessKind.SSH:
             deploy_key = self.key_drafts.unconsumed_for(
-                owner_id,
+                prover_id,
                 newer_than=self.clock.now() - DRAFT_MAX_AGE,
             )
             if deploy_key is None or deploy_key.id != key_draft_id:
@@ -422,7 +422,7 @@ class Decks:
             detail=None,
             fingerprint=_connection_fingerprint(
                 self.fingerprint_key,
-                prover_id=owner_id,
+                prover_id=prover_id,
                 deploy_key=deploy_key,
                 url=address,
                 secret=credential,
