@@ -1,4 +1,4 @@
-"""A person's hal access token on `/api/` is that person, and makes no session.
+"""A person's access token on `/api/` is that person, and makes no session.
 
 The lobby runs over the real Postgres identity stores and the fake issuer;
 `/api/nothing` has no route, so a 404 shows the gate admitted the request.
