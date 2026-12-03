@@ -1,7 +1,0 @@
-claim_id = "83dc221584fc415bbc41b619e5eac8f6"
-agent = "Claude 1095d8e6-c35b-4063-abb9-de533414b70e"
-role = "builder"
-base = "e5841e7f072cfc9662298a5966459e95c7e33d32"
-branch = "fix/ci-pytest-not-live"
-scope = [".github/workflows/ci.yml"]
-opened_commit = "d2862110ae2675cbd7a444461778af225630815a"
