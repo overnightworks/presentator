@@ -1,5 +1,5 @@
 claim_id = "3c6252a184de4d70a2450e2b9623efd1"
-agent = "Claude 060e2f99-3b60-478c-82c7-e848e7ab37d5"
+agent = "Claude 1095d8e6-c35b-4063-abb9-de533414b70e"
 role = "builder"
 base = "48027539742577f95a391750a11564a6b039645f"
 branch = "docs/people-contract-pointer"
