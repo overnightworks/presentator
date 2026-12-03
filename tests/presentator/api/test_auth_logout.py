@@ -13,7 +13,7 @@ from pydantic import SecretStr
 from sqlalchemy import Engine
 from sqlalchemy.exc import OperationalError
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
-from webauth.ports import SessionRecord, SessionRecordStore
+from webauth.ports import SessionRecord, SessionRecordStore, SessionSummary
 
 from presentator.api.auth import LOGIN_PATH, LOGOUT_PATH
 from presentator.application.identity import SESSION_LIFETIME
@@ -90,6 +90,9 @@ class SessionsThatBreakOnDelete:
 
     def delete_for_user(self, user_id: str) -> int:
         return self.real.delete_for_user(user_id)
+
+    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
+        return self.real.summaries_for_user(user_id)
 
     def prune_overflow(self, user_id: str, keep_newest: int) -> None:
         self.real.prune_overflow(user_id, keep_newest)

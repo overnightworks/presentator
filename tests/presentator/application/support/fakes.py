@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 from pydantic import SecretStr
-from webauth.ports import AccountKind
+from webauth.ports import AccountKind, SessionSummary
 
 from presentator.application.identity import SESSION_LIFETIME
 from presentator.contracts.decks import (
@@ -207,6 +207,22 @@ class FakeSessionRecordStore:
         return SessionSecretsHeld(
             refresh_tokens=sum(session.refresh_token is not None for session in owned),
             id_tokens=sum(session.id_token is not None for session in owned),
+        )
+
+    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
+        owned = sorted(
+            (session for session in self.rows.values() if session.user.id == user_id),
+            key=lambda session: (session.created_at, session.id),
+        )
+        return tuple(
+            SessionSummary(
+                started_at=session.created_at,
+                expires_at=session.expires_at,
+                account_language=session.account_language,
+                holds_refresh_token=session.refresh_token is not None,
+                holds_id_token=session.id_token is not None,
+            )
+            for session in owned
         )
 
     def prune_overflow(self, user_id: str, keep_newest: int) -> None:

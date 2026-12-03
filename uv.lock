@@ -666,6 +666,7 @@ dependencies = [
 dev = [
     { name = "coverage" },
     { name = "overnightworks-design", extra = ["catalogs"] },
+    { name = "overnightworks-webauth-testing" },
     { name = "pypdf" },
     { name = "pyright" },
     { name = "pytest" },
@@ -689,7 +690,7 @@ requires-dist = [
     { name = "overnightworks-logline", git = "https://github.com/overnightworks/logline?rev=v1.11.0" },
     { name = "overnightworks-speech-client", git = "https://github.com/overnightworks/speech?subdirectory=packages%2Fclient&rev=v0.24.0" },
     { name = "overnightworks-tandem", git = "https://github.com/overnightworks/tandem?rev=v0.17.0" },
-    { name = "overnightworks-webauth", extras = ["postgres", "redis"], git = "https://github.com/overnightworks/webauth?rev=v0.47.0" },
+    { name = "overnightworks-webauth", extras = ["postgres", "redis"], git = "https://github.com/overnightworks/webauth?rev=v0.48.0" },
     { name = "psycopg", extras = ["binary"], specifier = "==3.3.9" },
     { name = "pydantic-settings", specifier = "==2.16.3" },
     { name = "sqlalchemy", specifier = "==2.1.8" },
@@ -702,6 +703,7 @@ requires-dist = [
 dev = [
     { name = "coverage", specifier = "==7.17.3" },
     { name = "overnightworks-design", extras = ["catalogs"], git = "https://github.com/overnightworks/design?rev=v0.41.0" },
+    { name = "overnightworks-webauth-testing", git = "https://github.com/overnightworks/webauth?subdirectory=packages%2Ftesting&rev=v0.48.0" },
     { name = "pypdf", specifier = "==7.1.0" },
     { name = "pyright", specifier = "==1.1.414" },
     { name = "pytest", specifier = "==9.2.0" },
@@ -735,8 +737,8 @@ dependencies = [
 
 [[package]]
 name = "overnightworks-webauth"
-version = "0.47.0"
-source = { git = "https://github.com/overnightworks/webauth?rev=v0.47.0#40201d8cc9ee972a7e0647678e4273d9e60ecdfb" }
+version = "0.48.0"
+source = { git = "https://github.com/overnightworks/webauth?rev=v0.48.0#fafd10a0ea999fab9b55c033ba6df9bd92512aa0" }
 dependencies = [
     { name = "anyio" },
     { name = "cryptography" },
@@ -754,6 +756,17 @@ postgres = [
 ]
 redis = [
     { name = "redis" },
+]
+
+[[package]]
+name = "overnightworks-webauth-testing"
+version = "0.48.0"
+source = { git = "https://github.com/overnightworks/webauth?subdirectory=packages%2Ftesting&rev=v0.48.0#fafd10a0ea999fab9b55c033ba6df9bd92512aa0" }
+dependencies = [
+    { name = "cryptography" },
+    { name = "overnightworks-webauth" },
+    { name = "pydantic" },
+    { name = "pyjwt", extra = ["crypto"] },
 ]
 
 [[package]]

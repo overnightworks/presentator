@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import pytest
 from webauth.ports import SignInTransaction
-from webauth.store_contract import STORE_CHECKS, StoreAdapter, StoreCheck
+from webauth_testing.store_contract import STORE_CHECKS, StoreAdapter, StoreCheck
 
 from presentator.adapters.audit import LoggingAuditSink
 from presentator.adapters.postgres.accounts import PostgresSubjectUserStore

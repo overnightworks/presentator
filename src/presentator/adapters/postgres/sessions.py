@@ -7,7 +7,7 @@ from datetime import datetime
 
 from pydantic import SecretStr
 from sqlalchemy import Connection, Engine, func, select
-from webauth.ports import SessionRecord
+from webauth.ports import SessionRecord, SessionSummary
 from webauth.postgres import (
     PostgresSessionStore,
     database_errors_as_store_errors,
@@ -86,6 +86,11 @@ class PostgresSessions:
         """End every session of one account."""
         with self._store() as store:
             return store.delete_for_user(user_id)
+
+    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
+        """What each session of one account says about itself, oldest first."""
+        with self._store() as store:
+            return store.summaries_for_user(user_id)
 
     def prune_overflow(self, user_id: str, keep_newest: int) -> None:
         """End all but the `keep_newest` newest sessions by creation."""
