@@ -219,7 +219,9 @@ class Talking:
         """
         limiter = self.instance.limiter
         assert isinstance(limiter, SignalledLimiter)
-        assert limiter.freed_once.wait(THREAD_WAIT_SECONDS)
+        assert limiter.freed_once.wait(THREAD_WAIT_SECONDS), (
+            "the talk never freed its lease"
+        )
 
     def leave(self) -> None:
         """The browser leaves in order; the call returns once the lease is free."""
@@ -243,7 +245,10 @@ class Talking:
     def microphone(self, sound: bytes = b"sound") -> None:
         """Send a binary frame up; the messages before it are read once this returns."""
         self.socket.send_bytes(sound)
-        assert self.instance.service.arrived.acquire(timeout=THREAD_WAIT_SECONDS)
+        service = self.instance.service
+        assert service.arrived.acquire(timeout=THREAD_WAIT_SECONDS), (
+            f"the speech service got {len(service.events)} events, no microphone frame"
+        )
 
 
 @contextmanager
@@ -276,9 +281,13 @@ def a_talk(
         ) as socket,
     ):
         socket.send_bytes(b"first")
-        assert cues.connected.wait(THREAD_WAIT_SECONDS)
+        assert cues.connected.wait(THREAD_WAIT_SECONDS), (
+            "the speech service never opened"
+        )
         for _ in range(2):
-            assert service.arrived.acquire(timeout=THREAD_WAIT_SECONDS)
+            assert service.arrived.acquire(timeout=THREAD_WAIT_SECONDS), (
+                f"the speech service got {len(service.events)} of 2 client events"
+            )
         yield Talking(socket=socket, cues=cues, instance=instance)
 
 

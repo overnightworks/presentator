@@ -1,7 +1,7 @@
-"""The admin routes that erase or export one person, behind hal's access token alone.
+"""The admin routes that erase or export one person, behind an access token alone.
 
 The path prefix takes a Keycloak access token and no cookie; the
-bodies are the shared `people_erasure` and `people_export` shapes of edge's
+bodies are the shared `people_erasure` and `people_export` shapes of platform's
 people contract.
 """
 

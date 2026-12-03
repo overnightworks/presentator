@@ -144,7 +144,7 @@ def probed(
     found = decks.check_connection(
         url=url,
         secret=secret,
-        owner_id=OWNER,
+        prover_id=OWNER,
         key_draft_id=key_draft_id,
     )
     assert isinstance(found, ConnectionCheckResult)
