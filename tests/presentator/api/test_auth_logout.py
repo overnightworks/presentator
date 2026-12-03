@@ -123,7 +123,7 @@ def _directives(policy: str) -> dict[str, str]:
 def test_logging_out_answers_the_page_that_posts_the_stored_hint_to_the_issuer(
     scene: Scene,
 ) -> None:
-    """SI3: the page posts the stored hint and the row is gone."""
+    """SI-3: the page posts the stored hint and the row is gone."""
     scene.sign_in()
     (stored,) = scene.stored_id_tokens()
 

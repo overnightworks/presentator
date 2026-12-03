@@ -1,4 +1,4 @@
-"""SI14: each host counts requests per address, so one client cannot spend another's.
+"""SI-14: each host counts requests per address, so one client cannot spend another's.
 
 The backend counts by `time.monotonic`, so each case spends its budget for real
 and the sizes are read from the policies the hosts run.
@@ -57,6 +57,7 @@ def hosts(engine: Engine) -> Hosts:
 def test_health_is_never_refused_by_a_budget(
     hosts: Hosts, address: str, policy: RateLimitPolicy
 ) -> None:
+    """SI-14."""
     client = hosts.browser(address)
     spend(client, _AN_OTHER_PATH, policy.default)
     assert client.get(_AN_OTHER_PATH).status_code == HTTPStatus.TOO_MANY_REQUESTS
@@ -65,6 +66,7 @@ def test_health_is_never_refused_by_a_budget(
 
 
 def test_the_talk_host_counts_apart_from_the_lobby(hosts: Hosts) -> None:
+    """SI-14."""
     spend(hosts.browser(A_BROWSERS_ADDRESS), _AN_OTHER_PATH, LOBBY_RATE_LIMIT.default)
 
     answer = hosts.browser(A_TALK_ADDRESS).get(_AN_OTHER_PATH)
@@ -75,6 +77,7 @@ def test_the_talk_host_counts_apart_from_the_lobby(hosts: Hosts) -> None:
 def test_deck_files_spend_the_talk_files_budget_not_the_default_one(
     hosts: Hosts,
 ) -> None:
+    """SI-14."""
     client = hosts.browser(A_TALK_ADDRESS)
     spend(client, _A_DECK_FILE, TALK_RATE_LIMIT.default)
 
@@ -82,6 +85,7 @@ def test_deck_files_spend_the_talk_files_budget_not_the_default_one(
 
 
 def test_deck_files_are_refused_past_the_talk_files_budget(hosts: Hosts) -> None:
+    """SI-14."""
     client = hosts.browser(A_TALK_ADDRESS)
     spend(client, _A_DECK_FILE, TALK_FILES_BUDGET)
 
@@ -91,6 +95,7 @@ def test_deck_files_are_refused_past_the_talk_files_budget(hosts: Hosts) -> None
 def test_a_path_that_only_starts_like_the_deck_directory_spends_the_default_budget(
     hosts: Hosts,
 ) -> None:
+    """SI-14."""
     client = hosts.browser(A_TALK_ADDRESS)
     spend(client, f"{DECK_PATH}X", TALK_RATE_LIMIT.default)
 
@@ -98,6 +103,7 @@ def test_a_path_that_only_starts_like_the_deck_directory_spends_the_default_budg
 
 
 def test_behind_a_trusted_proxy_each_forwarded_address_has_its_own_budget() -> None:
+    """SI-14."""
     people = a_crowd()
     app, _ = a_lobby_app(
         people=people,

@@ -189,11 +189,11 @@ def test_the_composition_root_wires_the_talk_host_to_its_own_policy() -> None:
     assert from_the_talk_host.status_code != HTTPStatus.FORBIDDEN
 
 
-# CP13
 @pytest.mark.usefixtures("environment", "served_database")
 def test_the_composition_root_serves_the_copresenter_at_the_talk_host_only(
     engine: Engine,
 ) -> None:
+    """CP-13."""
     settings = load_settings()
     instance = main.build_instance(settings)
     router = main.served_by_host(instance, settings)

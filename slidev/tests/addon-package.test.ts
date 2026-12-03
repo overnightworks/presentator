@@ -7,8 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { buildStagedDeck, stageAddonDeck } from './presenter-overlay-harness'
 
 describe('the presentator addon package', () => {
-  // DK5
-  it('serves the overlay to a deck staged outside the toolchain that names the addon', async () => {
+  it('DK-5: serves the overlay to a deck staged outside the toolchain that names the addon', async () => {
     // Slidev refuses an addon whose `engines.slidev` the running CLI is outside
     // of, so a successful build also proves the declared range still holds.
     const deckDirectory = await stageAddonDeck()

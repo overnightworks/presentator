@@ -45,7 +45,7 @@ def test_the_gateway_values_start_the_instance_and_read_no_key(
 def test_a_missing_agent_value_refuses_the_start_naming_the_field(
     environment: pytest.MonkeyPatch, variable: str, field: str
 ) -> None:
-    """CF5: none of them has a default."""
+    """CF-5: none of them has a default."""
     environment.delenv(variable)
 
     assert_refusal_names(load_settings, field)
@@ -83,7 +83,7 @@ def test_a_missing_agent_value_refuses_the_start_naming_the_field(
 def test_a_bad_agent_value_refuses_the_start_without_echoing_it(
     environment: pytest.MonkeyPatch, variable: str, value: str, field: str
 ) -> None:
-    """CF5: a bad agent value names the field, not the value."""
+    """CF-5: a bad agent value names the field, not the value."""
     environment.setenv(variable, value)
 
     with pytest.raises(ConfigurationError, match=re.escape(field)) as refused:

@@ -83,7 +83,7 @@ def test_an_unknown_subject_creates_no_account(instance: PostgresInstance) -> No
 def test_the_sole_admin_is_erased_like_anyone_and_a_repeat_is_at_zero(
     instance: PostgresInstance,
 ) -> None:
-    """PE1, PE3: the sole admin goes like anyone; a repeat is idempotent."""
+    """PE-1, PE-3: the sole admin goes like anyone; a repeat is idempotent."""
     first = instance.people.erase_person(THE_PERSON.id, dry_run=False)
     again = instance.people.erase_person(THE_PERSON.id, dry_run=False)
 
@@ -95,7 +95,7 @@ def test_the_sole_admin_is_erased_like_anyone_and_a_repeat_is_at_zero(
 def test_a_build_whose_run_is_no_single_name_fails_loud_and_keeps_its_source(
     instance: PostgresInstance,
 ) -> None:
-    """PE15: a corrupted row is a failed step, never an invented path."""
+    """PE-15: a corrupted row is a failed step, never an invented path."""
     before = _owned_by(instance, THE_PERSON.id)
     with instance.engine.begin() as connection:
         connection.execute(
