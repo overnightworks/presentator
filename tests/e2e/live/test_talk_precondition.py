@@ -23,22 +23,25 @@ def _reply(status: int, body: object = None) -> SimpleNamespace:
 
 
 @pytest.mark.parametrize(
-    "replies",
+    ("replies", "printed_count"),
     [
-        pytest.param([_reply(401)], id="signed-out-list-fails-loud"),
-        pytest.param([_reply(502)], id="outage-list-fails-loud"),
+        pytest.param([_reply(401)], "decks=401", id="signed-out-list-fails-loud"),
+        pytest.param([_reply(502)], "decks=502", id="outage-list-fails-loud"),
         pytest.param(
             [_reply(200, {"decks": [{"state": "ready", "slug": "a"}]}), _reply(500)],
+            "deck=500",
             id="failing-deck-view-fails-loud",
         ),
     ],
 )
 def test_a_failing_answer_fails_the_run_not_the_precondition(
-    replies: list[SimpleNamespace], capsys: pytest.CaptureFixture[str]
+    replies: list[SimpleNamespace],
+    printed_count: str,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     with pytest.raises(pytest.fail.Exception):
         found_talk(_Context(replies), "https://lobby.example")  # type: ignore[arg-type]
-    assert "=" in capsys.readouterr().out
+    assert printed_count in capsys.readouterr().out
 
 
 def test_a_list_without_a_ready_deck_exits_with_the_precondition_code() -> None:
