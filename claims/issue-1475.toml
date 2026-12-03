@@ -1,8 +1,0 @@
-claim_id = "2c899cfa08d74dac83cfd02fd94e2d45"
-agent = "Claude 1095d8e6-c35b-4063-abb9-de533414b70e"
-role = "builder"
-base = "e5841e7f072cfc9662298a5966459e95c7e33d32"
-branch = "claude/issue-1475-a-live-journey-of-a-talk-and-its-hearing"
-scope = ["tests/e2e/live"]
-opened_commit = "4ac2771861182cfb1e6c9ee21401747760455bf0"
-whole_reason = "the talk journey extends the live journey's directory: its conftest and a new journey module change together."
