@@ -1,4 +1,4 @@
-"""PE-25: `DELETE /api/admin/people/{subject}` takes hal's access token alone."""
+"""PE-25: `DELETE /api/admin/people/{subject}` takes an admin's access token alone."""
 
 import json
 import logging

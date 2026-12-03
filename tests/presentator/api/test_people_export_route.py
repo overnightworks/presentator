@@ -69,7 +69,7 @@ _SHARED_KEYS: Final = {
 
 @dataclass(frozen=True, slots=True)
 class Scene:
-    """A lobby over two people with every kind of row, and hal's token issuer."""
+    """A lobby over two people with every kind of row, and the realm's token issuer."""
 
     instance: Instance
     issuer: FakeIssuer

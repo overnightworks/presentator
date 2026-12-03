@@ -1,7 +1,8 @@
 # People
 
-Audience: whoever calls or operates the people route, above all hal. The contract (the body,
-the token rules, the order hal follows) is owned by edge's `docs/people.md`;
+Audience: whoever calls or operates the people route, above all the admin who calls it with their own
+access token. The contract (the body, the token rules, the order the caller follows) is owned by
+platform's [`docs/people.md`](https://github.com/overnightworks/platform/blob/main/docs/people.md);
 this page states only what Presentator does with it. Each rule carries the ID
 that a test cites.
 
@@ -32,7 +33,7 @@ More on PE-1: A session ends with its account row by the database's cascade.
 | PE-8 | 500 | A mirror or build directory could not be removed, or the object store did not delete a run; the body is the 200's plus `leftover` (below). |
 
 More on PE-6: A refresh in another process is waited for up to the build timeout
-(300 seconds by default) and then answers 500 (PE-15). hal's timeout must exceed
+(300 seconds by default) and then answers 500 (PE-15). The caller's timeout must exceed
 60 seconds plus the build timeout.
 
 More on PE-8: The person remains and a repeat finishes it. A plain 500 without
@@ -120,7 +121,7 @@ part; a secret typed into a path or query is exported as typed.
 
 More on PE-25: `/api/admin/` takes an access token alone, never the cookie.
 
-- PE-26: On the rest of `/api/` a person's hal access token is the account
+- PE-26: On the rest of `/api/` a person's access token is the account
   behind it, admitted as a sign-in admits, with no session.
 
 More on PE-26: A token beside a cookie decides, and an invalid one is refused
