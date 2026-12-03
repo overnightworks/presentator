@@ -6,8 +6,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 		test.describe(`an unknown address at ${width} px, ${colorScheme}`, () => {
 			test.use({ person: { role: 'admin' }, colorScheme });
 
-			// LB4.
-			test('shows the not-found board inside the lobby with its header at 200', async ({
+			test('LB-4: shows the not-found board inside the lobby with its header at 200', async ({
 				page
 			}, testInfo) => {
 				const words = await wordsOf(page);
@@ -44,8 +43,7 @@ for (const role of ['admin', 'user'] as const) {
 			test.describe(`/account of ${role === 'admin' ? 'an admin' : 'a member'} at ${width} px, ${colorScheme}`, () => {
 				test.use({ person: { role }, colorScheme });
 
-				// LB2.
-				test('is the not-found board with the header and no form', async ({ page }, testInfo) => {
+				test('LB-2: is the not-found board with the header and no form', async ({ page }, testInfo) => {
 					const words = await wordsOf(page);
 					await page.setViewportSize({ width, height: 900 });
 

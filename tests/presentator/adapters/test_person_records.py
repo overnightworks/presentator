@@ -32,7 +32,7 @@ def database(engine: Engine) -> Engine:
 def test_deleting_an_account_takes_its_sessions_and_leaves_another_account(
     database: Engine,
 ) -> None:
-    """PE1: the account goes with its sessions; no other account is touched."""
+    """PE-1: the account goes with its sessions; no other account is touched."""
     sessions = PostgresSessions(database)
     accounts = PostgresIdentityWrites(database, LoggingAuditSink())
     for person in (_THE_PERSON, _ANOTHER):
@@ -57,7 +57,7 @@ def test_deleting_an_account_takes_its_sessions_and_leaves_another_account(
 def test_removing_a_users_row_takes_its_sessions_and_leaves_another_accounts(
     database: Engine,
 ) -> None:
-    """PE1: a session ends with its account, whatever removes the account row."""
+    """PE-1: a session ends with its account, whatever removes the account row."""
     sessions = PostgresSessions(database)
     for person in (_THE_PERSON, _ANOTHER):
         sessions.create(
@@ -80,7 +80,7 @@ def test_removing_a_users_row_takes_its_sessions_and_leaves_another_accounts(
 
 
 def test_asking_for_an_unknown_account_creates_none(database: Engine) -> None:
-    """PE3, PE10: an unknown subject creates no `users` row."""
+    """PE-3, PE-10: an unknown subject creates no `users` row."""
     accounts = PostgresIdentityWrites(database, LoggingAuditSink())
 
     assert accounts.get("nobody-at-all") is None
@@ -94,7 +94,7 @@ def test_asking_for_an_unknown_account_creates_none(database: Engine) -> None:
 def test_the_sessions_of_a_person_carry_their_times_and_no_secret(
     database: Engine,
 ) -> None:
-    """PE21: sessions are counted by their times and never show the token."""
+    """PE-21: sessions are counted by their times and never show the token."""
     sessions = PostgresSessions(database)
     sessions.create(
         _THE_PERSON.id,
@@ -122,7 +122,7 @@ def test_the_sessions_of_a_person_carry_their_times_and_no_secret(
 def test_a_persons_session_carries_the_account_language_stored_at_its_sign_in(
     database: Engine, language: str | None
 ) -> None:
-    """PE31: the language is exported as stored, `null` where the account named none."""
+    """PE-31: the language is exported as stored, `null` where none was named."""
     sessions = PostgresSessions(database)
     sessions.create(
         _THE_PERSON.id,
@@ -142,7 +142,7 @@ def test_a_persons_session_carries_the_account_language_stored_at_its_sign_in(
 def test_only_sessions_holding_a_refresh_token_are_counted_as_holding_one(
     database: Engine,
 ) -> None:
-    """PE21: a session without a refresh token is not counted as holding one."""
+    """PE-21: a session without a refresh token is not counted as holding one."""
     sessions = PostgresSessions(database)
     for token in (SecretStr(_A_REFRESH_WORD), None):
         sessions.create(
@@ -160,7 +160,7 @@ def test_only_sessions_holding_a_refresh_token_are_counted_as_holding_one(
 
 
 def test_deleting_preferences_removes_only_that_persons_row(database: Engine) -> None:
-    """PE1: preferences go per person and a repeat deletes zero."""
+    """PE-1: preferences go per person and a repeat deletes zero."""
     preferences = PostgresPersonPreferencesStore(database)
     for person in (_THE_PERSON, _ANOTHER):
         preferences.write(person.id, PersonPreferences(theme=ThemeChoice.DARK))
@@ -175,7 +175,7 @@ def test_deleting_preferences_removes_only_that_persons_row(database: Engine) ->
 def test_a_draft_is_counted_and_removed_whether_or_not_its_key_still_opens(
     database: Engine,
 ) -> None:
-    """PE1: key drafts are counted and removed though their key is gone."""
+    """PE-1: key drafts are counted and removed though their key is gone."""
     minted = a_key_drafts_store(database, instance_key="the key another instance had")
     minted.mint(_THE_PERSON.id, at=_NOW)
     minted.mint(_ANOTHER.id, at=_NOW)

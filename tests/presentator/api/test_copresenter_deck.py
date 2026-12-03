@@ -1,4 +1,4 @@
-"""CP2: the co-presenter answers only about a built deck its asker owns."""
+"""CP-2: the co-presenter answers only about a built deck its asker owns."""
 
 from __future__ import annotations
 
@@ -68,7 +68,7 @@ def the_answer_to_a_deck_that_does_not_exist() -> tuple[bytes, dict[str, str]]:
 
 
 def test_the_owner_asks_about_their_own_built_deck() -> None:
-    """CP2: the owner's own built deck is answered."""
+    """CP-2: the owner's own built deck is answered."""
     lobby, private = an_instance()
 
     answer = ask(lobby.client)
@@ -94,7 +94,7 @@ def test_the_owner_asks_about_their_own_built_deck() -> None:
 def test_a_refused_deck_gets_one_answer_and_leaves_the_session_free(
     others: tuple[Deck, ...], removed: tuple[str, ...], slug: str
 ) -> None:
-    """CP2: every unusable deck gets one 404, no port, no answer held."""
+    """CP-2: every unusable deck gets one 404, no port, no answer held."""
     lobby, private = an_instance(*others, removed=removed)
 
     refused = ask_about(lobby, slug)
@@ -108,7 +108,7 @@ def test_a_refused_deck_gets_one_answer_and_leaves_the_session_free(
 
 
 def test_a_question_without_a_deck_gets_the_same_refusal() -> None:
-    """CP2: a missing deck field gets the one 404."""
+    """CP-2: a missing deck field gets the one 404."""
     lobby, private = an_instance()
     without_deck = {key: value for key, value in QUESTION.items() if key != "deck"}
 
@@ -136,7 +136,7 @@ def test_a_name_over_the_length_bound_is_rejected_before_any_lookup() -> None:
 def test_an_owner_with_the_user_role_is_answered_and_another_users_deck_is_not() -> (
     None
 ):
-    """CP2: ownership decides, not the role."""
+    """CP-2: ownership decides, not the role."""
     lobby, private = an_instance(ANOTHERS, role=Role.USER)
 
     refused = ask_about(lobby, TARGET)
@@ -208,7 +208,7 @@ def test_who_refuses_a_deck_the_asker_does_not_own_built_like_ask_does(
 @pytest.mark.parametrize("language", ["de", "en"])
 @pytest.mark.parametrize("role", [Role.ADMIN, Role.USER])
 def test_who_answers_the_decks_language_to_its_owner(language: str, role: Role) -> None:
-    """CP10: de or en as written, for every signed-in owner."""
+    """CP-10: de or en as written, for every signed-in owner."""
     lobby, private = an_instance(role=role)
     private.texts.text = a_text_in(language)
 
@@ -231,7 +231,7 @@ def test_who_answers_the_decks_language_to_its_owner(language: str, role: Role) 
 def test_who_names_the_presenters_interface_language_beside_the_decks(
     account_language: str | None, deck_language: str, interface_language: str
 ) -> None:
-    """CP10: the controls follow the account's language, the deck's stays apart."""
+    """CP-10: the controls follow the account's language, the deck's stays apart."""
     lobby, private = an_instance(account_language=account_language)
     private.texts.text = a_text_in(deck_language)
 
@@ -261,7 +261,7 @@ def test_who_reports_hearing_not_ready_together_with_the_decks_language() -> Non
 def test_who_answers_german_for_a_language_it_does_not_know(
     written: str | None,
 ) -> None:
-    """CP10: no key, a manifest-less deck or another value is German."""
+    """CP-10: no key, a manifest-less deck or another value is German."""
     lobby, private = an_instance()
     private.texts.text = a_text_in(written)
 

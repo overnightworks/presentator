@@ -2,7 +2,7 @@
 
 Reader: the administrator of the Keycloak realm.
 
-There is no password login and no `/setup`: [sign-in](../sign-in.md) (SI2).
+There is no password login and no `/setup`: [sign-in](../sign-in.md) (SI-2).
 
 ## Before you start
 

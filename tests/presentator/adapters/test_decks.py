@@ -1007,15 +1007,14 @@ def test_an_instance_with_no_source_row_stores_none(engine: Engine) -> None:
     assert a_source_store(database).all() == ()
 
 
-def test_a_folder_name_another_source_carries_is_not_taken_over(  # DK12
+def test_a_folder_name_another_source_carries_is_not_taken_over(
     engine: Engine,
 ) -> None:
+    """DK-12."""
     store = a_deck_store(engine)
     store.put(a_deck(title="The first"))
 
-    taken_over = store.put(
-        a_deck(title="The second", source_id=_ANOTHER_SOURCE_ID),
-    )
+    taken_over = store.put(a_deck(title="The second", source_id=_ANOTHER_SOURCE_ID))
 
     assert taken_over is False
     assert store.all() == (a_deck(title="The first"),)

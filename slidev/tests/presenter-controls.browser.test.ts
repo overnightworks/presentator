@@ -101,7 +101,7 @@ describe('presenter controls', () => {
     }
   }, 30_000)
 
-  it('CP6: shows No answer for a stream that ends without done, keeps its words and sound, and answers the next question', async () => {
+  it('CP-6: shows No answer for a stream that ends without done, keeps its words and sound, and answers the next question', async () => {
     state.answerMode = 'ends-without-done'
     const { browser, page } = await openPresenter(1024)
     try {
@@ -126,7 +126,7 @@ describe('presenter controls', () => {
     }
   }, 30_000)
 
-  it('CP14: stops the playing and the queued sound within one second of an answer the session ends, with no fault word', async () => {
+  it('CP-14: stops the playing and the queued sound within one second of an answer the session ends, with no fault word', async () => {
     state.answerMode = 'session-ends'
     const { browser, page } = await openPresenter(1024)
     const playedSounds = () => page.evaluate(() => (window as unknown as { __fakes: { played: unknown[] } }).__fakes.played.length)
@@ -146,7 +146,7 @@ describe('presenter controls', () => {
     }
   }, 30_000)
 
-  it.each([1024, 390])('CP15: puts Home at the left and the AI switch at the right of one bar above the sections at %ipx', async (width) => {
+  it.each([1024, 390])('CP-15: puts Home at the left and the AI switch at the right of one bar above the sections at %ipx', async (width) => {
     const { browser, page } = await openPresenter(width)
     try {
       const home = page.getByRole('link', { name: en['controls.home'] })
@@ -183,7 +183,7 @@ describe('presenter controls', () => {
     }
   })
 
-  it.each([1, 2, 3].flatMap((layout) => [1440, 1024, 390].map((width) => [layout, width] as const)))('CP15: keeps the bar above every section of Slidev presenter layout %i at %ipx and its open panel covers no Slidev control', async (layout, width) => {
+  it.each([1, 2, 3].flatMap((layout) => [1440, 1024, 390].map((width) => [layout, width] as const)))('CP-15: keeps the bar above every section of Slidev presenter layout %i at %ipx and its open panel covers no Slidev control', async (layout, width) => {
     const { browser, page } = await openPresenterAt(state.origin, '/presenter/1', width, async (prepared) => {
       await prepared.addInitScript((chosen) => localStorage.setItem('slidev-presenter-layout', String(chosen)), layout)
     })
@@ -210,7 +210,7 @@ describe('presenter controls', () => {
     }
   })
 
-  it('CP15: paints the track grey off and green on, with the word AI and no state word', async () => {
+  it('CP-15: paints the track grey off and green on, with the word AI and no state word', async () => {
     state.heardOnConnect = false
     const { browser, page } = await openPresenter(1024)
     try {
@@ -237,7 +237,7 @@ describe('presenter controls', () => {
     }
   })
 
-  it.each(['light', 'dark'] as const)('CP15: draws the bar flat, with an off track clear of the bar and a focus ring on Home and the switch in the %s scheme', async (scheme) => {
+  it.each(['light', 'dark'] as const)('CP-15: draws the bar flat, with an off track clear of the bar and a focus ring on Home and the switch in the %s scheme', async (scheme) => {
     const { browser, page } = await openPresenter(1024, scheme)
     try {
       const home = page.getByRole('link', { name: en['controls.home'] })
@@ -270,7 +270,7 @@ describe('presenter controls', () => {
     }
   })
 
-  it.each(['light', 'dark'] as const)('CP15: sets the heard panel on the bar in upright text at the bar\'s size, readable in the %s scheme', async (scheme) => {
+  it.each(['light', 'dark'] as const)('CP-15: sets the heard panel on the bar in upright text at the bar\'s size, readable in the %s scheme', async (scheme) => {
     state.answerMode = 'mid-answer-error'
     const { browser, page } = await openPresenter(1024, scheme)
     try {
@@ -305,7 +305,7 @@ describe('presenter controls', () => {
     }
   })
 
-  it('CP17: stops the playing answer at once and asks a final heard during playback as the next question', async () => {
+  it('CP-17: stops the playing answer at once and asks a final heard during playback as the next question', async () => {
     state.media = createMediaObservation()
     const { browser, page } = await openPresenter(1024)
     try {
@@ -326,7 +326,7 @@ describe('presenter controls', () => {
     }
   }, 30_000)
 
-  it('CP15: stops the active co-presenter before Home leaves, keeps the overlay out of the bottom and a return starts off', async () => {
+  it('CP-15: stops the active co-presenter before Home leaves, keeps the overlay out of the bottom and a return starts off', async () => {
     state.media = createMediaObservation()
     const { browser, page } = await openPresenter(390)
     try {
@@ -384,7 +384,7 @@ describe('presenter controls', () => {
   const whoFailures = ['unreachable', 'who-fails', 'who-not-found']
   it.each(([[1024, 'light', 'en'], [390, 'light', 'en'], [1024, 'dark', 'en'], [390, 'light', 'de']] as const).flatMap(
     ([width, scheme, account]) => hearingFaults.map((row) => [width, scheme, account, ...row] as const),
-  ))('CP7: says so in a word readable on the bar, clear of Home and the switch, keeps the track green and builds no browser speech recognition at %ipx in the %s scheme for a %s account when %s', async (width, scheme, account, _situation, mode, fault) => {
+  ))('CP-7: says so in a word readable on the bar, clear of Home and the switch, keeps the track green and builds no browser speech recognition at %ipx in the %s scheme for a %s account when %s', async (width, scheme, account, _situation, mode, fault) => {
     state.hearingMode = mode
     state.interfaceLanguage = account
     const message = wordsOf[whoFailures.includes(mode) ? 'en' : account][`controls.${fault}`]
@@ -444,7 +444,7 @@ describe('presenter controls', () => {
     }
   })
 
-  it('CP14: shows no fault word when the server ends the hearing in order, and lets the microphone go', async () => {
+  it('CP-14: shows no fault word when the server ends the hearing in order, and lets the microphone go', async () => {
     state.media = createMediaObservation()
     const { browser, page } = await openPresenter(1024)
     try {
@@ -467,7 +467,7 @@ describe('presenter controls', () => {
   it.each([
     ['a restarting server (1012) reconnects with no fault word', 1012, false],
     ['a server that closes for another reason (1011) shows the fault', 1011, true],
-  ] as const)('CP16: after %s', async (_situation, code, shownAsFault) => {
+  ] as const)('CP-16: after %s', async (_situation, code, shownAsFault) => {
     state.media = createMediaObservation()
     const { browser, page } = await openPresenter(1024)
     try {
@@ -498,7 +498,7 @@ describe('presenter controls', () => {
     { deck: 'en', account: 'de', heard: 'en' },
     { deck: 'de', account: 'en', heard: 'en' },
     { deck: 'en', account: 'en', heard: 'de' },
-  ] as const)('CP10: a $deck deck presented by a $account account reaches /hear in $deck, asks in the heard $heard and shows the controls in $account', async ({ deck, account, heard }) => {
+  ] as const)('CP-10: a $deck deck presented by a $account account reaches /hear in $deck, asks in the heard $heard and shows the controls in $account', async ({ deck, account, heard }) => {
     state.whoLanguage = deck
     state.interfaceLanguage = account
     state.heardLanguage = heard
@@ -522,7 +522,7 @@ describe('presenter controls', () => {
     }
   })
 
-  it('CP10: shows only the switch until /who has answered, then the controls in the account language', async () => {
+  it('CP-10: shows only the switch until /who has answered, then the controls in the account language', async () => {
     state.interfaceLanguage = 'de'
     let answer = () => {}
     state.whoGate = new Promise<void>((resolve) => { answer = resolve })
@@ -540,7 +540,7 @@ describe('presenter controls', () => {
     }
   })
 
-  it('CP10: shows only the switch while no /who has answered, though the start\'s /who failed', async () => {
+  it('CP-10: shows only the switch while no /who has answered, though the start\'s /who failed', async () => {
     state.interfaceLanguage = 'de'
     state.hearingMode = 'who-fails'
     const { browser, page } = await openPresenter(390)
@@ -557,7 +557,7 @@ describe('presenter controls', () => {
     }
   })
 
-  it('CP10: keeps the language the start\'s /who named, so a switch-on that names another loads no further words', async () => {
+  it('CP-10: keeps the language the start\'s /who named, so a switch-on that names another loads no further words', async () => {
     state.whoScript = [{ interfaceLanguage: 'en' }, { interfaceLanguage: 'de' }]
     const { browser, page } = await openPresenter(1024)
     try {
@@ -578,7 +578,7 @@ describe('presenter controls', () => {
     }
   })
 
-  it('CP10: learns the account language at switch-on when the start\'s /who failed', async () => {
+  it('CP-10: learns the account language at switch-on when the start\'s /who failed', async () => {
     state.interfaceLanguage = 'de'
     state.whoScript = [{ fails: true }]
     const { browser, page } = await openPresenter(1024)
@@ -594,7 +594,7 @@ describe('presenter controls', () => {
     }
   })
 
-  it('CP7: shows the fault word in the known language when /who fails at switch-on after the start\'s /who answered', async () => {
+  it('CP-7: shows the fault word in the known language when /who fails at switch-on after the start\'s /who answered', async () => {
     state.interfaceLanguage = 'de'
     state.whoScript = [{}, { fails: true }]
     const { browser, page } = await openPresenter(390)
