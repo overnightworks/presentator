@@ -1,0 +1,8 @@
+claim_id = "5c731fe602bb415b9ba356e10fcfdf00"
+agent = "Claude 1095d8e6-c35b-4063-abb9-de533414b70e"
+role = "builder"
+base = "6bb3184fbfde88001df6bb18d50c9c7d783916ae"
+branch = "claude/issue-1490-presentator-s-tests-sign-in-against-weba"
+scope = ["tests"]
+opened_commit = "5f08aaa3d3142ba33753669b4d331ee5047bb2d9"
+whole_reason = "One predecessor with one set of callers: the fake and the forty test modules that call it change in one landing or two issuers stay."
