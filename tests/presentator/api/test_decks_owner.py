@@ -158,7 +158,6 @@ _REQUESTS: Final = [
 ]
 
 
-# DK7
 @pytest.mark.parametrize(("origin", "method", "tail", "headers"), _REQUESTS)
 def test_a_deck_of_another_account_answers_like_an_unknown_slug(  # noqa: PLR0913, PLR0917 - four parametrized values beside two fixtures
     engine: Engine,
@@ -168,6 +167,7 @@ def test_a_deck_of_another_account_answers_like_an_unknown_slug(  # noqa: PLR091
     tail: str,
     headers: dict[str, str],
 ) -> None:
+    """DK-7."""
     admins = _two_admins(engine, tmp_path)
     send = getattr(admins.as_a_at(origin), method)
 
@@ -231,16 +231,16 @@ def test_the_owner_receives_every_shape_of_request_for_the_own_deck(
     assert admins.as_a.get("/deck/a-deck/pdf").status_code == HTTPStatus.OK
 
 
-# DK6
 def test_each_admin_lists_exactly_the_own_deck(engine: Engine, tmp_path: Path) -> None:
+    """DK-6."""
     admins = _two_admins(engine, tmp_path)
 
     assert listed_titles(admins.as_a) == ["Title of a-deck"]
     assert listed_titles(admins.as_b) == ["Title of b-deck"]
 
 
-# DK8
 def test_an_admin_with_no_deck_gets_an_empty_list_that_names_no_address() -> None:
+    """DK-8."""
     store = _store_of_built_decks()
     del store.kept["a-deck"]
     lobby = a_lobby(given=GivenDecks(store=store, source=_b_source()))
@@ -260,10 +260,10 @@ _AT_THE_LOBBY_OR_THE_TALK_HOST: Final = [
 ]
 
 
-# DK9
 def test_a_member_without_the_admin_role_has_no_deck_of_another_account(
     engine: Engine,
 ) -> None:
+    """DK-9."""
     hosts = two_hosts(engine, given=GivenDecks(store=_store_of_built_decks()))
 
     assert listed_titles(hosts.signed_in_at(A_BROWSERS_ADDRESS, _WALTER)) == []
@@ -277,10 +277,10 @@ def test_a_member_without_the_admin_role_has_no_deck_of_another_account(
     _alike(member.get("/api/decks/b-deck"), member.get(f"/api/decks/{_THE_UNKNOWN}"))
 
 
-# DK11
 def test_the_owner_without_the_admin_role_has_the_own_deck_but_no_sources(
     engine: Engine,
 ) -> None:
+    """DK-11."""
     store = _store_of_built_decks()
     store.put(replace(store.kept["a-deck"], owner_id=_WALTER.id))
     hosts = two_hosts(engine, given=GivenDecks(store=store))
@@ -299,11 +299,11 @@ def test_the_owner_without_the_admin_role_has_the_own_deck_but_no_sources(
     )
 
 
-# DK10
 def test_a_deck_of_a_removed_source_answers_like_an_unknown_slug_for_its_owner(
     engine: Engine,
     tmp_path: Path,
 ) -> None:
+    """DK-10."""
     admins = _two_admins(engine, tmp_path)
     own_source = a_configured_source(_A_SOURCE_URL)
 

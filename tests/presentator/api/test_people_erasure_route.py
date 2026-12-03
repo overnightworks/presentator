@@ -1,4 +1,4 @@
-"""PE25: `DELETE /api/admin/people/{subject}` takes hal's access token alone."""
+"""PE-25: `DELETE /api/admin/people/{subject}` takes hal's access token alone."""
 
 import json
 import logging
@@ -180,7 +180,7 @@ def _no_authorization() -> dict[str, str]:
 def test_a_token_the_configuration_does_not_admit_deletes_nothing(
     cell: str, status: HTTPStatus
 ) -> None:
-    """PE4, PE5: 401 or 403 by the cell, and the person stays."""
+    """PE-4, PE-5: 401 or 403 by the cell, and the person stays."""
     scene = a_scene()
     before = scene.state()
     headers = {
@@ -208,7 +208,7 @@ def test_a_token_the_configuration_does_not_admit_deletes_nothing(
 def test_a_token_the_configuration_admits_erases_the_person(
     clients: frozenset[str], authorized_party: str, groups: list[str]
 ) -> None:
-    """PE25: an admitted client, a second one, or an admin subgroup erases."""
+    """PE-25: an admitted client, a second one, or an admin subgroup erases."""
     scene = a_scene(clients=clients)
 
     answer = scene.erase(
@@ -220,7 +220,7 @@ def test_a_token_the_configuration_admits_erases_the_person(
 
 
 def test_an_admins_session_cookie_alone_gets_401_and_deletes_nothing() -> None:
-    """PE25: a cookie counts for nothing on these routes."""
+    """PE-25: a cookie counts for nothing on these routes."""
     scene = a_scene()
     scene.lobby.sign_in()
     before = scene.state()
@@ -232,7 +232,7 @@ def test_an_admins_session_cookie_alone_gets_401_and_deletes_nothing() -> None:
 
 
 def test_a_real_run_answers_the_envelope_with_what_it_removed() -> None:
-    """PE2: one body, `dry_run` false, the counts what was removed."""
+    """PE-2: one body, `dry_run` false, the counts what was removed."""
     scene = a_scene()
     expected_kinds = scene.erase(query="?dry_run=true").json()["kinds"]
 
@@ -252,7 +252,7 @@ def test_a_real_run_answers_the_envelope_with_what_it_removed() -> None:
 
 
 def test_a_dry_run_answers_the_same_body_and_changes_nothing() -> None:
-    """PE2: the preview is the real run's body with `dry_run` true."""
+    """PE-2: the preview is the real run's body with `dry_run` true."""
     scene = a_scene()
     before = scene.state()
 
@@ -266,7 +266,7 @@ def test_a_dry_run_answers_the_same_body_and_changes_nothing() -> None:
 
 
 def test_an_unparsable_dry_run_answers_422_and_deletes_nothing() -> None:
-    """PE7: a flag that is not a boolean never turns into a real run."""
+    """PE-7: a flag that is not a boolean never turns into a real run."""
     scene = a_scene()
     before = scene.state()
 
@@ -277,7 +277,7 @@ def test_an_unparsable_dry_run_answers_422_and_deletes_nothing() -> None:
 
 
 def test_an_unknown_subject_answers_zero_and_creates_no_row() -> None:
-    """PE3, PE10: 200 with zero counts, and no `users` row for target or caller."""
+    """PE-3, PE-10: 200 with zero counts, and no `users` row for target or caller."""
     scene = a_scene()
     before = scene.state()
 
@@ -292,7 +292,7 @@ def test_an_unknown_subject_answers_zero_and_creates_no_row() -> None:
 
 
 def test_a_repeat_run_finds_nothing_left() -> None:
-    """PE3: idempotent, the second run is at zero."""
+    """PE-3: idempotent, the second run is at zero."""
     scene = a_scene()
     scene.erase()
 
@@ -305,7 +305,7 @@ def test_a_repeat_run_finds_nothing_left() -> None:
 
 
 def test_a_running_build_answers_409_with_the_wait_and_deletes_nothing() -> None:
-    """PE6: busy is 409, `Retry-After` the whole seconds of the wait, no deletion."""
+    """PE-6: busy is 409, `Retry-After` the whole seconds of the wait, no deletion."""
     scene = a_scene(lock_wait=timedelta(milliseconds=50))
     before = scene.state()
     with scene.instance.decks.one_at_a_time:
@@ -324,7 +324,7 @@ def test_a_running_build_answers_409_with_the_wait_and_deletes_nothing() -> None
 
 
 def test_a_mirror_that_cannot_go_answers_500_listing_it_and_a_repeat_finishes() -> None:
-    """PE8, PE11, PE12, PE13, PE17: the 200's body plus `leftover`."""
+    """PE-8, PE-11, PE-12, PE-13, PE-17: the 200's body plus `leftover`."""
     stuck = FakeDeckFolders(stuck=frozenset({"talks-id"}))
     scene = a_scene(folders=stuck)
     preview = scene.erase(query="?dry_run=true")
@@ -380,7 +380,7 @@ _RECOGNISABLE_DECK = "kundengeheimnis"
 def test_a_leftover_answer_names_no_source_address_deck_or_person(
     recognisable: str,
 ) -> None:
-    """PE14: a path may hold an internal id, never a name or an address."""
+    """PE-14: a path may hold an internal id, never a name or an address."""
     source = replace(
         a_source(_RECOGNISABLE_NAME, identifier="a-source-of-the-person"),
         url=_RECOGNISABLE_ADDRESS,
@@ -407,7 +407,7 @@ def test_a_leftover_answer_names_no_source_address_deck_or_person(
 def test_a_leftover_writes_one_failed_line_of_kinds_and_counts(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """PE16: the leftover line holds kinds and counts, no path and no name."""
+    """PE-16: the leftover line holds kinds and counts, no path and no name."""
     stuck = FakeDeckFolders(stuck=frozenset({"talks-id"}))
     scene = a_scene(folders=stuck)
 
@@ -425,7 +425,7 @@ def test_a_leftover_writes_one_failed_line_of_kinds_and_counts(
 def test_a_store_that_keeps_the_runs_fails_naming_the_store_and_no_directory(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """PE8, PE13, PE16: a run the store kept is the line's reason, never a path."""
+    """PE-8, PE-13, PE-16: a run the store kept is the line's reason, never a path."""
     scene = a_scene()
     scene.instance.fakes.builder.store_answers = False
 
@@ -442,7 +442,7 @@ def test_a_store_that_keeps_the_runs_fails_naming_the_store_and_no_directory(
 
 
 def test_a_build_no_run_owns_answers_a_plain_500_without_a_leftover() -> None:
-    """PE15: an unplaceable build is a failed step, never an invented path."""
+    """PE-15: an unplaceable build is a failed step, never an invented path."""
     scene = a_scene()
     store = scene.instance.fakes.store
     (talk,) = store.for_source("talks-id")
@@ -460,7 +460,7 @@ def test_a_build_no_run_owns_answers_a_plain_500_without_a_leftover() -> None:
 def test_a_removal_timed_out_by_another_process_answers_500_and_a_repeat_erases() -> (
     None
 ):
-    """PE15: the timeout fails the erasure; the person stays until a repeat."""
+    """PE-15: the timeout fails the erasure; the person stays until a repeat."""
     scene = a_scene()
     ownership = scene.instance.fakes.ownership
     ownership.held_elsewhere = True
@@ -482,7 +482,7 @@ def test_a_removal_timed_out_by_another_process_answers_500_and_a_repeat_erases(
 
 
 def test_an_empty_setting_serves_no_such_route() -> None:
-    """PE28: with no client named the prefix falls to the session gate like any path."""
+    """PE-28: with no client named the prefix falls to the session gate."""
     scene = a_scene(clients=None)
     before = scene.state()
 
@@ -512,7 +512,7 @@ def test_the_talk_host_serves_no_such_route() -> None:
 
 @pytest.mark.parametrize("query", ["?dry_run=true", "", "?dry_run=maybe"])
 def test_every_answer_carries_no_store(query: str) -> None:
-    """PE9: no answer of these routes may be cached."""
+    """PE-9: no answer of these routes may be cached."""
     scene = a_scene()
 
     answer = scene.erase(query=query)
@@ -536,7 +536,7 @@ def test_one_call_writes_one_audit_line_naming_nobody(
     build_running: bool,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """PE29: one line of the erasure event; neither subject in any line."""
+    """PE-29: one line of the erasure event; neither subject in any line."""
     scene = a_scene(lock_wait=timedelta(milliseconds=50))
 
     building = scene.instance.decks.one_at_a_time if build_running else nullcontext()
@@ -555,7 +555,7 @@ def test_one_call_writes_one_audit_line_naming_nobody(
 def test_the_server_logs_no_request_path(
     main_without_serving: Callable[[], None], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """PE30: a path under the admin prefix carries a subject; no log line may."""
+    """PE-30: a path under the admin prefix carries a subject; no log line may."""
     main_without_serving()
     server_log = logging.getLogger("uvicorn.error")
 
@@ -627,7 +627,7 @@ def test_the_retired_setting_in_the_process_environment_is_ignored(
 def test_without_a_named_client_the_admin_prefix_falls_to_the_session_gate(
     environment: pytest.MonkeyPatch,
 ) -> None:
-    """PE28: the prefix answers like any unknown path until a client is named."""
+    """PE-28: the prefix answers like any unknown path until a client is named."""
     path = "/api/admin/people/someone"
     settings = load_settings()
     browser = TestClient(

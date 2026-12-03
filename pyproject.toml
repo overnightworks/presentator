@@ -53,7 +53,7 @@ allow-direct-references = true
 packages = ["src/presentator_gitmirror", "src/presentator"]
 
 [tool.pytest.ini_options]
-addopts = "--strict-config --strict-markers --import-mode=importlib"
+addopts = "--strict-config --strict-markers --import-mode=importlib --durations=0 --durations-min=1"
 pythonpath = ["."]
 testpaths = ["tests"]
 tmp_path_retention_policy = "failed"

@@ -127,7 +127,7 @@ def body_of(gateway: FakeGateway) -> dict[str, object]:
 
 @on_an_event_loop
 async def test_the_request_names_the_agent_files_model_the_words_and_the_key() -> None:
-    """CP1, CP5: model, bearer, messages and the one tool, with no issuer or subject."""
+    """CP-1, CP-5: model, bearer, messages and the one tool; no issuer or subject."""
     gateway = FakeGateway(completion("Eine Antwort."))
 
     answered = await spoken(answerer_over(gateway))
@@ -173,7 +173,7 @@ async def test_the_person_goes_out_as_the_wire_vector_with_the_issuer_as_held() 
 async def test_a_person_outside_the_api_group_is_not_enabled_and_no_call_is_made() -> (
     None
 ):
-    """CP3: the client admits only a member of the API group."""
+    """CP-3: the client admits only a member of the API group."""
     gateway = FakeGateway(completion("Nie."))
 
     answerer = answerer_over(gateway)
@@ -552,7 +552,7 @@ def a_slide_round(arguments: JsonObject) -> list[Reply]:
 
 @on_an_event_loop
 async def test_a_slide_move_comes_before_the_words_that_follow_it() -> None:
-    """CP1, CP6: a show_slide round followed by text yields the move, then the text."""
+    """CP-1, CP-6: a show_slide round followed by text yields the move, then text."""
     gateway = FakeGateway(*a_slide_round({"number": 3}))
 
     events = await answered(answerer_over(gateway))

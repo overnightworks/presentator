@@ -69,7 +69,7 @@ def kinds(scene: Scene) -> list[AccountEventKind]:
 def test_a_members_token_is_admitted_as_that_person_without_a_session(
     scene: Scene,
 ) -> None:
-    """PE26: the first call makes the account, a second makes nothing new."""
+    """PE-26: the first call makes the account, a second makes nothing new."""
     program = a_token_client(scene)
 
     first = program.get(_UNSERVED, headers=bearer(scene))
@@ -84,7 +84,7 @@ def test_a_members_token_is_admitted_as_that_person_without_a_session(
 
 
 def test_an_expired_token_is_refused_and_writes_nothing(scene: Scene) -> None:
-    """PE27: past `exp` plus leeway the token is invalid, and no account is made."""
+    """PE-27: past `exp` plus leeway the token is invalid, and no account is made."""
     headers = bearer(scene)
     scene.clock.advance(timedelta(hours=1))
 
@@ -103,7 +103,7 @@ def test_an_expired_token_is_refused_and_writes_nothing(scene: Scene) -> None:
 def test_a_token_for_another_audience_or_client_is_refused(
     scene: Scene, audience: str | None, authorized_party: str
 ) -> None:
-    """PE25: audience and `azp` both decide, and nothing is written."""
+    """PE-25: audience and `azp` both decide, and nothing is written."""
     answer = a_token_client(scene).get(
         _UNSERVED,
         headers=bearer(scene, audience=audience, authorized_party=authorized_party),
@@ -115,7 +115,7 @@ def test_a_token_for_another_audience_or_client_is_refused(
 
 
 def test_a_subject_outside_the_app_has_no_access_and_no_account(scene: Scene) -> None:
-    """PE26: another app's person is refused, and no account is made."""
+    """PE-26: another app's person is refused, and no account is made."""
     answer = a_token_client(scene).get(
         _UNSERVED, headers=bearer(scene, groups=["/apps/another-app"])
     )
@@ -169,7 +169,7 @@ def test_the_admin_prefix_stays_a_machine_path_and_provisions_no_caller(
     expected_status: HTTPStatus,
     expected_challenge: str | None,
 ) -> None:
-    """PE25: a path both rules select is a machine path; the caller gets no account."""
+    """PE-25: a path both rules select is a machine path; the caller gets no account."""
     answer = a_token_client(scene).delete(
         "/api/admin/people/someone", headers=bearer(scene, groups=groups)
     )
@@ -192,7 +192,7 @@ def test_the_webhook_secret_as_a_bearer_is_no_token_when_clients_are_named(
 
 
 def test_a_token_is_its_own_person_beside_another_persons_cookie(scene: Scene) -> None:
-    """PE26: the token's account is admitted; the cookie's session is untouched."""
+    """PE-26: the token's account is admitted; the cookie's session is untouched."""
     browser = scene.browser()
     scene.sign_in(browser, subject="the-cookies-person")
     expiries = stored_expiries(scene)
@@ -218,7 +218,7 @@ def test_the_role_follows_the_token_and_no_session_is_made(
     then: list[str],
     role_change: tuple[str, str],
 ) -> None:
-    """PE26: a known account's role is the token's groups, recorded as a change."""
+    """PE-26: a known account's role is the token's groups, recorded as a change."""
     program = a_token_client(scene)
     program.get(_UNSERVED, headers=bearer(scene, groups=first))
 
@@ -237,7 +237,7 @@ def test_the_role_follows_the_token_and_no_session_is_made(
 def test_an_invalid_token_beside_a_valid_cookie_does_not_fall_back_to_the_cookie(
     scene: Scene,
 ) -> None:
-    """PE26: the bad bearer is refused and the session is not renewed."""
+    """PE-26: the bad bearer is refused and the session is not renewed."""
     browser = scene.browser()
     scene.sign_in(browser)
     expiries = stored_expiries(scene)
@@ -276,7 +276,7 @@ def test_a_page_is_not_reachable_by_token(scene: Scene) -> None:
 
 
 def test_without_a_named_client_a_token_is_a_signed_out_call(engine: Engine) -> None:
-    """PE28: no gate stands, so the answer is a signed-out 401 with no challenge."""
+    """PE-28: no gate stands, so the answer is a signed-out 401 with no challenge."""
     bare = a_scene(engine)
 
     answer = a_token_client(bare).get(_UNSERVED, headers=bearer(bare))

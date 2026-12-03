@@ -218,7 +218,7 @@ test.describe('as an admin', () => {
 		});
 	}
 
-	test('SR1: an address with a user part is refused by the real check with the unknown-access sentence', async ({
+	test('SR-1: an address with a user part is refused by the real check with the unknown-access sentence', async ({
 		page
 	}, testInfo) => {
 		const words = await wordsOf(page);
@@ -294,7 +294,7 @@ test.describe('as an admin', () => {
 			test.describe(`the created-once view at ${width} px, ${colorScheme}`, () => {
 				test.use({ colorScheme });
 
-				test('SR2: shows the webhook once in the same document, and nothing keeps its secret', async ({
+				test('SR-2: shows the webhook once in the same document, and nothing keeps its secret', async ({
 					page,
 					context
 				}, testInfo) => {

@@ -92,73 +92,72 @@ reason = "written by pnpm generate:types, proven by the job's git diff --exit-co
 [[root.allow]]
 entry = "examples/"
 reason = "the example decks the documentation and the probes build"
+ends = "#1495"
 
 [[root.allow]]
 entry = "slidev/"
 reason = "the Slidev addon and its pnpm toolchain, built apart from the Python package"
-
-[[root.allow]]
-entry = "frontend/"
-reason = "the lobby's SvelteKit app and its pnpm toolchain, built apart from the Python package and from the Slidev addon"
-
-[[root.allow]]
-entry = "legal/"
-reason = "the privacy section of this app: platform's legal:check reads it from this path under its section contract (docs/legal-sections.md in platform), and hal legal reads it here too"
+ends = "#1495"
 
 [[layout.allow]]
 path = "tests/presentator/api/fixtures/lobby_build/_app/announcer-style-hash"
 rule = "file-suffix"
 reason = "a fixture copy of the file the frontend build emits under this name and the lobby shell reads by it; the name is the contract between the two"
-
-[[layout.allow]]
-path = "tests/presentator/adapters/test_fixture_remote_path.py"
-rule = "test-layout"
-reason = "its subject is the test-only remote fixture in tests/support, which no adapter module mirrors"
+ends = "#1497"
 
 [[layout.allow]]
 path = "slidev/tests/addon-package.test.ts"
 rule = "test-layout"
 reason = "its subject is a deck built by the addon's name, which no addon source file mirrors"
+ends = "#1496"
 
 [[layout.allow]]
 path = "slidev/tests/controls-words.test.ts"
 rule = "test-layout"
 reason = "its subject, controls-words.js, sits in the addon root; sonar indexes only slidev/tests as tests, and a test beside the module would count as production code"
+ends = "#1496"
 
 [[layout.allow]]
 path = "slidev/tests/copresenter-refusals.browser.test.ts"
 rule = "test-layout"
 reason = "it exercises the addon's overlay in a browser through a built deck, which no single addon source file mirrors"
+ends = "#1496"
 
 [[layout.allow]]
 path = "slidev/tests/opaque-frame.browser.test.ts"
 rule = "test-layout"
 reason = "it frames a built deck on an opaque origin in a browser, which no single addon source file mirrors"
+ends = "#1496"
 
 [[layout.allow]]
 path = "slidev/tests/overlay-render-pass.browser.test.ts"
 rule = "test-layout"
 reason = "it renders the addon's overlay in a browser through a built deck, which no single addon source file mirrors"
+ends = "#1496"
 
 [[layout.allow]]
 path = "slidev/tests/template-branches.test.ts"
 rule = "test-layout"
 reason = "its subject, template-branches.ts, sits in slidev/scripts; sonar indexes only slidev/tests as tests, and a test beside the script would count as production code"
+ends = "#1496"
 
 [[layout.allow]]
 path = "slidev/tests/presenter-controls.browser.test.ts"
 rule = "test-layout"
 reason = "it exercises the addon's overlay in a browser through a built deck, which no single addon source file mirrors"
+ends = "#1496"
 
 [[layout.allow]]
 path = "slidev/tests/room-notice.browser.test.ts"
 rule = "test-layout"
 reason = "it exercises the room notice across a presenter and a projector window in a browser through built decks, which no single addon source file mirrors"
+ends = "#1496"
 
 [[layout.allow]]
 path = "tests/presentator/adapters/test_person_records.py"
 rule = "test-layout"
 reason = "it checks every store of a person at once, so no single adapter module is its subject"
+ends = "#1497"
 
 [[gate.loosened]]
 what = "size baseline adds ccn slidev/tests/overlay-render-pass.browser.test.ts inspectRoot 19"

@@ -9,111 +9,130 @@ the cluster, and that hop's trust sentence is in
 
 ## What it knows and whom it answers
 
-- **CP1** The co-presenter knows only the deck being presented: only that deck's
+- CP-1: The co-presenter knows only the deck being presented: only that deck's
   words go to the model, and the model gets one tool, `show_slide`, and
   nothing else.
-- **CP2** It answers only the person who owns the shown deck, and only about
+- CP-2: It answers only the person who owns the shown deck, and only about
   that deck. Any other deck gets the same 404 and spends no question.
-- **CP3** Only members of the agent service's API group are answered; any other
+- CP-3: Only members of the agent service's API group are answered; any other
   signed-in person gets "not enabled". presentator has no role or group gate of
   its own and builds nothing to choose or refuse the agent service's route.
-- **CP4** A role change does not end an answer or a hearing: a demoted admin's
+- CP-4: A role change does not end an answer or a hearing: a demoted admin's
   live session is still answered.
-- **CP5** The person reaches the model gateway as a fingerprint of issuer and
+- CP-5: The person reaches the model gateway as a fingerprint of issuer and
   account id, never as a name, an address or a token.
 
 ## What the presenter sees
 
-- **CP6** The overlay shows only its own words: "Not enabled", "Sign in again",
-  "Busy, try again in N s" for a busy gateway that names its wait (N its seconds
-  rounded up), "Busy, try again soon" for one that names none, "Budget used up"
-  for a spent budget, and "No answer" for every other stop. It navigates only
-  by the model's `show_slide` call, inside the deck's slides, and shows no word
-  for it. A refusal line clears at the next question. Each word has a German
-  version in the overlay's catalog.
-- **CP7** The overlay's speech words are "Voice offline" (the service does not
-  answer, or a configured voice cannot speak), "Local hearing not ready" (hearing
-  still loads) and "No hearing" (a hearing that fails or cannot open). A hearing
-  the server ends in order, as at sign-out, shows no word. Two more words
-  complete the set: "Unreachable" when `/who` fails for any other reason, and
-  "No speech" when an answer's sound cannot play. A fault word shows in the
-  language the overlay already knows from an earlier `/who` answer, and in
-  English only while no `/who` has ever answered. Each word has a German version
-  in the overlay's catalog. A new word needs a ruling.
-- **CP15** The presenter view carries Home at its top left as an icon button and
+- CP-6: The overlay shows only its own words, each with a German version in the
+  overlay's catalog, and navigates only by the model's `show_slide` call, inside
+  the deck's slides, showing no word for it.
+
+More on CP-6: The words are "Not enabled", "Sign in again", "Busy, try again in
+N s" for a busy gateway that names its wait (N its seconds rounded up), "Busy,
+try again soon" for one that names none, "Budget used up" for a spent budget,
+and "No answer" for every other stop. A refusal line clears at the next
+question.
+
+- CP-7: The overlay's speech words are "Voice offline" (the service does not
+  answer, or a configured voice cannot speak), "Local hearing not ready"
+  (hearing still loads) and "No hearing" (a hearing that fails or cannot open).
+
+More on CP-7: A hearing the server ends in order, as at sign-out, shows no word.
+Two more words complete the set: "Unreachable" when `/who` fails for any other
+reason, and "No speech" when an answer's sound cannot play. A fault word shows
+in the language the overlay already knows from an earlier `/who` answer, and in
+English only while no `/who` has ever answered. Each word has a German version
+in the overlay's catalog. A new word needs a ruling.
+
+- CP-15: The presenter view carries Home at its top left as an icon button and
   the AI switch at its top right; neither sits in the bottom navigation bar, and
-  nothing of the co-presenter floats over the bottom of the view. The switch is
-  labelled AI, grey when off and green when on, with no word beside it; a word
-  shows beside it only for a fault, in a warning colour. A screen reader hears
-  "Home" for the icon button and "Presenter on" or "Presenter off" for the
-  view's controls, each with a German version in the overlay's catalog.
+  nothing of the co-presenter floats over the bottom of the view.
+
+More on CP-15: The switch is labelled AI, grey when off and green when on, with
+no word beside it; a word shows beside it only for a fault, in a warning colour.
+A screen reader hears "Home" for the icon button and "Presenter on" or
+"Presenter off" for the view's controls, each with a German version in the
+overlay's catalog.
 
 ## What the room sees
 
-- **CP8** The room notice shows only while the AI listens or answers.
-- **CP9** Once the AI listens, the projector shows the whole notice sentence as
-  a band along the slide's bottom edge for ten seconds, and after that a small
-  corner pill for as long as the AI listens or answers; the pill says whether
-  it listens or answers. The band shows again each time the AI is switched on,
-  and on any window that starts showing the AI as on, for that window's first
-  ten seconds. An answer that plays during the band does not shorten it. The
-  presenter's own preview shows only the pill. The notice never shrinks or
-  moves the slide and takes no clicks; the band covers the slide's bottom strip
-  only for its ten seconds.
-- **CP10** The presenter's own controls and fault words follow the presenter's
+- CP-8: The room notice shows only while the AI listens or answers.
+- CP-9: Once the AI listens, the projector shows the whole notice sentence as a
+  band along the slide's bottom edge for ten seconds, and after that a small
+  corner pill for as long as the AI listens or answers.
+
+More on CP-9: The pill says whether it listens or answers. The band shows again
+each time the AI is switched on, and on any window that starts showing the AI as
+on, for that window's first ten seconds. An answer that plays during the band
+does not shorten it. The presenter's own preview shows only the pill. The notice
+never shrinks or moves the slide and takes no clicks; the band covers the
+slide's bottom strip only for its ten seconds.
+
+- CP-10: The presenter's own controls and fault words follow the presenter's
   account language when the lobby's catalogs offer it, else the browser's, else
-  the catalogs' source language, as the lobby's [LB1](lobby.md) and
-  [decks](decks.md) DK3; the room notice and pills keep following the deck's
-  language, as [decks](decks.md) DK3 rules, and so does the hearing request; a
-  question carries the language its utterance was heard in. `/who` names the
-  language of the controls beside the deck's. Until it has answered the overlay
-  shows only the switch. The overlay loads the words of the language the first
-  `/who` answer names, at start or at switch-on if the start's `/who` failed, and
-  keeps them; a fault word is English only while no `/who` has ever answered.
-- **CP11** The notice names no provider. In German it ends „… an einen
-  KI-Dienst gesendet. Welcher, steht in der Datenschutzerklärung.“ and in
-  English „… sent with the slides to an AI service. The Datenschutzerklärung
-  (privacy notice) says which one.“ The whole sentences are „Dieser Vortrag
-  nutzt einen KI-Co-Presenter. Solange er eingeschaltet ist, wird Gesprochenes
-  lokal in Text umgewandelt und mit den Folien an einen KI-Dienst gesendet.
-  Welcher, steht in der Datenschutzerklärung.“ and "This talk uses an AI
-  co-presenter. While it is switched on, speech is converted to text locally and
-  sent with the slides to an AI service. The Datenschutzerklärung (privacy
-  notice) says which one."
-- **CP12** Every answer event of text, sentence, audio and done carries
+  the catalogs' source language, as the lobby's [LB-1](lobby.md) orders it.
+
+More on CP-10: The room notice and pills keep following the deck's language, as
+[decks](decks.md) DK-3 rules, and so does the hearing request; a question
+carries the language its utterance was heard in. `/who` names the language of
+the controls beside the deck's. Until it has answered the overlay shows only the
+switch. The overlay loads the words of the language the first `/who` answer
+names, at start or at switch-on if the start's `/who` failed, and keeps them; a
+fault word is English only while no `/who` has ever answered.
+
+- CP-11: The notice names no provider. In German it ends „… an einen KI-Dienst
+  gesendet. Welcher, steht in der Datenschutzerklärung.“ and in English „… sent
+  with the slides to an AI service. The Datenschutzerklärung (privacy notice)
+  says which one.“
+
+More on CP-11: The whole sentences are „Dieser Vortrag nutzt einen
+KI-Co-Presenter. Solange er eingeschaltet ist, wird Gesprochenes lokal in Text
+umgewandelt und mit den Folien an einen KI-Dienst gesendet. Welcher, steht in
+der Datenschutzerklärung.“ and "This talk uses an AI co-presenter. While it is
+switched on, speech is converted to text locally and sent with the slides to an
+AI service. The Datenschutzerklärung (privacy notice) says which one."
+
+- CP-12: Every answer event of text, sentence, audio and done carries
   `"ai_generated": true`; `error` and `slide`, the control events, do not; and
-  nothing switches it off. The answer is written and spoken in the heard
-  question's language, which the hearing reports for each finished utterance;
-  a question heard in none is answered in the asking person's language of the
-  controls (CP10), never the deck's.
+  nothing switches it off.
+
+More on CP-12: The answer is written and spoken in the heard question's
+language, which the hearing reports for each finished utterance; a question
+heard in none is answered in the asking person's language of the controls
+(CP-10), never the deck's.
 
 ## Where it runs and when it stops
 
-- **CP13** The microphone is allowed only on the talk host.
-- **CP14** Signing out, an expired session or a lost account ends the hearing
+- CP-13: The microphone is allowed only on the talk host.
+- CP-14: Signing out, an expired session or a lost account ends the hearing
   and a running answer, queued and playing audio included, within one second,
   with no fault word.
-- **CP16** A stopping web pod turns unready, takes no new answer or hearing,
-  lets a running answer finish and closes each hearing with 1012 (service
-  restart); the half-heard sentence is lost and the speaker repeats it. The
-  overlay opens the hearing again at the same address, which any ready pod
-  answers, with no fault word; any other close shows "No hearing". On the loop
-  route a running decision ends, no new one starts, and the talk closes 1012 as
-  soon as no decision runs on it, or at the drain's limit
-  (`PRESENTATOR_TALK_DRAIN_SECONDS`), which cuts a decision still running.
-- **CP17** A final transcript heard while an answer is spoken or streamed stops
+- CP-16: A stopping web pod turns unready, takes no new answer or hearing, lets
+  a running answer finish and closes each hearing with 1012 (service restart);
+  the half-heard sentence is lost and the speaker repeats it.
+
+More on CP-16: The overlay opens the hearing again at the same address, which
+any ready pod answers, with no fault word; any other close shows "No hearing".
+On the loop route a running decision ends, no new one starts, and the talk
+closes 1012 as soon as no decision runs on it, or at the drain's limit
+(`PRESENTATOR_TALK_DRAIN_SECONDS`), which cuts a decision still running.
+
+- CP-17: A final transcript heard while an answer is spoken or streamed stops
   that answer at once, its queued and playing audio included, and is asked as
-  the next question. This holds until the talk-over rule decides what an
-  interjection does; from then that rule says whether the answer stops, finishes
-  its sentence or goes on, and what becomes of the heard words. Until then a
-  backchannel final such as "Mhm." stops the answer too.
+  the next question.
+
+More on CP-17: This holds until the talk-over rule decides what an interjection
+does; from then that rule says whether the answer stops, finishes its sentence
+or goes on, and what becomes of the heard words. Until then a backchannel final
+such as "Mhm." stops the answer too.
 
 **What the log keeps of a hearing.** Each hearing is a trace of its own and
 writes one `hearing_session.ended`, with its language, how many openings and
 utterances it had, how it ended (`ending`) or why it failed (`reason`, with the
 service's `status`, `code` or `close` where one exists). One event is one shape:
 a browser that leaves ends `outcome` ok with `ending` `browser_left`, also when
-the service closed in the same moment, and a session that ends (CP14) ends ok
+the service closed in the same moment, and a session that ends (CP-14) ends ok
 with `ending` `app_ended`, mid-hearing and at a reopening's token read alike. A
 `cancelled` outcome is a hearing whose task was cancelled from outside, never a
 browser that left; a talk the stop closes ends `cancelled` too. Each opening of

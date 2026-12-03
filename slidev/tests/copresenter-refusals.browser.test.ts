@@ -59,7 +59,7 @@ describe('co-presenter refusals', () => {
   it.each(accounts.flatMap(([account, language, onlyWidths]) =>
     refusals.map(([situation, mode, errorEvent, fault, widths]) =>
       [`${account}, ${situation}`, language, mode, errorEvent, fault, onlyWidths ?? widths] as const)),
-  )('CP6: shows only its own words for the %s', async (_situation, language, mode, errorEvent, fault, widths) => {
+  )('CP-6: shows only its own words for the %s', async (_situation, language, mode, errorEvent, fault, widths) => {
     const line = wordOf(language, fault)
     for (const width of widths) {
       state.answerMode = mode
@@ -154,7 +154,7 @@ describe('co-presenter refusals', () => {
     }
   }, 30_000)
 
-  it('CP6: clears the refusal line when the next ask is answered', async () => {
+  it('CP-6: clears the refusal line when the next ask is answered', async () => {
     state.answerMode = 'refused-then-answered'
     const { browser, page } = await openPresenter(1024)
     try {
