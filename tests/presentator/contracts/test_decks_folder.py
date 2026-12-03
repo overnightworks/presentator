@@ -35,9 +35,9 @@ _KEPT = [
 ]
 
 
-# SR8
 @pytest.mark.parametrize("folder", _REFUSALS)
 def test_a_malformed_folder_is_not_a_folder_path(folder: str) -> None:
+    """SR-8."""
     assert not is_a_folder_path(normalized_folder(folder))
 
 
@@ -46,7 +46,6 @@ def test_a_well_formed_folder_is_a_folder_path(folder: str) -> None:
     assert is_a_folder_path(normalized_folder(folder))
 
 
-# SR8
 @pytest.mark.parametrize(
     ("typed", "kept"),
     [
@@ -60,6 +59,7 @@ def test_a_well_formed_folder_is_a_folder_path(folder: str) -> None:
 def test_a_typed_folder_loses_its_surrounding_space_and_one_trailing_slash(
     typed: str, kept: str
 ) -> None:
+    """SR-8."""
     assert normalized_folder(typed) == kept
 
 

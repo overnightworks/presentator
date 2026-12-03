@@ -72,7 +72,7 @@ def arranged_read(request: pytest.FixtureRequest, arranged: Arranged) -> Arrange
 def test_a_signed_in_session_gets_the_groups_the_issuer_holds_now(
     arranged: Arranged,
 ) -> None:
-    """CP3: the groups of the refresh grant, not those of the sign-in."""
+    """CP-3: the groups of the refresh grant, not those of the sign-in."""
     arranged.scene.issuer.hold_groups(["/changed"])
 
     groups = asyncio.run(arranged.reader.groups_of(arranged.session_id))

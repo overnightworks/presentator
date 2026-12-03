@@ -33,7 +33,7 @@ def a_lobby(
 
 
 def test_a_person_without_a_choice_follows_the_system_in_the_language_given() -> None:
-    """LB2."""
+    """LB-2."""
     appearance = a_lobby().appearance_for(_PERSON, language="en")
 
     assert appearance.language == "en"
@@ -70,7 +70,6 @@ def test_saving_the_instance_settings_leaves_a_persons_own_choice_alone() -> Non
     assert lobby.appearance_for(_PERSON, language="en").theme is ThemeChoice.LIGHT
 
 
-# DK3
 @pytest.mark.parametrize(
     ("tag", "offered"),
     [
@@ -86,4 +85,5 @@ def test_saving_the_instance_settings_leaves_a_persons_own_choice_alone() -> Non
 def test_a_tag_is_its_offered_language_else_the_catalog_source(
     tag: str | None, offered: str
 ) -> None:
+    """DK-3."""
     assert offered_language(tag) == offered

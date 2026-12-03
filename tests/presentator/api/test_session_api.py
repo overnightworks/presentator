@@ -152,7 +152,7 @@ def test_an_admin_is_told_apart_by_role() -> None:
 def test_the_language_is_the_accounts_else_the_browsers_else_the_catalog_source(
     account: str | None, browser: str | None, spoken: str
 ) -> None:
-    """LB1."""
+    """LB-1."""
     lobby = a_lobby_speaking(account=account)
 
     answer = lobby.client.get(_SESSION, headers=_asking_in(browser))

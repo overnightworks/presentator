@@ -46,7 +46,6 @@ def either_visitor(request: pytest.FixtureRequest, lobby: Lobby) -> Lobby:
     return lobby
 
 
-# SI12.
 @pytest.mark.parametrize(
     "refusal_path",
     [
@@ -59,6 +58,7 @@ def either_visitor(request: pytest.FixtureRequest, lobby: Lobby) -> Lobby:
 def test_a_refusal_address_answers_the_app_under_403_with_or_without_a_session(
     either_visitor: Lobby, refusal_path: str
 ) -> None:
+    """SI-12."""
     page = either_visitor.client.get(refusal_path)
 
     assert page.status_code == HTTPStatus.FORBIDDEN
@@ -219,10 +219,10 @@ def test_the_talk_hosts_root_sends_the_browser_to_the_lobby(
 # ---- signing in at the talk host ---------------------------------------------
 
 
-# SI8.
 def test_asking_for_a_talk_signed_out_signs_in_at_the_talk_host_and_lands_on_it(
     hosts: Hosts,
 ) -> None:
+    """SI-8."""
     browser = hosts.browser(A_TALK_ADDRESS)
     presenter = f"/deck/{A_DECK}/presenter/"
 
@@ -313,11 +313,11 @@ def test_the_talk_hosts_cookies_are_host_only_secure_and_its_session_is_lax(
 
 
 # T7a.
-# DK13
 @pytest.mark.parametrize("started_at", [A_BROWSERS_ADDRESS, A_TALK_ADDRESS])
 def test_a_session_cookie_of_one_host_is_no_session_at_the_other(
     hosts: Hosts, started_at: str
 ) -> None:
+    """DK-13."""
     other = A_TALK_ADDRESS if started_at == A_BROWSERS_ADDRESS else A_BROWSERS_ADDRESS
     signed_in = hosts.signed_in_at(started_at)
     carried = hosts.browser_with_the_cookies_of(signed_in, other)
@@ -446,10 +446,10 @@ def test_a_refused_talk_sign_in_clears_the_talk_hosts_pending_login(
     assert "max-age=0" in pending[0].lower()
 
 
-# SI8.
 def test_trying_again_after_a_refusal_signs_in_and_the_talk_host_sends_on_to_the_lobby(
     engine: Engine,
 ) -> None:
+    """SI-8."""
     hosts, browser, _refusal = _refused(engine, "not a member")
 
     retried = hosts.sign_in(browser, A_TALK_ADDRESS)
@@ -463,7 +463,6 @@ def test_trying_again_after_a_refusal_signs_in_and_the_talk_host_sends_on_to_the
 # ---- ending sessions ---------------------------------------------------------
 
 
-# SI10.
 @pytest.mark.parametrize(
     "logout_address",
     [
@@ -478,6 +477,7 @@ def test_a_verified_logout_token_under_a_lobby_address_ends_both_sessions(
     hosts: Hosts,
     logout_address: str,
 ) -> None:
+    """SI-10."""
     lobby = hosts.browser(A_BROWSERS_ADDRESS)
     talk = hosts.browser(A_TALK_ADDRESS)
     hosts.sign_in(lobby, A_BROWSERS_ADDRESS)
@@ -499,8 +499,8 @@ def test_a_verified_logout_token_under_a_lobby_address_ends_both_sessions(
     assert lobby.get("/").status_code == HTTPStatus.FOUND
 
 
-# SI9.
 def test_a_lobby_logout_leaves_the_talk_session_standing(hosts: Hosts) -> None:
+    """SI-9."""
     browser = hosts.browser(A_BROWSERS_ADDRESS)
     hosts.sign_in(browser, A_BROWSERS_ADDRESS)
     hosts.sign_in(browser, A_TALK_ADDRESS)

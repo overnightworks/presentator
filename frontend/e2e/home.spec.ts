@@ -247,8 +247,7 @@ test.describe('the header on a narrow screen and its focus', () => {
 test.describe('the theme', () => {
 	test.use({ person: { role: 'admin' } });
 
-	// LB3.
-	test('turns dark with no navigation and no history entry, and a reload keeps it', async ({
+	test('LB-3: turns dark with no navigation and no history entry, and a reload keeps it', async ({
 		page
 	}) => {
 		await page.goto('/');
@@ -445,8 +444,7 @@ test.describe('the empty card of an admin', () => {
 test.describe('log out', () => {
 	test.use({ person: { role: 'user' } });
 
-	// SI3.
-	test('posts to /logout and the next / is sent to the sign-in', async ({ page }) => {
+	test('SI-3: posts to /logout and the next / is sent to the sign-in', async ({ page }) => {
 		const kitWords = await kitWordsOf(page);
 		await page.goto('/');
 		await opensTheMenu(page);
@@ -485,8 +483,7 @@ test.describe('a member', () => {
 test.describe('the account menu', () => {
 	test.use({ person: { role: 'admin' } });
 
-	// SI13.
-	test('opens the account address in a new tab and carries the legal rows', async ({
+	test('SI-13: opens the account address in a new tab and carries the legal rows', async ({
 		page,
 		context
 	}) => {
@@ -534,7 +531,6 @@ test.describe('the account menu', () => {
 	});
 });
 
-// SI13.
 test.describe('no footer', () => {
 	test.use({ person: { role: 'admin' } });
 
@@ -545,7 +541,7 @@ test.describe('no footer', () => {
 		['the error board', '/no-such-address']
 	] as const) {
 		for (const width of [390, 1280]) {
-			test(`${kind} draws no footer at ${width} px`, async ({ page }) => {
+			test(`SI-13: ${kind} draws no footer at ${width} px`, async ({ page }) => {
 				await page.setViewportSize({ width, height: 800 });
 
 				await page.goto(path);

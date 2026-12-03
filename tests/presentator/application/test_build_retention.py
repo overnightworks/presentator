@@ -73,9 +73,8 @@ def swept(
     return runs_left(builder)
 
 
-# DK14
 def test_a_superseded_build_goes_in_the_pass_that_switched_over() -> None:
-    """Superseded after a good switch."""
+    """DK-14: Superseded after a good switch."""
     folders = FakeDeckFolders(carried={THE_SOURCE.id: (a_folder(_A_DECK),)})
     builder = FakeBuildRunner()
     store = FakeDeckStore()
@@ -123,9 +122,8 @@ def test_a_build_the_holds_refused_is_taken_away_and_the_standing_one_stays() ->
     assert runs_left(builder) == {"run-1"}
 
 
-# DK14
 def test_a_run_no_row_names_goes_and_the_one_a_row_names_stays() -> None:
-    """Crash leftover (run, no row)."""
+    """DK-14: Crash leftover (run, no row)."""
     assert swept(
         a_row("kept", build=a_build_in("delivered")),
         on_disk=("delivered", "crashed"),
@@ -342,8 +340,8 @@ def missed_on_day_zero() -> _Instance:
     return instance
 
 
-# DK15
 def test_a_deck_missed_for_thirty_days_goes_with_its_run_not_a_second_sooner() -> None:
+    """DK-15."""
     instance = missed_on_day_zero()
 
     instance.on_day(_KEPT, early_by=_SECOND)
@@ -355,10 +353,10 @@ def test_a_deck_missed_for_thirty_days_goes_with_its_run_not_a_second_sooner() -
     assert instance.runs == set()
 
 
-# DK16
 def test_a_renamed_folder_is_a_new_deck_and_its_old_name_goes_after_thirty_days() -> (
     None
 ):
+    """DK-16."""
     instance = _Instance().carries(a_folder(_A_DECK))
     instance.on_day(0)
     instance.carries(a_folder("kundenfeedback-q4"))
@@ -414,8 +412,8 @@ def test_a_folder_back_while_nothing_ran_is_kept_by_the_first_pass_after() -> No
     assert instance.runs == {"run-1"}
 
 
-# DK16
 def test_a_folder_pushed_again_after_the_purge_is_a_new_deck_built_at_once() -> None:
+    """DK-16."""
     instance = missed_on_day_zero()
     instance.on_day(_KEPT)
     instance.carries(a_folder(_A_DECK))
@@ -428,7 +426,6 @@ def test_a_folder_pushed_again_after_the_purge_is_a_new_deck_built_at_once() -> 
     assert instance.runs == {"run-2"}
 
 
-# DK15
 @pytest.mark.parametrize(
     ("carried_on_day_40", "kept"),
     [
@@ -439,7 +436,7 @@ def test_a_folder_pushed_again_after_the_purge_is_a_new_deck_built_at_once() -> 
 def test_an_unreadable_source_deletes_nothing_until_it_reads_again(
     carried_on_day_40: tuple[DeckFolder, ...], kept: set[str]
 ) -> None:
-    """Unreadable from day 5 to day 40."""
+    """DK-15: Unreadable from day 5 to day 40."""
     instance = missed_on_day_zero()
     instance.cannot_read()
     for day in (5, _KEPT, _KEPT + 9):
@@ -454,8 +451,8 @@ def test_an_unreadable_source_deletes_nothing_until_it_reads_again(
     assert instance.runs == ({"run-1"} if kept else set())
 
 
-# DK15
 def test_an_emptied_branch_takes_every_deck_of_its_source_after_thirty_days() -> None:
+    """DK-15."""
     instance = _Instance().carries(a_folder(_A_DECK), a_folder("knowledge-fabric"))
     instance.on_day(0)
     instance.carries()
@@ -492,7 +489,6 @@ def test_refreshing_one_source_deletes_its_decks_missed_thirty_days() -> None:
     assert instance.runs == set()
 
 
-# DK15
 @pytest.mark.parametrize(
     "still_listed",
     [
@@ -504,6 +500,7 @@ def test_refreshing_one_source_deletes_its_decks_missed_thirty_days() -> None:
     ],
 )
 def test_a_folder_still_in_the_tree_keeps_its_deck(still_listed: DeckFolder) -> None:
+    """DK-15."""
     instance = _Instance().carries(a_folder(_A_DECK))
     instance.on_day(0)
     instance.carries(still_listed)
@@ -576,7 +573,6 @@ def a_name_both_sources_carry(*order: Source) -> _Instance:
     return instance
 
 
-# DK17
 @pytest.mark.parametrize(
     ("order", "at_expiry"),
     [
@@ -591,6 +587,7 @@ def test_another_source_takes_a_purged_address_and_not_before(
     at_expiry: str | None,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """DK-17."""
     with json_logged(capsys) as logged:
         instance = a_name_both_sources_carry(*order)
         instance.on_day(_KEPT - 1)
@@ -609,10 +606,10 @@ def test_another_source_takes_a_purged_address_and_not_before(
     assert instance.decks.built_talk(_A_DECK, viewer=THE_OWNER) is not None
 
 
-# DK17
 def test_a_re_push_after_another_source_took_the_address_is_skipped(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """DK-17."""
     instance = a_name_both_sources_carry(THE_SOURCE, _ANOTHER_SOURCE)
     instance.on_day(_KEPT)
     instance.carries(a_folder(_A_DECK))

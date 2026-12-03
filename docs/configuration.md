@@ -35,7 +35,7 @@ out.
 | `PRESENTATOR_OIDC_ISSUER` | The https URL of the Keycloak realm, without a trailing slash; exactly the `issuer` of its discovery document. |
 | `PRESENTATOR_OIDC_CLIENT_SECRET_FILE` | Absolute path of a file holding the client secret, read once at start, minus one trailing newline. |
 
-There is no `/setup` and no first admin ([sign-in](sign-in.md), SI2).
+There is no `/setup` and no first admin ([sign-in](sign-in.md), SI-2).
 
 ## The realm's names
 
@@ -176,13 +176,13 @@ them and the defaults above do not apply.
 
 This section holds the configuration rulings, each with the ID its test cites.
 
-- **CF2.** The talk origin is configuration, on its own canonical https
+- CF-2: The talk origin is configuration, on its own canonical https
   hostname. Proven by `test_the_talk_origin_must_be_another_canonical_https_hostname`
   in `tests/presentator/host/test_oidc.py`.
-- **CF3.** The talk-session key is derived from the master key under its own
+- CF-3: The talk-session key is derived from the master key under its own
   purpose; there is no second secret. Proven by
   `test_the_talk_session_secret_is_long_and_shares_no_bytes_with_another_purpose`
   in `tests/presentator/adapters/test_secrets.py`.
-- **CF5.** The co-presenter's backend takes exactly `litellm`, with no default.
+- CF-5: The co-presenter's backend takes exactly `litellm`, with no default.
   Proven by the tests of `tests/presentator/host/test_config_agent.py` whose
-  docstring cites CF5.
+  docstring cites CF-5.

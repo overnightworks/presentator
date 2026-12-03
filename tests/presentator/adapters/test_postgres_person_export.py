@@ -65,7 +65,7 @@ def test_a_table_with_an_account_column_but_no_reference_reaches_accounts(
 
 
 def test_the_secret_columns_are_counted_withheld(instance: PostgresInstance) -> None:
-    """PE21: each withheld kind has its count."""
+    """PE-21: each withheld kind has its count."""
     export = instance.people.export_person(THE_PERSON.id)
 
     assert {entry.kind: entry.count for entry in export.withheld} == {
@@ -92,7 +92,7 @@ def _another_session(instance: PostgresInstance, *, id_token: SecretStr | None) 
 def test_two_sessions_holding_id_tokens_are_counted_two(
     instance: PostgresInstance,
 ) -> None:
-    """PE22: two ID-token sessions give `id-token`, `secret`, count 2."""
+    """PE-22: two ID-token sessions give `id-token`, `secret`, count 2."""
     _another_session(instance, id_token=SecretStr("a-second-id-token"))
 
     export = instance.people.export_person(THE_PERSON.id)
@@ -106,7 +106,7 @@ def test_two_sessions_holding_id_tokens_are_counted_two(
 def test_sessions_holding_no_id_token_leave_no_id_token_entry(
     instance: PostgresInstance,
 ) -> None:
-    """PE22: the talk host's NULL-token sessions get no `id-token` entry."""
+    """PE-22: the talk host's NULL-token sessions get no `id-token` entry."""
     with instance.engine.begin() as connection:
         connection.exec_driver_sql("UPDATE sessions SET id_token = NULL")
     _another_session(instance, id_token=None)
@@ -120,7 +120,7 @@ def test_sessions_holding_no_id_token_leave_no_id_token_entry(
 def test_a_draft_that_no_longer_opens_is_shown_without_its_key_and_counted(
     instance: PostgresInstance,
 ) -> None:
-    """PE21: an unreadable draft stays in the data, no key, one private key."""
+    """PE-21: an unreadable draft stays in the data, no key, one private key."""
     a_key_drafts_store(instance.engine).remove_for_owner(THE_PERSON.id)
     a_key_drafts_store(
         instance.engine, instance_key="a different instance key of 32ch"
