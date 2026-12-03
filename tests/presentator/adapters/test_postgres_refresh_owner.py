@@ -33,15 +33,13 @@ from presentator.ports.decks import (
     RefreshOwnershipLostError,
     RefreshOwnershipTimedOutError,
 )
+from tests.presentator.application.support.build_runner_fake import FakeBuildRunner
 from tests.presentator.application.support.decks_support import (
     SOURCE,
     DecksFakes,
     decks_over,
 )
-from tests.presentator.application.support.fakes import (
-    FakeBuildRunner,
-    FakeDeckStore,
-)
+from tests.presentator.application.support.fakes import FakeDeckStore
 from tests.support.deck_source_support import a_build, a_deck
 from tests.support.lobby import INSTANCE_KEY
 from tests.support.log_lines import LoggedText, LogLine, json_logged

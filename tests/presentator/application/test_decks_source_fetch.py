@@ -14,6 +14,7 @@ from presentator.contracts.decks import (
     SourceRunFailure,
     SourceRunOutcome,
 )
+from tests.presentator.application.support.build_runner_fake import FakeBuildRunner
 from tests.presentator.application.support.decks_support import (
     SHORT_COMMIT,
     SOURCE,
@@ -24,7 +25,6 @@ from tests.presentator.application.support.decks_support import (
 )
 from tests.presentator.application.support.fakes import (
     PATIENCE,
-    FakeBuildRunner,
     FakeDeckFolders,
     FrozenClock,
     HeldDeckFolders,

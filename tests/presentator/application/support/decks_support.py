@@ -15,9 +15,12 @@ from presentator.contracts.decks import (
     Source,
 )
 from presentator.ports.decks import DeckFolders
-from tests.presentator.application.support.fakes import (
+from tests.presentator.application.support.build_runner_fake import (
     THE_TOOLCHAIN,
     FakeBuildRunner,
+    FakeToolchainThemes,
+)
+from tests.presentator.application.support.fakes import (
     FakeConnectionChecker,
     FakeDeckFolders,
     FakeDeckStore,
@@ -25,7 +28,6 @@ from tests.presentator.application.support.fakes import (
     FakePersonDirectory,
     FakeSourceRunStore,
     FakeSourceStore,
-    FakeToolchainThemes,
     FakeWebhookSecrets,
     FrozenClock,
 )

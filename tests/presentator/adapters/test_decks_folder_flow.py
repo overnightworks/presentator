@@ -24,6 +24,10 @@ from presentator.contracts.decks import (
     ConnectionCheckResult,
     SourceRunOutcome,
 )
+from tests.presentator.application.support.build_runner_fake import (
+    FakeBuildRunner,
+    FakeToolchainThemes,
+)
 from tests.presentator.application.support.decks_support import (
     FINGERPRINT_KEY,
     HTTPS_URL,
@@ -35,11 +39,9 @@ from tests.presentator.application.support.decks_support import (
     OWNER as FAKE_OWNER,
 )
 from tests.presentator.application.support.fakes import (
-    FakeBuildRunner,
     FakeConnectionChecker,
     FakeDeployKeyDrafts,
     FakePersonDirectory,
-    FakeToolchainThemes,
     FakeWebhookSecrets,
     FrozenClock,
 )

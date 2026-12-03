@@ -9,7 +9,8 @@ from presentator.adapters.builds import HostToolchain, SlidevBuilds
 from presentator.adapters.decks import SourceMirrors
 from presentator.contracts.decks import Build, BuildRun, Deck
 from presentator_gitmirror.model import CredentialReference
-from tests.presentator.application.support.fakes import THE_TOOLCHAIN, FakeDeckStore
+from tests.presentator.application.support.build_runner_fake import THE_TOOLCHAIN
+from tests.presentator.application.support.fakes import FakeDeckStore
 from tests.support.lobby import (
     ADMIN,
     NOW,

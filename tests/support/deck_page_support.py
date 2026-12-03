@@ -8,7 +8,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from presentator.contracts.decks import Artefacts, Build, BuildAttempt, Deck
-from tests.presentator.application.support.fakes import FakeBuildRunner, FakeDeckStore
+from tests.presentator.application.support.build_runner_fake import FakeBuildRunner
+from tests.presentator.application.support.fakes import FakeDeckStore
 from tests.support.lobby import (
     A_TALK_ADDRESS,
     ADMIN,

@@ -17,7 +17,8 @@ from presentator.contracts.decks import (
     BuildOutcome,
     ToolchainIdentity,
 )
-from tests.presentator.application.support.fakes import FakeBuildRunner, FrozenClock
+from tests.presentator.application.support.build_runner_fake import FakeBuildRunner
+from tests.presentator.application.support.fakes import FrozenClock
 from tests.support.deck_source_support import (
     BUILT_AT,
     COMMIT,

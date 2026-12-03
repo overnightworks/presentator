@@ -36,6 +36,11 @@ from presentator.contracts.decks import (
     SourceState,
     SourceWrite,
 )
+from tests.presentator.application.support.build_runner_fake import (
+    BUILDS_ROOT,
+    FakeBuildRunner,
+    FakeToolchainThemes,
+)
 from tests.presentator.application.support.decks_support import (
     COMMIT,
     NOW,
@@ -58,17 +63,14 @@ from tests.presentator.application.support.decks_support import (
     READ_ONLY as _READ_ONLY,
 )
 from tests.presentator.application.support.fakes import (
-    BUILDS_ROOT,
     PATIENCE,
     ConnectionCheckerThatMustNotRun,
     DeckFoldersThatMustNotRun,
-    FakeBuildRunner,
     FakeConnectionChecker,
     FakeDeckFolders,
     FakeDeckStore,
     FakeSourceRunStore,
     FakeSourceStore,
-    FakeToolchainThemes,
     FrozenClock,
     HeldDeckFolders,
 )

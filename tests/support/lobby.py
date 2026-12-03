@@ -78,10 +78,13 @@ from presentator.host.main import web_auth_config_for
 from presentator.host.oidc import admission_of, oidc_client_config
 from presentator.ports.decks import BuildRunner
 from presentator.ports.preferences import PersonPreferencesStore
-from tests.presentator.application.support.fakes import (
-    A_REACHABLE_CHECK,
+from tests.presentator.application.support.build_runner_fake import (
     DEFAULT_THEME_SET,
     FakeBuildRunner,
+    FakeToolchainThemes,
+)
+from tests.presentator.application.support.fakes import (
+    A_REACHABLE_CHECK,
     FakeConnectionChecker,
     FakeDeckFolders,
     FakeDeckStore,
@@ -93,7 +96,6 @@ from tests.presentator.application.support.fakes import (
     FakeSessionRecordStore,
     FakeSourceRunStore,
     FakeSourceStore,
-    FakeToolchainThemes,
     FakeUserStore,
     FakeWebhookSecrets,
     FrozenClock,
