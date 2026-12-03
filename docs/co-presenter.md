@@ -71,7 +71,7 @@ slide's bottom strip only for its ten seconds.
 
 - CP-10: The presenter's own controls and fault words follow the presenter's
   account language when the lobby's catalogs offer it, else the browser's, else
-  the catalogs' source language, as the lobby's [LB-1](lobby.md) orders it.
+  the catalogs' source language, as the lobby's [LB-1](lobby.md) and [decks](decks.md) DK-3 order it.
 
 More on CP-10: The room notice and pills keep following the deck's language, as
 [decks](decks.md) DK-3 rules, and so does the hearing request; a question
