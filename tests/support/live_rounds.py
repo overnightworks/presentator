@@ -9,10 +9,11 @@ page content. A status of 0 is a request that got no answer.
 import time
 from collections import Counter
 from collections.abc import Callable
+from typing import NoReturn
 from urllib.parse import urlsplit
 
 import pytest
-from playwright.sync_api import BrowserContext, Error, Response
+from playwright.sync_api import APIResponse, BrowserContext, Error, Response
 
 UNANSWERED = 0
 SIGNED_OUT = "signed-out"
@@ -53,11 +54,18 @@ def load_page(context: BrowserContext, name: str, url: str) -> Counter[str]:
     return failures
 
 
+def answer(context: BrowserContext, url: str) -> APIResponse | None:
+    """Get one address with the person's cookies; None when it gets no answer."""
+    try:
+        return context.request.get(url)
+    except Error:
+        return None
+
+
 def read(context: BrowserContext, name: str, url: str) -> Counter[str]:
     """Read one address with the person's cookies and count its failure."""
-    try:
-        reply = context.request.get(url)
-    except Error:
+    reply = answer(context, url)
+    if reply is None:
         return Counter([f"{name}={UNANSWERED}"])
     return Counter() if reply.ok else Counter([f"{name}={reply.status}"])
 
@@ -76,10 +84,20 @@ def run_rounds(
             return rounds, failures
 
 
-def report(rounds: int, failures: Counter[str], note: str = "") -> None:
-    """Print the run's counts and fail it when a round failed."""
+def _print_counts(rounds: int, failures: Counter[str], note: str) -> None:
     steps = ", ".join(f"{key} x{count}" for key, count in sorted(failures.items()))
     parts = [f"rounds={rounds} failed={1 if failures else 0}", note, steps]
     print(" ".join(part for part in parts if part))
+
+
+def fail_run(rounds: int, failures: Counter[str], note: str = "") -> NoReturn:
+    """Print the run's counts and fail the run."""
+    _print_counts(rounds, failures, note)
+    pytest.fail("a round failed", pytrace=False)
+
+
+def report(rounds: int, failures: Counter[str], note: str = "") -> None:
+    """Print the run's counts and fail it when a round failed."""
     if failures:
-        pytest.fail("a round failed", pytrace=False)
+        fail_run(rounds, failures, note)
+    _print_counts(rounds, failures, note)

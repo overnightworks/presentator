@@ -5,17 +5,15 @@ sending no audio. The journey never asks or talks, so it reaches no agent.
 """
 
 from collections import Counter
-from urllib.parse import urlsplit
 
 import pytest
 from playwright.sync_api import BrowserContext, Page
 
 from tests.support.live_rounds import load_page, read, report, run_rounds
+from tests.support.live_talk import Talk, found_talk
 
 pytestmark = pytest.mark.live
 
-PRECONDITION_MISSING_EXIT = 3
-_READY = "ready"
 _SERVICE_RESTART = 1012
 _OPEN = "open"
 
@@ -30,40 +28,6 @@ _OPEN_HEARING = """(path) => new Promise((resolve) => {
   socket.onclose = (event) => { state.code = event.code; resolve(String(event.code)); };
 })"""
 _HEARING_CLOSE_CODE = "() => window.hearing.code"
-
-
-class _Talk:
-    """The test person's talk: its addresses on the lobby host and the talk host."""
-
-    def __init__(self, origin: str, slug: str, talk_address: str) -> None:
-        self.lobby_page = f"{origin}/deck/{slug}"
-        self.lobby_view = f"{origin}/api/decks/{slug}"
-        self.page = talk_address
-        talk = urlsplit(talk_address)
-        talk_origin = f"{talk.scheme}://{talk.netloc}"
-        self.who = f"{talk_origin}/copresenter/who?deck={slug}"
-        self.hearing = "/copresenter/hear"
-
-
-def found_talk(context: BrowserContext, origin: str) -> _Talk:
-    """Find the person's first ready deck; end the run naming a missing one.
-
-    An address that answers no success fails the run with its step and status.
-    """
-    listed = context.request.get(origin + "/api/decks")
-    if not listed.ok:
-        report(0, Counter([f"decks={listed.status}"]))
-    ready = [deck for deck in listed.json()["decks"] if deck["state"] == _READY]
-    if not ready:
-        pytest.exit(
-            "the test person owns no ready deck: an admin creates a source it owns",
-            returncode=PRECONDITION_MISSING_EXIT,
-        )
-    slug = ready[0]["slug"]
-    view = context.request.get(f"{origin}/api/decks/{slug}")
-    if not view.ok:
-        report(0, Counter([f"deck={view.status}"]))
-    return _Talk(origin, slug, view.json()["talk"])
 
 
 class _Hearing:
@@ -90,7 +54,7 @@ class _Hearing:
         return self.open(name)
 
 
-def _round(context: BrowserContext, talk: _Talk, hearing: _Hearing) -> Counter[str]:
+def _round(context: BrowserContext, talk: Talk, hearing: _Hearing) -> Counter[str]:
     failures = load_page(context, "deck-lobby", talk.lobby_page)
     failures.update(read(context, "deck", talk.lobby_view))
     failures.update(load_page(context, "deck-talk", talk.page))

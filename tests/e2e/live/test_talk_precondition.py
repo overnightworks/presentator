@@ -3,19 +3,23 @@
 from types import SimpleNamespace
 
 import pytest
+from playwright.sync_api import Error
 
-from tests.e2e.live.test_talk_journey import PRECONDITION_MISSING_EXIT, found_talk
+from tests.support.live_talk import PRECONDITION_MISSING_EXIT, found_talk
 
 _OK = 200
 
 
 class _Context:
-    def __init__(self, replies: list[SimpleNamespace]) -> None:
+    def __init__(self, replies: list[SimpleNamespace | Error]) -> None:
         self._replies = replies
         self.request = self
 
     def get(self, _url: str) -> SimpleNamespace:
-        return self._replies.pop(0)
+        reply = self._replies.pop(0)
+        if isinstance(reply, Error):
+            raise reply
+        return reply
 
 
 def _reply(status: int, body: object = None) -> SimpleNamespace:
@@ -28,24 +32,38 @@ def _reply(status: int, body: object = None) -> SimpleNamespace:
         pytest.param([_reply(401)], "decks=401", id="signed-out-list-fails-loud"),
         pytest.param([_reply(502)], "decks=502", id="outage-list-fails-loud"),
         pytest.param(
+            [Error("connect ECONNREFUSED")],
+            "decks=0",
+            id="unanswered-list-counts-no-answer",
+        ),
+        pytest.param(
             [_reply(200, {"decks": [{"state": "ready", "slug": "a"}]}), _reply(500)],
             "deck=500",
             id="failing-deck-view-fails-loud",
         ),
+        pytest.param(
+            [
+                _reply(200, {"decks": [{"state": "ready", "slug": "a"}]}),
+                Error("connect ECONNREFUSED"),
+            ],
+            "deck=0",
+            id="unanswered-deck-view-counts-no-answer",
+        ),
     ],
 )
 def test_a_failing_answer_fails_the_run_not_the_precondition(
-    replies: list[SimpleNamespace],
+    replies: list[SimpleNamespace | Error],
     printed_count: str,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    context = _Context(replies)
     with pytest.raises(pytest.fail.Exception):
-        found_talk(_Context(replies), "https://lobby.example")  # type: ignore[arg-type]
+        found_talk(context, "https://lobby.example")  # type: ignore[arg-type]
     assert printed_count in capsys.readouterr().out
 
 
 def test_a_list_without_a_ready_deck_exits_with_the_precondition_code() -> None:
-    replies = [_reply(200, {"decks": [{"state": "building", "slug": "a"}]})]
+    context = _Context([_reply(200, {"decks": [{"state": "building", "slug": "a"}]})])
     with pytest.raises(pytest.exit.Exception) as exit_info:
-        found_talk(_Context(replies), "https://lobby.example")  # type: ignore[arg-type]
+        found_talk(context, "https://lobby.example")  # type: ignore[arg-type]
     assert exit_info.value.returncode == PRECONDITION_MISSING_EXIT
