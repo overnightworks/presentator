@@ -272,7 +272,7 @@ def test_the_policy_blocks_every_frame_in_and_of_the_lobby(lobby: Lobby) -> None
 def test_the_policy_admits_one_style_attribute_by_its_hash_and_no_inline_style(
     lobby: Lobby,
 ) -> None:
-    """LB6."""
+    """LB-6."""
     policy = lobby.client.get("/login").headers["content-security-policy"]
 
     assert _directives(policy)["style-src"] == [

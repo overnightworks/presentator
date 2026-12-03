@@ -60,9 +60,9 @@ def _hear_with_origin(
         return refused.code
 
 
-# CP3
 @pytest.mark.parametrize("role", [Role.ADMIN, Role.USER])
 def test_who_answers_every_signed_in_person(role: Role) -> None:
+    """CP-3."""
     talk, private, _clock = a_copresenter_talk_host()
     talk.sign_in(role=role)
 
@@ -129,7 +129,6 @@ def test_an_ask_with_neither_provenance_header_is_refused_by_the_origin_check() 
     assert private.answers.messages == []
 
 
-# CP13
 _REFUSED_ORIGINS = {
     "the-lobby-origin": A_BROWSERS_ADDRESS,
     "null": "null",
@@ -155,6 +154,7 @@ _REFUSED_ORIGIN_CASES = [
 def test_hear_is_accepted_only_from_the_talk_origin(
     origin: str | None, denied_with: int | None
 ) -> None:
+    """CP-13."""
     talk, _private, _clock = a_copresenter_talk_host()
     talk.sign_in()
 
@@ -173,6 +173,7 @@ class _UnreadDecks(FakeDeckStore):
 def test_talk_is_refused_before_accept_from_every_origin_but_the_talk_origin(
     origin: str | None,
 ) -> None:
+    """CP-13."""
     talk, private, _clock = a_copresenter_talk_host(decks=_UnreadDecks())
     talk.sign_in()
 
@@ -237,7 +238,7 @@ def test_a_sign_in_at_the_talk_host_sets_no_csrf_cookie(engine: Engine) -> None:
 
 
 def test_an_admin_demoted_while_signed_in_is_still_answered() -> None:
-    """CP4: a role change does not end the answer."""
+    """CP-4: a role change does not end the answer."""
     talk, private, _clock = a_copresenter_talk_host()
     talk.sign_in(role=Role.ADMIN)
     (admin,) = talk.people.users.users.values()
@@ -264,11 +265,10 @@ def _demote_at_the_lobby(hosts: Hosts) -> None:
     hosts.sign_in(lobby, A_BROWSERS_ADDRESS, subject=A.id, groups=MEMBER)
 
 
-# DK11
 def test_a_lobby_sign_in_that_demotes_the_admin_keeps_the_deck_and_who(
     engine: Engine,
 ) -> None:
-    """A role change does not end the deck or who."""
+    """DK-11: A role change does not end the deck or who."""
     hosts, talk, private = _talk_host_with_a_signed_in_admin(engine)
     _demote_at_the_lobby(hosts)
 
@@ -283,7 +283,7 @@ def test_a_lobby_sign_in_that_demotes_the_admin_keeps_the_deck_and_who(
 def test_a_lobby_sign_in_that_demotes_the_admin_keeps_the_running_hearing(
     engine: Engine,
 ) -> None:
-    """CP4: a role change does not end a running hearing."""
+    """CP-4: a role change does not end a running hearing."""
     deadline = ManualDeadline()
     hosts, talk, private = _talk_host_with_a_signed_in_admin(engine, deadline)
 

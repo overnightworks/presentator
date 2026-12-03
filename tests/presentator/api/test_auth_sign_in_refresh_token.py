@@ -40,7 +40,7 @@ def scene(engine: Engine, issued_id_tokens: list[str]) -> Scene:
 
 
 def test_the_sign_ins_refresh_token_is_stored_with_its_session(scene: Scene) -> None:
-    """SI6: the sign ins refresh token is stored with its session."""
+    """SI-6: the sign ins refresh token is stored with its session."""
     scene.issuer.issue_refresh_token(_MARKER)
 
     scene.sign_in()

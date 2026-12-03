@@ -134,7 +134,7 @@ def test_answer_text_and_voice_follow_the_heard_language_else_the_persons_not_th
     reads_in: str,
     answer_language: str,
 ) -> None:
-    """CP12: heard, else the person's language of the controls, never the deck's."""
+    """CP-12: heard, else the person's language of the controls, never the deck's."""
     lobby, private, _clock = a_copresenter_talk_host()
     private.texts.text = DeckText(title="t", language=deck_language, slides=())
     lobby.sign_in()

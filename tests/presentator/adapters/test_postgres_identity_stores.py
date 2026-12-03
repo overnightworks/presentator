@@ -201,7 +201,7 @@ def _until_the_sign_in_lock_is_awaited(other_engine: Engine) -> None:
 def test_deleting_an_account_cannot_split_a_sign_in_that_has_read_the_account(
     stores: _Stores, database_url: str
 ) -> None:
-    """PE1: an in-flight code exchange leaves no session of a gone account."""
+    """PE-1: an in-flight code exchange leaves no session of a gone account."""
     stores.accounts.create_for_subject(
         "leaver", "leaver", Role.USER.value, AccountKind.PERSON
     )

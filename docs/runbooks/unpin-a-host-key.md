@@ -3,7 +3,7 @@
 Symptom: an SSH source reads Refused with the reason *Host key refused*, at
 *Check connection* or on the source's page. Impact: every source on
 that host stops fetching, and its decks get no updates, until the host's pinned
-key is removed ([SR12](../sources.md)).
+key is removed ([SR-12](../sources.md)).
 
 ## Check
 

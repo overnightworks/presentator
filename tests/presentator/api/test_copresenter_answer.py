@@ -155,7 +155,7 @@ def test_a_signed_in_admins_ask_reaches_the_gateway_with_only_that_decks_words(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """CP1: the deck's words at its built commit, the key as bearer, one text."""
+    """CP-1: the deck's words at its built commit, the key as bearer, one text."""
     with json_logged(capsys) as logged:
         run = the_asked_decks_words_at_its_built_commit(engine, tmp_path)
 
@@ -224,7 +224,7 @@ def the_ticket_was_released(run: Run) -> bool:
 def test_an_access_refusal_is_answered_before_the_gateway_is_called(
     engine: Engine, setup: Scenario, status: HTTPStatus, detail: str
 ) -> None:
-    """CP6: the ruled 401 and 503 come before the stream, and the ticket is freed."""
+    """CP-6: the ruled 401 and 503 come before the stream, and the ticket is freed."""
     run = drive(engine, setup)
 
     assert run.response.status_code == status
@@ -271,7 +271,7 @@ def test_a_doubled_session_cookie_is_refused_before_any_grant(engine: Engine) ->
 def test_a_person_outside_the_api_group_is_not_enabled_and_no_call_is_made(
     engine: Engine,
 ) -> None:
-    """CP3, CP6: the overlay reads the literal `not-enabled`, so it is spelled out."""
+    """CP-3, CP-6: the overlay reads the literal `not-enabled`, so it is spelled out."""
     run = drive(engine, Scenario(groups=ADMIN_GROUPS))
 
     assert run.events == ["error"]
@@ -286,7 +286,7 @@ def test_a_person_outside_the_api_group_is_not_enabled_and_no_call_is_made(
 def test_a_group_removed_at_the_issuer_between_two_questions_refuses_the_second(
     engine: Engine,
 ) -> None:
-    """CP3: the groups are read anew for every question."""
+    """CP-3: the groups are read anew for every question."""
     run = drive(engine)
     run.hosts.issuer.hold_groups(ADMIN_GROUPS)
 
@@ -353,7 +353,7 @@ def test_a_gateway_that_does_not_answer_ends_in_a_plain_error_and_never_in_done(
 def test_a_busy_gateway_or_a_spent_budget_ends_in_its_own_error_reason(
     engine: Engine, reply: Reply, stop: dict[str, object]
 ) -> None:
-    """CP6: the overlay reads these literals, so they are spelled out."""
+    """CP-6: the overlay reads these literals, so they are spelled out."""
     run = drive(engine, Scenario(gateway=lambda: FakeGateway(reply)))
 
     assert run.events == ["error"]
@@ -418,7 +418,7 @@ class ChangeOnceTheAnswerHangs:
 def test_an_answer_ends_within_one_recheck_when_the_session_goes(
     engine: Engine,
 ) -> None:
-    """CP14: the stream ends on its session-end reason; the held call is cancelled."""
+    """CP-14: the stream ends on its session-end reason; the held call is cancelled."""
     recheck = ChangeOnceTheAnswerHangs(delete_the_sessions)
     scenario = Scenario(gateway=HeldTransport, delay=recheck)
 
@@ -443,7 +443,7 @@ def test_an_answer_ends_within_one_recheck_when_the_session_goes(
 def test_a_deck_without_readable_words_ends_in_error_and_never_calls_the_gateway(
     engine: Engine, texts: FakeDeckTexts
 ) -> None:
-    """CP1: a deck with no words has nothing to ask about."""
+    """CP-1: a deck with no words has nothing to ask about."""
     run = drive(engine, Scenario(texts=texts))
 
     assert run.events == ["error"]
@@ -454,7 +454,7 @@ def test_a_deck_without_readable_words_ends_in_error_and_never_calls_the_gateway
 def test_another_admins_deck_gets_the_ghosts_refusal_and_spends_no_grant(
     engine: Engine,
 ) -> None:
-    """CP2: the ownership refusal comes before any grant is made."""
+    """CP-2: the ownership refusal comes before any grant is made."""
     ghost = drive(engine, Scenario(body={**SPOKEN_QUESTION, "deck": "ghost"}))
     foreign = drive(engine, Scenario(body={**SPOKEN_QUESTION, "deck": B_DECK}))
 
@@ -550,7 +550,7 @@ def test_no_secret_or_word_of_the_person_reaches_a_log_record_or_the_browser(
 def test_every_generated_answer_event_says_ai_generated_and_error_does_not(
     engine: Engine,
 ) -> None:
-    """CP12: text, sentence, audio and done say ai_generated; error does not."""
+    """CP-12: text, sentence, audio and done say ai_generated; error does not."""
     answered = _payloads_by_event(drive(engine).response.text)
     refused = _payloads_by_event(
         drive(engine, Scenario(groups=ADMIN_GROUPS)).response.text
@@ -569,7 +569,7 @@ def test_every_generated_answer_event_says_ai_generated_and_error_does_not(
 def test_a_slide_event_carries_the_number_without_the_ai_mark(
     engine: Engine,
 ) -> None:
-    """CP12: the slide event is a control event like error, so it is not marked."""
+    """CP-12: the slide event is a control event like error, so it is not marked."""
     scenario = Scenario(
         gateway=lambda: FakeGateway(
             tool_round(tool_call("call-1", "show_slide", {"number": 3})),

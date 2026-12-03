@@ -10,7 +10,7 @@ Settings · Sources lists the source as reachable. A token the host turns down
 shows as Refused, an answer of any other kind as Failed, and a host that never
 answers (or a credential that cannot be read) as Error, with the reason under
 the source's name. A private repository checked without a token also reads as
-unreachable ([SR6](../sources.md)). Its decks appear in the list after the first fetch: the next
+unreachable ([SR-6](../sources.md)). Its decks appear in the list after the first fetch: the next
 poll ([`PRESENTATOR_SOURCE_POLL_SECONDS`](../configuration.md)) or *Fetch now*
 on the source's page.
 
@@ -21,7 +21,7 @@ on the source's page.
    the host.
 2. Open Settings · Sources, choose *Add source*, and enter the name and the Git
    URL. The form shows what that address needs; there is no access to pick
-   ([SR7](../sources.md)). Rollback: leave the page; nothing is stored yet.
+   ([SR-7](../sources.md)). Rollback: leave the page; nothing is stored yet.
 3. HTTPS: the Secret field appears for an `https://` address; enter the token of a
    private repository there, because the address has no user part, and leave it empty
    for a public one. SSH: Add shows an owned ed25519 deploy-key draft; register its
@@ -37,14 +37,14 @@ on the source's page.
    existing member to give them the source and its decks, or leave it empty to
    own the source yourself. An unknown username is refused and creates no
    account; the owner is set at Create and cannot be changed later
-   ([DK9](../decks.md)).
+   ([DK-9](../decks.md)).
 4. Choose *Check connection*. It probes that exact token (or none) or draft before
    anything is stored, and *Create* stays disabled until it answers reachable.
    Rollback: none needed, nothing is stored.
 5. Choose *Create*. The page shows the webhook secret once
-   ([SR2](../sources.md); leaving or reloading the page loses it); store it if a Git host will call the
+   ([SR-2](../sources.md); leaving or reloading the page loses it); store it if a Git host will call the
    [fetch-now hook](call-the-fetch-now-hook.md). Rollback: remove the source as
-   [SR3](../sources.md) describes.
+   [SR-3](../sources.md) describes.
 
 ## Escalate
 
