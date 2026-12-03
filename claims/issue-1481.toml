@@ -1,5 +1,5 @@
 claim_id = "94fdbdf031934b20b8f535d9e02e2a15"
-agent = "Claude 060e2f99-3b60-478c-82c7-e848e7ab37d5"
+agent = "Claude 1095d8e6-c35b-4063-abb9-de533414b70e"
 role = "builder"
 base = "48027539742577f95a391750a11564a6b039645f"
 branch = "claude/issue-1481-lane-review-of-1479-six-findings-outside"
