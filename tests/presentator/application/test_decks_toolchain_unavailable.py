@@ -13,6 +13,7 @@ from presentator.contracts.decks import (
     DeckState,
     ToolchainIdentity,
 )
+from tests.presentator.application.support.build_runner_fake import FakeBuildRunner
 from tests.presentator.application.support.decks_support import (
     OWNER,
     SHORT_COMMIT,
@@ -25,11 +26,7 @@ from tests.presentator.application.support.decks_support import (
     decks_over,
     having,
 )
-from tests.presentator.application.support.fakes import (
-    FakeBuildRunner,
-    FakeDeckFolders,
-    FakeDeckStore,
-)
+from tests.presentator.application.support.fakes import FakeDeckFolders, FakeDeckStore
 from tests.presentator.application.support.refresh_ownership_fake import (
     FakeRefreshOwnership,
 )

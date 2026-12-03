@@ -48,9 +48,9 @@ from tests.presentator.api.support.source_api_support import (
     preview_removal,
     remove,
 )
+from tests.presentator.application.support.build_runner_fake import FakeBuildRunner
 from tests.presentator.application.support.decks_support import a_folder, a_source
 from tests.presentator.application.support.fakes import (
-    FakeBuildRunner,
     FakeDeckFolders,
     FakeDeckStore,
     FakeSourceStore,

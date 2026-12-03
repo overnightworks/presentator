@@ -32,6 +32,7 @@ from webauth.ports import SessionRecordStore, SignInTransaction
 from webauth.sign_in_routes import SignInRefusal
 from webauth.web_auth import (
     IssuerCalls,
+    OidcSignIn,
     ServedBehind,
     SignInPages,
     WebAuth,
@@ -114,9 +115,6 @@ def talk_web_auth(  # noqa: PLR0913 - the host's one call names each input of th
     return WebAuth.build(
         WebAuthSettings(
             config=config,
-            client=client,
-            sign_in_paths=TALK_SIGN_IN,
-            keeps_id_token=False,
             max_sessions=None,
             security_headers=_talk_security_headers(),
             csrf_origin=CsrfPolicy(),
@@ -124,11 +122,17 @@ def talk_web_auth(  # noqa: PLR0913 - the host's one call names each input of th
             rate_limit=TALK_RATE_LIMIT,
         ),
         stores=WebAuthStores(sign_in=sign_in, sessions=lambda: nullcontext(sessions)),
-        groups=admission,
-        pages=SignInPages(
-            refused=refused,
-            logout_page_text=None,
-            ui_language=lambda request: language_of(request, sessions),
+        oidc=OidcSignIn(
+            client=client,
+            sign_in_paths=TALK_SIGN_IN,
+            keeps_id_token=False,
+            groups=admission,
+            pages=SignInPages(
+                refused=refused,
+                logout_page_text=None,
+                ui_language=lambda request: language_of(request, sessions),
+            ),
+            issuer_calls=issuer_calls,
         ),
         front=ServedBehind.SHARED_FRONT,
         gate=SessionGate(
@@ -140,7 +144,6 @@ def talk_web_auth(  # noqa: PLR0913 - the host's one call names each input of th
         ),
         # Added inside the gate, so a body is read once the person is known.
         inside=(Middleware(StorableJsonBodies),),
-        issuer_calls=issuer_calls,
     )
 
 

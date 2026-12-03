@@ -44,8 +44,8 @@ from presentator.contracts.decks import (
 )
 from presentator.contracts.models import Role, User
 from presentator.host.main import web_auth_config_for
+from tests.presentator.application.support.build_runner_fake import FakeBuildRunner
 from tests.presentator.application.support.fakes import (
-    FakeBuildRunner,
     FakeDeckStore,
     FakePeople,
     FakeSourceStore,

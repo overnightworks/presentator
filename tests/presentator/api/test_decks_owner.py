@@ -14,7 +14,8 @@ from sqlalchemy import Engine
 from presentator.contracts.decks import Build, Deck, Source
 from presentator.contracts.models import Role, User
 from tests.presentator.api.support import source_api_support
-from tests.presentator.application.support.fakes import FakeBuildRunner, FakeDeckStore
+from tests.presentator.application.support.build_runner_fake import FakeBuildRunner
+from tests.presentator.application.support.fakes import FakeDeckStore
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,

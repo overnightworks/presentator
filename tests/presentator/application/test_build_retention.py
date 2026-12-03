@@ -27,6 +27,7 @@ from tests.presentator.application.support.build_retention_support import (
     over_rows,
     runs_left,
 )
+from tests.presentator.application.support.build_runner_fake import FakeBuildRunner
 from tests.presentator.application.support.decks_support import (
     DecksFakes,
     a_folder,
@@ -35,7 +36,6 @@ from tests.presentator.application.support.decks_support import (
     having,
 )
 from tests.presentator.application.support.fakes import (
-    FakeBuildRunner,
     FakeDeckFolders,
     FakeDeckStore,
     FakeSourceStore,

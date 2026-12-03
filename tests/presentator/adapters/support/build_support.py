@@ -16,7 +16,7 @@ from presentator.contracts.decks import (
     ToolchainUnavailable,
 )
 from tests.presentator.adapters.support.credentials_support import OpenCredentials
-from tests.presentator.application.support.fakes import THE_TOOLCHAIN
+from tests.presentator.application.support.build_runner_fake import THE_TOOLCHAIN
 from tests.support.git_remote import with_the_program
 from tests.support.log_lines import LoggedText, LogLine
 from tests.support.mirror_support import PinsInMemory
