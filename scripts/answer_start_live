@@ -12,7 +12,7 @@ cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 # Separate assignments, so a failing kubectl stops the command before anything is read or posted.
 web_logs=$(k3s kubectl logs -n presentator -l app.kubernetes.io/name=web --since=24h --tail=-1)
-speech_logs=$(k3s kubectl logs -n speech-runtime -l app.kubernetes.io/part-of=speech-runtime --since=24h --tail=-1)
+speech_logs=$(k3s kubectl logs -n speech -l app.kubernetes.io/part-of=speech --since=24h --tail=-1)
 
 # The read exits 1 when no turn joins; its output is still the comment.
 status=0
