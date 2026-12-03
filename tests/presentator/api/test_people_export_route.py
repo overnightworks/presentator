@@ -1,4 +1,4 @@
-"""PE18: the export route answers one ZIP and no secret is in it."""
+"""PE-18: the export route answers one ZIP and no secret is in it."""
 
 import io
 import json
@@ -69,7 +69,7 @@ _SHARED_KEYS: Final = {
 
 @dataclass(frozen=True, slots=True)
 class Scene:
-    """A lobby over two people with every kind of row, and hal's token issuer."""
+    """A lobby over two people with every kind of row, and the realm's token issuer."""
 
     instance: Instance
     issuer: FakeIssuer
@@ -145,7 +145,7 @@ def _document(answer: Response) -> dict[str, object]:
 
 
 def test_the_zip_holds_export_json_alone_in_the_shared_shape() -> None:
-    """PE18, PE20: `export.json` at the root, `files` empty, v1."""
+    """PE-18, PE-20: `export.json` at the root, `files` empty, v1."""
     answer = a_scene().export(THE_PERSON.id)
 
     assert answer.status_code == HTTPStatus.OK
@@ -161,14 +161,14 @@ def test_the_zip_holds_export_json_alone_in_the_shared_shape() -> None:
 
 
 def test_exported_at_is_utc_with_z_and_whole_seconds() -> None:
-    """PE18: `exported_at` RFC 3339 in UTC with `Z`, whole seconds."""
+    """PE-18: `exported_at` RFC 3339 in UTC with `Z`, whole seconds."""
     document = _document(a_scene().export(THE_PERSON.id))
 
     assert document["exported_at"] == "2026-01-15T09:00:00Z"
 
 
 def test_every_kind_of_row_is_exported_and_each_secret_kind_counted_withheld() -> None:
-    """PE19, PE21, PE31: every row keyed by the person, secrets in `withheld`."""
+    """PE-19, PE-21, PE-31: every row keyed by the person, secrets in `withheld`."""
     document = _document(a_scene().export(THE_PERSON.id))
 
     data = cast("dict[str, object]", document["data"])
@@ -230,7 +230,7 @@ def test_data_keys_are_sorted_at_every_depth() -> None:
 
 
 def test_no_secret_is_in_any_decompressed_member_or_member_name() -> None:
-    """PE21: no secret, ID token, private key or hook hash, in any name."""
+    """PE-21: no secret, ID token, private key or hook hash, in any name."""
     members = _members(a_scene().export(THE_PERSON.id))
 
     for name, content in members.items():
@@ -241,7 +241,7 @@ def test_no_secret_is_in_any_decompressed_member_or_member_name() -> None:
 
 
 def test_a_second_persons_rows_are_absent() -> None:
-    """PE19: only rows keyed by the subject."""
+    """PE-19: only rows keyed by the subject."""
     members = _members(a_scene().export(THE_PERSON.id))
 
     text = members["export.json"].decode()
@@ -251,7 +251,7 @@ def test_a_second_persons_rows_are_absent() -> None:
 
 
 def test_an_unknown_subject_answers_empty_and_creates_no_account() -> None:
-    """PE23: 200, `data` `{}`, never a `users` row."""
+    """PE-23: 200, `data` `{}`, never a `users` row."""
     scene = a_scene()
     accounts_before = dict(scene.instance.users.users)
 
@@ -266,7 +266,7 @@ def test_an_unknown_subject_answers_empty_and_creates_no_account() -> None:
 
 
 def test_no_token_gets_401_and_no_archive() -> None:
-    """PE4: the gate covers the route: no bearer, no export."""
+    """PE-4: the gate covers the route: no bearer, no export."""
     answer = a_scene().export(THE_PERSON.id, authorized=False)
 
     assert answer.status_code == HTTPStatus.UNAUTHORIZED
@@ -277,7 +277,7 @@ def test_no_token_gets_401_and_no_archive() -> None:
 def test_an_export_audit_line_names_nobody_and_no_secret(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """PE24: one info line of the export event, counts only."""
+    """PE-24: one info line of the export event, counts only."""
     scene = a_scene()
 
     with json_logged(capsys) as logged:

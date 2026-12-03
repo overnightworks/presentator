@@ -66,8 +66,8 @@ def test_a_null_folder_is_the_validation_answer() -> None:
     assert world.store.sources == []
 
 
-# SR8
 def test_a_malformed_folder_is_refused_with_its_reason_and_stores_nothing() -> None:
+    """SR-8."""
     world = a_world()
     client = an_admin_over(world.decks).client
 
@@ -78,8 +78,8 @@ def test_a_malformed_folder_is_refused_with_its_reason_and_stores_nothing() -> N
     assert world.store.sources == []
 
 
-# SR8
 def test_another_folder_on_the_same_address_is_a_duplicate_url() -> None:
+    """SR-8."""
     world = a_world()
     client = an_admin_over(world.decks).client
     create(client, folder="examples")

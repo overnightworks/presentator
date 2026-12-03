@@ -186,7 +186,7 @@ BEARER_PERSON: Final = "a-person"
 
 
 def a_bearer(scene: Scene, groups: list[str]) -> dict[str, str]:
-    """The headers of a person's access token minted for the hal client."""
+    """The headers of a person's access token minted for a token client."""
     minted = scene.issuer.mint_access_token(
         subject=BEARER_PERSON, groups=groups, authorized_party=HAL, audience=None
     )

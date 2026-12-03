@@ -79,7 +79,7 @@ _NOTHING = dict.fromkeys(_EVERY_KIND_OF_THE_PERSON, 0)
 
 
 def test_a_real_run_removes_every_kind_of_row_and_reports_what_went() -> None:
-    """PE1: a real run removes every kind of row and reports each kind's count."""
+    """PE-1: a real run removes every kind of row and reports each kind's count."""
     instance = an_instance()
 
     outcome = instance.people.erase_person(THE_PERSON.id, dry_run=False)
@@ -106,7 +106,7 @@ def test_a_real_run_removes_every_kind_of_row_and_reports_what_went() -> None:
 
 
 def test_a_real_run_leaves_a_second_persons_rows_alone() -> None:
-    """PE1: the erasure takes only the named person's rows."""
+    """PE-1: the erasure takes only the named person's rows."""
     instance = an_instance()
     anothers_before = (
         instance.users.users[ANOTHER.id],
@@ -127,7 +127,7 @@ def test_a_real_run_leaves_a_second_persons_rows_alone() -> None:
 
 
 def test_a_dry_run_reports_the_real_runs_counts_and_changes_nothing() -> None:
-    """PE2: the dry run lists the real run's counts and changes nothing."""
+    """PE-2: the dry run lists the real run's counts and changes nothing."""
     instance = an_instance()
     before = instance.state()
 
@@ -140,7 +140,7 @@ def test_a_dry_run_reports_the_real_runs_counts_and_changes_nothing() -> None:
 
 
 def test_a_second_run_finds_nothing_left_to_remove() -> None:
-    """PE3: a repeated erasure is idempotent and answers zero."""
+    """PE-3: a repeated erasure is idempotent and answers zero."""
     instance = an_instance()
     instance.people.erase_person(THE_PERSON.id, dry_run=False)
 
@@ -150,7 +150,7 @@ def test_a_second_run_finds_nothing_left_to_remove() -> None:
 
 
 def test_an_unknown_subject_answers_zero_and_creates_nothing() -> None:
-    """PE3: an unknown subject answers zero counts and creates no row."""
+    """PE-3: an unknown subject answers zero counts and creates no row."""
     instance = an_instance()
     before = instance.state()
 
@@ -163,7 +163,7 @@ def test_an_unknown_subject_answers_zero_and_creates_nothing() -> None:
 
 
 def test_a_person_owning_no_source_is_erased_without_waiting_for_a_refresh() -> None:
-    """PE1: a person without a source has no lock to take."""
+    """PE-1: a person without a source has no lock to take."""
     instance = an_instance()
     sourceless = User(id="sourceless", username="sam", role=Role.USER)
     instance.users.users[sourceless.id] = sourceless
@@ -178,7 +178,7 @@ def test_a_person_owning_no_source_is_erased_without_waiting_for_a_refresh() -> 
 
 
 def test_a_refresh_under_way_makes_a_real_run_answer_busy_and_delete_nothing() -> None:
-    """PE6: a refresh under way means busy and nothing deleted."""
+    """PE-6: a refresh under way means busy and nothing deleted."""
     instance = an_instance()
     before = instance.state()
 
@@ -192,7 +192,7 @@ def test_a_refresh_under_way_makes_a_real_run_answer_busy_and_delete_nothing() -
 
 
 def test_a_dry_run_lists_a_refresh_under_way_as_running_work() -> None:
-    """PE6: a dry run never waits and lists a running refresh as running work."""
+    """PE-6: a dry run never waits and lists a running refresh as running work."""
     instance = an_instance()
 
     with another_thread_holding(instance.decks.one_at_a_time):
@@ -205,7 +205,7 @@ def test_a_dry_run_lists_a_refresh_under_way_as_running_work() -> None:
 
 
 def test_an_unknown_subjects_dry_run_does_not_list_running_work() -> None:
-    """PE6: an unknown subject owns nothing, so no running work is listed."""
+    """PE-6: an unknown subject owns nothing, so no running work is listed."""
     instance = an_instance()
 
     with another_thread_holding(instance.decks.one_at_a_time):
@@ -231,7 +231,7 @@ def _owned_source_ids(instance: Instance) -> set[str]:
 
 
 def test_every_directory_one_source_left_is_listed_once_by_its_kind() -> None:
-    """PE13: a stuck mirror and two stuck builds are three entries."""
+    """PE-13: a stuck mirror and two stuck builds are three entries."""
     stuck = FakeDeckFolders(stuck=frozenset({"talks-id"}))
     instance = an_instance(folders=stuck)
     talk_decks = (a_folder("talks-deck"), a_folder("talks-more"))
@@ -258,7 +258,7 @@ def test_every_directory_one_source_left_is_listed_once_by_its_kind() -> None:
 
 
 def test_every_stuck_source_is_listed_in_one_answer() -> None:
-    """PE11: two stuck sources are both listed; neither loses a row."""
+    """PE-11: two stuck sources are both listed; neither loses a row."""
     stuck = FakeDeckFolders(stuck=frozenset({"decks-id", "talks-id"}))
     instance = an_instance(folders=stuck)
 
@@ -275,7 +275,7 @@ def test_every_stuck_source_is_listed_in_one_answer() -> None:
 
 
 def test_a_stuck_source_does_not_keep_the_others_and_a_repeat_finishes() -> None:
-    """PE11: the removable source goes, the stuck one and the account stay."""
+    """PE-11: the removable source goes, the stuck one and the account stay."""
     stuck = FakeDeckFolders(stuck=frozenset({"talks-id"}))
     instance = an_instance(folders=stuck)
 
@@ -296,7 +296,7 @@ def test_a_stuck_source_does_not_keep_the_others_and_a_repeat_finishes() -> None
 
 
 def test_a_leftover_counts_only_what_this_attempt_removed() -> None:
-    """PE12: the account and the stuck source count zero, the rest what went."""
+    """PE-12: the account and the stuck source count zero, the rest what went."""
     stuck = FakeDeckFolders(stuck=frozenset({"talks-id"}))
     instance = an_instance(folders=stuck)
 
@@ -317,7 +317,7 @@ def test_a_leftover_counts_only_what_this_attempt_removed() -> None:
 
 
 def test_a_build_no_run_owns_fails_loud_after_the_other_sources_went() -> None:
-    """PE15: the erasure goes on, keeps the account, then names the id."""
+    """PE-15: the erasure goes on, keeps the account, then names the id."""
     instance = an_instance()
     store = instance.fakes.store
     (deck,) = store.for_source("decks-id")
@@ -351,7 +351,7 @@ class _FoldersThatWatchTheRows(FakeDeckFolders):
 
 
 def test_files_go_before_the_rows_that_name_them() -> None:
-    """PE8: files before rows, so a repeat finds what a failure left."""
+    """PE-8: files before rows, so a repeat finds what a failure left."""
     folders = _FoldersThatWatchTheRows()
     instance = an_instance(folders=folders)
     folders.watch = lambda: (
@@ -376,7 +376,7 @@ class _RunsThatGrowWhenRead(FakeSourceRunStore):
 
 
 def test_a_count_that_moves_under_the_hold_fails_loud_instead_of_skipping() -> None:
-    """PE1: a count that moves under the hold fails loud, never skips."""
+    """PE-1: a count that moves under the hold fails loud, never skips."""
     runs = _RunsThatGrowWhenRead()
     instance = an_instance(fakes=DecksFakes(source_runs=runs))
 
@@ -400,7 +400,7 @@ class _SourcesThatVanishAfterTheFirstListing(FakeSourceStore):
 
 
 def test_a_source_that_vanishes_before_it_is_counted_fails_loud() -> None:
-    """PE1: a source that vanishes between listing and counting fails loud."""
+    """PE-1: a source that vanishes between listing and counting fails loud."""
     sources = _SourcesThatVanishAfterTheFirstListing()
     instance = an_instance(source_store=sources)
     sources.listings_left = 1

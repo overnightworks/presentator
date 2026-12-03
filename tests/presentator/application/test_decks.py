@@ -109,7 +109,7 @@ def test_the_most_recently_changed_deck_is_listed_first_and_equals_by_slug() -> 
     assert [deck.slug for deck in listed] == ["a-newer", "b-newer", "older"]
 
 
-@pytest.mark.parametrize(  # DK1
+@pytest.mark.parametrize(
     "folder",
     [
         a_folder("without-slides", file_names=frozenset({MANIFEST_FILE})),
@@ -118,6 +118,7 @@ def test_the_most_recently_changed_deck_is_listed_first_and_equals_by_slug() -> 
     ids=["no slides", "no manifest"],
 )
 def test_a_folder_without_both_files_is_no_deck(folder: DeckFolder) -> None:
+    """DK-1."""
     assert refreshed(decks_over(folder)) == ()
 
 
@@ -138,7 +139,8 @@ def test_a_folder_that_is_no_folders_own_name_is_neither_listed_nor_built(
     assert builder.built == []
 
 
-def test_the_folder_name_stays_the_address_when_the_title_changes() -> None:  # DK2
+def test_the_folder_name_stays_the_address_when_the_title_changes() -> None:
+    """DK-2."""
     mirror = carrying(a_folder("knowledge-fabric", title="Fabric"))
     decks = decks_over(mirror=mirror)
     first = refreshed(decks)
@@ -642,9 +644,10 @@ def test_a_folder_deleted_in_one_source_leaves_the_other_sources_decks_listed() 
     assert [deck.slug for deck in after_the_delete] == ["knowledge-fabric"]
 
 
-def test_a_folder_name_another_source_carries_stays_with_the_source_that_had_it(  # DK12
+def test_a_folder_name_another_source_carries_stays_with_the_source_that_had_it(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """DK-12."""
     store = FakeDeckStore()
     decks = decks_over(
         sources=having(SOURCE, _ANOTHER_SOURCE),
@@ -981,10 +984,7 @@ def test_a_reachable_check_carries_a_fingerprint_a_refused_one_does_not() -> Non
 def test_adding_a_source_stores_it_fetches_it_and_returns_a_webhook_secret() -> None:
     store = having()
     run_store = FakeSourceRunStore()
-    decks = decks_over(
-        sources=store,
-        fakes=DecksFakes(source_runs=run_store),
-    )
+    decks = decks_over(sources=store, fakes=DecksFakes(source_runs=run_store))
 
     added = _add(decks)
 
@@ -1377,9 +1377,7 @@ def test_renewing_an_ssh_sources_deploy_key_needs_no_input_or_remote_operation()
     None
 ):
     store = having(SOURCE)
-    fakes = DecksFakes(
-        checker=ConnectionCheckerThatMustNotRun(),
-    )
+    fakes = DecksFakes(checker=ConnectionCheckerThatMustNotRun())
     decks = decks_over(
         sources=store,
         mirror=DeckFoldersThatMustNotRun(),
@@ -1727,7 +1725,7 @@ def test_a_url_whose_host_reads_two_ways_names_no_access(url: str) -> None:
     ],
 )
 def test_check_refuses_an_address_off_the_grammar(url: str) -> None:
-    """SR1: Check answers the refusal Add answers and probes nothing."""
+    """SR-1: Check answers the refusal Add answers and probes nothing."""
     decks = decks_over(fakes=DecksFakes(checker=ConnectionCheckerThatMustNotRun()))
     draft = decks.source_key_draft(owner_id=OWNER)
 

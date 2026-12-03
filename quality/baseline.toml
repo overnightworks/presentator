@@ -1,21 +1,21 @@
 # Measured by `quality check --fix`. Entries only ever go down.
 
-[file_lines]
-"tests/presentator/adapters/test_builds.py" = 1043
-"tests/presentator/adapters/test_decks.py" = 1212
-"tests/presentator/application/test_decks.py" = 1780
-
 [ccn."slidev/tests/overlay-render-pass.browser.test.ts"]
-inspectRoot = 19
+"inspectRoot" = 19
 
 [ccn."slidev/tests/presenter-overlay-harness.ts"]
-createOverlayDeckServer = 17
-startServer = 41
+"createOverlayDeckServer" = 17
+"startServer" = 41
+
+[file_lines]
+"tests/presentator/adapters/test_builds.py" = 1043
+"tests/presentator/adapters/test_decks.py" = 1211
+"tests/presentator/application/test_decks.py" = 1778
 
 [function_lines."slidev/tests/presenter-overlay-harness.ts"]
-createOverlayDeckServer = 68
-installMediaFakes = 128
-startServer = 175
+"createOverlayDeckServer" = 68
+"installMediaFakes" = 128
+"startServer" = 175
 
 [function_lines."src/presentator/application/decks.py"]
 "Decks.add_source" = 71
@@ -50,3 +50,91 @@ test_a_nested_upload_over_a_controller_gets_status_built_talk_entries_end_and_eo
 
 [clones."tests/presentator/host/test_worker_record_life.py"]
 test_the_upload_wait_is_what_remains_of_the_budget_taken_at_the_accepted_exit = [["tests/presentator/host/test_worker_reply.py", "test_the_sender_wait_is_what_remains_of_the_reply_budget"]]
+
+[spec_citations]
+uncited = [
+    "CP-11",
+    "CP-16",
+    "DK-19",
+    "DK-20",
+    "LB-5",
+    "SR-10",
+    "SR-11",
+    "SR-6",
+    "SR-7",
+]
+
+[test_twins]
+"tests/conftest.py" = { helpers = 1 }
+"tests/presentator/adapters/test_build_wire_walk.py" = { helpers = 1 }
+"tests/presentator/adapters/test_build_worker.py" = { helpers = 1 }
+"tests/presentator/adapters/test_deck_store_marks.py" = { helpers = 1 }
+"tests/presentator/adapters/test_decks.py" = { helpers = 2 }
+"tests/presentator/adapters/test_decks_folder.py" = { helpers = 1 }
+"tests/presentator/adapters/test_decks_source_fetch_lines.py" = { helpers = 1 }
+"tests/presentator/adapters/test_identity_subject_users.py" = { helpers = 1 }
+"tests/presentator/adapters/test_postgres_deck_writers.py" = { helpers = 1 }
+"tests/presentator/adapters/test_postgres_identity_stores.py" = { helpers = 1 }
+"tests/presentator/adapters/test_postgres_person_erasure.py" = { helpers = 1 }
+"tests/presentator/adapters/test_postgres_person_export.py" = { helpers = 1 }
+"tests/presentator/adapters/test_postgres_source_credentials.py" = { helpers = 1 }
+"tests/presentator/adapters/test_postgres_source_writers.py" = { helpers = 1 }
+"tests/presentator/adapters/test_sentences.py" = { twins = 1 }
+"tests/presentator/adapters/test_session_access.py" = { helpers = 1 }
+"tests/presentator/adapters/test_session_access_speech.py" = { helpers = 1 }
+"tests/presentator/adapters/test_shared_redis.py" = { helpers = 1 }
+"tests/presentator/adapters/test_speech_health.py" = { helpers = 1 }
+"tests/presentator/adapters/test_speech_speaking.py" = { twins = 1 }
+"tests/presentator/adapters/test_worker_children.py" = { helpers = 2 }
+"tests/presentator/agent/test_mcp_deck_tools.py" = { helpers = 1 }
+"tests/presentator/agent/test_mcp_front.py" = { helpers = 1 }
+"tests/presentator/api/test_auth_logout.py" = { helpers = 1 }
+"tests/presentator/api/test_auth_rate_limit.py" = { helpers = 1 }
+"tests/presentator/api/test_auth_session_gate.py" = { helpers = 2 }
+"tests/presentator/api/test_auth_sign_in_callback.py" = { twins = 1, helpers = 1 }
+"tests/presentator/api/test_copresenter.py" = { helpers = 1 }
+"tests/presentator/api/test_copresenter_limits.py" = { helpers = 2 }
+"tests/presentator/api/test_copresenter_speech.py" = { helpers = 1 }
+"tests/presentator/api/test_deck_api.py" = { helpers = 1 }
+"tests/presentator/api/test_preference_api.py" = { helpers = 3 }
+"tests/presentator/api/test_problems_validation.py" = { helpers = 2 }
+"tests/presentator/api/test_session_api.py" = { helpers = 1 }
+"tests/presentator/api/test_source_api.py" = { helpers = 1 }
+"tests/presentator/api/test_source_api_access.py" = { helpers = 1 }
+"tests/presentator/api/test_source_api_check.py" = { helpers = 1 }
+"tests/presentator/api/test_source_api_create.py" = { helpers = 1 }
+"tests/presentator/api/test_source_api_webhook.py" = { helpers = 1 }
+"tests/presentator/api/test_talk_host.py" = { helpers = 1 }
+"tests/presentator/api/test_talk_routing.py" = { helpers = 1 }
+"tests/presentator/application/support/ask_leases.py" = { helpers = 1 }
+"tests/presentator/application/test_decks.py" = { helpers = 2 }
+"tests/presentator/application/test_decks_toolchain_unavailable.py" = { helpers = 2 }
+"tests/presentator/host/support/worker_life.py" = { helpers = 1 }
+"tests/presentator/host/test_config_realm.py" = { twins = 2 }
+"tests/presentator/host/test_copresenter_surface.py" = { helpers = 1 }
+"tests/presentator/host/test_main.py" = { twins = 1 }
+"tests/presentator/host/test_main_two_app_processes_drain.py" = { helpers = 1 }
+"tests/presentator/host/test_main_two_app_processes_writes.py" = { helpers = 1 }
+"tests/presentator/host/test_worker.py" = { helpers = 2 }
+"tests/presentator/host/test_worker_mounts.py" = { twins = 1, helpers = 2 }
+"tests/presentator/host/test_worker_record.py" = { helpers = 1 }
+"tests/presentator/host/test_worker_record_life.py" = { helpers = 1 }
+"tests/presentator/host/test_worker_reply.py" = { helpers = 1 }
+"tests/presentator/host/test_worker_reply_chain.py" = { helpers = 1 }
+"tests/presentator/host/test_worker_side_chain.py" = { helpers = 1 }
+"tests/presentator/host/test_worker_step.py" = { helpers = 1 }
+"tests/presentator/host/test_worker_step_chain.py" = { helpers = 1 }
+"tests/presentator/host/test_worker_upload.py" = { helpers = 2 }
+"tests/presentator/host/test_worker_watched_exit.py" = { helpers = 1 }
+"tests/presentator/host/test_worker_wire.py" = { helpers = 1 }
+"tests/presentator_gitmirror/test_mirror.py" = { helpers = 1 }
+"tests/presentator_gitmirror/test_mirror_connection_states.py" = { helpers = 1 }
+"tests/scripts/test_probe_build_worker_k3d_web.py" = { twins = 1 }
+"tests/support/copresenter_support.py" = { helpers = 1 }
+"tests/support/mirror_support.py" = { helpers = 1 }
+"tests/support/sign_in_support.py" = { helpers = 1 }
+"tests/support/speech_drive.py" = { helpers = 2 }
+"tests/support/swapped_build.py" = { helpers = 1 }
+"tests/support/talk_drive.py" = { helpers = 1 }
+"tests/support/talk_support.py" = { helpers = 2 }
+"tests/support/worker_support.py" = { helpers = 1 }

@@ -32,9 +32,8 @@ def _confirmed(decks: Decks, name: str) -> object:
     )
 
 
-# DK10
 def test_removing_a_source_takes_the_runs_its_rows_name() -> None:
-    """`remove_source` takes the runs its rows name."""
+    """DK-10: `remove_source` takes the runs its rows name."""
     builder, store, mirror, source_store = over_rows(
         a_row("one", build=a_build_in("one-run")),
         a_row("two", build=a_build_in("two-run")),

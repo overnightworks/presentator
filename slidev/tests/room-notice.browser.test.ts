@@ -26,7 +26,7 @@ import {
 registerOverlayHarness()
 vi.setConfig({ testTimeout: 90_000 })
 
-// CP11: the sentences and the pill words, as the overlay's catalogs hold them.
+// The sentences and the pill words, as the overlay's catalogs hold them.
 const BANNER = { de: wordsDe['roomNotice.band'], en: wordsEn['roomNotice.band'] }
 const PILL = {
   de: { listening: wordsDe['roomNotice.listening'], answering: wordsDe['roomNotice.answering'] },
@@ -113,7 +113,7 @@ async function switchOn(presenter: Page) {
 }
 const waitForCapture = (presenter: Page) =>
   expect.poll(() => overlayFlag(presenter, 'capturing'), { timeout: 5_000 }).toBe(true)
-// CP9: the band lasts ten seconds on a window, then the pill takes over.
+// The band lasts ten seconds on a window, then the pill takes over.
 const BAND_SECONDS = 10
 const showsPhase = (page: Page, phase: string, text: string, timeout = 15_000) =>
   expect.poll(() => readNotice(page), { timeout, interval: 50 }).toEqual({ phase, text })
@@ -145,7 +145,7 @@ async function clearanceOf(pages: Page[], label: string) {
 
 describe('the room notice', () => {
   it.each(['de', 'en'] as const)(
-    'CP9: the band for ten seconds, then the listening pill, then the answering pill in %s',
+    'CP-9: the band for ten seconds, then the listening pill, then the answering pill in %s',
     async (language) => {
       state.whoLanguage = language
       state.heardOnConnect = false
@@ -179,7 +179,7 @@ describe('the room notice', () => {
   it.each([
     { deck: 'en', account: 'de', heard: 'de' },
     { deck: 'de', account: 'en', heard: 'en' },
-  ] as const)('CP10: a $account account presenting a $deck deck has controls in $account and the room notice in $deck, whatever language $heard the question is heard in', async ({ deck, account, heard }) => {
+  ] as const)('CP-10: a $account account presenting a $deck deck has controls in $account and the room notice in $deck, whatever language $heard the question is heard in', async ({ deck, account, heard }) => {
     state.whoLanguage = deck
     state.interfaceLanguage = account
     state.heardLanguage = heard
@@ -196,7 +196,7 @@ describe('the room notice', () => {
     })
   })
 
-  it('CP9: holds the band to its end when an answer plays during it', async () => {
+  it('CP-9: holds the band to its end when an answer plays during it', async () => {
     await inRoom(async ({ presenter, projector }) => {
       await switchOn(presenter)
       await showsPhase(presenter, 'answering', PILL.de.answering)
@@ -222,7 +222,7 @@ describe('the room notice', () => {
     ['a pending microphone permission', { microphone: 'pending' }, false],
     ['a denied microphone', { microphone: 'denied' }, true],
     ['a worklet that fails to load', { worklet: 'failing' }, true],
-  ] as [string, Parameters<typeof setFakes>[1], boolean][])('CP8: shows nothing for 4 s with %s', async (_situation, fakes, failsLoudly) => {
+  ] as [string, Parameters<typeof setFakes>[1], boolean][])('CP-8: shows nothing for 4 s with %s', async (_situation, fakes, failsLoudly) => {
     state.heardOnConnect = false
     await inRoom(async ({ presenter, projector }) => {
       await setFakes(presenter, fakes)
@@ -235,7 +235,7 @@ describe('the room notice', () => {
     })
   })
 
-  it.each(['/who', 'the microphone'] as const)('CP8: shows nothing and opens no hearing once switched off while %s is pending', async (pending) => {
+  it.each(['/who', 'the microphone'] as const)('CP-8: shows nothing and opens no hearing once switched off while %s is pending', async (pending) => {
     state.heardOnConnect = false
     state.media = createMediaObservation()
     const hearingsBefore = state.hearingOpened
@@ -270,7 +270,7 @@ describe('the room notice', () => {
     }
   })
 
-  it('CP9: starts the band when the pending microphone is allowed and lasts ten seconds from then', async () => {
+  it('CP-9: starts the band when the pending microphone is allowed and lasts ten seconds from then', async () => {
     state.heardOnConnect = false
     await inRoom(async ({ presenter, projector }) => {
       await setFakes(presenter, { microphone: 'pending' })
@@ -295,7 +295,7 @@ describe('the room notice', () => {
     ['a /who that fails', 'who-fails', wordsEn['controls.unreachable']],
     ['a /who that finds no deck', 'who-not-found', wordsEn['controls.unreachable']],
     ['a hearing the server refuses', 'refused-on-open', wordsEn['controls.noHearing']],
-  ] as const)('CP8: shows nothing for 4 s with %s', async (_situation, mode, failure) => {
+  ] as const)('CP-8: shows nothing for 4 s with %s', async (_situation, mode, failure) => {
     state.hearingMode = mode
     await inRoom(async ({ presenter, projector }) => {
       await switchOn(presenter)
@@ -307,7 +307,7 @@ describe('the room notice', () => {
   it.each([
     ['cannot start', 'pending'],
     ['is refused by the player', 'rejected'],
-  ] as const)('CP9: shows the band and then the listening pill, never the answering pill, while the first answer %s', async (_situation, playback) => {
+  ] as const)('CP-9: shows the band and then the listening pill, never the answering pill, while the first answer %s', async (_situation, playback) => {
     await inRoom(async ({ presenter, projector }) => {
       await setFakes(presenter, { playback })
       await switchOn(presenter)
@@ -324,7 +324,7 @@ describe('the room notice', () => {
   it.each([
     ['whose play is refused', { playback: 'rejected' }],
     ['the browser gives no audio output for', { audioContext: 'refused' }],
-  ] as [string, Parameters<typeof setFakes>[1]][])('CP7: shows No speech and never the answering pill for a later answer %s', async (_situation, fakes) => {
+  ] as [string, Parameters<typeof setFakes>[1]][])('CP-7: shows No speech and never the answering pill for a later answer %s', async (_situation, fakes) => {
     state.heardOnConnect = false
     await inRoom(async ({ presenter, projector }) => {
       await switchOn(presenter)
@@ -340,7 +340,7 @@ describe('the room notice', () => {
     })
   })
 
-  it('CP9: keeps the answering pill while the playing sound goes on, when a queued sound fails', async () => {
+  it('CP-9: keeps the answering pill while the playing sound goes on, when a queued sound fails', async () => {
     state.heardOnConnect = false
     await inRoom(async ({ presenter, projector }) => {
       state.answerMode = 'two-sounds'
@@ -363,7 +363,7 @@ describe('the room notice', () => {
     ['not-enabled', wordsEn['controls.notEnabled']],
     ['signed-out-refresh', wordsEn['controls.signInAgain']],
     ['no-session', wordsEn['controls.signInAgain']],
-  ] as const)('CP8: keeps the notice when the ask is refused (%s)', async (mode, line) => {
+  ] as const)('CP-8: keeps the notice when the ask is refused (%s)', async (mode, line) => {
     await inRoom(async ({ presenter, projector }) => {
       state.answerMode = mode
       await switchOn(presenter)
@@ -391,7 +391,7 @@ describe('the room notice', () => {
     })
   })
 
-  it('CP8: clears both windows, with no fault word, when the server ends the hearing in order', async () => {
+  it('CP-8: clears both windows, with no fault word, when the server ends the hearing in order', async () => {
     state.heardOnConnect = false
     await inRoom(async ({ presenter, projector }) => {
       await switchOn(presenter)
@@ -402,7 +402,7 @@ describe('the room notice', () => {
     })
   })
 
-  it('CP8: clears both windows when the hearing fails after the notice', async () => {
+  it('CP-8: clears both windows when the hearing fails after the notice', async () => {
     state.heardOnConnect = false
     await inRoom(async ({ presenter, projector }) => {
       await switchOn(presenter)
@@ -413,7 +413,7 @@ describe('the room notice', () => {
     })
   })
 
-  it('CP9: clears when the AI is switched off and shows the band again when it is switched on again', async () => {
+  it('CP-9: clears when the AI is switched off and shows the band again when it is switched on again', async () => {
     state.heardOnConnect = false
     await inRoom(async ({ presenter, projector }) => {
       await switchOn(presenter)
@@ -431,7 +431,7 @@ describe('the room notice', () => {
     })
   })
 
-  it('CP8: shows nothing when the AI is never switched on', async () => {
+  it('CP-8: shows nothing when the AI is never switched on', async () => {
     await inRoom(async ({ presenter, projector }) => {
       await expectNothingFor([presenter, projector], 2_000)
       expect(await overlayFlag(presenter, 'on')).toBe(false)
@@ -439,7 +439,7 @@ describe('the room notice', () => {
     })
   })
 
-  it('CP9: shows the band on a projector opened later for its first ten seconds, then the pill', async () => {
+  it('CP-9: shows the band on a projector opened later for its first ten seconds, then the pill', async () => {
     state.heardOnConnect = false
     const { browser, context } = await openRoomBrowser()
     try {
@@ -499,7 +499,7 @@ describe('the room notice', () => {
     }
   })
 
-  it('CP9: expires on a frozen presenter by itself, writes nothing back and shows the band again after the resume', async () => {
+  it('CP-9: expires on a frozen presenter by itself, writes nothing back and shows the band again after the resume', async () => {
     state.heardOnConnect = false
     await inRoom(async ({ presenter, projector }) => {
       await switchOn(presenter)
@@ -522,7 +522,7 @@ describe('the room notice', () => {
     })
   })
 
-  it('CP8: clears the projector by the teardown OFF when the presenter switches to Play Mode', async () => {
+  it('CP-8: clears the projector by the teardown OFF when the presenter switches to Play Mode', async () => {
     state.heardOnConnect = false
     await inRoom(async ({ presenter, projector }) => {
       await switchOn(presenter)
@@ -539,7 +539,7 @@ describe('the room notice', () => {
     ['/1?print', 'Hallo Co-Presenter'],
     ['/overview', 'Hallo Co-Presenter'],
     ['/notes', 'Begrüsse das Publikum'],
-  ])('CP8: shows no notice on %s', async (path, marker) => {
+  ])('CP-8: shows no notice on %s', async (path, marker) => {
     state.heardOnConnect = false
     await inRoom(async ({ context, presenter, projector }) => {
       await switchOn(presenter)
@@ -551,7 +551,7 @@ describe('the room notice', () => {
     })
   })
 
-  it('CP9: the band and the pill are no control, leave the slide where it is and stay within a fifth of it', async () => {
+  it('CP-9: the band and the pill are no control, leave the slide where it is and stay within a fifth of it', async () => {
     state.heardOnConnect = false
     await inRoom(async ({ presenter, projector }) => {
       const container = projector.locator('.slidev-slide-container').first()
@@ -579,7 +579,7 @@ describe('the room notice', () => {
     })
   })
 
-  it.each(['de', 'en'] as const)('CP9: sets the band in at most two lines in %s', async (language) => {
+  it.each(['de', 'en'] as const)('CP-9: sets the band in at most two lines in %s', async (language) => {
     state.whoLanguage = language
     state.heardOnConnect = false
     await inRoom(async ({ presenter, projector }) => {
@@ -620,7 +620,7 @@ describe('the room notice', () => {
     expect(contrasts).toEqual({ light: { band: false, pill: false }, dark: { band: true, pill: true } })
   })
 
-  it.each([1024, 390])('CP9: shows the presenter preview the pill only and whole inside the preview at %ipx', async (width) => {
+  it.each([1024, 390])('CP-9: shows the presenter preview the pill only and whole inside the preview at %ipx', async (width) => {
     state.heardOnConnect = false
     await inRoom(async ({ presenter }) => {
       await switchOn(presenter)

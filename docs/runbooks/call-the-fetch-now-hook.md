@@ -19,7 +19,7 @@ the hook address; every other method there leads to the login.
 ## Fix
 
 1. Have the source's webhook secret. It is shown once, when the source is
-   created or its secret renewed ([SR2](../sources.md)), because presentator
+   created or its secret renewed ([SR-2](../sources.md)), because presentator
    keeps only its SHA-256 hash; a lost one is
    [renewed](renew-a-webhook-secret.md). Rollback: none, this step changes
    nothing.

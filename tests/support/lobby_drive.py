@@ -348,8 +348,8 @@ def _references(node: JsonNode) -> set[str]:
 def json_route_document() -> dict[str, JsonNode]:
     """The lobby's OpenAPI document cut to its JSON routes and the schemas they use.
 
-    The machine routes under `/api/admin/` are hal's, not the app's, and stay
-    out.
+    The machine routes under `/api/admin/` are called by an admin with their own
+    access token, are not the app's, and stay out.
     """
     spec: dict[str, JsonNode] = a_lobby().app.openapi()
     all_paths = spec["paths"]

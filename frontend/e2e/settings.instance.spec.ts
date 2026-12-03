@@ -180,11 +180,10 @@ test.describe('as an admin', () => {
 		await expect(page.getByLabel(words['settings.instanceName'])).toHaveValue('Hafen');
 	});
 
-	// LB1.
 	test.describe('a browser that asks for the written language', () => {
 		test.use({ locale: sourceLanguage });
 
-		test('The person menu and the sign-in pages speak the browser language', async ({
+		test('LB-1: The person menu and the sign-in pages speak the browser language', async ({
 			page,
 			browser
 		}, testInfo) => {
@@ -341,8 +340,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
 		test.describe(`a member at Settings, ${width} px, ${colorScheme}`, () => {
 			test.use({ person: { role: 'user' }, colorScheme });
 
-			// LB4.
-			test('meets the for-admins board inside the lobby over a 200 shell', async ({
+			test('LB-4: meets the for-admins board inside the lobby over a 200 shell', async ({
 				page
 			}, testInfo) => {
 				const words = await wordsOf(page);
