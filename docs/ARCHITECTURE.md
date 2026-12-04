@@ -171,8 +171,9 @@ A delegated agent proves a person's flow at a surface; a leak fails the run.
   inside the cluster; presentator sends the workload token and the person's token over that hop and
   relies on the deployment to keep it there.
 - The fetch-now webhook holds a per-source secret, not a login: a git host has no browser
-  ([hook](runbooks/call-the-fetch-now-hook.md)). `/api/admin/` takes a Keycloak access token, not a
-  session cookie, so a forged browser session cannot erase a person ([people](people.md)).
+  ([hook](runbooks/call-the-fetch-now-hook.md)). The people routes under webauth's people prefix
+  (`/api/admin/people/`) take a Keycloak access token alone, no session cookie, so a forged browser
+  session cannot erase a person ([people](people.md)).
 - The refresh token is plain text because Keycloak renews it only with the client secret, outside
   the database. The instance key is a secret file outside the database and its backup.
 
