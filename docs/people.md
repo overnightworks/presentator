@@ -16,6 +16,8 @@ and a key platform's contract does not define.
 
 ## Erase a person
 
+Ruled by the operator.
+
 `DELETE /api/admin/people/{subject}` erases the person whose Keycloak subject
 is `{subject}`. `?dry_run=true` counts and changes nothing.
 
@@ -83,6 +85,8 @@ wait ends, and a repeat resumes the erasure.
 
 ## Export a person
 
+Ruled by the operator.
+
 `GET /api/admin/people/{subject}/export` answers a ZIP.
 
 - PE-18: The ZIP is `application/zip`, its root holds `export.json` and nothing
@@ -110,6 +114,8 @@ part; a secret typed into a path or query is exported as typed.
 
 ## Who may call
 
+Ruled by the operator.
+
 - PE-25: Only an access token of the instance's Keycloak client, with that
   client as its one audience, type `at+jwt`, an `azp` listed in
   `PRESENTATOR_TOKEN_CLIENTS` and the admin group or a subgroup. `webauth`
@@ -132,6 +138,8 @@ without falling back to the cookie.
 More on PE-28: The agents MCP token never reaches the people routes.
 
 ## What is logged
+
+Ruled by the operator.
 
 webauth writes one line per call; it names neither the caller nor the person.
 - PE-30: No log line holds a request path: the request line names the route
