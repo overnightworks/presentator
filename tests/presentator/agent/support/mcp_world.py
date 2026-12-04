@@ -41,7 +41,7 @@ from tests.support.lobby import (
     a_decks,
     put_a_built_deck,
 )
-from tests.support.sign_in_support import MEMBER, Scene, a_scene
+from tests.support.sign_in_support import MEMBER, Scene, a_scene, an_access_token
 
 
 class World:
@@ -105,7 +105,9 @@ class World:
         audience: str | None = MCP_URL,
         scope: str | None = A_REALM.mcp_scope,
     ) -> dict[str, str]:
-        minted = self.scene.issuer.mint_access_token(
+        minted = an_access_token(
+            self.scene.issuer,
+            self.scene.clock.now(),
             subject=subject,
             groups=[*MEMBER, str(A_REALM.mcp_group)] if groups is None else groups,
             authorized_party=authorized_party,
@@ -116,7 +118,9 @@ class World:
 
     def own_agent(self, *, groups: list[str]) -> dict[str, str]:
         """The token of a service account that signs in with its own client."""
-        minted = self.scene.issuer.mint_access_token(
+        minted = an_access_token(
+            self.scene.issuer,
+            self.scene.clock.now(),
             subject=self.AGENT_BOT,
             groups=groups,
             authorized_party="a-service-account-client",

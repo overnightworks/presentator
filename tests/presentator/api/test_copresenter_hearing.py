@@ -14,7 +14,7 @@ from speech_client import realtime_wire, wire
 from speech_client.relay import HOP_FRAME_BYTES, HopClose
 from sqlalchemy import Engine, text
 from starlette.websockets import WebSocketDisconnect
-from webauth.oidc import OidcRefusalReason
+from webauth.oidc import OidcRefusalReason, TokenRequest
 
 from tests.support.copresenter_support import (
     ACCESS,
@@ -31,9 +31,15 @@ from tests.support.hearing_endings import HEARING_ENDS
 from tests.support.leak_support import everything_shown
 from tests.support.lobby import A_SPEECH_SCOPE, A_TALK_ADDRESS
 from tests.support.log_lines import LoggedText, LogLine, json_lines_among
+from tests.support.sign_in_support import (
+    CLIENT_CREDENTIALS,
+    grant_types,
+    workload_scopes,
+)
 from tests.support.speech_drive import (
     ORIGIN,
     THREAD_WAIT_SECONDS,
+    WORKLOAD,
     SpeechInstance,
     SpeechScenario,
     a_speech_instance,
@@ -139,12 +145,13 @@ def _held_at_the_workload_grant(
     entered = threading.Event()
     release = threading.Event()
 
-    def hold() -> None:
-        entered.set()
-        then()
-        release.wait(THREAD_WAIT_SECONDS)
+    def hold(request: TokenRequest) -> None:
+        if request.form["grant_type"] == CLIENT_CREDENTIALS:
+            entered.set()
+            then()
+            release.wait(THREAD_WAIT_SECONDS)
 
-    hosts.issuer.during_workload_grant = hold
+    hosts.issuer.before_exchange = hold
     return entered, release
 
 
@@ -301,9 +308,7 @@ def test_the_upgrade_carries_the_issued_tokens_and_names_the_language_before_aud
             assert service.arrived.acquire(timeout=THREAD_WAIT_SECONDS)
 
     (upgrade,) = service.upgrades
-    issued = wire.token_headers(
-        workload_token=instance.hosts.issuer.workload_token, person_token=ACCESS
-    )
+    issued = wire.token_headers(workload_token=WORKLOAD, person_token=ACCESS)
     for name, value in issued.items():
         assert upgrade.headers[name.lower()] == value
     assert service.upgrade_paths == [
@@ -484,12 +489,12 @@ def test_one_hearing_makes_one_refresh_grant_and_one_workload_grant(
     engine: Engine,
 ) -> None:
     with a_speech_instance(engine) as instance:
-        before = len(instance.hosts.issuer.grant_types)
+        before = len(grant_types(instance.hosts.issuer))
         hear_and_record(instance)
-        grants = instance.hosts.issuer.grant_types[before:]
+        grants = grant_types(instance.hosts.issuer)[before:]
 
     assert grants == ["refresh_token", "client_credentials"]
-    assert instance.hosts.issuer.workload_scopes == [A_SPEECH_SCOPE]
+    assert workload_scopes(instance.hosts.issuer) == [A_SPEECH_SCOPE]
 
 
 def test_a_hearing_the_service_drained_reopens_on_tokens_granted_again(
@@ -499,9 +504,9 @@ def test_a_hearing_the_service_drained_reopens_on_tokens_granted_again(
         realtime=one_after_another(draining(), sending(a_completed("Wieder da.")))
     )
     with a_speech_instance(engine, SpeechScenario(service=service)) as instance:
-        before = len(instance.hosts.issuer.grant_types)
+        before = len(grant_types(instance.hosts.issuer))
         heard = hear_and_record(instance)
-        grants = instance.hosts.issuer.grant_types[before:]
+        grants = grant_types(instance.hosts.issuer)[before:]
 
     assert heard.closed_with == HopClose.NORMAL
     assert len(service.upgrades) > 1

@@ -63,6 +63,7 @@ from tests.support.lobby import (
     an_agent_config,
 )
 from tests.support.lobby_app import a_browser_at, a_talk_app
+from tests.support.sign_in_support import grant_types, hands_out_the_refresh_token
 from tests.support.talk_support import A_DECK as A_TALKED_DECK
 from tests.support.talk_support import A, Hosts, two_hosts
 
@@ -78,6 +79,7 @@ if TYPE_CHECKING:
     from fastapi.testclient import TestClient
     from httpx2 import Response
     from sqlalchemy import Engine
+    from webauth.oidc import TokenRequest
     from webauth.web_auth import WebAuth
 
     from presentator.adapters.postgres.sessions import PostgresSessions
@@ -585,7 +587,7 @@ class Run:
 
     @property
     def grants_since_sign_in(self) -> list[str]:
-        return self.hosts.issuer.grant_types[len(self.grants_before) :]
+        return grant_types(self.hosts.issuer)[len(self.grants_before) :]
 
     def error_payload(self) -> dict[str, str]:
         (payload,) = re.findall(
@@ -605,21 +607,21 @@ def delete_the_sessions(hosts: Hosts) -> None:
 
 
 def the_session_ends_during_the_grant(hosts: Hosts) -> None:
-    hosts.issuer.during_token_request = lambda: delete_the_sessions(hosts)
+    hosts.issuer.before_exchange = lambda _request: delete_the_sessions(hosts)
 
 
 def at_the_second_refresh(hosts: Hosts, act: Callable[[Hosts], None]) -> None:
     """Run `act` inside the second refresh grant, as a reopening's token read."""
     refreshes = 0
 
-    def hook() -> None:
+    def hook(request: TokenRequest) -> None:
         nonlocal refreshes
-        if hosts.issuer.grant_types[-1] == "refresh_token":
+        if request.form["grant_type"] == "refresh_token":
             refreshes += 1
             if refreshes == _SECOND_REFRESH:
                 act(hosts)
 
-    hosts.issuer.during_token_request = hook
+    hosts.issuer.before_exchange = hook
 
 
 def the_session_ends_at_the_reopening(hosts: Hosts) -> None:
@@ -627,18 +629,18 @@ def the_session_ends_at_the_reopening(hosts: Hosts) -> None:
 
 
 def the_token_endpoint_goes_down(hosts: Hosts) -> None:
-    hosts.issuer.token_endpoint_is_down = True
+    hosts.issuer.token_endpoint_down = True
 
 
 def the_token_thread_fails(hosts: Hosts) -> None:
-    def fail() -> None:
+    def fail(_request: TokenRequest) -> None:
         raise RuntimeError(ACCESS)
 
-    hosts.issuer.during_token_request = fail
+    hosts.issuer.before_exchange = fail
 
 
 def the_refresh_token_is_revoked(hosts: Hosts) -> None:
-    hosts.issuer.revoke_refresh_token(REFRESH)
+    del hosts.issuer.refresh_tokens[REFRESH]
 
 
 def nothing_happens(_hosts: Hosts) -> None:
@@ -678,10 +680,9 @@ def the_fakes_of(scenario: Scenario) -> PrivateFakes:
 
 
 def arrange_the_issuer(hosts: Hosts, scenario: Scenario) -> None:
-    hosts.issuer.issue_person_access_token(ACCESS)
-    hosts.issuer.rotate_refresh_token_to(ROTATED)
-    if scenario.refresh_token is not None:
-        hosts.issuer.issue_refresh_token(scenario.refresh_token)
+    hosts.issuer.refresh_answer_members["access_token"] = ACCESS
+    hosts.issuer.refresh_answer_members["refresh_token"] = ROTATED
+    hands_out_the_refresh_token(hosts.issuer, scenario.refresh_token)
     scenario.arrange(hosts)
 
 
@@ -730,7 +731,7 @@ def drive(engine: Engine, scenario: Scenario = Scenario()) -> Run:
     arrange_the_issuer(hosts, scenario)
     talk = hosts.browser(A_TALK_ADDRESS, headers=A_BROWSERS_HEADERS)
     hosts.sign_in(talk, A_TALK_ADDRESS, subject=A.id, groups=scenario.groups)
-    grants_before = list(hosts.issuer.grant_types)
+    grants_before = grant_types(hosts.issuer)
     scenario.before_ask(hosts)
     response, logged = ask_recording_logs(talk, scenario)
     return Run(

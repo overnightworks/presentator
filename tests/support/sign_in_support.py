@@ -1,11 +1,14 @@
 """Shared arrangement for the sign-in tests: a lobby, a fake issuer, real stores."""
 
 import asyncio
+import json
 import threading
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import datetime
 from functools import partial
+from http import HTTPStatus
 from typing import Literal
 
 from fastapi import FastAPI
@@ -13,8 +16,14 @@ from fastapi.testclient import TestClient
 from httpx2 import Response as BrowserAnswer
 from sqlalchemy import Engine, text
 from webauth.config import WebAuthConfig
-from webauth.oidc import OidcRelyingParty, TokenRequestPost
+from webauth.oidc import (
+    OidcRelyingParty,
+    TokenEndpointAnswer,
+    TokenRequest,
+    TokenRequestPost,
+)
 from webauth.ports import AccountEvent, AuditSink, SignInStores, SignInTransaction
+from webauth_testing import ABSENT, FakeIssuer
 
 from presentator.adapters.postgres.accounts import PostgresSubjectUserStore
 from presentator.adapters.postgres.sessions import PostgresSessions
@@ -25,7 +34,6 @@ from presentator.application.preferences import Preferences
 from presentator.ports.copresenter import DeckTexts
 from tests.presentator.application.support.fakes import FakePeople, FrozenClock
 from tests.presentator.application.support.person_instance_support import an_instance
-from tests.support.fake_issuer import FakeIssuer
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,
@@ -48,6 +56,153 @@ _COUNTS = {
     "users": text("SELECT count(*) FROM users"),
     "sessions": text("SELECT count(*) FROM sessions"),
 }
+_ACCESS_TOKEN_LIFETIME_SECONDS = 300
+CLIENT_CREDENTIALS = "client_credentials"
+
+
+class FakeIssuerWithWorkloadRefusal(FakeIssuer):
+    """The package's issuer, which can refuse a workload grant with a description.
+
+    No refusal the package builds carries an `error_description`, so a refusal
+    that does is built here.
+    """
+
+    def __init__(
+        self, *, issuer: str, client_id: str, clock: Callable[[], float]
+    ) -> None:
+        """Build the issuer; no workload grant is refused until a test says so."""
+        super().__init__(issuer=issuer, client_id=client_id, clock=clock)
+        self.workload_refusal: tuple[str, str] | None = None
+
+    def post_token_request(self, request: TokenRequest) -> TokenEndpointAnswer:
+        answer = super().post_token_request(request)
+        if (
+            self.workload_refusal is None
+            or request.form["grant_type"] != CLIENT_CREDENTIALS
+        ):
+            return answer
+        error, description = self.workload_refusal
+        document = {"error": error, "error_description": description}
+        return TokenEndpointAnswer(
+            HTTPStatus.BAD_REQUEST, json.dumps(document).encode()
+        )
+
+
+def an_issuer(clock: FrozenClock) -> FakeIssuerWithWorkloadRefusal:
+    """The issuer of the lobby's realm, issuing at the instant `clock` reads."""
+    issuer = FakeIssuerWithWorkloadRefusal(
+        issuer=AN_ISSUER,
+        client_id=A_CLIENT_ID,
+        clock=lambda: clock.now().timestamp(),
+    )
+    # A workload token with no expiry is never reused, so every opening of a
+    # hearing asks the issuer again.
+    issuer.workload_answer_members["expires_in"] = ABSENT
+    return issuer
+
+
+def the_query_of_signing_in(
+    issuer: FakeIssuer,
+    authorization_url: str,
+    *,
+    subject: str,
+    groups: list[str],
+    username: str | None,
+) -> str:
+    """What the issuer sends the browser back with, after `subject` signs in."""
+    return issuer.authorize(
+        authorization_url,
+        subject=subject,
+        claims=_the_claims_of_signing_in(groups, username),
+    )
+
+
+def knows_the_person_signed_in_elsewhere(
+    issuer: FakeIssuer,
+    refresh_token: str,
+    *,
+    subject: str,
+    groups: list[str],
+    username: str | None,
+) -> None:
+    """Make the issuer renew `refresh_token` for `subject` as a sign-in would."""
+    issuer.refresh_tokens[refresh_token] = subject
+    issuer.subject_claims[subject] = _the_claims_of_signing_in(groups, username)
+
+
+def _the_claims_of_signing_in(
+    groups: list[str], username: str | None
+) -> dict[str, object]:
+    return {
+        "groups": groups,
+        "preferred_username": ABSENT if username is None else username,
+    }
+
+
+def hands_out_the_refresh_token(issuer: FakeIssuer, refresh_token: str | None) -> None:
+    """Answer every later code exchange with this refresh token, or with none."""
+    issuer.code_answer_members["refresh_token"] = (
+        ABSENT if refresh_token is None else refresh_token
+    )
+
+
+def an_access_token(  # noqa: PLR0913 - each claim is one scenario knob
+    issuer: FakeIssuer,
+    now: datetime,
+    *,
+    subject: str,
+    groups: list[str],
+    authorized_party: str,
+    realm: str = AN_ISSUER,
+    client_id: str = A_CLIENT_ID,
+    audience: str | None = None,
+    scope: str | None = None,
+    agent: tuple[str, str] | None = None,
+) -> str:
+    """An access token as a client other than the realm's own holds it.
+
+    It is issued by `realm` at `now` to `authorized_party` and names `audience`
+    (`client_id` by default). `agent` is the owner's subject and the name an
+    own-account agent's token states about itself.
+    """
+    issued_at = int(now.timestamp())
+    claims: dict[str, object] = {
+        "iss": realm,
+        "aud": client_id if audience is None else audience,
+        "azp": authorized_party,
+        "sub": subject,
+        "iat": issued_at,
+        "exp": issued_at + _ACCESS_TOKEN_LIFETIME_SECONDS,
+        "groups": groups,
+    }
+    if scope is not None:
+        claims["scope"] = scope
+    if agent is not None:
+        claims["agent_owner"], claims["agent_name"] = agent
+    return issuer.sign(claims, header={"typ": "at+jwt"})
+
+
+def a_logout_token(
+    issuer: FakeIssuer, now: datetime, subject: str, *, seconds_ago: int = 0
+) -> str:
+    """A Logout Token for `subject` issued `seconds_ago` before `now`."""
+    return issuer.logout_token(
+        subject, claims={"iat": int(now.timestamp()) - seconds_ago}
+    )
+
+
+def grant_types(issuer: FakeIssuer) -> list[str]:
+    """The grant type of every request the token endpoint has answered, in order."""
+    return [request.form["grant_type"] for request in issuer.requests]
+
+
+def workload_scopes(issuer: FakeIssuer) -> list[str]:
+    """The scope of every workload grant the token endpoint has answered."""
+    return [
+        request.form["scope"]
+        for request in issuer.requests
+        if request.form["grant_type"] == CLIENT_CREDENTIALS
+    ]
 
 
 def on_an_event_loop() -> bool:
@@ -74,7 +229,7 @@ class Scene:
     """A lobby that signs people in through a fake issuer, over real stores."""
 
     lobby: Lobby
-    issuer: FakeIssuer
+    issuer: FakeIssuerWithWorkloadRefusal
     engine: Engine
     users: PostgresSubjectUserStore
     audit: RecordingAudit
@@ -110,7 +265,8 @@ class Scene:
     ) -> BrowserAnswer:
         """A person signs in at the issuer and the browser comes back."""
         client = browser or self.lobby.client
-        query = self.issuer.authorize(
+        query = the_query_of_signing_in(
+            self.issuer,
             self.begin(client, next_path),
             subject=subject,
             groups=MEMBER if groups is None else groups,
@@ -174,7 +330,7 @@ def a_scene(  # noqa: PLR0913
     texts: DeckTexts | None = None,
 ) -> Scene:
     people = a_crowd()
-    issuer = FakeIssuer(issuer=AN_ISSUER, client_id=A_CLIENT_ID, now=people.clock.now())
+    issuer = an_issuer(people.clock)
     users = PostgresSubjectUserStore(engine)
     recording = RecordingAudit()
     writes = PostgresIdentityWrites(engine, audit(recording))

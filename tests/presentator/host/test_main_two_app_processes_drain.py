@@ -103,6 +103,7 @@ def test_a_stopping_app_drains_and_the_other_app_hears_on(  # noqa: PLR0913 - th
         fetched(admin, other, "talks")
         person = Browser(host=TALK_HOST)
         person.sign_in(stopping, "admin", groups=[*ADMIN, AN_API_GROUP])
+        other.know_signed_in("admin", [*ADMIN, AN_API_GROUP])
         hearing_at = {"host": TALK_HOST, "origin": A_TALK_ADDRESS}
 
         with a_hearing(

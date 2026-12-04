@@ -13,7 +13,7 @@ from sqlalchemy import Engine, text
 from webauth.ports import AccountEvent, AccountEventKind
 
 from tests.support.lobby import A_BROWSERS_ADDRESS
-from tests.support.sign_in_support import ADMIN, MEMBER, Scene, a_scene
+from tests.support.sign_in_support import ADMIN, MEMBER, Scene, a_scene, an_access_token
 
 HAL = "hal-client"
 THE_SUBJECT = "keycloak-subject-of-a-member"
@@ -46,7 +46,9 @@ def bearer(
     authorized_party: str = HAL,
     audience: str | None = None,
 ) -> dict[str, str]:
-    minted = scene.issuer.mint_access_token(
+    minted = an_access_token(
+        scene.issuer,
+        scene.clock.now(),
         subject=subject,
         groups=MEMBER if groups is None else groups,
         authorized_party=authorized_party,

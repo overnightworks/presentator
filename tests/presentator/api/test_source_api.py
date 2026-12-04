@@ -34,7 +34,7 @@ from tests.presentator.application.support.fakes import (
 from tests.support.lobby import ADMIN, NEIGHBOUR, NOW, GivenDecks, a_configured_source
 from tests.support.lobby_app import a_lobby, a_signed_in_lobby
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import MEMBER, Scene, a_scene
+from tests.support.sign_in_support import MEMBER, Scene, a_scene, an_access_token
 
 _LIST = "/api/sources"
 _PAGE = "/api/sources/{name}"
@@ -393,8 +393,13 @@ def scene(engine: Engine) -> Scene:
 
 
 def a_bearer(scene: Scene, groups: list[str]) -> dict[str, str]:
-    minted = scene.issuer.mint_access_token(
-        subject="a-person", groups=groups, authorized_party=_HAL, audience=None
+    minted = an_access_token(
+        scene.issuer,
+        scene.clock.now(),
+        subject="a-person",
+        groups=groups,
+        authorized_party=_HAL,
+        audience=None,
     )
     return {"authorization": f"Bearer {minted}", **_JSON}
 

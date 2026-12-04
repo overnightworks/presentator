@@ -30,7 +30,7 @@ from tests.support.lobby import (
     a_decks,
 )
 from tests.support.lobby_app import a_lobby
-from tests.support.sign_in_support import MEMBER, Scene, a_scene
+from tests.support.sign_in_support import MEMBER, Scene, a_scene, an_access_token
 
 _ADDRESS = "git@heimserver:decks.git"
 _JSON = {"accept": "application/json"}
@@ -328,8 +328,13 @@ def scene(engine: Engine) -> Scene:
 
 
 def test_a_persons_bearer_reaches_the_route_and_gets_the_problem(scene: Scene) -> None:
-    minted = scene.issuer.mint_access_token(
-        subject="a-member", groups=MEMBER, authorized_party=_HAL, audience=None
+    minted = an_access_token(
+        scene.issuer,
+        scene.clock.now(),
+        subject="a-member",
+        groups=MEMBER,
+        authorized_party=_HAL,
+        audience=None,
     )
 
     answer = scene.browser().get(
@@ -355,8 +360,13 @@ def test_a_persons_bearer_reads_that_persons_own_deck(engine: Engine) -> None:
         ),
     )
     scene.users.create_for_subject(subject, "anna", Role.USER, AccountKind.PERSON)
-    minted = scene.issuer.mint_access_token(
-        subject=subject, groups=MEMBER, authorized_party=_HAL, audience=None
+    minted = an_access_token(
+        scene.issuer,
+        scene.clock.now(),
+        subject=subject,
+        groups=MEMBER,
+        authorized_party=_HAL,
+        audience=None,
     )
 
     answer = scene.browser().get(

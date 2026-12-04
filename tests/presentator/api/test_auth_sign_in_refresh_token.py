@@ -12,7 +12,12 @@ from webauth.postgres import SessionStoreError
 
 from presentator.api.auth import LOGOUT_PATH
 from tests.support.leak_support import everything_shown
-from tests.support.sign_in_support import Scene, a_scene, cookie_names
+from tests.support.sign_in_support import (
+    Scene,
+    a_scene,
+    cookie_names,
+    hands_out_the_refresh_token,
+)
 
 _MARKER = "rt-MARKER"
 _LOGGERS = ("uvicorn.error", "webauth", "presentator")
@@ -41,7 +46,7 @@ def scene(engine: Engine, issued_id_tokens: list[str]) -> Scene:
 
 def test_the_sign_ins_refresh_token_is_stored_with_its_session(scene: Scene) -> None:
     """SI-6: the sign ins refresh token is stored with its session."""
-    scene.issuer.issue_refresh_token(_MARKER)
+    hands_out_the_refresh_token(scene.issuer, _MARKER)
 
     scene.sign_in()
 
@@ -51,6 +56,8 @@ def test_the_sign_ins_refresh_token_is_stored_with_its_session(scene: Scene) -> 
 def test_a_sign_in_without_a_refresh_token_succeeds_and_stores_none(
     scene: Scene,
 ) -> None:
+    hands_out_the_refresh_token(scene.issuer, None)
+
     answer = scene.sign_in()
 
     assert answer.status_code == HTTPStatus.SEE_OTHER
@@ -67,7 +74,7 @@ def test_a_sign_in_without_a_refresh_token_succeeds_and_stores_none(
 def test_a_refresh_token_outside_printable_ascii_fails_the_login_with_no_session(
     scene: Scene, token: str
 ) -> None:
-    scene.issuer.issue_refresh_token(token)
+    hands_out_the_refresh_token(scene.issuer, token)
 
     page = scene.sign_in()
 
@@ -80,7 +87,7 @@ def test_a_refresh_token_outside_printable_ascii_fails_the_login_with_no_session
 def test_a_refresh_token_with_a_space_is_printable_ascii_and_is_stored(
     scene: Scene,
 ) -> None:
-    scene.issuer.issue_refresh_token("rt with space")
+    hands_out_the_refresh_token(scene.issuer, "rt with space")
 
     answer = scene.sign_in()
 
@@ -92,10 +99,10 @@ def test_a_sign_in_over_an_older_session_replaces_its_row_and_its_token(
     scene: Scene,
 ) -> None:
     browser = scene.browser()
-    scene.issuer.issue_refresh_token("rt-OLD")
+    hands_out_the_refresh_token(scene.issuer, "rt-OLD")
     scene.sign_in(browser)
     (old_key,) = scene.stored_sessions()
-    scene.issuer.issue_refresh_token("rt-NEW")
+    hands_out_the_refresh_token(scene.issuer, "rt-NEW")
 
     scene.sign_in(browser)
 
@@ -105,7 +112,7 @@ def test_a_sign_in_over_an_older_session_replaces_its_row_and_its_token(
 
 
 def test_logging_out_deletes_the_session_row_with_its_token(scene: Scene) -> None:
-    scene.issuer.issue_refresh_token(_MARKER)
+    hands_out_the_refresh_token(scene.issuer, _MARKER)
     scene.sign_in()
 
     scene.lobby.client.post(LOGOUT_PATH)
@@ -125,7 +132,7 @@ def log(caplog: pytest.LogCaptureFixture) -> pytest.LogCaptureFixture:
 def test_a_sign_in_that_stores_the_token_leaks_it_to_neither_page_nor_log(
     scene: Scene, log: pytest.LogCaptureFixture
 ) -> None:
-    scene.issuer.issue_refresh_token(_MARKER)
+    hands_out_the_refresh_token(scene.issuer, _MARKER)
 
     answer = scene.sign_in()
 
@@ -138,7 +145,7 @@ def test_a_sign_in_that_stores_the_token_leaks_it_to_neither_page_nor_log(
 def test_a_refused_refresh_token_leaks_to_neither_page_nor_log(
     scene: Scene, log: pytest.LogCaptureFixture
 ) -> None:
-    scene.issuer.issue_refresh_token(_MARKER + "é")
+    hands_out_the_refresh_token(scene.issuer, _MARKER + "é")
 
     answer = scene.sign_in()
 
@@ -151,7 +158,7 @@ def test_a_refused_refresh_token_leaks_to_neither_page_nor_log(
 def test_a_store_failure_holding_the_token_leaks_it_to_no_error_and_no_log(
     scene: Scene, log: pytest.LogCaptureFixture
 ) -> None:
-    scene.issuer.issue_refresh_token(_MARKER)
+    hands_out_the_refresh_token(scene.issuer, _MARKER)
     with scene.engine.begin() as connection:
         connection.execute(text("DROP TABLE sessions"))
 
@@ -165,7 +172,7 @@ def test_a_store_failure_holding_the_token_leaks_it_to_no_error_and_no_log(
 def test_a_store_failure_holding_the_token_answers_500_without_it(
     scene: Scene,
 ) -> None:
-    scene.issuer.issue_refresh_token(_MARKER)
+    hands_out_the_refresh_token(scene.issuer, _MARKER)
     with scene.engine.begin() as connection:
         connection.execute(text("DROP TABLE sessions"))
 
@@ -218,7 +225,7 @@ def test_a_refused_sign_in_leaks_the_id_token_to_neither_page_nor_log(
     log: pytest.LogCaptureFixture,
     issued_id_tokens: list[str],
 ) -> None:
-    scene.issuer.issue_refresh_token(_MARKER + "é")
+    hands_out_the_refresh_token(scene.issuer, _MARKER + "é")
 
     answer = scene.sign_in()
 

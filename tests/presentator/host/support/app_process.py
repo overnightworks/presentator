@@ -5,7 +5,9 @@ a deployment gives the app. The parent signs a person in by writing one JSON
 line to its standard input, naming the authorization address the app sent the
 browser to and who signed in; the process answers with one line of the query
 the issuer sends the browser back with. A line naming an authorized party asks
-for an access token that client holds, answered the same way. A migrations
+for an access token that client holds, answered the same way. A line that only
+names who signed in elsewhere makes this issuer know that person's refresh token,
+and is answered with an empty line. A migrations
 directory replaces this release's history, as a release with a longer one would.
 """
 
@@ -18,10 +20,16 @@ from pathlib import Path
 from typing import Final
 
 from webauth.web_auth import IssuerCalls
+from webauth_testing import ABSENT, FakeIssuer
 
 from presentator.adapters.postgres.migrate import MIGRATIONS_DIRECTORY
 from presentator.host.main import main
-from tests.support.fake_issuer import FakeIssuer
+from tests.support.sign_in_support import (
+    an_access_token,
+    hands_out_the_refresh_token,
+    knows_the_person_signed_in_elsewhere,
+    the_query_of_signing_in,
+)
 
 ANSWER_PREFIX: Final = "issuer-answer "
 # Names the refresh token the issuer hands every sign-in, so a session can renew.
@@ -33,17 +41,34 @@ def directory_name_of(port: str | int) -> str:
     return f"port-{port}"
 
 
-def _answer_the_parent(issuer: FakeIssuer) -> None:
+def _answer_the_parent(
+    issuer: FakeIssuer, realm: str, client_id: str, refresh_token: str | None
+) -> None:
     for line in sys.stdin:
         question = json.loads(line)
-        if "authorized_party" in question:
-            answer = issuer.mint_access_token(
+        if "signed_in_elsewhere" in question:
+            assert refresh_token is not None
+            knows_the_person_signed_in_elsewhere(
+                issuer,
+                refresh_token,
+                subject=question["subject"],
+                groups=question["groups"],
+                username=question["subject"],
+            )
+            answer = ""
+        elif "authorized_party" in question:
+            answer = an_access_token(
+                issuer,
+                datetime.now(UTC),
+                realm=realm,
+                client_id=client_id,
                 subject=question["subject"],
                 groups=question["groups"],
                 authorized_party=question["authorized_party"],
             )
         else:
-            answer = issuer.authorize(
+            answer = the_query_of_signing_in(
+                issuer,
                 question["authorization_url"],
                 subject=question["subject"],
                 groups=question["groups"],
@@ -69,15 +94,19 @@ def run() -> None:
             f"PRESENTATOR_{name.upper()}",
             str(Path.cwd() / directory_name_of(sys.argv[1]) / name),
         )
-    issuer = FakeIssuer(
-        issuer=os.environ["PRESENTATOR_OIDC_ISSUER"],
-        client_id=os.environ["REALM_CLIENT_ID"],
-        now=datetime.now(UTC),
-    )
+    realm = os.environ["PRESENTATOR_OIDC_ISSUER"]
+    client_id = os.environ["REALM_CLIENT_ID"]
+    issuer = FakeIssuer(issuer=realm, client_id=client_id)
     refresh_token = os.environ.pop(REFRESH_TOKEN_VARIABLE, None)
     if refresh_token:
-        issuer.issue_refresh_token(refresh_token)
-    threading.Thread(target=_answer_the_parent, args=(issuer,), daemon=True).start()
+        hands_out_the_refresh_token(issuer, refresh_token)
+        # Every process of the person's session renews the same token.
+        issuer.refresh_answer_members["refresh_token"] = ABSENT
+    threading.Thread(
+        target=_answer_the_parent,
+        args=(issuer, realm, client_id, refresh_token),
+        daemon=True,
+    ).start()
     main(
         [],
         migrations_directory=_migrations_directory(),

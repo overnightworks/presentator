@@ -134,7 +134,7 @@ def test_a_query_without_the_deck_and_the_language_once_each_closes_1008(
 
 
 def _outside_the_api_group(hosts: Hosts) -> None:
-    hosts.issuer.hold_groups(_API_LESS_GROUPS)
+    hosts.issuer.subject_claims[A.id]["groups"] = _API_LESS_GROUPS
 
 
 def test_a_person_outside_the_api_group_gets_not_enabled_and_the_gateway_no_request(
@@ -156,7 +156,7 @@ def test_a_person_who_leaves_the_api_group_mid_talk_is_refused_at_the_next_decis
         talk.say(A_LINE)
         talk.play_through()
         talk.play_through()
-        talk.instance.hosts.issuer.hold_groups(_API_LESS_GROUPS)
+        talk.instance.hosts.issuer.subject_claims[A.id]["groups"] = _API_LESS_GROUPS
         talk.say("Noch eine Zeile.")
 
         error = talk.until("error")[-1]

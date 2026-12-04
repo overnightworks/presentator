@@ -67,6 +67,7 @@ from tests.support.lobby import (
     an_agent_config,
     the_speech_voices,
 )
+from tests.support.sign_in_support import grant_types, hands_out_the_refresh_token
 from tests.support.speech_service import (
     PLANTED,
     FakeSpeechService,
@@ -356,11 +357,10 @@ def a_speech_instance(
             ),
             speech_scope=scenario.speech_scope,
         )
-        hosts.issuer.issue_person_access_token(ACCESS)
-        hosts.issuer.rotate_refresh_token_to(ROTATED)
-        hosts.issuer.workload_token = WORKLOAD
-        if scenario.refresh_token is not None:
-            hosts.issuer.issue_refresh_token(scenario.refresh_token)
+        hosts.issuer.refresh_answer_members["access_token"] = ACCESS
+        hosts.issuer.refresh_answer_members["refresh_token"] = ROTATED
+        hosts.issuer.workload_answer_members["access_token"] = WORKLOAD
+        hands_out_the_refresh_token(hosts.issuer, scenario.refresh_token)
         talk = hosts.browser(A_TALK_ADDRESS, headers=A_BROWSERS_HEADERS)
         hosts.sign_in(talk, A_TALK_ADDRESS, subject=A.id, groups=API_MEMBER_GROUPS)
         scenario.arrange(hosts)
@@ -373,7 +373,7 @@ def a_speech_instance(
             deadline=deadline,
             stopping=stopping,
             drain_seconds=scenario.drain_seconds,
-            grants_before=list(hosts.issuer.grant_types),
+            grants_before=grant_types(hosts.issuer),
             errors=errors,
         )
 

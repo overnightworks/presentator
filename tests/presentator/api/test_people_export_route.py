@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import SecretStr
+from webauth_testing import FakeIssuer
 
 from presentator.application.people import People
 from presentator.contracts.preferences import ThemeChoice
@@ -26,12 +27,9 @@ from tests.presentator.application.support.person_instance_support import (
     Instance,
     an_instance,
 )
-from tests.support.fake_issuer import FakeIssuer
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,
-    A_CLIENT_ID,
-    AN_ISSUER,
     NOW,
     NoSignInTransaction,
     SigningIn,
@@ -41,6 +39,10 @@ from tests.support.lobby import (
 from tests.support.lobby_app import a_browser_at, a_lobby_app
 from tests.support.log_lines import json_logged
 from tests.support.people import a_session_id
+from tests.support.sign_in_support import (
+    an_access_token,
+    an_issuer,
+)
 
 _HAL: Final = "hal-client"
 _ADMINS: Final = ["/apps/presentator", "/apps/presentator/admin"]
@@ -76,7 +78,9 @@ class Scene:
     client: TestClient
 
     def export(self, subject: str, *, authorized: bool = True) -> Response:
-        minted = self.issuer.mint_access_token(
+        minted = an_access_token(
+            self.issuer,
+            NOW,
             subject="keycloak-subject-of-the-operator",
             groups=_ADMINS,
             authorized_party=_HAL,
@@ -107,7 +111,7 @@ def a_scene() -> Scene:
     )
     clock = FrozenClock(instant=an_offset_instant)
     people = FakePeople(users=instance.users, sessions=instance.sessions, clock=clock)
-    issuer = FakeIssuer(issuer=AN_ISSUER, client_id=A_CLIENT_ID, now=NOW)
+    issuer = an_issuer(clock)
     app, _ = a_lobby_app(
         people=people,
         signing_in=SigningIn(

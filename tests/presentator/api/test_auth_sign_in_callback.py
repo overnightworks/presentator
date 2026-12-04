@@ -10,6 +10,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from http import HTTPStatus
 from types import SimpleNamespace
+from urllib.parse import parse_qs
 
 import pytest
 from fastapi import FastAPI
@@ -44,6 +45,7 @@ from tests.support.sign_in_support import (
     TransactionDouble,
     a_scene,
     cookie_names,
+    the_query_of_signing_in,
 )
 
 _TOO_LONG_FOR_A_COOKIE = 4000
@@ -220,28 +222,37 @@ def _state_mismatch(scene: Scene) -> BrowserAnswer:
 
 def _expired_pending_login(scene: Scene) -> BrowserAnswer:
     authorization = scene.begin(scene.lobby.client)
-    query = scene.issuer.authorize(
-        authorization, subject="subject-1", groups=MEMBER, username="felix"
+    query = the_query_of_signing_in(
+        scene.issuer,
+        authorization,
+        subject="subject-1",
+        groups=MEMBER,
+        username="felix",
     )
     scene.lobby.clock.advance(timedelta(hours=1))
     return scene.lobby.client.get(f"/auth/callback?{query}")
 
 
 def _token_endpoint_down(scene: Scene) -> BrowserAnswer:
-    scene.issuer.token_endpoint_is_down = True
+    scene.issuer.token_endpoint_down = True
     return scene.sign_in()
 
 
 def _key_set_down(scene: Scene) -> BrowserAnswer:
-    scene.issuer.key_set_is_down = True
+    scene.issuer.key_set_down = True
     return scene.sign_in()
 
 
 def _the_person_declined(scene: Scene) -> BrowserAnswer:
     authorization = scene.begin(scene.lobby.client)
-    state = scene.issuer.authorize(
-        authorization, subject="subject-1", groups=MEMBER, username="felix"
-    ).split("state=")[1]
+    query = the_query_of_signing_in(
+        scene.issuer,
+        authorization,
+        subject="subject-1",
+        groups=MEMBER,
+        username="felix",
+    )
+    state = parse_qs(query)["state"][0]
     return scene.lobby.client.get(f"/auth/callback?error=access_denied&state={state}")
 
 
@@ -376,8 +387,8 @@ def test_a_signed_in_person_stays_signed_in_while_the_issuer_is_down(
     scene: Scene,
 ) -> None:
     scene.sign_in()
-    scene.issuer.token_endpoint_is_down = True
-    scene.issuer.key_set_is_down = True
+    scene.issuer.token_endpoint_down = True
+    scene.issuer.key_set_down = True
 
     assert scene.lobby.client.get("/").status_code == HTTPStatus.OK
 
