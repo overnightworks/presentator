@@ -4,7 +4,7 @@ import libSourceMaps from 'istanbul-lib-source-maps'
 import { expect, test } from 'vitest'
 import { compileScript, parse } from 'vue/compiler-sfc'
 
-import { placeTemplateArmsOnSource } from '../scripts/template-branches'
+import { placeTemplateArmsOnSource } from './template-branches'
 
 const filename = '/component.vue'
 const component = [

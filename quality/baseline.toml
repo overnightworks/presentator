@@ -1,9 +1,9 @@
 # Measured by `quality check --fix`. Entries only ever go down.
 
-[ccn."packages/slidev/tests/overlay-render-pass.browser.test.ts"]
+[ccn."packages/slidev/e2e/overlay-render-pass.browser.spec.ts"]
 "inspectRoot" = 19
 
-[ccn."packages/slidev/tests/presenter-overlay-harness.ts"]
+[ccn."packages/slidev/e2e/presenter-overlay-harness.ts"]
 "createOverlayDeckServer" = 17
 "startServer" = 41
 
@@ -12,7 +12,7 @@
 "tests/presentator/adapters/test_decks.py" = 1211
 "tests/presentator/application/test_decks.py" = 1778
 
-[function_lines."packages/slidev/tests/presenter-overlay-harness.ts"]
+[function_lines."packages/slidev/e2e/presenter-overlay-harness.ts"]
 "createOverlayDeckServer" = 68
 "installMediaFakes" = 128
 "startServer" = 175
