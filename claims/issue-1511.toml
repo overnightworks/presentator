@@ -3,6 +3,6 @@ agent = "Claude ff3ae058-0d5e-49d7-83af-3b450e54d4bf"
 role = "builder"
 base = "e63acef54476330b36fe459a4855ce93318f254b"
 branch = "claude/issue-1511-the-source-api-tests-share-their-member"
-scope = ["tests/presentator/api/support/source_api_support.py", "tests/presentator/api/test_source_api_access.py", "tests/presentator/api/test_source_api_check.py", "tests/presentator/api/test_source_api_removal.py"]
+scope = ["quality/baseline.toml", "tests/presentator/api/conftest.py", "tests/presentator/api/support/source_api_support.py", "tests/presentator/api/test_auth_person_token.py", "tests/presentator/api/test_source_api.py", "tests/presentator/api/test_source_api_access.py", "tests/presentator/api/test_source_api_check.py", "tests/presentator/api/test_source_api_create.py", "tests/presentator/api/test_source_api_removal.py", "tests/presentator/api/test_source_api_webhook.py"]
 opened_commit = "a611e435b96f6b941755555c8e7ad22cb0964828"
 whole_reason = "One owner and its three remaining caller files change together, so the builder never has half its callers."
