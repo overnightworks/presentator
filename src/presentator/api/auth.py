@@ -32,6 +32,7 @@ from webauth.middleware.bearer_gate import (
 )
 from webauth.middleware.session_gate import SessionGate
 from webauth.oidc import OidcClientConfig
+from webauth.people import install_people_routes
 from webauth.policies import (
     AuthorizedParties,
     BodySizePolicy,
@@ -47,7 +48,7 @@ from webauth.policies import (
     SecurityHeadersPolicy,
     default_content_security_policy,
 )
-from webauth.ports import SessionRecordStore, SignInTransaction
+from webauth.ports import PersonHoldings, SessionRecordStore, SignInTransaction
 from webauth.sign_in_routes import LogoutPageText, RefusalPage, SignInPaths
 from webauth.web_auth import (
     IssuerCalls,
@@ -72,7 +73,6 @@ from presentator.api.health import (
 from presentator.api.hooks import HOOK_CALLS, fetch_hook
 from presentator.api.json_bodies import StorableJsonBodies
 from presentator.api.lobby_shell import LobbyShell
-from presentator.api.people import ADMIN_PREFIX, AdminPeople, people_routes
 from presentator.api.preference_api import preference_api_routes
 from presentator.api.problems import install_error_answers
 from presentator.api.session_api import (
@@ -122,6 +122,8 @@ def talk_sign_in_refusal_path(refusal: RefusalPage) -> str:
 
 
 _PERSON_API: Final = "/api/"
+# The prefix webauth mounts the people routes below; its constant is private.
+PEOPLE_PATH_PREFIX: Final = "/api/admin/people/"
 
 _REFUSAL_PATHS: Final = frozenset(
     path
@@ -223,11 +225,22 @@ def content_security_policy(shell: LobbyShell) -> str:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class PeopleAccess:
+    """What the people routes answer from and the clients whose tokens may call them.
+
+    The bearer gate and the mount take both, so neither stands without the other.
+    """
+
+    holdings: PersonHoldings
+    admitted_clients: frozenset[str]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class LobbyPrivate:
     """Private capabilities the authenticated lobby may expose to an admin."""
 
-    # Absent: no token client is named, so the admin people route does not exist.
-    admin_people: AdminPeople | None = None
+    # Absent: no token client is named, so the people routes do not exist.
+    admin_people: PeopleAccess | None = None
 
 
 type ResourceInstaller = Callable[[FastAPI], ProtectedResource]
@@ -404,11 +417,11 @@ def _add_refusal_pages(lobby: FastAPI, surfaces: _Surfaces) -> None:
         )
 
 
-def _bearer_gate(admin: AdminPeople | None, resource: ProtectedResource) -> BearerGate:
+def _bearer_gate(admin: PeopleAccess | None, resource: ProtectedResource) -> BearerGate:
     """The gate: the resource's token always, the people's only with token clients.
 
-    The admin prefix, when it is served, takes a bearer token and no cookie.
-    While the admin prefix is served, `/api/` takes a person's token as that
+    The people prefix, when it is served, takes a bearer token and no cookie.
+    While the people prefix is served, `/api/` takes a person's token as that
     person; a request without a token is decided by the session cookie. The
     resource takes the agents client's token at `/mcp` and on the routes marked
     as tools; its discovery document is public.
@@ -417,7 +430,7 @@ def _bearer_gate(admin: AdminPeople | None, resource: ProtectedResource) -> Bear
         return BearerGate(resource=resource)
     parties = AuthorizedParties(admin.admitted_clients)
     return BearerGate(
-        machine_paths=MachinePaths(PathRules(prefixes=(ADMIN_PREFIX,)), parties),
+        machine_paths=MachinePaths(PathRules(prefixes=(PEOPLE_PATH_PREFIX,)), parties),
         person_paths=PersonPaths(PathRules(prefixes=(_PERSON_API,)), parties),
         resource=resource,
     )
@@ -479,15 +492,9 @@ def create_lobby(  # noqa: PLR0913 - the composition root's one call names each 
         not_found=surfaces.not_found_page,
     )
     lobby.include_router(fetch_hook(decks=decks))
-    if private.admin_people is not None:
-        lobby.include_router(
-            people_routes(
-                admin=private.admin_people,
-                # The app is the last segment of the group its people sign in by.
-                app=str(web_auth.admission.login_group).rsplit("/", 1)[-1],
-            )
-        )
     _install_lobby_app(lobby, surfaces)
     resource = agent.install_resource(lobby)
     web_auth.install(lobby, bearer=_bearer_gate(private.admin_people, resource))
+    if private.admin_people is not None:
+        install_people_routes(lobby, holdings=private.admin_people.holdings)
     return lobby

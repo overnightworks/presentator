@@ -248,7 +248,6 @@ def _instance_with_both_people(
         people=People(
             decks=decks,
             accounts=stores.accounts,
-            sessions=stores.sessions,
             preferences=stores.preferences,
             key_drafts=stores.key_drafts,
         ),

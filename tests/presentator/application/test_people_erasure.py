@@ -12,13 +12,10 @@ import pytest
 from presentator.contracts.decks import BuildRun, Source, SourceRun
 from presentator.contracts.models import Role, User
 from presentator.contracts.people import (
-    KindCount,
-    LeftoverDirectory,
-    PersonBusy,
-    PersonDiskLeftover,
-    PersonErased,
-    PersonErasure,
+    KindCounts,
     PersonKind,
+    PersonRemains,
+    RemainingDirectory,
 )
 from tests.presentator.application.support.decks_support import (
     DecksFakes,
@@ -36,11 +33,28 @@ from tests.presentator.application.support.person_instance_support import (
     Instance,
     an_instance,
 )
+from tests.support.people import erased
 
 
-def counts(outcome: PersonErasure) -> dict[PersonKind, int]:
-    assert isinstance(outcome, PersonErased)
-    return {entry.kind: entry.count for entry in outcome.kinds}
+def counts(outcome: KindCounts | PersonRemains) -> dict[PersonKind, int]:
+    assert not isinstance(outcome, PersonRemains)
+    return dict(outcome)
+
+
+def lock_is_free(instance: Instance) -> bool:
+    """Whether another thread can take the lock; the lock is re-entrant."""
+    taken: list[bool] = []
+
+    def try_the_lock() -> None:
+        lock = instance.decks.one_at_a_time
+        taken.append(lock.acquire(blocking=False))
+        if taken[-1]:
+            lock.release()
+
+    thread = threading.Thread(target=try_the_lock)
+    thread.start()
+    thread.join()
+    return taken[0]
 
 
 @contextmanager
@@ -66,7 +80,6 @@ def another_thread_holding(lock: RLock) -> Generator[None]:
 
 _EVERY_KIND_OF_THE_PERSON = {
     PersonKind.ACCOUNT: 1,
-    PersonKind.SESSIONS: 1,
     PersonKind.PREFERENCES: 1,
     PersonKind.KEY_DRAFT: 1,
     PersonKind.SOURCES: 2,
@@ -82,11 +95,10 @@ def test_a_real_run_removes_every_kind_of_row_and_reports_what_went() -> None:
     """PE-1: a real run removes every kind of row and reports each kind's count."""
     instance = an_instance()
 
-    outcome = instance.people.erase_person(THE_PERSON.id, dry_run=False)
+    outcome = erased(instance.people, THE_PERSON.id)
 
     assert counts(outcome) == _EVERY_KIND_OF_THE_PERSON
     assert THE_PERSON.id not in instance.users.users
-    assert instance.sessions.sessions_of(THE_PERSON.id) == ()
     assert instance.preferences.read(THE_PERSON.id) is None
     assert instance.fakes.key_drafts.count_for_owner(THE_PERSON.id) == 0
     assert [source.owner_id for source in instance.decks.sources.all()] == [
@@ -112,16 +124,14 @@ def test_a_real_run_leaves_a_second_persons_rows_alone() -> None:
         instance.users.users[ANOTHER.id],
         instance.preferences.read(ANOTHER.id),
         instance.fakes.key_drafts.count_for_owner(ANOTHER.id),
-        instance.sessions.sessions_of(ANOTHER.id),
     )
 
-    instance.people.erase_person(THE_PERSON.id, dry_run=False)
+    erased(instance.people, THE_PERSON.id)
 
     assert anothers_before == (
         instance.users.users[ANOTHER.id],
         instance.preferences.read(ANOTHER.id),
         instance.fakes.key_drafts.count_for_owner(ANOTHER.id),
-        instance.sessions.sessions_of(ANOTHER.id),
     )
     assert "notes-id" not in instance.folders.forgotten
 
@@ -131,20 +141,20 @@ def test_a_dry_run_reports_the_real_runs_counts_and_changes_nothing() -> None:
     instance = an_instance()
     before = instance.state()
 
-    dry = instance.people.erase_person(THE_PERSON.id, dry_run=True)
+    dry = instance.people.census(THE_PERSON.id)
 
     assert instance.state() == before
     assert counts(dry) == _EVERY_KIND_OF_THE_PERSON
-    real = instance.people.erase_person(THE_PERSON.id, dry_run=False)
+    real = erased(instance.people, THE_PERSON.id)
     assert real == dry
 
 
 def test_a_second_run_finds_nothing_left_to_remove() -> None:
     """PE-3: a repeated erasure is idempotent and answers zero."""
     instance = an_instance()
-    instance.people.erase_person(THE_PERSON.id, dry_run=False)
+    erased(instance.people, THE_PERSON.id)
 
-    again = instance.people.erase_person(THE_PERSON.id, dry_run=False)
+    again = erased(instance.people, THE_PERSON.id)
 
     assert counts(again) == _NOTHING
 
@@ -154,8 +164,8 @@ def test_an_unknown_subject_answers_zero_and_creates_nothing() -> None:
     instance = an_instance()
     before = instance.state()
 
-    dry = instance.people.erase_person("nobody-at-all", dry_run=True)
-    real = instance.people.erase_person("nobody-at-all", dry_run=False)
+    dry = instance.people.census("nobody-at-all")
+    real = erased(instance.people, "nobody-at-all")
 
     assert counts(dry) == _NOTHING
     assert counts(real) == _NOTHING
@@ -169,26 +179,52 @@ def test_a_person_owning_no_source_is_erased_without_waiting_for_a_refresh() -> 
     instance.users.users[sourceless.id] = sourceless
 
     with another_thread_holding(instance.decks.one_at_a_time):
-        dry = instance.people.erase_person(sourceless.id, dry_run=True)
-        real = instance.people.erase_person(sourceless.id, dry_run=False)
+        dry = instance.people.census(sourceless.id)
+        real = erased(instance.people, sourceless.id)
 
     assert counts(dry) == {**_NOTHING, PersonKind.ACCOUNT: 1}
     assert real == dry
     assert sourceless.id not in instance.users.users
 
 
-def test_a_refresh_under_way_makes_a_real_run_answer_busy_and_delete_nothing() -> None:
-    """PE-6: a refresh under way means busy and nothing deleted."""
+def test_a_refresh_under_way_makes_stop_work_answer_running_and_hold_nothing() -> None:
+    """PE-6: a refresh under way is yielded as running work and nothing is kept."""
     instance = an_instance()
     before = instance.state()
 
-    with another_thread_holding(instance.decks.one_at_a_time):
-        outcome = instance.people.erase_person(THE_PERSON.id, dry_run=False)
-
-    assert outcome == PersonBusy(
-        running=(KindCount(kind=PersonKind.RUNNING_WORK, count=1),),
-    )
+    with (
+        another_thread_holding(instance.decks.one_at_a_time),
+        instance.people.stop_work(THE_PERSON.id) as running,
+    ):
+        assert running == {PersonKind.RUNNING_WORK: 1}
     assert instance.state() == before
+    assert lock_is_free(instance)
+
+
+def test_the_lock_is_held_inside_stop_work_and_free_after_it() -> None:
+    """PE-6: the refresh lock is taken for the erasure and released at the exit."""
+    instance = an_instance()
+
+    with instance.people.stop_work(THE_PERSON.id) as running:
+        assert not running
+        assert not lock_is_free(instance)
+
+    assert lock_is_free(instance)
+
+
+def test_the_lock_is_free_after_erase_raises() -> None:
+    """PE-6: a failing erasure releases the refresh lock."""
+    instance = an_instance()
+    (deck,) = instance.fakes.store.for_source("decks-id")
+    instance.fakes.store.lose_run(deck.slug)
+
+    with (
+        pytest.raises(RuntimeError, match="decks-id"),
+        instance.people.stop_work(THE_PERSON.id),
+    ):
+        instance.people.erase(THE_PERSON.id)
+
+    assert lock_is_free(instance)
 
 
 def test_a_dry_run_lists_a_refresh_under_way_as_running_work() -> None:
@@ -196,7 +232,7 @@ def test_a_dry_run_lists_a_refresh_under_way_as_running_work() -> None:
     instance = an_instance()
 
     with another_thread_holding(instance.decks.one_at_a_time):
-        outcome = instance.people.erase_person(THE_PERSON.id, dry_run=True)
+        outcome = instance.people.census(THE_PERSON.id)
 
     assert counts(outcome) == {
         **_EVERY_KIND_OF_THE_PERSON,
@@ -209,7 +245,7 @@ def test_an_unknown_subjects_dry_run_does_not_list_running_work() -> None:
     instance = an_instance()
 
     with another_thread_holding(instance.decks.one_at_a_time):
-        outcome = instance.people.erase_person("nobody-at-all", dry_run=True)
+        outcome = instance.people.census("nobody-at-all")
 
     assert counts(outcome) == _NOTHING
 
@@ -241,14 +277,14 @@ def test_every_directory_one_source_left_is_listed_once_by_its_kind() -> None:
     builder.stuck = _runs_of(instance, "talks-id")
     assert len(builder.stuck) == len(talk_decks)
 
-    outcome = instance.people.erase_person(THE_PERSON.id, dry_run=False)
+    outcome = erased(instance.people, THE_PERSON.id)
 
-    assert isinstance(outcome, PersonDiskLeftover)
-    assert len(outcome.leftovers) == 1 + len(talk_decks)
-    assert set(outcome.leftovers) == {
-        LeftoverDirectory(kind=PersonKind.MIRRORS, path=stuck.mirror_of("talks-id")),
+    assert isinstance(outcome, PersonRemains)
+    assert len(outcome.directories) == 1 + len(talk_decks)
+    assert set(outcome.directories) == {
+        RemainingDirectory(kind=PersonKind.MIRRORS, path=stuck.mirror_of("talks-id")),
         *(
-            LeftoverDirectory(kind=PersonKind.BUILDS, path=builder.directory_of(run))
+            RemainingDirectory(kind=PersonKind.BUILDS, path=builder.directory_of(run))
             for run in builder.stuck
         ),
     }
@@ -262,11 +298,11 @@ def test_every_stuck_source_is_listed_in_one_answer() -> None:
     stuck = FakeDeckFolders(stuck=frozenset({"decks-id", "talks-id"}))
     instance = an_instance(folders=stuck)
 
-    outcome = instance.people.erase_person(THE_PERSON.id, dry_run=False)
+    outcome = erased(instance.people, THE_PERSON.id)
 
-    assert isinstance(outcome, PersonDiskLeftover)
-    assert outcome.leftovers == tuple(
-        LeftoverDirectory(kind=PersonKind.MIRRORS, path=stuck.mirror_of(source_id))
+    assert isinstance(outcome, PersonRemains)
+    assert outcome.directories == tuple(
+        RemainingDirectory(kind=PersonKind.MIRRORS, path=stuck.mirror_of(source_id))
         for source_id in ("decks-id", "talks-id")
     )
     assert _owned_source_ids(instance) == {"decks-id", "talks-id"}
@@ -279,20 +315,18 @@ def test_a_stuck_source_does_not_keep_the_others_and_a_repeat_finishes() -> None
     stuck = FakeDeckFolders(stuck=frozenset({"talks-id"}))
     instance = an_instance(folders=stuck)
 
-    outcome = instance.people.erase_person(THE_PERSON.id, dry_run=False)
+    outcome = erased(instance.people, THE_PERSON.id)
 
-    assert isinstance(outcome, PersonDiskLeftover)
+    assert isinstance(outcome, PersonRemains)
     assert _owned_source_ids(instance) == {"talks-id"}
     assert instance.fakes.store.for_source("decks-id") == ()
     assert "decks-id" not in stuck.carried
     assert instance.fakes.store.for_source("talks-id")
     assert THE_PERSON.id in instance.users.users
     stuck.stuck = frozenset()
-    assert isinstance(
-        instance.people.erase_person(THE_PERSON.id, dry_run=False), PersonErased
-    )
+    assert not isinstance(erased(instance.people, THE_PERSON.id), PersonRemains)
     assert THE_PERSON.id not in instance.users.users
-    assert counts(instance.people.erase_person(THE_PERSON.id, dry_run=True)) == _NOTHING
+    assert counts(instance.people.census(THE_PERSON.id)) == _NOTHING
 
 
 def test_a_leftover_counts_only_what_this_attempt_removed() -> None:
@@ -300,12 +334,11 @@ def test_a_leftover_counts_only_what_this_attempt_removed() -> None:
     stuck = FakeDeckFolders(stuck=frozenset({"talks-id"}))
     instance = an_instance(folders=stuck)
 
-    outcome = instance.people.erase_person(THE_PERSON.id, dry_run=False)
+    outcome = erased(instance.people, THE_PERSON.id)
 
-    assert isinstance(outcome, PersonDiskLeftover)
-    assert {entry.kind: entry.count for entry in outcome.removed} == {
+    assert isinstance(outcome, PersonRemains)
+    assert dict(outcome.removed) == {
         PersonKind.ACCOUNT: 0,
-        PersonKind.SESSIONS: 1,
         PersonKind.PREFERENCES: 1,
         PersonKind.KEY_DRAFT: 1,
         PersonKind.SOURCES: 1,
@@ -326,7 +359,7 @@ def test_a_build_no_run_owns_fails_loud_after_the_other_sources_went() -> None:
     store.lose_run(deck.slug)
 
     with pytest.raises(RuntimeError, match="decks-id") as raised:
-        instance.people.erase_person(THE_PERSON.id, dry_run=False)
+        erased(instance.people, THE_PERSON.id)
 
     assert "decks" not in str(raised.value).replace("decks-id", "")
     assert _owned_source_ids(instance) == {"decks-id"}
@@ -360,7 +393,7 @@ def test_files_go_before_the_rows_that_name_them() -> None:
         len(instance.decks.sources.all()),
     )
 
-    instance.people.erase_person(THE_PERSON.id, dry_run=False)
+    erased(instance.people, THE_PERSON.id)
 
     assert folders.seen[0] == (True, 1, 3)
 
@@ -381,7 +414,7 @@ def test_a_count_that_moves_under_the_hold_fails_loud_instead_of_skipping() -> N
     instance = an_instance(fakes=DecksFakes(source_runs=runs))
 
     with pytest.raises(RuntimeError, match="changed under the refresh lock"):
-        instance.people.erase_person(THE_PERSON.id, dry_run=False)
+        erased(instance.people, THE_PERSON.id)
 
     assert THE_PERSON.id in instance.users.users
 
@@ -406,4 +439,4 @@ def test_a_source_that_vanishes_before_it_is_counted_fails_loud() -> None:
     sources.listings_left = 1
 
     with pytest.raises(RuntimeError, match="vanished while the person was counted"):
-        instance.people.erase_person(THE_PERSON.id, dry_run=True)
+        instance.people.census(THE_PERSON.id)

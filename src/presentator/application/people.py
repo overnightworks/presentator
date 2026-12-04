@@ -1,12 +1,17 @@
-"""Erasing a person: every row they own goes, the files of their sources first."""
+"""A person's data: shown, counted and erased, the files of their sources first.
 
+The refresh lock is taken before webauth's sign-in lock and no adapter takes
+it, so the two locks cannot invert.
+"""
+
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
 from presentator.application.decks import Decks
 from presentator.application.source_removal import (
-    SourceRemovalRefusal,
     SourceRemovalRefused,
     SourceRemovalStale,
 )
@@ -20,62 +25,81 @@ from presentator.contracts.decks import (
 from presentator.contracts.people import (
     DeckExport,
     KeyDraftExport,
-    KindCount,
-    LeftoverDirectory,
-    PersonBusy,
+    KindCounts,
     PersonData,
-    PersonDiskLeftover,
-    PersonErased,
-    PersonErasure,
     PersonExport,
     PersonKind,
+    PersonRemains,
+    RemainingDirectory,
     RunExport,
     SourceExport,
-    Withheld,
-    WithheldReason,
 )
 from presentator.ports.decks import DeployKeyDrafts
-from presentator.ports.identity import PersonAccounts, PersonSessions
+from presentator.ports.identity import PersonAccounts
 from presentator.ports.preferences import PersonPreferencesStore
 
 REFRESH_LOCK_WAIT: Final = timedelta(seconds=60)
 _NO_AGE_LIMIT: Final = datetime.min.replace(tzinfo=UTC)
-_RUNNING: Final = (KindCount(kind=PersonKind.RUNNING_WORK, count=1),)
+_RUNNING: Final[KindCounts] = {PersonKind.RUNNING_WORK: 1}
+_CLEAR: Final[KindCounts] = {}
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class People:
-    """The one use case that takes a person and everything they own away."""
+    """The one use case that shows, counts and takes away everything a person owns."""
 
     decks: Decks
     accounts: PersonAccounts
-    sessions: PersonSessions
     preferences: PersonPreferencesStore
     key_drafts: DeployKeyDrafts
     lock_wait: timedelta = REFRESH_LOCK_WAIT
 
-    def erase_person(self, subject: str, *, dry_run: bool) -> PersonErasure:
-        """Count what the person owns, or remove it, files before rows.
+    def census(self, subject: str) -> KindCounts:
+        """Count what the person owns, running work included; never waits.
 
-        A person who owns no source never waits for the refresh lock. A dry
-        run changes nothing and never waits: a refresh that holds the lock is
-        listed as running work. A real run waits up to `lock_wait` for it and
-        otherwise answers busy with nothing deleted.
+        A refresh that holds the lock is listed as running work, but only for a
+        person who owns a source. Nothing changes, and no account is made.
         """
         owned = self._sources_of(subject)
-        if dry_run:
-            return self._counted(subject, owned)
-        if not owned:
-            return self._account_gone(subject, self._erased_owned(subject, owned))
-        if not self.decks.one_at_a_time.acquire(timeout=self.lock_wait.total_seconds()):
-            return PersonBusy(running=_RUNNING)
-        try:
-            outcome = self._erased_owned(subject, self._sources_of(subject))
-        finally:
-            self.decks.one_at_a_time.release()
-        return self._account_gone(subject, outcome)
+        counted = self._census(subject, owned)
+        if owned and not self._refresh_is_idle():
+            return {**counted, **_RUNNING}
+        return counted
 
-    def export_person(self, subject: str) -> PersonExport:
+    @contextmanager
+    def stop_work(self, subject: str) -> Generator[KindCounts]:
+        """Hold the refresh lock for the person and yield the work still running.
+
+        Waits up to `lock_wait`; a person who owns no source never waits and
+        holds nothing. When the lock stays held, the running work is yielded,
+        nothing is held and the caller deletes nothing. The lock is released
+        when the block ends, also when it raised.
+        """
+        if not self._sources_of(subject):
+            yield _CLEAR
+            return
+        lock = self.decks.one_at_a_time
+        if not lock.acquire(timeout=self.lock_wait.total_seconds()):
+            yield _RUNNING
+            return
+        try:
+            yield _CLEAR
+        finally:
+            lock.release()
+
+    def erase(self, subject: str) -> KindCounts | PersonRemains:
+        """Remove the person, files before rows, the account last.
+
+        The account stays unless every directory went, so a repeat can finish.
+        The sources are read again, as the caller's `stop_work` read them
+        before it took the lock.
+        """
+        outcome = self._erased_owned(subject, self._sources_of(subject))
+        if not isinstance(outcome, PersonRemains):
+            self.accounts.delete_account(subject)
+        return outcome
+
+    def export(self, subject: str) -> PersonExport:
         """Show what the person owns and count each secret kind left out.
 
         Only reads: an unknown subject answers empty and no account is made.
@@ -83,32 +107,20 @@ class People:
         """
         owned = self._sources_of(subject)
         draft = self._draft_of(subject)
-        sessions = self.sessions.sessions_of(subject)
-        tokens = self.sessions.secrets_held(subject)
         data = PersonData(
             account=self.accounts.get(subject),
-            sessions=sessions,
             preferences=self.preferences.read(subject),
             key_draft=draft,
             sources=tuple(self._exported(source) for source in owned),
         )
-        withheld = (
-            (PersonKind.SOURCE_CREDENTIAL, len(owned)),
-            (PersonKind.HOOK_SECRET_HASH, self._hook_hashes_among(owned)),
-            (
-                PersonKind.KEY_DRAFT_PRIVATE_KEY,
-                self.key_drafts.count_for_owner(subject),
-            ),
-            (PersonKind.REFRESH_TOKEN, tokens.refresh_tokens),
-            (PersonKind.ID_TOKEN, tokens.id_tokens),
-        )
+        withheld = {
+            PersonKind.SOURCE_CREDENTIAL: len(owned),
+            PersonKind.HOOK_SECRET_HASH: self._hook_hashes_among(owned),
+            PersonKind.KEY_DRAFT_PRIVATE_KEY: self.key_drafts.count_for_owner(subject),
+        }
         return PersonExport(
             data=data,
-            withheld=tuple(
-                Withheld(kind=kind, reason=WithheldReason.SECRET, count=count)
-                for kind, count in withheld
-                if count
-            ),
+            secrets_withheld={kind: count for kind, count in withheld.items() if count},
         )
 
     def _draft_of(self, subject: str) -> KeyDraftExport | None:
@@ -142,12 +154,6 @@ class People:
             ),
         )
 
-    def _counted(self, subject: str, owned: tuple[Source, ...]) -> PersonErased:
-        counted = self._census(subject, owned)
-        if owned and not self._refresh_is_idle():
-            return PersonErased(kinds=(*counted, *_RUNNING))
-        return PersonErased(kinds=counted)
-
     def _refresh_is_idle(self) -> bool:
         lock = self.decks.one_at_a_time
         if not lock.acquire(blocking=False):
@@ -157,10 +163,9 @@ class People:
 
     def _erased_owned(
         self, subject: str, owned: tuple[Source, ...]
-    ) -> PersonErased | PersonDiskLeftover:
+    ) -> KindCounts | PersonRemains:
         placed, unplaced = self._placed(owned)
         census = self._census(subject, placed)
-        self.sessions.delete_for_user(subject)
         self.preferences.delete(subject)
         self.key_drafts.remove_for_owner(subject)
         refusals = self._every_source_removed(placed)
@@ -169,16 +174,12 @@ class People:
             message = f"source {named} has a build no run can be placed for"
             raise RuntimeError(message)
         if not refusals:
-            return PersonErased(kinds=census)
+            return census
         remaining = self._census(subject, self._sources_of(subject))
-        return PersonDiskLeftover(
+        return PersonRemains(
             removed=_removed_between(census, remaining),
-            leftovers=tuple(
+            directories=tuple(
                 left for refused in refusals for left in _directories_of(refused)
-            ),
-            store_unavailable=any(
-                refused.reason is SourceRemovalRefusal.STORE_UNAVAILABLE
-                for refused in refusals
             ),
         )
 
@@ -208,11 +209,6 @@ class People:
         attempts = [self._removed(source) for source in owned]
         return tuple(refused for refused in attempts if refused is not None)
 
-    def _account_gone(self, subject: str, outcome: PersonErasure) -> PersonErasure:
-        if isinstance(outcome, PersonErased):
-            self.accounts.delete_account(subject)
-        return outcome
-
     def _removed(self, source: Source) -> SourceRemovalRefused | None:
         confirmed = self._removal_of(source)
         outcome = self.decks.remove_source(
@@ -239,12 +235,11 @@ class People:
             source for source in self.decks.sources.all() if source.owner_id == subject
         )
 
-    def _census(self, subject: str, owned: tuple[Source, ...]) -> tuple[KindCount, ...]:
+    def _census(self, subject: str, owned: tuple[Source, ...]) -> KindCounts:
         removals = [self._removal_of(source) for source in owned]
         carried = [self.decks.store.for_source(source.id) for source in owned]
-        counts = {
+        return {
             PersonKind.ACCOUNT: int(self.accounts.get(subject) is not None),
-            PersonKind.SESSIONS: len(self.sessions.sessions_of(subject)),
             PersonKind.PREFERENCES: int(self.preferences.read(subject) is not None),
             PersonKind.KEY_DRAFT: self.key_drafts.count_for_owner(subject),
             PersonKind.SOURCES: len(owned),
@@ -255,31 +250,22 @@ class People:
                 deck.build is not None for decks in carried for deck in decks
             ),
         }
-        return tuple(
-            KindCount(kind=kind, count=count) for kind, count in counts.items()
-        )
 
 
-def _directories_of(refused: SourceRemovalRefused) -> list[LeftoverDirectory]:
+def _directories_of(refused: SourceRemovalRefused) -> list[RemainingDirectory]:
     mirrors = [] if refused.mirror is None else [refused.mirror]
     return [
-        *(LeftoverDirectory(kind=PersonKind.MIRRORS, path=path) for path in mirrors),
+        *(RemainingDirectory(kind=PersonKind.MIRRORS, path=path) for path in mirrors),
         *(
-            LeftoverDirectory(kind=PersonKind.BUILDS, path=path)
+            RemainingDirectory(kind=PersonKind.BUILDS, path=path)
             for path in refused.builds
         ),
     ]
 
 
-def _removed_between(
-    before: tuple[KindCount, ...], after: tuple[KindCount, ...]
-) -> tuple[KindCount, ...]:
+def _removed_between(before: KindCounts, after: KindCounts) -> KindCounts:
     """What went between two censuses of the same kinds, kind by kind."""
-    remaining = {counted.kind: counted.count for counted in after}
-    return tuple(
-        KindCount(kind=counted.kind, count=counted.count - remaining[counted.kind])
-        for counted in before
-    )
+    return {kind: count - after[kind] for kind, count in before.items()}
 
 
 def _deck_export(deck: Deck) -> DeckExport:

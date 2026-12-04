@@ -1,9 +1,7 @@
-"""PE-25: `DELETE /api/admin/people/{subject}` takes an admin's access token alone."""
+"""`DELETE /api/admin/people/{subject}`: the gate, the lock and the kinds."""
 
-import json
 import logging
 from collections.abc import Callable
-from contextlib import nullcontext
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from http import HTTPStatus
@@ -41,7 +39,7 @@ from tests.support.lobby import (
     A_TALK_ADDRESS,
     NOW,
     Lobby,
-    NoSignInTransaction,
+    SessionsOnly,
     SigningIn,
     an_admin_people,
     an_issuer_calls,
@@ -52,15 +50,13 @@ from tests.support.lobby_app import (
     a_talk_app,
     behind_the_front,
 )
-from tests.support.log_lines import json_lines, json_logged
+from tests.support.log_lines import json_lines
 from tests.support.sign_in_support import (
     an_access_token,
     an_issuer,
 )
 
 pytestmark = pytest.mark.usefixtures("redis_environment")
-
-ERASURE_EVENT = "person_erasure.ended"
 
 HAL = "hal-client"
 A_SECOND_CLIENT = "hal-second-client"
@@ -140,7 +136,7 @@ def a_scene(
         people=people,
         signing_in=SigningIn(
             sessions=instance.sessions,
-            transaction=NoSignInTransaction(),
+            transaction=SessionsOnly(instance.sessions),
             issuer_calls=an_issuer_calls(fetch_key_set=issuer.fetch_key_set),
             decks=instance.decks,
         ),
@@ -150,7 +146,6 @@ def a_scene(
             People(
                 decks=instance.decks,
                 accounts=instance.users,
-                sessions=instance.sessions,
                 preferences=instance.preferences,
                 key_drafts=instance.fakes.key_drafts,
                 lock_wait=lock_wait,
@@ -170,6 +165,15 @@ def a_scene(
 
 def _no_authorization() -> dict[str, str]:
     return {}
+
+
+def _lock_is_free(scene: Scene) -> bool:
+    """Whether this thread can take the lock; a worker that kept it blocks it."""
+    lock = scene.instance.decks.one_at_a_time
+    taken = lock.acquire(blocking=False)
+    if taken:
+        lock.release()
+    return taken
 
 
 @pytest.mark.parametrize(
@@ -197,7 +201,6 @@ def test_a_token_the_configuration_does_not_admit_deletes_nothing(
     answer = scene.erase(headers=headers)
 
     assert answer.status_code == status
-    assert answer.headers["cache-control"] == _NO_STORE
     assert scene.state() == before
 
 
@@ -235,49 +238,25 @@ def test_an_admins_session_cookie_alone_gets_401_and_deletes_nothing() -> None:
     assert scene.state() == before
 
 
-def test_a_real_run_answers_the_envelope_with_what_it_removed() -> None:
-    """PE-2: one body, `dry_run` false, the counts what was removed."""
-    scene = a_scene()
-    expected_kinds = scene.erase(query="?dry_run=true").json()["kinds"]
-
-    answer = scene.erase(query="?dry_run=false")
-
-    assert answer.status_code == HTTPStatus.OK
-    assert answer.json() == {
-        "people_erasure": 1,
-        "app": "presentator",
-        "subject": THE_PERSON.id,
-        "dry_run": False,
-        "kinds": expected_kinds,
-        "affects_others": [],
-    }
-    assert THE_PERSON.id not in scene.instance.users.users
-    assert ANOTHER.id in scene.instance.users.users
-
-
-def test_a_dry_run_answers_the_same_body_and_changes_nothing() -> None:
-    """PE-2: the preview is the real run's body with `dry_run` true."""
+def test_a_real_run_answers_the_kinds_a_dry_run_counted_and_a_repeat_reads_zero() -> (
+    None
+):
+    """PE-1, PE-2, PE-3: the session first, then the kinds; a repeat is at zero."""
     scene = a_scene()
     before = scene.state()
 
     preview = scene.erase(query="?dry_run=true")
-
     assert scene.state() == before
-    assert preview.json()["dry_run"] is True
-    assert preview.json()["kinds"]
     real = scene.erase()
-    assert real.json() == {**preview.json(), "dry_run": False}
+    repeat = scene.erase(query="?dry_run=true")
 
-
-def test_an_unparsable_dry_run_answers_422_and_deletes_nothing() -> None:
-    """PE-7: a flag that is not a boolean never turns into a real run."""
-    scene = a_scene()
-    before = scene.state()
-
-    answer = scene.erase(query="?dry_run=maybe")
-
-    assert answer.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
-    assert scene.state() == before
+    assert real.status_code == HTTPStatus.OK
+    assert real.json()["kinds"][0] == {"kind": "session", "count": 1}
+    assert real.json()["kinds"] == preview.json()["kinds"]
+    assert THE_PERSON.id not in scene.instance.users.users
+    assert scene.instance.sessions.summaries_for_user(THE_PERSON.id) == ()
+    assert ANOTHER.id in scene.instance.users.users
+    assert {one["count"] for one in repeat.json()["kinds"]} == {0}
 
 
 def test_an_unknown_subject_answers_zero_and_creates_no_row() -> None:
@@ -288,85 +267,59 @@ def test_an_unknown_subject_answers_zero_and_creates_no_row() -> None:
     answer = scene.erase("nobody-at-all")
 
     assert answer.status_code == HTTPStatus.OK
-    kinds = answer.json()["kinds"]
-    assert kinds
-    assert {one["count"] for one in kinds} == {0}
+    assert {one["count"] for one in answer.json()["kinds"]} == {0}
     assert scene.state() == before
     assert set(scene.instance.users.users) == {THE_PERSON.id, ANOTHER.id}
 
 
-def test_a_repeat_run_finds_nothing_left() -> None:
-    """PE-3: idempotent, the second run is at zero."""
-    scene = a_scene()
-    scene.erase()
-
-    repeat = scene.erase()
-
-    assert repeat.status_code == HTTPStatus.OK
-    kinds = repeat.json()["kinds"]
-    assert kinds
-    assert {one["count"] for one in kinds} == {0}
-
-
-def test_a_running_build_answers_409_with_the_wait_and_deletes_nothing() -> None:
-    """PE-6: busy is 409, `Retry-After` the whole seconds of the wait, no deletion."""
+def test_a_running_build_answers_409_deletes_nothing_and_leaves_the_lock_free() -> None:
+    """PE-6: busy is 409 with the running work listed, no deletion, no lock kept."""
     scene = a_scene(lock_wait=timedelta(milliseconds=50))
     before = scene.state()
     with scene.instance.decks.one_at_a_time:
         answer = scene.erase()
 
     assert answer.status_code == HTTPStatus.CONFLICT
-    assert answer.headers["retry-after"] == "1"
-    assert answer.headers["cache-control"] == _NO_STORE
-    assert answer.json() == {
-        "people_erasure": 1,
-        "app": "presentator",
-        "subject": THE_PERSON.id,
-        "busy": [{"kind": "running-work", "count": 1}],
-    }
+    assert answer.json()["busy"] == [{"kind": "running-work", "count": 1}]
     assert scene.state() == before
+    assert _lock_is_free(scene)
+
+
+def test_the_lock_is_free_after_a_complete_erasure() -> None:
+    """PE-6: the refresh lock is released when the answer is built."""
+    scene = a_scene()
+
+    assert scene.erase().status_code == HTTPStatus.OK
+
+    assert _lock_is_free(scene)
 
 
 def test_a_mirror_that_cannot_go_answers_500_listing_it_and_a_repeat_finishes() -> None:
-    """PE-8, PE-11, PE-12, PE-13, PE-17: the 200's body plus `leftover`."""
+    """PE-8, PE-11, PE-12, PE-13: the 200's body plus `leftover`, the account kept."""
     stuck = FakeDeckFolders(stuck=frozenset({"talks-id"}))
     scene = a_scene(folders=stuck)
-    preview = scene.erase(query="?dry_run=true")
 
     answer = scene.erase()
 
-    assert preview.status_code == HTTPStatus.OK
-    assert "leftover" not in preview.json()
     assert answer.status_code == HTTPStatus.INTERNAL_SERVER_ERROR
-    assert answer.json() == {
-        "people_erasure": 1,
-        "app": "presentator",
-        "subject": THE_PERSON.id,
-        "dry_run": False,
-        "kinds": [
-            {"kind": "account", "count": 0},
-            {"kind": "sessions", "count": 1},
-            {"kind": "preferences", "count": 1},
-            {"kind": "key-draft", "count": 1},
-            {"kind": "sources", "count": 1},
-            {"kind": "decks", "count": 1},
-            {"kind": "runs", "count": 1},
-            {"kind": "mirrors", "count": 1},
-            {"kind": "builds", "count": 1},
-        ],
-        "affects_others": [],
-        "leftover": [
-            {
-                "kind": "mirrors",
-                "count": 1,
-                "path": stuck.mirror_of("talks-id").as_posix(),
-            },
-        ],
+    assert answer.json()["leftover"] == [
+        {"kind": "mirrors", "count": 1, "path": stuck.mirror_of("talks-id").as_posix()}
+    ]
+    assert {one["kind"]: one["count"] for one in answer.json()["kinds"]} == {
+        "session": 1,
+        "account": 0,
+        "preferences": 1,
+        "key-draft": 1,
+        "sources": 1,
+        "decks": 1,
+        "runs": 1,
+        "mirrors": 1,
+        "builds": 1,
     }
-    assert answer.headers["cache-control"] == _NO_STORE
     assert THE_PERSON.id in scene.instance.users.users
     stuck.stuck = frozenset()
     assert scene.erase().status_code == HTTPStatus.OK
+    assert THE_PERSON.id not in scene.instance.users.users
     again = scene.erase(query="?dry_run=true").json()
     assert {one["count"] for one in again["kinds"]} == {0}
 
@@ -408,36 +361,13 @@ def test_a_leftover_answer_names_no_source_address_deck_or_person(
     assert recognisable not in answer.text
 
 
-def test_a_leftover_writes_one_failed_line_of_kinds_and_counts(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """PE-16: the leftover line holds kinds and counts, no path and no name."""
-    stuck = FakeDeckFolders(stuck=frozenset({"talks-id"}))
-    scene = a_scene(folders=stuck)
-
-    with json_logged(capsys) as logged:
-        scene.erase()
-
-    (line,) = [one for one in logged.lines if one["event"] == ERASURE_EVENT]
-    assert (line["outcome"], line["reason"]) == ("failed", "disk_leftover")
-    assert line["leftover_mirrors_count"] == 1
-    assert line["sessions_count"] == 1
-    assert "/" not in json.dumps(line)
-    assert "talks" not in json.dumps(line)
-
-
-def test_a_store_that_keeps_the_runs_fails_naming_the_store_and_no_directory(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """PE-8, PE-13, PE-16: a run the store kept is the line's reason, never a path."""
+def test_a_store_that_keeps_the_runs_answers_500_with_no_directory() -> None:
+    """PE-8, PE-13: a run the store kept is no directory, and a repeat finishes."""
     scene = a_scene()
     scene.instance.fakes.builder.store_answers = False
 
-    with json_logged(capsys) as logged:
-        answer = scene.erase()
+    answer = scene.erase()
 
-    (line,) = [one for one in logged.lines if one["event"] == ERASURE_EVENT]
-    assert (line["outcome"], line["reason"]) == ("failed", "store_unavailable")
     assert answer.status_code == HTTPStatus.INTERNAL_SERVER_ERROR
     assert answer.json()["leftover"] == []
     assert THE_PERSON.id in scene.instance.users.users
@@ -459,6 +389,7 @@ def test_a_build_no_run_owns_answers_a_plain_500_without_a_leftover() -> None:
     assert THE_PERSON.id in scene.instance.users.users
     assert talk.slug in store.kept
     assert store.for_source("decks-id") == ()
+    assert _lock_is_free(scene)
 
 
 def test_a_removal_timed_out_by_another_process_answers_500_and_a_repeat_erases() -> (
@@ -512,47 +443,6 @@ def test_the_talk_host_serves_no_such_route() -> None:
 
     assert answer.status_code != HTTPStatus.OK
     assert scene.state() == before
-
-
-@pytest.mark.parametrize("query", ["?dry_run=true", "", "?dry_run=maybe"])
-def test_every_answer_carries_no_store(query: str) -> None:
-    """PE-9: no answer of these routes may be cached."""
-    scene = a_scene()
-
-    answer = scene.erase(query=query)
-
-    assert answer.headers["cache-control"] == _NO_STORE
-
-
-@pytest.mark.parametrize(
-    ("query", "subject", "build_running"),
-    [
-        ("?dry_run=true", THE_PERSON.id, False),
-        ("", THE_PERSON.id, False),
-        ("", "nobody-at-all", False),
-        ("", THE_PERSON.id, True),
-    ],
-)
-def test_one_call_writes_one_audit_line_naming_nobody(
-    query: str,
-    subject: str,
-    *,
-    build_running: bool,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """PE-29: one line of the erasure event; neither subject in any line."""
-    scene = a_scene(lock_wait=timedelta(milliseconds=50))
-
-    building = scene.instance.decks.one_at_a_time if build_running else nullcontext()
-
-    with json_logged(capsys) as logged, building:
-        scene.erase(subject, query=query)
-
-    (line,) = [one for one in logged.lines if one["event"] == ERASURE_EVENT]
-    assert line["dry_run"] == (query == "?dry_run=true")
-    assert line["outcome"] == ("refused" if build_running else "ok")
-    assert THE_CALLER not in logged.text
-    assert subject not in logged.text
 
 
 @pytest.mark.usefixtures("json_logging")

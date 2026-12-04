@@ -111,7 +111,7 @@ def test_a_body_that_is_not_json_is_answered_without_a_word_of_it() -> None:
     is_the_frameworks_validation_answer(answer, marker=_MARKER)
 
 
-def test_an_admin_route_answers_a_bad_query_without_the_value(
+def test_the_people_route_answers_a_bad_query_without_the_value(
     engine: Engine,
 ) -> None:
     scene: Scene = a_scene(engine, token_clients=frozenset({_HAL}))
@@ -129,7 +129,10 @@ def test_an_admin_route_answers_a_bad_query_without_the_value(
         headers={"authorization": f"Bearer {minted}", **_JSON},
     )
 
-    is_the_frameworks_validation_answer(answer, marker=_MARKER)
+    assert answer.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert answer.headers["cache-control"] == _NO_STORE
+    assert set(answer.json()) == {"detail"}
+    assert _MARKER not in answer.text
 
 
 def test_the_generated_spec_keeps_the_frameworks_validation_definitions() -> None:

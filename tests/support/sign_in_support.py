@@ -29,7 +29,7 @@ from webauth_testing import ABSENT, FakeIssuer
 from presentator.adapters.postgres.accounts import PostgresSubjectUserStore
 from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.adapters.postgres.sign_in import PostgresIdentityWrites
-from presentator.api.people import AdminPeople
+from presentator.api.auth import PeopleAccess
 from presentator.application.decks import Decks
 from presentator.application.preferences import Preferences
 from presentator.ports.copresenter import DeckTexts
@@ -323,7 +323,7 @@ class Scene:
             return int(connection.execute(_COUNTS[table]).scalar_one())
 
 
-def _admin_of(token_clients: frozenset[str]) -> AdminPeople | None:
+def _admin_of(token_clients: frozenset[str]) -> PeopleAccess | None:
     """The people route, served only while a token client is named."""
     if not token_clients:
         return None
