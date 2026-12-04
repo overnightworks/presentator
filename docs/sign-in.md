@@ -1,7 +1,5 @@
 # Sign-in
 
-Ruled by the operator.
-
 Audience: whoever changes or operates the sign-in surface. This page holds the
 sign-in surface's ruled sentences, each with the ID its test cites. Webauth's
 [host contract](https://github.com/overnightworks/webauth/blob/main/docs/host-contract.md)

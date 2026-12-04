@@ -1,7 +1,5 @@
 # Lobby
 
-Ruled by the operator.
-
 Audience: whoever changes or operates the lobby's header, theme and language.
 This page holds the lobby's ruled sentences, each with the ID its test or check
 cites. The legal links are [sign-in](sign-in.md) SI-13, which owns them for both

@@ -174,8 +174,6 @@ them and the defaults above do not apply.
 
 ## Ruled sentences
 
-Ruled by the operator.
-
 This section holds the configuration rulings, each with the ID its test cites.
 
 - CF-2: The talk origin is configuration, on its own canonical https

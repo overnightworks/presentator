@@ -8,8 +8,6 @@ talk host's own origin are in [constraints and reasons](ARCHITECTURE.md#6-constr
 
 ## The deck folder
 
-Ruled by the operator.
-
 Authors outside this repository rely on these rules. Local assets,
 `fonts.provider` and `favicon` are the steps of the runbook
 [prepare a deck for the build](runbooks/prepare-a-deck-for-the-build.md).
@@ -31,8 +29,6 @@ More on DK-3: It hears the other offered languages as well.
   `addons: [slidev-addon-presentator]`, and a deck copies none of its files.
 
 ## Who sees a deck
-
-Ruled by the operator.
 
 - DK-6: Only the account that owns a deck's source sees the deck in the list
   and opens its deck page, projector, presenter and PDF. No other admin does
@@ -61,8 +57,6 @@ source's removal names, and DK-12.
   configuration.
 
 ## How long a deck and its build stay
-
-Ruled by the operator.
 
 - DK-14: The active build and PDF stay. A superseded build goes at the next
   delivery of its deck, and no build without an active deck stays in the store
