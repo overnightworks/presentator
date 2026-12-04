@@ -679,7 +679,7 @@ def main(
             end_failed(
                 ServerReason.CONFIGURATION_REFUSED, setting=",".join(refused.variables)
             )
-        asyncio.run(_serve(instance, settings, stop_line))
+        asyncio.run(serve(instance, settings, stop_line))
 
 
 def served_by_host(instance: Instance, settings: Settings) -> ASGIApp:
@@ -734,7 +734,7 @@ def served_by_host(instance: Instance, settings: Settings) -> ASGIApp:
     )
 
 
-async def _serve(instance: Instance, settings: Settings, stop_line: StopLine) -> None:
+async def serve(instance: Instance, settings: Settings, stop_line: StopLine) -> None:
     """Serve the instance until a signal stops it, then write `stop_line`."""
     served = served_config(
         served_by_host(instance, settings), host=settings.host, port=settings.port

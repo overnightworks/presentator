@@ -32,23 +32,27 @@ class LobbyBuildError(Exception):
     """The lobby's build is missing or is not the shell this host can serve."""
 
 
-class _InlineScripts(HTMLParser):
+class InlineScripts(HTMLParser):
     """Collects the text of every script element that has no `src`."""
 
     def __init__(self) -> None:
+        """Start with no script read."""
         super().__init__()
         self.texts: list[str] = []
         self._open: list[str] | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        """Open a script's text when the element has no `src`."""
         if tag == "script" and all(name != "src" for name, _ in attrs):
             self._open = []
 
     def handle_data(self, data: str) -> None:
+        """Add text to the script that is open."""
         if self._open is not None:
             self._open.append(data)
 
     def handle_endtag(self, tag: str) -> None:
+        """Close the open script and keep its text."""
         if tag == "script" and self._open is not None:
             self.texts.append("".join(self._open))
             self._open = None
@@ -76,7 +80,7 @@ class LobbyShell:
         if missing:
             message = f"{shell} lacks {', '.join(missing)}"
             raise LobbyBuildError(message)
-        parser = _InlineScripts()
+        parser = InlineScripts()
         parser.feed(page)
         parser.close()
         scripts = parser.texts
