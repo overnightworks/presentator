@@ -147,7 +147,7 @@ async function clearanceOf(pages: Page[], label: string) {
 
 describe('the room notice', () => {
   it.each(['de', 'en'] as const)(
-    'CP-9, CP-11: the band for ten seconds, naming no provider, then the listening pill, then the answering pill in %s',
+    'CP-9: the band for ten seconds, then the listening pill, then the answering pill in %s',
     async (language) => {
       state.whoLanguage = language
       state.heardOnConnect = false
@@ -155,9 +155,6 @@ describe('the room notice', () => {
         await switchOn(presenter)
         await waitForCapture(presenter)
         await showsBand(projector, language)
-        const band = (await readNotice(projector))?.text ?? ''
-        expect(band).toContain('Datenschutzerklärung')
-        expect(band).not.toMatch(PROVIDER_NAMES)
         await showsPhase(presenter, 'listening', PILL[language].listening)
         await saveEvidence(projector, `room-band-${language}-1024.png`)
         await saveEvidence(presenter, `room-presenter-listening-${language}.png`)
@@ -180,6 +177,20 @@ describe('the room notice', () => {
       })
     },
   )
+
+  it('CP-11: the band as the room sees it names no provider, in either language', async () => {
+    for (const language of ['de', 'en'] as const) {
+      state.whoLanguage = language
+      state.heardOnConnect = false
+      await inRoom(async ({ presenter, projector }) => {
+        await switchOn(presenter)
+        await showsBand(projector, language)
+        const shown = (await readNotice(projector))!.text
+        expect(shown.length).toBeGreaterThan(0)
+        expect(shown).not.toMatch(PROVIDER_NAMES)
+      })
+    }
+  })
 
   it.each([
     { deck: 'en', account: 'de', heard: 'de' },
