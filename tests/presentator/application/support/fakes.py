@@ -32,7 +32,6 @@ from presentator.contracts.decks import (
     UnplacedBuildError,
 )
 from presentator.contracts.models import User
-from presentator.contracts.people import SessionExport, SessionSecretsHeld
 from presentator.contracts.preferences import InstanceSettings, PersonPreferences
 from tests.support.people import a_session_id
 
@@ -181,26 +180,6 @@ class FakeSessionRecordStore:
         for session_id in owned:
             del self.rows[session_id]
         return len(owned)
-
-    def sessions_of(self, user_id: str) -> tuple[SessionExport, ...]:
-        return tuple(
-            SessionExport(
-                created_at=session.created_at,
-                expires_at=session.expires_at,
-                account_language=session.account_language,
-            )
-            for session in self.rows.values()
-            if session.user.id == user_id
-        )
-
-    def secrets_held(self, user_id: str) -> SessionSecretsHeld:
-        owned = [
-            session for session in self.rows.values() if session.user.id == user_id
-        ]
-        return SessionSecretsHeld(
-            refresh_tokens=sum(session.refresh_token is not None for session in owned),
-            id_tokens=sum(session.id_token is not None for session in owned),
-        )
 
     def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
         owned = sorted(

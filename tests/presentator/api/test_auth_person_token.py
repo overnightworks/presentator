@@ -10,6 +10,7 @@ from http import HTTPStatus
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
+from webauth.people import PEOPLE_PATH_PREFIX
 from webauth.ports import AccountEvent, AccountEventKind
 
 from tests.support.lobby import A_BROWSERS_ADDRESS
@@ -173,7 +174,7 @@ def test_the_admin_prefix_stays_a_machine_path_and_provisions_no_caller(
 ) -> None:
     """PE-25: a path both rules select is a machine path; the caller gets no account."""
     answer = a_token_client(scene).delete(
-        "/api/admin/people/someone", headers=bearer(scene, groups=groups)
+        f"{PEOPLE_PATH_PREFIX}someone", headers=bearer(scene, groups=groups)
     )
 
     assert answer.status_code == expected_status

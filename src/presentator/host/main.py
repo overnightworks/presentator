@@ -79,13 +79,14 @@ from presentator.api.auth import (
     BACKCHANNEL_LOGOUT_PATH,
     AgentFront,
     LobbyPrivate,
+    PeopleAccess,
     create_lobby,
     lobby_web_auth,
 )
 from presentator.api.copresenter import CoPresenterSurface, OpenTalks
 from presentator.api.health import Readiness, Stopping
 from presentator.api.lobby_shell import LobbyBuildError, LobbyShell
-from presentator.api.people import AdminPeople
+from presentator.api.person_holdings import PresentatorHoldings
 from presentator.api.talk import create_talk, talk_web_auth
 from presentator.application.decks import Decks
 from presentator.application.identity import SESSION_LIFETIME, SESSION_SWEEP_INTERVAL
@@ -522,23 +523,23 @@ def _talk(
 
 
 def _lobby_private(settings: Settings, stores: Stores, decks: Decks) -> LobbyPrivate:
-    """What only an admin of the lobby may reach: the people route.
+    """What only an admin of the lobby may reach: the people routes.
 
-    The people route exists only while a client is named to call it. Its
+    The people routes exist only while a client is named to call them. Its
     accounts delete over the lock the sign-in holds.
     """
     clients = settings.admitted_token_clients()
     return LobbyPrivate(
-        admin_people=AdminPeople(
-            people=People(
-                decks=decks,
-                accounts=stores.identity_writes,
-                sessions=stores.sessions,
-                preferences=stores.person_preferences,
-                key_drafts=stores.key_drafts,
+        admin_people=PeopleAccess(
+            holdings=PresentatorHoldings(
+                people=People(
+                    decks=decks,
+                    accounts=stores.identity_writes,
+                    preferences=stores.person_preferences,
+                    key_drafts=stores.key_drafts,
+                )
             ),
             admitted_clients=clients,
-            clock=SystemClock().now,
         )
         if clients
         else None,

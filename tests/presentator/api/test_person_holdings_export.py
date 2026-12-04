@@ -1,4 +1,4 @@
-"""PE-18: the export route answers one ZIP and no secret is in it."""
+"""`GET /api/admin/people/{subject}/export`: what presentator puts in the ZIP."""
 
 import io
 import json
@@ -8,10 +8,10 @@ from datetime import timedelta, timezone
 from http import HTTPStatus
 from typing import Final, cast
 
-import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import SecretStr
+from webauth.people import PEOPLE_PATH_PREFIX
 from webauth_testing import FakeIssuer
 
 from presentator.application.people import People
@@ -31,13 +31,12 @@ from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,
     NOW,
-    NoSignInTransaction,
+    SessionsOnly,
     SigningIn,
     an_admin_people,
     an_issuer_calls,
 )
 from tests.support.lobby_app import a_browser_at, a_lobby_app
-from tests.support.log_lines import json_logged
 from tests.support.people import a_session_id
 from tests.support.sign_in_support import (
     an_access_token,
@@ -46,7 +45,6 @@ from tests.support.sign_in_support import (
 
 _HAL: Final = "hal-client"
 _ADMINS: Final = ["/apps/presentator", "/apps/presentator/admin"]
-_PATH: Final = "/api/admin/people/"
 _A_HOOK_HASH: Final = b"hook-hash-nobody-may-read"
 _A_REFRESH_WORD: Final = "refresh-word-nobody-may-read"
 _A_CREDENTIAL_WORD: Final = "credential-nobody-may-read"
@@ -58,15 +56,6 @@ _SECRET_WORDS: Final = (
     "OPENSSH PRIVATE KEY",
     _AN_ID_TOKEN,
 )
-_SHARED_KEYS: Final = {
-    "people_export",
-    "app",
-    "subject",
-    "exported_at",
-    "data",
-    "files",
-    "withheld",
-}
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,7 +76,7 @@ class Scene:
             audience=None,
         )
         headers = {"authorization": f"Bearer {minted}"} if authorized else {}
-        return self.client.get(f"{_PATH}{subject}/export", headers=headers)
+        return self.client.get(f"{PEOPLE_PATH_PREFIX}{subject}/export", headers=headers)
 
 
 def a_scene() -> Scene:
@@ -116,7 +105,7 @@ def a_scene() -> Scene:
         people=people,
         signing_in=SigningIn(
             sessions=instance.sessions,
-            transaction=NoSignInTransaction(),
+            transaction=SessionsOnly(instance.sessions),
             issuer_calls=an_issuer_calls(fetch_key_set=issuer.fetch_key_set),
             decks=instance.decks,
         ),
@@ -124,12 +113,10 @@ def a_scene() -> Scene:
             People(
                 decks=instance.decks,
                 accounts=instance.users,
-                sessions=instance.sessions,
                 preferences=instance.preferences,
                 key_drafts=instance.fakes.key_drafts,
             ),
             clients=frozenset({_HAL}),
-            clock=clock,
         ),
     )
     lobby = a_browser_at(
@@ -148,33 +135,14 @@ def _document(answer: Response) -> dict[str, object]:
     return document
 
 
-def test_the_zip_holds_export_json_alone_in_the_shared_shape() -> None:
-    """PE-18, PE-20: `export.json` at the root, `files` empty, v1."""
+def test_every_kind_of_row_is_exported_and_each_secret_kind_counted_withheld() -> None:
+    """PE-18, PE-19, PE-20, PE-21, PE-22, PE-31: one ZIP, every row, secrets counted."""
     answer = a_scene().export(THE_PERSON.id)
 
     assert answer.status_code == HTTPStatus.OK
-    assert answer.headers["content-type"] == "application/zip"
-    assert answer.headers["cache-control"] == "no-store"
-    assert THE_PERSON.id not in answer.headers["content-disposition"]
     assert list(_members(answer)) == ["export.json"]
     document = _document(answer)
-    assert set(document) == _SHARED_KEYS
-    assert document["people_export"] == 1
-    assert document["subject"] == THE_PERSON.id
     assert document["files"] == []
-
-
-def test_exported_at_is_utc_with_z_and_whole_seconds() -> None:
-    """PE-18: `exported_at` RFC 3339 in UTC with `Z`, whole seconds."""
-    document = _document(a_scene().export(THE_PERSON.id))
-
-    assert document["exported_at"] == "2026-01-15T09:00:00Z"
-
-
-def test_every_kind_of_row_is_exported_and_each_secret_kind_counted_withheld() -> None:
-    """PE-19, PE-21, PE-31: every row keyed by the person, secrets in `withheld`."""
-    document = _document(a_scene().export(THE_PERSON.id))
-
     data = cast("dict[str, object]", document["data"])
     assert set(data) == {"account", "sessions", "preferences", "key_draft", "sources"}
     assert data["account"] == {"id": THE_PERSON.id, "username": "pia", "role": "admin"}
@@ -183,14 +151,12 @@ def test_every_kind_of_row_is_exported_and_each_secret_kind_counted_withheld() -
         "created_at": "2026-01-15T09:00:00Z",
         "public_key": "ssh-ed25519 AAAAtestkey1 presentator",
     }
-    assert data["sessions"] == [
-        {
-            "created_at": "2026-01-15T09:00:00Z",
-            "expires_at": "2026-01-15T10:00:00Z",
-            "account_language": language,
-        }
-        for language in (None, "de")
-    ]
+    sessions = cast("list[dict[str, object]]", data["sessions"])
+    assert {key: {session[key] for session in sessions} for key in sessions[0]} == {
+        "started_at": {"2026-01-15T09:00:00Z"},
+        "expires_at": {"2026-01-15T10:00:00Z"},
+        "account_language": {None, "de"},
+    }
     sources = cast("list[dict[str, object]]", data["sources"])
     assert [
         (source["name"], source["url"], source["ref"], source["public_key"])
@@ -209,49 +175,24 @@ def test_every_kind_of_row_is_exported_and_each_secret_kind_counted_withheld() -
         {"kind": "source-credential", "reason": "secret", "count": 2},
         {"kind": "hook-secret-hash", "reason": "secret", "count": 2},
         {"kind": "key-draft-private-key", "reason": "secret", "count": 1},
-        {"kind": "refresh-token", "reason": "secret", "count": 1},
-        {"kind": "id-token", "reason": "secret", "count": 2},
+        {"kind": "session_id", "reason": "secret", "count": 2},
+        {"kind": "refresh_token", "reason": "secret", "count": 1},
+        {"kind": "id_token", "reason": "secret", "count": 2},
     ]
 
 
-def _every_object_has_sorted_keys(value: object) -> bool:
-    if isinstance(value, dict):
-        members = cast("dict[str, object]", value)
-        return list(members) == sorted(members) and all(
-            _every_object_has_sorted_keys(inner) for inner in members.values()
-        )
-    if isinstance(value, list):
-        items = cast("list[object]", value)
-        return all(_every_object_has_sorted_keys(inner) for inner in items)
-    return True
-
-
-def test_data_keys_are_sorted_at_every_depth() -> None:
-    """`data` is the records as JSON with keys sorted."""
-    document = _document(a_scene().export(THE_PERSON.id))
-
-    assert _every_object_has_sorted_keys(document["data"])
-
-
-def test_no_secret_is_in_any_decompressed_member_or_member_name() -> None:
-    """PE-21: no secret, ID token, private key or hook hash, in any name."""
+def test_no_secret_or_second_person_is_in_any_member_or_member_name() -> None:
+    """PE-19, PE-21: no secret, ID token, private key or hook hash; only the subject."""
     members = _members(a_scene().export(THE_PERSON.id))
 
     for name, content in members.items():
         for word in _SECRET_WORDS:
             assert word not in name
             assert word.encode() not in content
-            assert word not in content.decode()
-
-
-def test_a_second_persons_rows_are_absent() -> None:
-    """PE-19: only rows keyed by the subject."""
-    members = _members(a_scene().export(THE_PERSON.id))
-
-    text = members["export.json"].decode()
-    assert ANOTHER.id not in text
-    assert ANOTHER.username not in text
-    assert '"notes"' not in text
+        text = content.decode()
+        assert ANOTHER.id not in text
+        assert ANOTHER.username not in text
+        assert '"notes"' not in text
 
 
 def test_an_unknown_subject_answers_empty_and_creates_no_account() -> None:
@@ -267,28 +208,3 @@ def test_an_unknown_subject_answers_empty_and_creates_no_account() -> None:
     assert document["files"] == []
     assert document["withheld"] == []
     assert scene.instance.users.users == accounts_before
-
-
-def test_no_token_gets_401_and_no_archive() -> None:
-    """PE-4: the gate covers the route: no bearer, no export."""
-    answer = a_scene().export(THE_PERSON.id, authorized=False)
-
-    assert answer.status_code == HTTPStatus.UNAUTHORIZED
-    assert answer.headers["cache-control"] == "no-store"
-    assert answer.headers["content-type"] != "application/zip"
-
-
-def test_an_export_audit_line_names_nobody_and_no_secret(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """PE-24: one info line of the export event, counts only."""
-    scene = a_scene()
-
-    with json_logged(capsys) as logged:
-        scene.export(THE_PERSON.id)
-
-    (line,) = [one for one in logged.lines if one["event"] == "person_export.ended"]
-    assert (line["level"], line["outcome"]) == ("info", "ok")
-    assert THE_PERSON.id not in logged.text
-    for word in _SECRET_WORDS:
-        assert word not in logged.text

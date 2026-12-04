@@ -9,7 +9,9 @@ import uuid
 from sqlalchemy import Engine, text
 from webauth.ports import AccountKind
 
+from presentator.application.people import People
 from presentator.contracts.models import User
+from presentator.contracts.people import KindCounts, PersonRemains
 
 _SEED_USER = text(
     "INSERT INTO users (id, username, role, kind)"
@@ -35,3 +37,10 @@ def seed_user(engine: Engine, person: User) -> None:
                 "kind": AccountKind.PERSON.value,
             },
         )
+
+
+def erased(people: People, subject: str) -> KindCounts | PersonRemains:
+    """What the people routes do: erase inside `stop_work`, with nothing running."""
+    with people.stop_work(subject) as running:
+        assert not running
+        return people.erase(subject)

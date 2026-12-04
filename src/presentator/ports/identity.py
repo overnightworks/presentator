@@ -4,7 +4,6 @@ from abc import abstractmethod
 from typing import Protocol
 
 from presentator.contracts.models import User
-from presentator.contracts.people import SessionExport, SessionSecretsHeld
 
 
 class IdentifierFactory(Protocol):
@@ -37,19 +36,3 @@ class PersonDirectory(Protocol):
         An account that is no person's, an agent's for one, answers None like a
         username nobody holds.
         """
-
-
-class PersonSessions(Protocol):
-    """The sign-in records of one person, without anything that could resume one."""
-
-    @abstractmethod
-    def sessions_of(self, user_id: str) -> tuple[SessionExport, ...]:
-        """When each sign-in of that account began and ends, and its language."""
-
-    @abstractmethod
-    def secrets_held(self, user_id: str) -> SessionSecretsHeld:
-        """How many of that account's sessions hold each token, not the tokens."""
-
-    @abstractmethod
-    def delete_for_user(self, user_id: str) -> int:
-        """End every session of that account; how many went."""

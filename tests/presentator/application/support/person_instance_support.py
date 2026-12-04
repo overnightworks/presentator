@@ -117,7 +117,6 @@ def an_instance(
         people=People(
             decks=decks,
             accounts=users,
-            sessions=sessions,
             preferences=preferences,
             key_drafts=resolved.key_drafts,
             lock_wait=_A_SHORT_WAIT,

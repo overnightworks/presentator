@@ -18,12 +18,12 @@ from agents.mcp_wire import MCP_ENDPOINT_PATH, PROTOCOL_VERSION
 from fastapi.testclient import TestClient
 from mcp_types import UNSUPPORTED_PROTOCOL_VERSION
 from sqlalchemy import Engine
+from webauth.people import PEOPLE_PATH_PREFIX
 from webauth.ports import AccountKind
 from webauth.proxies import TrustedProxies
 
 from presentator.api.copresenter import OpenTalks
 from presentator.api.deck_list_api import DECK_LIST_PATH
-from presentator.api.people import ADMIN_PREFIX
 from presentator.api.preference_api import ACCOUNT_PATH, SETTINGS_PATH
 from presentator.contracts.models import Role
 from presentator.contracts.preferences import ThemeChoice
@@ -200,9 +200,9 @@ def test_the_resource_bearer_opens_no_admin_delete_or_excluded_route(
         bearer = {**world.bearer(), **World.JSON}
         program = world.program()
 
-        erased = program.delete(f"{ADMIN_PREFIX}people/{World.ANNA}", headers=bearer)
+        erased = program.delete(f"{PEOPLE_PATH_PREFIX}{World.ANNA}", headers=bearer)
         exported = program.get(
-            f"{ADMIN_PREFIX}people/{World.ANNA}/export", headers=bearer
+            f"{PEOPLE_PATH_PREFIX}{World.ANNA}/export", headers=bearer
         )
         removed = program.delete("/api/sources/anything", headers=bearer)
         excluded = program.get(World.EXCLUDED_PATH, headers=bearer)
@@ -403,7 +403,7 @@ def test_an_own_account_agent_sets_only_its_own_theme(world: World) -> None:
         pytest.param("get", SETTINGS_PATH, id="settings"),
         pytest.param("put", SETTINGS_PATH, id="settings written"),
         pytest.param("get", "/api/sources", id="sources"),
-        pytest.param("get", f"{ADMIN_PREFIX}people/{World.ANNA}/export", id="people"),
+        pytest.param("get", f"{PEOPLE_PATH_PREFIX}{World.ANNA}/export", id="people"),
     ],
 )
 def test_an_admin_persons_agents_client_bearer_opens_no_admin_route(
