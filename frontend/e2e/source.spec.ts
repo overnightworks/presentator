@@ -516,7 +516,7 @@ test.describe('as an admin', () => {
 	});
 
 	// Cell 19.
-	test('after a renewal the secret is found nowhere but the visible text', async ({
+	test('LB-5: after a renewal the secret is found nowhere but the visible text, and storage holds only navigation state', async ({
 		page,
 		context
 	}, testInfo) => {
@@ -544,6 +544,12 @@ test.describe('as an admin', () => {
 			})
 		);
 		expect(kept).not.toContain(secret);
+		expect(await page.evaluate(() => localStorage.length)).toBe(0);
+		expect(
+			await page.evaluate(() =>
+				Object.keys(sessionStorage).filter((key) => !key.startsWith('sveltekit:'))
+			)
+		).toEqual([]);
 		// The page keeps nothing in these two, so empty is the whole proof.
 		expect(await page.evaluate(() => indexedDB.databases())).toEqual([]);
 		expect(await page.evaluate(() => caches.keys())).toEqual([]);

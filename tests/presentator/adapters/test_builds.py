@@ -64,7 +64,7 @@ from tests.support.git_remote import (
 from tests.support.log_lines import json_logged
 
 _PUSHED_AT = datetime(2026, 1, 15, 9, tzinfo=UTC)
-_ONLY_A_MEGABYTE_MAY_BE_LEFT = 1
+_ONE_MEGABYTE_LEFT = 1
 _MEGABYTES_A_GREEDY_BUILD_WRITES = 3
 _WATCHED_OFTEN = timedelta(milliseconds=50)
 _CLOSED_TO_EVERYONE = 0o000
@@ -77,7 +77,6 @@ _ARGUMENTS_OF_EVERY_KIND = (
     "--network=none --cap-add=ALL",
 )
 _NO_BUDGET_AT_ALL = timedelta(0)
-_NEVER_WATCHED_WHILE_RUNNING = timedelta(hours=1)
 _OWNER = "the-admin"
 _SOURCE_ID = "the-source-that-carried-it"
 _A_SERVER_SECRET = "PRESENTATOR_" + "A_VALUE_ONLY_THIS_TEST_SET"
@@ -726,10 +725,8 @@ def test_a_talk_larger_than_a_build_may_leave_is_refused_with_that_reason(
     builds = builds_ready_for(
         tmp_path,
         source,
-        toolchain=replace(
-            on_this_machine(tmp_path), accounted_every=_NEVER_WATCHED_WHILE_RUNNING
-        ),
-        output_megabytes=_ONLY_A_MEGABYTE_MAY_BE_LEFT,
+        output_megabytes=_ONE_MEGABYTE_LEFT,
+        accounted_every=timedelta(hours=1),
     )
 
     with json_logged(capsys) as logged:
@@ -738,7 +735,7 @@ def test_a_talk_larger_than_a_build_may_leave_is_refused_with_that_reason(
     assert built == BuildFailure(
         reason=BuildFailureReason.OUTPUT_MEGABYTES,
         written_megabytes=_MEGABYTES_A_GREEDY_BUILD_WRITES,
-        allowed_megabytes=_ONLY_A_MEGABYTE_MAY_BE_LEFT,
+        allowed_megabytes=_ONE_MEGABYTE_LEFT,
     )
     assert list(builds.builds.iterdir()) == []
     (ended,) = lines_of(logged, "deck_build.ended")
@@ -799,8 +796,8 @@ def test_a_build_that_has_written_too_much_is_stopped_where_it_stands(
     builds = builds_ready_for(
         tmp_path,
         source,
-        toolchain=replace(on_this_machine(tmp_path), accounted_every=_WATCHED_OFTEN),
-        output_megabytes=_ONLY_A_MEGABYTE_MAY_BE_LEFT,
+        output_megabytes=_ONE_MEGABYTE_LEFT,
+        accounted_every=_WATCHED_OFTEN,
     )
 
     began = time.monotonic()
@@ -844,9 +841,8 @@ def test_a_talk_that_cannot_be_added_up_in_time_is_refused_without_words(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     with_the_toolchain(machine, tmp_path, _A_TOOLCHAIN_THAT_BUILDS)
-    builds = replace(
-        builds_ready_for(tmp_path, source), adding_up_within=_NO_BUDGET_AT_ALL
-    )
+    builds = builds_ready_for(tmp_path, source)
+    builds = replace(builds, adding_up_within=_NO_BUDGET_AT_ALL)
 
     with json_logged(capsys) as logged:
         built = builds.build(a_deck(remote), source=source)
@@ -890,9 +886,7 @@ def test_a_link_out_of_the_run_is_counted_as_the_name_it_is(
         tmp_path,
         _A_TOOLCHAIN_THAT_LEAVES_A_LINK_OUT.format(outside=outside),
     )
-    builds = builds_ready_for(
-        tmp_path, source, output_megabytes=_ONLY_A_MEGABYTE_MAY_BE_LEFT
-    )
+    builds = builds_ready_for(tmp_path, source, output_megabytes=_ONE_MEGABYTE_LEFT)
 
     artefacts = what_it_built(builds.build(a_deck(remote), source=source))
 
@@ -994,11 +988,7 @@ def test_a_talk_that_is_gone_by_the_time_it_is_added_up_is_refused(
     # watch taken while it is still going catches it gone: a machine is
     # filled, or here emptied, while a build runs, not once it has ended.
     with_the_toolchain(machine, tmp_path, _A_TOOLCHAIN_THAT_TAKES_ITS_OWN_TALK_AWAY)
-    builds = builds_ready_for(
-        tmp_path,
-        source,
-        toolchain=replace(on_this_machine(tmp_path), accounted_every=_WATCHED_OFTEN),
-    )
+    builds = builds_ready_for(tmp_path, source, accounted_every=_WATCHED_OFTEN)
 
     with json_logged(capsys) as logged:
         built = builds.build(a_deck(remote), source=source)
