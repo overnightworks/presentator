@@ -18,8 +18,6 @@ from presentator.contracts.decks import Source
 from tests.presentator.api.support.source_api_support import (
     ACCESS,
     ASKING_FOR_JSON,
-    BEARER_PERSON,
-    HAL,
     LIST,
     PAGE,
     SAME_ORIGIN,
@@ -27,6 +25,8 @@ from tests.presentator.api.support.source_api_support import (
     a_client_with_no_header_of_its_own,
     a_lobby_over,
     a_member_over,
+    a_members_bearer,
+    a_members_bearer_beside_an_admin_cookie,
     a_scene_that_must_not_run,
     a_source_store,
     an_admin_bearer_instance,
@@ -47,7 +47,7 @@ from tests.presentator.application.support.fakes import (
 )
 from tests.support.lobby import ADMIN
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import MEMBER, Scene, a_bearer
+from tests.support.sign_in_support import Scene
 
 _OLD = "the-token-this-scenario-replaces"
 _NEW = "the-token-this-scenario-sends"
@@ -131,9 +131,7 @@ def test_a_members_bearer_is_refused_with_a_problem(scene: Scene) -> None:
         a_client_with_no_header_of_its_own(scene),
         _NAME,
         {"secret": _NEW},
-        headers=a_bearer(
-            scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=HAL
-        ),
+        headers=a_members_bearer(scene),
     )
 
     assert_problem(answer, HTTPStatus.FORBIDDEN, _OLD, _NEW)
@@ -143,20 +141,9 @@ def test_a_members_bearer_is_refused_with_a_problem(scene: Scene) -> None:
 def test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights(
     scene: Scene,
 ) -> None:
-    browser = scene.browser()
-    scene.sign_in(browser, groups=ADMIN_GROUPS)
+    browser, headers = a_members_bearer_beside_an_admin_cookie(scene)
 
-    answer = renew(
-        browser,
-        _NAME,
-        {"secret": _NEW},
-        headers={
-            **a_bearer(
-                scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=HAL
-            ),
-            **SAME_ORIGIN,
-        },
-    )
+    answer = renew(browser, _NAME, {"secret": _NEW}, headers=headers)
 
     assert_problem(answer, HTTPStatus.FORBIDDEN, _OLD, _NEW)
 

@@ -27,6 +27,7 @@ from tests.presentator.api.support.source_api_support import (
     a_lobby_over,
     a_member_over,
     a_members_bearer,
+    a_members_bearer_beside_an_admin_cookie,
     a_scene_that_must_not_run,
     a_world,
     an_admin_over,
@@ -182,17 +183,9 @@ def test_a_members_bearer_is_refused_with_a_problem(scene: Scene) -> None:
 def test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights(
     scene: Scene,
 ) -> None:
-    browser = scene.browser()
-    scene.sign_in(browser, groups=ADMIN_GROUPS)
+    browser, headers = a_members_bearer_beside_an_admin_cookie(scene)
 
-    answer = renew_webhook(
-        browser,
-        _NAME,
-        {
-            **a_members_bearer(scene),
-            **SAME_ORIGIN,
-        },
-    )
+    answer = renew_webhook(browser, _NAME, headers)
 
     assert_problem(answer, HTTPStatus.FORBIDDEN)
 

@@ -26,8 +26,6 @@ from presentator.application.source_removal import SourceRemovalRefusal
 from presentator.contracts.decks import Build, BuildRun, Deck, DeckFolder, Source
 from tests.presentator.api.support.source_api_support import (
     ASKING_FOR_JSON,
-    BEARER_PERSON,
-    HAL,
     LIST,
     PAGE,
     REMOVAL,
@@ -36,6 +34,8 @@ from tests.presentator.api.support.source_api_support import (
     a_client_with_no_header_of_its_own,
     a_created_source,
     a_member_over,
+    a_members_bearer,
+    a_members_bearer_beside_an_admin_cookie,
     a_scene_that_must_not_run,
     a_world,
     an_admin_bearer_instance,
@@ -60,7 +60,7 @@ from tests.presentator.application.support.fakes import (
 )
 from tests.support.lobby import ADMIN, NOW, GivenDecks, a_decks
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import MEMBER, ContentionSignalingLock, a_bearer
+from tests.support.sign_in_support import ContentionSignalingLock
 
 _BOUND = 30.0
 
@@ -250,7 +250,7 @@ def test_a_members_bearer_is_refused_with_a_problem(act: Gated, engine: Engine) 
 
     answer = act(
         a_client_with_no_header_of_its_own(scene),
-        a_bearer(scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=HAL),
+        a_members_bearer(scene),
     )
 
     assert_problem(answer, HTTPStatus.FORBIDDEN)
@@ -261,18 +261,9 @@ def test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights(
     engine: Engine,
 ) -> None:
     scene = a_scene_that_must_not_run(engine)
-    browser = scene.browser()
-    scene.sign_in(browser, groups=ADMIN_GROUPS)
+    browser, headers = a_members_bearer_beside_an_admin_cookie(scene)
 
-    answer = _removing(
-        browser,
-        {
-            **a_bearer(
-                scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=HAL
-            ),
-            **SAME_ORIGIN,
-        },
-    )
+    answer = _removing(browser, headers)
 
     assert_problem(answer, HTTPStatus.FORBIDDEN)
 

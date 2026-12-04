@@ -13,18 +13,13 @@ from sqlalchemy import Engine, text
 from webauth.people import PEOPLE_PATH_PREFIX
 from webauth.ports import AccountEvent, AccountEventKind
 
+from tests.presentator.api.support.source_api_support import HAL
 from tests.support.lobby import A_BROWSERS_ADDRESS
 from tests.support.sign_in_support import ADMIN, MEMBER, Scene, a_scene, an_access_token
 
-HAL = "hal-client"
 THE_SUBJECT = "keycloak-subject-of-a-member"
 _UNSERVED = "/api/nothing"
 _OTHER_CLIENT = "another-client"
-
-
-@pytest.fixture
-def scene(engine: Engine) -> Scene:
-    return a_scene(engine, token_clients=frozenset({HAL}))
 
 
 def a_token_client(

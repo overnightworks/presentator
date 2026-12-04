@@ -22,9 +22,7 @@ from presentator.contracts.models import Role
 from tests.presentator.api.support.source_api_support import (
     AN_ADMIN_BY_COOKIE_AND_BEARER,
     ASKING_FOR_JSON,
-    BEARER_PERSON,
     CHECK,
-    HAL,
     HTTPS,
     KEY_DRAFT,
     KIND,
@@ -38,6 +36,8 @@ from tests.presentator.api.support.source_api_support import (
     a_client_with_no_header_of_its_own,
     a_lobby_over,
     a_member_over,
+    a_members_bearer,
+    a_members_bearer_beside_an_admin_cookie,
     a_scene_that_must_not_run,
     a_world,
     an_admin_over,
@@ -55,7 +55,7 @@ from tests.presentator.api.support.source_api_support import (
 from tests.presentator.application.support.fakes import A_REACHABLE_CHECK
 from tests.support.lobby import ADMIN, SOURCE_ID, Lobby, a_configured_source
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import MEMBER, Scene, a_bearer
+from tests.support.sign_in_support import Scene
 
 _SSH = "git@git.example.invalid:talks.git"
 _USER_PART = "https://user:pw@git.example.invalid/talks.git"
@@ -126,7 +126,7 @@ def test_a_members_bearer_is_refused_with_a_problem(
 ) -> None:
     answer = send(
         a_client_with_no_header_of_its_own(scene),
-        a_bearer(scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=HAL),
+        a_members_bearer(scene),
     )
 
     assert_problem(answer, HTTPStatus.FORBIDDEN, SENT)
@@ -137,18 +137,9 @@ def test_a_members_bearer_is_refused_with_a_problem(
 def test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights(
     scene: Scene, send: Callable[..., Response]
 ) -> None:
-    browser = scene.browser()
-    scene.sign_in(browser, groups=ADMIN_GROUPS)
+    browser, headers = a_members_bearer_beside_an_admin_cookie(scene)
 
-    answer = send(
-        browser,
-        {
-            **a_bearer(
-                scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=HAL
-            ),
-            **SAME_ORIGIN,
-        },
-    )
+    answer = send(browser, headers)
 
     assert_problem(answer, HTTPStatus.FORBIDDEN, SENT)
 

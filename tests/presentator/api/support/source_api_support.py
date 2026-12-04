@@ -145,9 +145,7 @@ def an_admin_bearer_instance(
     return Instance(
         a_client_with_no_header_of_its_own(scene),
         store,
-        a_bearer(
-            scene, subject=BEARER_PERSON, groups=ADMIN_GROUPS, authorized_party=HAL
-        ),
+        an_admins_bearer(scene),
         BEARER_PERSON,
     )
 
@@ -251,9 +249,25 @@ def a_client_with_no_header_of_its_own(scene: Scene) -> TestClient:
     )
 
 
+def an_admins_bearer(scene: Scene) -> dict[str, str]:
+    """The headers of an admin's access token for the hal token client."""
+    return a_bearer(
+        scene, subject=BEARER_PERSON, groups=ADMIN_GROUPS, authorized_party=HAL
+    )
+
+
 def a_members_bearer(scene: Scene) -> dict[str, str]:
     """The headers of a plain member's access token for the hal token client."""
     return a_bearer(scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=HAL)
+
+
+def a_members_bearer_beside_an_admin_cookie(
+    scene: Scene,
+) -> tuple[TestClient, dict[str, str]]:
+    """An admin's cookie session and the headers of a member's bearer beside it."""
+    browser = scene.browser()
+    scene.sign_in(browser, groups=ADMIN_GROUPS)
+    return browser, {**a_members_bearer(scene), **SAME_ORIGIN}
 
 
 def assert_no_store(answer: Response) -> None:

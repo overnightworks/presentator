@@ -39,6 +39,7 @@ from tests.presentator.api.support.source_api_support import (
     a_lobby_over,
     a_member_over,
     a_members_bearer,
+    a_members_bearer_beside_an_admin_cookie,
     a_passed_check,
     a_scene_that_must_not_run,
     a_world,
@@ -175,17 +176,9 @@ def test_a_members_bearer_is_refused_with_a_problem(scene: Scene) -> None:
 def test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights(
     scene: Scene,
 ) -> None:
-    browser = scene.browser()
-    scene.sign_in(browser, groups=ADMIN_GROUPS)
+    browser, headers = a_members_bearer_beside_an_admin_cookie(scene)
 
-    answer = create(
-        browser,
-        {
-            **a_members_bearer(scene),
-            **SAME_ORIGIN,
-        },
-        fingerprint=_NO_PROOF,
-    )
+    answer = create(browser, headers, fingerprint=_NO_PROOF)
 
     assert_problem(answer, HTTPStatus.FORBIDDEN, SENT)
 

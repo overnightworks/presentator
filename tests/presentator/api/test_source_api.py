@@ -7,7 +7,6 @@ from threading import Event, Thread
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
 
 from presentator.api.hooks import hook_address
 from presentator.api.source_api import SourceFetchView, SourceListView, SourceView
@@ -24,9 +23,10 @@ from presentator.contracts.decks import (
     SourceState,
 )
 from tests.presentator.api.support.source_api_support import (
-    BEARER_PERSON,
+    a_members_bearer,
     a_source_store,
     an_admin_over,
+    an_admins_bearer,
     decks_over,
 )
 from tests.presentator.application.support.fakes import (
@@ -35,7 +35,7 @@ from tests.presentator.application.support.fakes import (
 from tests.support.lobby import ADMIN, NEIGHBOUR, NOW, GivenDecks, a_configured_source
 from tests.support.lobby_app import a_lobby, a_signed_in_lobby
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import MEMBER, Scene, a_bearer, a_scene
+from tests.support.sign_in_support import Scene
 
 _LIST = "/api/sources"
 _PAGE = "/api/sources/{name}"
@@ -43,7 +43,6 @@ _FETCH = "/api/sources/{name}/fetch"
 _ADDRESS = "git@heimserver:decks.git"
 _SSH_ADDRESS = "git@git.example.invalid:talks.git"
 _COMMIT = "a3f19c2b8d4e5f60718293a4b5c6d7e8f9012345"
-_HAL = "hal-client"
 _PROBLEM = "application/problem+json"
 _JSON = {"accept": "application/json"}
 _SAME_ORIGIN = {"sec-fetch-site": "same-origin"}
@@ -388,11 +387,6 @@ def test_a_signed_out_caller_meets_webauth_not_a_problem() -> None:
     assert fetching.status_code in {HTTPStatus.UNAUTHORIZED, HTTPStatus.FOUND}
 
 
-@pytest.fixture
-def scene(engine: Engine) -> Scene:
-    return a_scene(engine, token_clients=frozenset({_HAL}))
-
-
 _ROUTES = [
     pytest.param("get", _LIST, id="list"),
     pytest.param("get", _PAGE.format(name="decks"), id="page"),
@@ -418,9 +412,7 @@ def test_an_admins_bearer_alone_is_answered_as_the_cookie_is_in_an_empty_instanc
     answer = getattr(scene.browser(), method)(
         path,
         headers={
-            **a_bearer(
-                scene, subject=BEARER_PERSON, groups=ADMIN_GROUPS, authorized_party=_HAL
-            ),
+            **an_admins_bearer(scene),
             **_SAME_ORIGIN,
         },
     )
@@ -439,9 +431,7 @@ def test_a_members_bearer_is_refused_with_a_problem(
     answer = getattr(scene.browser(), method)(
         path,
         headers={
-            **a_bearer(
-                scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=_HAL
-            ),
+            **a_members_bearer(scene),
             **_SAME_ORIGIN,
         },
     )
