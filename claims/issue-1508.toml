@@ -1,0 +1,8 @@
+claim_id = "153fa4b52b724e6389980d89572a534c"
+agent = "Claude 1095d8e6-c35b-4063-abb9-de533414b70e"
+role = "builder"
+base = "66e85fa83ba75b8b3bd82c04ca857dcf3f6c7786"
+branch = "claude/issue-1508-presentator-takes-webauth-v0-53-0-and-dr"
+scope = ["pyproject.toml", "tests/presentator/adapters/test_session_access_speech.py", "tests/presentator/api", "tests/support/sign_in_support.py", "tests/support/speech_leaks.py", "tests/support/talk_support.py", "uv.lock"]
+opened_commit = "993ad1917492a1c6c75b3b991b001cb0ee184371"
+whole_reason = "The pin, the subclass and the bearer helper share one owner module and its callers, which a split would leave on two shapes."
