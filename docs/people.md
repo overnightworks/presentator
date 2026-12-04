@@ -100,9 +100,7 @@ wait ends, and a repeat resumes the erasure.
   `id_token` are counted under `withheld` with `reason` `secret`, and a session
   without one adds no entry.
 - PE-23: An unknown subject, and a person who owns no row, answers 200 with
-  `data` exactly `{}`, `files` `[]` and `withheld` `[]`; no account is made. The
-  answers 401 and 403 are the erase route's, and every answer carries
-  `Cache-Control: no-store`.
+  `data` exactly `{}`, `files` `[]` and `withheld` `[]`; no account is made.
 - PE-31: Each exported session carries the account language stored at its
   sign-in, `null` where the account named none; the language is not withheld.
   webauth writes it.

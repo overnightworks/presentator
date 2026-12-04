@@ -65,7 +65,6 @@ THE_CALLER = "keycloak-subject-of-the-operator"
 ADMINS = ["/apps/presentator", "/apps/presentator/admin"]
 ADMINS_OF_A_SUBGROUP = ["/apps/presentator", "/apps/presentator/admin/ops"]
 MEMBERS = ["/apps/presentator"]
-_NO_STORE = "no-store"
 
 
 @dataclass(frozen=True, slots=True)
