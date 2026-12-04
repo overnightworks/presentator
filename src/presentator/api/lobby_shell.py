@@ -24,7 +24,7 @@ LANGUAGE_MARK: Final = "%lobby.lang%"
 THEME_MARK: Final = "%lobby.theme%"
 _SHELL_FILE: Final = "index.html"
 _ASSETS_DIRECTORY: Final = "_app"
-ANNOUNCER_STYLE_HASH_FILE: Final = f"{_ASSETS_DIRECTORY}/announcer-style-hash"
+ANNOUNCER_STYLE_HASH_FILE: Final = f"{_ASSETS_DIRECTORY}/announcer-style-hash.txt"
 _SHA256_SOURCE: Final = re.compile(r"sha256-[A-Za-z0-9+/]{43}=")
 
 

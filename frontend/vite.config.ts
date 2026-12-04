@@ -32,7 +32,7 @@ export const coverageSources = {
 // by its hash, so the build states the hash it contains: the policy never holds
 // a copy that a SvelteKit update can leave behind. The name is the host's
 // contract (`ANNOUNCER_STYLE_HASH_FILE` in src/presentator/api/lobby_shell.py).
-const announcerStyleHashFile = '_app/announcer-style-hash';
+const announcerStyleHashFile = '_app/announcer-style-hash.txt';
 const announcerStyle = /<div id="svelte-announcer"[^>]*? style="([^"]*)"/g;
 
 function announcerStyleHash(): Plugin {

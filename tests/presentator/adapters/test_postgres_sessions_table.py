@@ -1,6 +1,7 @@
 """The sessions table is the shape webauth's Postgres extra publishes, and only that."""
 
 from collections.abc import Iterator, Sequence
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from alembic.autogenerate import compare_metadata
@@ -11,9 +12,15 @@ from webauth.postgres import stored_key
 
 from presentator.adapters.postgres.migrate import migrate
 from presentator.adapters.postgres.session_schema import SESSIONS
+from presentator.adapters.postgres.sessions import PostgresSessions
+from presentator.contracts.models import Role, User
+from tests.support.people import a_session_id, seed_user
 from tests.support.postgres import database_at
 from tests.support.sign_in_support import a_scene
 
+_NOW = datetime(2026, 1, 15, 9, tzinfo=UTC)
+_THE_PERSON = User(id="the-person", username="pia", role=Role.USER)
+_ANOTHER = User(id="another-person", username="ben", role=Role.USER)
 _KEPT_TABLES = ("users", "host_key_pins")
 _THE_OLD_SHAPE = (
     "INSERT INTO sessions (id, user_id, created_at, expires_at, refresh_token)"
@@ -98,3 +105,29 @@ def test_migrating_over_live_sessions_ends_every_one_and_keeps_every_other_row(
 
     assert _rows_of(database_before_the_extra, ("sessions",)) == {"sessions": []}
     assert _rows_of(database_before_the_extra, _KEPT_TABLES) == kept_before
+
+
+def test_removing_a_users_row_takes_its_sessions_and_leaves_another_accounts(
+    engine: Engine,
+) -> None:
+    """PE-1: the sessions go with the person and no other account's do."""
+    sessions = PostgresSessions(engine)
+    for person in (_THE_PERSON, _ANOTHER):
+        seed_user(engine, person)
+        sessions.create(
+            person.id,
+            session_id=a_session_id(),
+            now=_NOW,
+            expires_at=_NOW + timedelta(hours=1),
+            refresh_token=None,
+            id_token=None,
+            account_language=None,
+        )
+
+    with engine.begin() as connection:
+        connection.execute(
+            text("DELETE FROM users WHERE id = :id"), {"id": _THE_PERSON.id}
+        )
+
+    assert sessions.summaries_for_user(_THE_PERSON.id) == ()
+    assert len(sessions.summaries_for_user(_ANOTHER.id)) == 1
