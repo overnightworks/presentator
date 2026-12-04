@@ -165,3 +165,16 @@ def _a_lobby_over(engine: Engine) -> Lobby:
         base_url=A_BROWSERS_ADDRESS,
         headers=A_BROWSERS_HEADERS,
     )
+
+
+def test_deleting_preferences_removes_only_that_persons_row(
+    people: PostgresPersonPreferencesStore,
+) -> None:
+    people.write(_PERSON, PersonPreferences(theme=ThemeChoice.DARK))
+    people.write(_NEIGHBOUR, PersonPreferences(theme=ThemeChoice.DARK))
+
+    assert people.delete(_PERSON) == 1
+    assert people.delete(_PERSON) == 0
+
+    assert people.read(_PERSON) is None
+    assert people.read(_NEIGHBOUR) == PersonPreferences(theme=ThemeChoice.DARK)

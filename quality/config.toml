@@ -90,12 +90,6 @@ date = 2026-11-08
 reason = "written by pnpm generate:types, proven by the job's git diff --exit-code on src/lib/api"
 
 [[layout.allow]]
-path = "tests/presentator/api/fixtures/lobby_build/_app/announcer-style-hash"
-rule = "file-suffix"
-reason = "a fixture copy of the file the frontend build emits under this name and the lobby shell reads by it; the name is the contract between the two"
-ends = "#1497"
-
-[[layout.allow]]
 path = "packages/slidev/tests/addon-package.test.ts"
 rule = "test-layout"
 reason = "its subject is a deck built by the addon's name, which no addon source file mirrors"
@@ -142,9 +136,3 @@ path = "packages/slidev/tests/room-notice.browser.test.ts"
 rule = "test-layout"
 reason = "it exercises the room notice across a presenter and a projector window in a browser through built decks, which no single addon source file mirrors"
 ends = "#1496"
-
-[[layout.allow]]
-path = "tests/presentator/adapters/test_person_records.py"
-rule = "test-layout"
-reason = "it checks every store of a person at once, so no single adapter module is its subject"
-ends = "#1497"

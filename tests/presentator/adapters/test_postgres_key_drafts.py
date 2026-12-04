@@ -111,3 +111,20 @@ def test_sweeping_deletes_only_drafts_older_than_the_given_moment(
 
     assert drafts.bind(stale.id, owner_id=_OWNER.id) is None
     assert drafts.bind(fresh.id, owner_id=_ANOTHER_ADMIN.id) == fresh
+
+
+def test_a_draft_is_counted_and_removed_whether_or_not_its_key_still_opens(
+    engine: Engine,
+) -> None:
+    database = an_instance_that_was_set_up(engine)
+    minted = a_key_drafts_store(database, instance_key="the key another instance had")
+    minted.mint(_OWNER.id, at=_PUSHED_AT)
+    minted.mint(_ANOTHER_ADMIN.id, at=_PUSHED_AT)
+    drafts = a_key_drafts_store(database)
+    assert drafts.unconsumed_for(_OWNER.id, newer_than=_PUSHED_AT) is None
+
+    assert drafts.count_for_owner(_OWNER.id) == 1
+    assert drafts.remove_for_owner(_OWNER.id) == 1
+
+    assert drafts.count_for_owner(_OWNER.id) == 0
+    assert drafts.count_for_owner(_ANOTHER_ADMIN.id) == 1

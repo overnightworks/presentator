@@ -280,3 +280,12 @@ def test_an_entry_that_raises_rolls_back_drops_its_events_and_frees_the_lock(
         assert _sign_in_lock_is_free(other_engine)
     finally:
         other_engine.dispose()
+
+
+def test_asking_for_an_unknown_account_creates_none(stores: _Stores) -> None:
+    assert stores.writes.get("nobody-at-all") is None
+    with stores.writes.engine.connect() as connection:
+        found = connection.execute(
+            text("SELECT id FROM users WHERE id = :id"), {"id": "nobody-at-all"}
+        )
+        assert found.all() == []
