@@ -159,6 +159,13 @@ class App:
                 }
             )
 
+    def know_signed_in(self, subject: str, groups: list[str]) -> None:
+        """Make this issuer renew the session of a person who signed in at another process."""
+        with self.asking:
+            self._send(
+                {"signed_in_elsewhere": "yes", "subject": subject, "groups": groups}
+            )
+
     def _ask(self, authorization_url: str, subject: str, groups: list[str]) -> str:
         return self._send(
             {

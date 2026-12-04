@@ -31,7 +31,11 @@ from tests.support.hearing_endings import HEARING_ENDS
 from tests.support.leak_support import everything_shown
 from tests.support.lobby import A_SPEECH_SCOPE, A_TALK_ADDRESS
 from tests.support.log_lines import LoggedText, LogLine, json_lines_among
-from tests.support.sign_in_support import grant_types, workload_scopes
+from tests.support.sign_in_support import (
+    CLIENT_CREDENTIALS,
+    grant_types,
+    workload_scopes,
+)
 from tests.support.speech_drive import (
     ORIGIN,
     THREAD_WAIT_SECONDS,
@@ -142,7 +146,7 @@ def _held_at_the_workload_grant(
     release = threading.Event()
 
     def hold(request: TokenRequest) -> None:
-        if request.form["grant_type"] == "client_credentials":
+        if request.form["grant_type"] == CLIENT_CREDENTIALS:
             entered.set()
             then()
             release.wait(THREAD_WAIT_SECONDS)

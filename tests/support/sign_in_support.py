@@ -57,7 +57,7 @@ _COUNTS = {
     "sessions": text("SELECT count(*) FROM sessions"),
 }
 _ACCESS_TOKEN_LIFETIME_SECONDS = 300
-_CLIENT_CREDENTIALS = "client_credentials"
+CLIENT_CREDENTIALS = "client_credentials"
 
 
 class FakeIssuerWithWorkloadRefusal(FakeIssuer):
@@ -78,7 +78,7 @@ class FakeIssuerWithWorkloadRefusal(FakeIssuer):
         answer = super().post_token_request(request)
         if (
             self.workload_refusal is None
-            or request.form["grant_type"] != _CLIENT_CREDENTIALS
+            or request.form["grant_type"] != CLIENT_CREDENTIALS
         ):
             return answer
         error, description = self.workload_refusal
@@ -182,7 +182,7 @@ def workload_scopes(issuer: FakeIssuer) -> list[str]:
     return [
         request.form["scope"]
         for request in issuer.requests
-        if request.form["grant_type"] == _CLIENT_CREDENTIALS
+        if request.form["grant_type"] == CLIENT_CREDENTIALS
     ]
 
 

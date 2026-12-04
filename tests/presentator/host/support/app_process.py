@@ -5,7 +5,9 @@ a deployment gives the app. The parent signs a person in by writing one JSON
 line to its standard input, naming the authorization address the app sent the
 browser to and who signed in; the process answers with one line of the query
 the issuer sends the browser back with. A line naming an authorized party asks
-for an access token that client holds, answered the same way. A migrations
+for an access token that client holds, answered the same way. A line that only
+names who signed in elsewhere makes this issuer know that person's refresh token,
+and is answered with an empty line. A migrations
 directory replaces this release's history, as a release with a longer one would.
 """
 
@@ -18,7 +20,7 @@ from pathlib import Path
 from typing import Final
 
 from webauth.web_auth import IssuerCalls
-from webauth_testing import FakeIssuer
+from webauth_testing import ABSENT, FakeIssuer
 
 from presentator.adapters.postgres.migrate import MIGRATIONS_DIRECTORY
 from presentator.host.main import main
@@ -38,10 +40,20 @@ def directory_name_of(port: str | int) -> str:
     return f"port-{port}"
 
 
-def _answer_the_parent(issuer: FakeIssuer, realm: str, client_id: str) -> None:
+def _answer_the_parent(
+    issuer: FakeIssuer, realm: str, client_id: str, refresh_token: str | None
+) -> None:
     for line in sys.stdin:
         question = json.loads(line)
-        if "authorized_party" in question:
+        if "signed_in_elsewhere" in question:
+            assert refresh_token is not None
+            issuer.refresh_tokens[refresh_token] = question["subject"]
+            issuer.subject_claims[question["subject"]] = {
+                "groups": question["groups"],
+                "preferred_username": question["subject"],
+            }
+            answer = ""
+        elif "authorized_party" in question:
             answer = an_access_token(
                 issuer,
                 datetime.now(UTC),
@@ -85,8 +97,12 @@ def run() -> None:
     refresh_token = os.environ.pop(REFRESH_TOKEN_VARIABLE, None)
     if refresh_token:
         hands_out_the_refresh_token(issuer, refresh_token)
+        # Every process of the person's session renews the same token.
+        issuer.refresh_answer_members["refresh_token"] = ABSENT
     threading.Thread(
-        target=_answer_the_parent, args=(issuer, realm, client_id), daemon=True
+        target=_answer_the_parent,
+        args=(issuer, realm, client_id, refresh_token),
+        daemon=True,
     ).start()
     main(
         [],
