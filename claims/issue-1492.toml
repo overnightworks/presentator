@@ -3,6 +3,6 @@ agent = "Claude 1095d8e6-c35b-4063-abb9-de533414b70e"
 role = "builder"
 base = "50242e1f115b545f3d021bdb249f76589832c2bc"
 branch = "claude/issue-1492-presentator-answers-the-people-routes-th"
-scope = ["docs/configuration.md", "docs/people.md", "pyproject.toml", "quality/baseline.toml", "src/presentator/adapters/postgres/sessions.py", "src/presentator/api", "src/presentator/application/people.py", "src/presentator/contracts/people.py", "src/presentator/host/main.py", "src/presentator/ports/identity.py", "tests/presentator", "tests/support/people.py", "tests/support/sign_in_support.py", "uv.lock"]
+scope = ["docs/configuration.md", "docs/people.md", "pyproject.toml", "quality/baseline.toml", "src/presentator/adapters/postgres/sessions.py", "src/presentator/api", "src/presentator/application/people.py", "src/presentator/contracts/people.py", "src/presentator/host/main.py", "src/presentator/ports/identity.py", "tests/presentator", "tests/support/lobby.py", "tests/support/lobby_app.py", "tests/support/people.py", "tests/support/sign_in_support.py", "uv.lock"]
 opened_commit = "9442acb115d3ebac541d42f43889c30d16892f50"
 whole_reason = "One predecessor with one owner of the people wire: the frame, its contracts, its session reads and its tests move to webauth.people in one landing, or two frames stay."
