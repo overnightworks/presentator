@@ -13,7 +13,7 @@ from typing import Literal
 
 import pytest
 
-EXAMPLE_DECK = Path(__file__).parents[2] / "examples" / "hello-deck"
+EXAMPLE_DECK = Path(__file__).parents[2] / "docs" / "examples" / "hello-deck"
 EXAMPLE_SLUG = EXAMPLE_DECK.name
 EXAMPLE_TITLE: str = tomllib.loads(
     (EXAMPLE_DECK / "deck.toml").read_text(encoding="utf-8")
