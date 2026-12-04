@@ -1,8 +1,0 @@
-claim_id = "d970765bef6b4b7891c50fc2b269d7e0"
-agent = "Claude ff3ae058-0d5e-49d7-83af-3b450e54d4bf"
-role = "builder"
-base = "2d197ce01f2a67b3e0f6ed8b00dc81c88133ca49"
-branch = "dependabot/docker/docker-894becd23c"
-scope = ["Dockerfile", "mise.toml"]
-opened_commit = "8573c5d7aba3421c9ee4b9a62b1f183eb552970c"
-whole_reason = "The image's uv pin and mise.toml's uv pin must move together"
