@@ -1,0 +1,8 @@
+claim_id = "ae89768cff9c4922939e8d89f957fbb3"
+agent = "Claude ff3ae058-0d5e-49d7-83af-3b450e54d4bf"
+role = "builder"
+base = "2affdc4876b9460cee235917f33913253c9633a2"
+branch = "claude/issue-1496-the-deck-toolchain-s-tests-sit-where-qua"
+scope = ["packages/slidev/controls-words.test.ts", "packages/slidev/e2e", "packages/slidev/scripts/template-branches.test.ts", "packages/slidev/tests", "packages/slidev/vitest.config.ts", "quality/baseline.toml", "quality/config.toml", "sonar-project.properties"]
+opened_commit = "32c334fdc0919279b9bca82752dafd91634f7296"
+whole_reason = "A test folder's move breaks every path list that names it, so the files, the vitest and Sonar paths and the layout and baseline entries move together."
