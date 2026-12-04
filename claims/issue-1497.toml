@@ -1,0 +1,8 @@
+claim_id = "ee2d2a3fa0db48739eceeeab297532ec"
+agent = "Claude ff3ae058-0d5e-49d7-83af-3b450e54d4bf"
+role = "builder"
+base = "e292629557fe732c99114352c266106cdc6c783c"
+branch = "claude/issue-1497-the-lobby-build-fixture-and-the-person-r"
+scope = ["frontend/vite.config.ts", "quality/baseline.toml", "quality/config.toml", "src/presentator/api/lobby_shell.py", "tests/presentator/adapters/test_person_records.py", "tests/presentator/adapters/test_postgres_identity_stores.py", "tests/presentator/adapters/test_postgres_key_drafts.py", "tests/presentator/adapters/test_postgres_preferences.py", "tests/presentator/adapters/test_postgres_sessions_table.py", "tests/presentator/api/fixtures/lobby_build/_app/announcer-style-hash", "tests/presentator/api/fixtures/lobby_build/_app/announcer-style-hash.txt"]
+opened_commit = "3375ad4413054d4b3c4c36865532f61861774f60"
+whole_reason = "Each layout exception ends with the rename or split that removes it, and both exceptions share one owner item and one config file."
