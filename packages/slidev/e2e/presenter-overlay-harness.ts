@@ -9,7 +9,7 @@ import { promisify } from 'node:util'
 
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-chromium'
 import { HopClose } from 'overnightworks-speech-browser'
-import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest'
 
 import { words as germanWords } from '../words/de'
 import { words as englishWords } from '../words/en'
@@ -69,6 +69,37 @@ type MediaObservation = {
   playbackPaused: boolean
 }
 
+// What a test sets for its scenario; every test starts from these values.
+function createScenario() {
+  return {
+    askHeaderNames: [] as string[],
+    // The `traceparent` header of each ask, in order.
+    askTraceparents: [] as (string | undefined)[],
+    // The turn trace the fake hearing hands over with each final transcript.
+    heardTraceparent: null as string | null,
+    answerMode: 'audio' as AnswerMode,
+    // The payload the fake answer stream sends as its `error` event in 'error-event' mode.
+    errorEvent: {} as Record<string, unknown>,
+    // The slide the fake model shows in 'moves-slide' mode.
+    slideToShow: 1,
+    askBodies: [] as { said: string, deck: string, language: string, slide: number }[],
+    // The deck's language, and apart from it the presenter's account language.
+    whoLanguage: 'de' as 'de' | 'en',
+    interfaceLanguage: 'en' as 'de' | 'en',
+    // While set, `/who` answers only once it has settled.
+    whoGate: null as Promise<void> | null,
+    // How `/who` answers its nth request (from 0 since the test began): it fails, or names another account language.
+    whoRequests: 0,
+    whoScript: [] as { fails?: boolean, interfaceLanguage?: 'de' | 'en' }[],
+    hearLanguages: [] as (string | null)[],
+    hearingMode: 'ready' as 'ready' | 'not-ready' | 'refused-on-open' | 'fails-after-capture' | 'unreachable' | 'who-fails' | 'who-not-found',
+    // Whether the fake hearing sends a final question as soon as the hearing opens, and the language it reports for each.
+    heardOnConnect: true,
+    heardLanguage: 'de' as 'de' | 'en',
+    media: createMediaObservation(),
+  }
+}
+
 // What a test reads or sets while the fake server runs; each test file that
 // imports this harness gets its own state and its own server.
 export const state = {
@@ -76,31 +107,7 @@ export const state = {
   hearingOpened: 0,
   hearingClosed: 0,
   pendingAnswerClosed: 0,
-  askHeaderNames: [] as string[],
-  // The `traceparent` header of each ask, in order.
-  askTraceparents: [] as (string | undefined)[],
-  // The turn trace the fake hearing hands over with each final transcript.
-  heardTraceparent: null as string | null,
-  answerMode: 'audio' as AnswerMode,
-  // The payload the fake answer stream sends as its `error` event in 'error-event' mode.
-  errorEvent: {} as Record<string, unknown>,
-  // The slide the fake model shows in 'moves-slide' mode.
-  slideToShow: 1,
-  askBodies: [] as { said: string, deck: string, language: string, slide: number }[],
-  // The deck's language, and apart from it the presenter's account language.
-  whoLanguage: 'de' as 'de' | 'en',
-  interfaceLanguage: 'en' as 'de' | 'en',
-  // While set, `/who` answers only once it has settled.
-  whoGate: null as Promise<void> | null,
-  // How `/who` answers its nth request (from 0 since the test began): it fails, or names another account language.
-  whoRequests: 0,
-  whoScript: [] as { fails?: boolean, interfaceLanguage?: 'de' | 'en' }[],
-  hearLanguages: [] as (string | null)[],
-  hearingMode: 'ready' as 'ready' | 'not-ready' | 'refused-on-open' | 'fails-after-capture' | 'unreachable' | 'who-fails' | 'who-not-found',
-  // Whether the fake hearing sends a final question as soon as the hearing opens, and the language it reports for each.
-  heardOnConnect: true,
-  heardLanguage: 'de' as 'de' | 'en',
-  media: createMediaObservation(),
+  ...createScenario(),
 }
 
 const endedByServer = new WeakSet<import('node:stream').Duplex>()
@@ -757,6 +764,8 @@ export async function openPresenter(width: number, colorScheme: 'light' | 'dark'
 // Registers the build, the fake server and the shared per-test checks in the
 // test file that calls it.
 export function registerOverlayHarness() {
+  // A browser launch on a loaded machine outlasts vitest's 5 s default, and a timed-out test keeps running.
+  vi.setConfig({ testTimeout: 30_000 })
   beforeAll(async () => {
     if (!providedBuild) {
       buildDirectory = await mkdtemp(join(tmpdir(), 'presenter-controls-'))
@@ -780,15 +789,7 @@ export function registerOverlayHarness() {
   beforeEach(() => {
     cspViolations = []
     socketErrors.length = 0
-    state.askBodies = []
-    state.askTraceparents = []
-    state.heardTraceparent = null
-    state.hearLanguages = []
-    state.heardLanguage = 'de'
-    state.interfaceLanguage = 'en'
-    state.whoGate = null
-    state.whoRequests = 0
-    state.whoScript = []
+    Object.assign(state, createScenario())
   })
 
   afterEach(() => {

@@ -74,10 +74,9 @@ describe('presenter controls', () => {
       await ai.click({ timeout: 2_000 })
       await expect.poll(() => state.hearingClosed).toBeGreaterThanOrEqual(state.hearingOpened)
     } finally {
-      state.answerMode = 'audio'
       await closeBrowser(browser)
     }
-  }, 30_000)
+  })
 
   it('Counts only a voiced sentence as spoken when an answer fails midway', async () => {
     state.answerMode = 'mid-answer-error'
@@ -96,10 +95,9 @@ describe('presenter controls', () => {
         'Then the second one fails.',
       ])
     } finally {
-      state.answerMode = 'audio'
       await closeBrowser(browser)
     }
-  }, 30_000)
+  })
 
   it('CP-6: shows No answer for a stream that ends without done, keeps its words and sound, and answers the next question', async () => {
     state.answerMode = 'ends-without-done'
@@ -121,10 +119,9 @@ describe('presenter controls', () => {
       ])
       expect(await noAnswer.count(), 'a stream that ends with done shows no word').toBe(0)
     } finally {
-      state.answerMode = 'audio'
       await closeBrowser(browser)
     }
-  }, 30_000)
+  })
 
   it('CP-14: stops the playing and the queued sound within one second of an answer the session ends, with no fault word', async () => {
     state.answerMode = 'session-ends'
@@ -141,10 +138,9 @@ describe('presenter controls', () => {
       expect(await playedSounds(), 'neither the playing nor the queued sound plays').toBe(0)
       expect(await page.locator('.copresenter .fault').count(), 'no fault word shows').toBe(0)
     } finally {
-      state.answerMode = 'audio'
       await closeBrowser(browser)
     }
-  }, 30_000)
+  })
 
   it.each([1024, 390])('CP-15: puts Home at the left and the AI switch at the right of one bar above the sections at %ipx', async (width) => {
     const { browser, page } = await openPresenter(width)
@@ -232,7 +228,6 @@ describe('presenter controls', () => {
       expect(await page.getByText('local', { exact: false }).count()).toBe(0)
       await saveEvidence(page, 'presenter-on-1024.png')
     } finally {
-      state.heardOnConnect = true
       await closeBrowser(browser)
     }
   })
@@ -300,7 +295,6 @@ describe('presenter controls', () => {
       expect(surface.background, 'the bar\'s own surface').toMatch(/^rgba\(.*, 0\)$|^transparent$/)
       await saveEvidence(page, `presenter-heard-panel-${scheme}-1024.png`)
     } finally {
-      state.answerMode = 'audio'
       await closeBrowser(browser)
     }
   })
@@ -324,7 +318,7 @@ describe('presenter controls', () => {
     } finally {
       await closeBrowser(browser)
     }
-  }, 30_000)
+  })
 
   it('CP-15: stops the active co-presenter before Home leaves, keeps the overlay out of the bottom and a return starts off', async () => {
     state.media = createMediaObservation()
@@ -419,7 +413,6 @@ describe('presenter controls', () => {
         )).toBe(0)
       }
     } finally {
-      state.hearingMode = 'ready'
       await closeBrowser(browser)
     }
   })
@@ -439,7 +432,6 @@ describe('presenter controls', () => {
       await expect.poll(() => state.askBodies.map((body) => body.said)).toEqual(['Where does the handoff slow down?'])
       expect((await heard.textContent())?.trim()).toBe('Where does the handoff slow down?')
     } finally {
-      state.heardOnConnect = true
       await closeBrowser(browser)
     }
   })
@@ -517,7 +509,6 @@ describe('presenter controls', () => {
       await ai.click({ timeout: 2_000 })
       expect(await page.getByRole('complementary', { name: controls['controls.presenterOff'] }).count()).toBe(1)
     } finally {
-      state.whoLanguage = 'de'
       await closeBrowser(browser)
     }
   })
@@ -552,7 +543,6 @@ describe('presenter controls', () => {
       expect(await page.locator('.presenter-bar a[href="/"]').count()).toBe(0)
       expect(await page.locator('.copresenter').getAttribute('aria-label')).toBeNull()
     } finally {
-      state.hearingMode = 'ready'
       await closeBrowser(browser)
     }
   })
@@ -633,7 +623,6 @@ describe('presenter controls', () => {
       ])
       await saveEvidence(presenter, `presenter-slide-${shown}-${width}.png`)
     } finally {
-      state.answerMode = 'audio'
       await closeBrowser(browser)
     }
   })
@@ -651,7 +640,6 @@ describe('presenter controls', () => {
       await expect.poll(() => state.askBodies.length).toBe(2)
       expect(state.askBodies.map((body) => body.slide)).toEqual([1, 2])
     } finally {
-      state.answerMode = 'audio'
       await closeBrowser(browser)
     }
   })

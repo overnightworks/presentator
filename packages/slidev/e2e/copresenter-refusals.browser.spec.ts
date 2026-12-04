@@ -152,7 +152,7 @@ describe('co-presenter refusals', () => {
       state.answerMode = 'audio'
       await closeBrowser(browser)
     }
-  }, 30_000)
+  })
 
   it('CP-6: clears the refusal line when the next ask is answered', async () => {
     state.answerMode = 'refused-then-answered'
