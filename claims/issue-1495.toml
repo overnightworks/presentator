@@ -1,8 +1,0 @@
-claim_id = "3cfbd39ca48e4989a2af801bde79901a"
-agent = "Claude ff3ae058-0d5e-49d7-83af-3b450e54d4bf"
-role = "builder"
-base = "5d9667b45d4cb6cee3cbde1b9f24e63cf18aed1c"
-branch = "claude/issue-1495-the-deck-toolchain-and-the-example-decks"
-scope = [".aco/board.toml", ".dockerignore", ".github", "AGENTS.md", "Dockerfile", "README.md", "docs", "examples", "packages", "quality", "slidev", "sonar-project.properties", "src/presentator/host/config.py", "tests/support/lobby.py"]
-opened_commit = "1f12baed04884570ee356333aa79be7a85ab3626"
-whole_reason = "A directory move breaks every consumer that is not moved with it, so the move and its consumers land as one change."
