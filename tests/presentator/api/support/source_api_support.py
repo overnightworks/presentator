@@ -261,6 +261,15 @@ def a_members_bearer(scene: Scene) -> dict[str, str]:
     return a_bearer(scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=HAL)
 
 
+def a_members_bearer_beside_an_admin_cookie(
+    scene: Scene,
+) -> tuple[TestClient, dict[str, str]]:
+    """An admin's cookie session and the headers of a member's bearer beside it."""
+    browser = scene.browser()
+    scene.sign_in(browser, groups=ADMIN_GROUPS)
+    return browser, {**a_members_bearer(scene), **SAME_ORIGIN}
+
+
 def assert_no_store(answer: Response) -> None:
     assert answer.headers["cache-control"] == "no-store"
 
