@@ -17,11 +17,12 @@ from webauth.ports import (
 )
 
 from presentator.adapters.audit import LoggingAuditSink
+from presentator.adapters.identity import StoredAccount
 from presentator.adapters.postgres.accounts import PostgresSubjectUserStore
 from presentator.adapters.postgres.locks import SIGN_IN_ENTRY_KEY
 from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.adapters.postgres.sign_in import PostgresIdentityWrites
-from presentator.contracts.models import Role
+from presentator.contracts.models import Role, User
 from tests.support.postgres import engine_on
 
 _NOON = datetime(2026, 11, 14, 12, 0, 0, 123456, tzinfo=UTC)
@@ -167,7 +168,7 @@ def test_deleting_an_account_ends_its_sessions_and_leaves_the_others(
     stores: _Stores,
 ) -> None:
     """PE-1: the account and its sessions go; another account stays untouched."""
-    created = {}
+    created: dict[str, StoredAccount] = {}
     for subject in ("leaver", "stayer"):
         created[subject] = stores.accounts.create_for_subject(
             subject, subject, Role.USER.value, AccountKind.PERSON
@@ -186,7 +187,9 @@ def test_deleting_an_account_ends_its_sessions_and_leaves_the_others(
 
     assert stores.writes.get("leaver") is None
     assert stores.sessions.load("leaver-session") is None
-    assert stores.writes.get("stayer") == created["stayer"]
+    assert stores.writes.get("stayer") == User(
+        id=created["stayer"].id, username="stayer", role=Role.USER
+    )
     assert stores.sessions.load("stayer-session") is not None
 
 
