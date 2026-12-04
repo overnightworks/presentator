@@ -18,7 +18,6 @@ import {
   addonRootDirectory,
   buildAddonDeck,
   closeBrowser,
-  createMediaObservation,
   createOverlayDeckServer,
   endAnswerSessions,
   endHearings,
@@ -55,7 +54,6 @@ async function expectNothingOfTheOverlayInTheBottomBar(page: Page, halfway: numb
 describe('presenter controls', () => {
   it.each([1024, 390])('keeps the admitted sentence visible when speech is refused during a switch at %ipx', async (width) => {
     state.answerMode = 'speech-refused'
-    state.askHeaderNames = []
     const { browser, page } = await openPresenter(width)
     try {
       const ai = page.getByRole('switch', { name: en['controls.switch'] })
@@ -300,7 +298,6 @@ describe('presenter controls', () => {
   })
 
   it('CP-17: stops the playing answer at once and asks a final heard during playback as the next question', async () => {
-    state.media = createMediaObservation()
     const { browser, page } = await openPresenter(1024)
     try {
       const ai = page.getByRole('switch', { name: en['controls.switch'] })
@@ -321,7 +318,6 @@ describe('presenter controls', () => {
   })
 
   it('CP-15: stops the active co-presenter before Home leaves, keeps the overlay out of the bottom and a return starts off', async () => {
-    state.media = createMediaObservation()
     const { browser, page } = await openPresenter(390)
     try {
       const ai = page.getByRole('switch', { name: en['controls.switch'] })
@@ -382,7 +378,6 @@ describe('presenter controls', () => {
     state.hearingMode = mode
     state.interfaceLanguage = account
     const message = wordsOf[whoFailures.includes(mode) ? 'en' : account][`controls.${fault}`]
-    state.media = createMediaObservation()
     const hearingOpenedBefore = state.hearingOpened
     const { browser, page } = await openPresenter(width, scheme)
     try {
@@ -437,7 +432,6 @@ describe('presenter controls', () => {
   })
 
   it('CP-14: shows no fault word when the server ends the hearing in order, and lets the microphone go', async () => {
-    state.media = createMediaObservation()
     const { browser, page } = await openPresenter(1024)
     try {
       const ai = page.getByRole('switch', { name: en['controls.switch'] })
@@ -460,7 +454,6 @@ describe('presenter controls', () => {
     ['a restarting server (1012) reconnects with no fault word', 1012, false],
     ['a server that closes for another reason (1011) shows the fault', 1011, true],
   ] as const)('CP-16: after %s', async (_situation, code, shownAsFault) => {
-    state.media = createMediaObservation()
     const { browser, page } = await openPresenter(1024)
     try {
       const ai = page.getByRole('switch', { name: en['controls.switch'] })
@@ -607,7 +600,6 @@ describe('presenter controls', () => {
   ])('lets a slide event move the presenter and projector only inside the deck: $shown at $width px', async ({ width, shown, followed }) => {
     state.answerMode = 'moves-slide'
     state.slideToShow = shown
-    state.askBodies = []
     const { browser, context } = await openRoomBrowser()
     try {
       const presenter = await openPageIn(context, `${state.origin}/presenter/1`, width)
@@ -630,7 +622,6 @@ describe('presenter controls', () => {
   it('asks the next question with the slide the model moved to', async () => {
     state.answerMode = 'moves-slide'
     state.slideToShow = 2
-    state.askBodies = []
     const { browser, page } = await openPresenter(1024)
     try {
       await page.getByRole('switch', { name: en['controls.switch'] }).click({ timeout: 2_000 })
