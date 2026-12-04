@@ -11,7 +11,13 @@ from presentator.adapters.session_access import SessionAccess
 from presentator.contracts.copresenter import AccessRefusal, SpeechTokens
 from tests.support.lobby import A_SPEECH_SCOPE
 from tests.support.log_lines import json_logged
-from tests.support.sign_in_support import Scene, a_scene
+from tests.support.sign_in_support import (
+    Scene,
+    a_scene,
+    grant_types,
+    hands_out_the_refresh_token,
+    workload_scopes,
+)
 
 REFRESH = "refresh-MARKER"
 ROTATED = "rotated-MARKER"
@@ -24,8 +30,8 @@ class Arranged:
 
     def __init__(self, scene: Scene) -> None:
         """Sign a person in; their one session row is the one asked about."""
-        scene.issuer.issue_refresh_token(REFRESH)
-        scene.issuer.issue_person_access_token(ACCESS)
+        hands_out_the_refresh_token(scene.issuer, REFRESH)
+        scene.issuer.refresh_answer_members["access_token"] = ACCESS
         scene.sign_in(groups=["/apps/presentator"])
         self.session_id = scene.session_id_of()
         self.scene = scene
@@ -49,7 +55,7 @@ def test_a_session_yields_the_persons_token_and_the_workload_token(
     arranged: Arranged,
 ) -> None:
     issued = "the-issued-workload-token"
-    arranged.scene.issuer.workload_token = issued
+    arranged.scene.issuer.workload_answer_members["access_token"] = issued
 
     tokens = arranged.read()
 
@@ -67,7 +73,7 @@ def test_the_workload_grant_asks_for_exactly_the_configured_scope(
 
     asyncio.run(reader.speech_tokens_of(arranged.session_id))
 
-    assert scene.issuer.workload_scopes == [scope]
+    assert workload_scopes(scene.issuer) == [scope]
 
 
 @pytest.mark.parametrize("error", ["invalid_scope", "invalid_client"])
@@ -86,10 +92,10 @@ def test_a_refused_workload_grant_is_unavailable_with_a_closed_reason(
 
 
 def test_a_refused_refresh_makes_no_workload_grant(arranged: Arranged) -> None:
-    arranged.scene.issuer.revoke_refresh_token(REFRESH)
-    before = len(arranged.scene.issuer.grant_types)
+    del arranged.scene.issuer.refresh_tokens[REFRESH]
+    before = len(grant_types(arranged.scene.issuer))
 
     assert arranged.read() is AccessRefusal.SIGN_IN_AGAIN
 
-    assert arranged.scene.issuer.grant_types[before:] == ["refresh_token"]
-    assert arranged.scene.issuer.workload_scopes == []
+    assert grant_types(arranged.scene.issuer)[before:] == ["refresh_token"]
+    assert workload_scopes(arranged.scene.issuer) == []

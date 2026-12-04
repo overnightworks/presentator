@@ -27,6 +27,7 @@ from tests.support.lobby import (
     Lobby,
 )
 from tests.support.people import seed_user
+from tests.support.sign_in_support import the_query_of_signing_in
 from tests.support.talk_support import (
     A_BROWSER_ASKING_FOR_A_PAGE,
     A_DECK,
@@ -289,7 +290,11 @@ def test_each_host_sends_the_issuer_its_own_callback_when_it_exchanges_the_code(
     hosts.sign_in(hosts.browser(A_BROWSERS_ADDRESS), A_BROWSERS_ADDRESS)
     hosts.sign_in(hosts.browser(A_TALK_ADDRESS), A_TALK_ADDRESS)
 
-    assert hosts.issuer.redirect_uris == [
+    assert [
+        request.form["redirect_uri"]
+        for request in hosts.issuer.requests
+        if request.form["grant_type"] == "authorization_code"
+    ] == [
         f"{A_BROWSERS_ADDRESS}/auth/callback",
         f"{A_TALK_ADDRESS}/auth/callback",
     ]
@@ -335,7 +340,8 @@ def test_a_pending_login_of_one_host_cannot_be_completed_at_the_other(
 ) -> None:
     other = A_TALK_ADDRESS if started_at == A_BROWSERS_ADDRESS else A_BROWSERS_ADDRESS
     browser = hosts.browser(started_at)
-    query = hosts.issuer.authorize(
+    query = the_query_of_signing_in(
+        hosts.issuer,
         browser.get(f"{started_at}/login/oidc").headers["location"],
         subject="subject-1",
         groups=MEMBER,
@@ -367,7 +373,8 @@ def test_two_sign_ins_in_one_browser_complete_each_on_its_own_host(
     browser = hosts.browser(A_BROWSERS_ADDRESS)
     queries: dict[str, str] = {}
     for address in (A_BROWSERS_ADDRESS, A_TALK_ADDRESS):
-        queries[address] = hosts.issuer.authorize(
+        queries[address] = the_query_of_signing_in(
+            hosts.issuer,
             browser.get(f"{address}/login/oidc").headers["location"],
             subject="subject-1",
             groups=MEMBER,
@@ -406,7 +413,7 @@ def _refused(engine: Engine, reason: str) -> tuple[Hosts, TestClient, Response]:
     browser = hosts.browser(A_TALK_ADDRESS)
     groups = [] if reason == "not a member" else MEMBER
     if reason == "no issuer":
-        hosts.issuer.token_endpoint_is_down = True
+        hosts.issuer.token_endpoint_down = True
     if reason == "username taken":
         seed_user(hosts.database, A)
     return hosts, browser, hosts.sign_in(browser, A_TALK_ADDRESS, groups=groups)
@@ -487,7 +494,7 @@ def test_a_verified_logout_token_under_a_lobby_address_ends_both_sessions(
     assert talk.get(presenter).status_code == HTTPStatus.OK
     assert lobby.get("/").status_code == HTTPStatus.OK
 
-    token = hosts.issuer.mint_logout_token(subject="subject-1")
+    token = hosts.issuer.logout_token("subject-1")
     ended = hosts.browser(logout_address).post(
         "/auth/backchannel-logout",
         content=urlencode({"logout_token": token}),

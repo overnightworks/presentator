@@ -24,18 +24,20 @@ from webauth.ports import (
     SubjectUserStore,
     UserRecord,
 )
+from webauth_testing import ABSENT
 
 from presentator.api.auth import (
     BACKCHANNEL_LOGOUT_PATH,
     PERMISSIONS_POLICY,
 )
-from tests.support.fake_issuer import FakeIssuer
 from tests.support.lobby import A_BROWSERS_ADDRESS, a_content_security_policy
 from tests.support.sign_in_support import (
     RecordingAudit,
     Scene,
     TransactionDouble,
+    a_logout_token,
     a_scene,
+    an_issuer,
 )
 
 _FORM = "application/x-www-form-urlencoded"
@@ -123,8 +125,11 @@ class World:
         return int(count)
 
     def token(self, subject: str = "subject-1", *, seconds_ago: int = 0) -> str:
-        return self.scene.issuer.mint_logout_token(
-            subject=subject, seconds_ago=seconds_ago
+        return a_logout_token(
+            self.scene.issuer,
+            self.scene.clock.now(),
+            subject,
+            seconds_ago=seconds_ago,
         )
 
     def logout_with(
@@ -250,36 +255,50 @@ def test_a_token_is_accepted_for_120_seconds_plus_the_30_second_leeway(
     assert world.sessions_of("subject-1") == sessions_left
 
 
-_NOT_A_LOGOUT_TOKEN: dict[str, Callable[[FakeIssuer], str]] = {
-    "the-id-token-of-the-sign-in": lambda issuer: issuer.mint(
-        nonce="n", subject="subject-1", groups=[], username="felix"
+_NOT_A_LOGOUT_TOKEN: dict[str, Callable[[World], str]] = {
+    "the-id-token-of-the-sign-in": lambda world: world.scene.issuer.issued_id_tokens[0],
+    "a-nonce": lambda world: world.scene.issuer.logout_token(
+        "subject-1", claims={"nonce": "n"}
     ),
-    "a-nonce": lambda issuer: issuer.mint_logout_token(
-        subject="subject-1", claims={"nonce": "n"}
+    "a-foreign-audience": lambda world: world.scene.issuer.logout_token(
+        "subject-1", claims={"aud": "another-client"}
     ),
-    "a-foreign-audience": lambda issuer: issuer.mint_logout_token(
-        subject="subject-1", claims={"aud": "another-client"}
+    "another-key-under-the-same-kid": lambda world: an_issuer(
+        world.scene.clock
+    ).logout_token("subject-1"),
+    "a-session-and-no-subject": lambda world: world.scene.issuer.logout_token(
+        "subject-1", claims={"sub": ABSENT, "sid": "a-session"}
     ),
-    "another-key-under-the-same-kid": lambda issuer: issuer.mint_logout_token(
-        subject="subject-1", by_another_key=True
-    ),
-    "a-session-and-no-subject": lambda issuer: issuer.mint_logout_token(
-        subject="subject-1", claims={"sub": None, "sid": "a-session"}
-    ),
-    "no-events": lambda issuer: issuer.mint_logout_token(
-        subject="subject-1", claims={"events": None}
+    "no-events": lambda world: world.scene.issuer.logout_token(
+        "subject-1", claims={"events": ABSENT}
     ),
 }
 
 
 @pytest.mark.parametrize("mint", _NOT_A_LOGOUT_TOKEN.values(), ids=_NOT_A_LOGOUT_TOKEN)
 def test_a_token_that_is_not_a_logout_token_for_this_client_ends_nothing(
-    world: World, mint: Callable[[FakeIssuer], str]
+    world: World, mint: Callable[[World], str]
 ) -> None:
-    answer = world.logout_with(world.keycloak(), mint(world.scene.issuer))
+    answer = world.logout_with(world.keycloak(), mint(world))
 
     assert answer.status_code == HTTPStatus.BAD_REQUEST
     _untouched(world)
+
+
+def test_a_token_of_another_key_is_refused_for_its_signature_alone(
+    world: World,
+) -> None:
+    claims = {"jti": "the-same-token-id"}
+    foreign = an_issuer(world.scene.clock).logout_token("subject-1", claims=claims)
+    own = world.scene.issuer.logout_token("subject-1", claims=claims)
+
+    refused = world.logout_with(world.keycloak(), foreign)
+    _untouched(world)
+    accepted = world.logout_with(world.keycloak(), own)
+
+    assert refused.status_code == HTTPStatus.BAD_REQUEST
+    assert accepted.status_code == HTTPStatus.OK
+    assert world.sessions_of("subject-1") == 0
 
 
 _NOT_ONE_FORM: dict[str, Callable[[str], tuple[bytes, str]]] = {
@@ -414,9 +433,7 @@ def test_no_transaction_is_entered_for_a_call_that_is_refused_before_the_delete(
 ) -> None:
     world.logout_with(
         world.keycloak(),
-        world.scene.issuer.mint_logout_token(
-            subject="subject-1", claims={"nonce": "n"}
-        ),
+        world.scene.issuer.logout_token("subject-1", claims={"nonce": "n"}),
     )
     world.keycloak().post(BACKCHANNEL_LOGOUT_PATH, content=b"")
 

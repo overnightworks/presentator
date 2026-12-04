@@ -14,6 +14,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 from starlette.websockets import WebSocketDisconnect
 from webauth.config import installed_web_auth_config
 from webauth.web_auth import IssuerCalls
+from webauth_testing import FakeIssuer
 
 from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.api.auth import BACKCHANNEL_LOGOUT_PATH, DEFAULT_BODY_BYTES
@@ -22,7 +23,6 @@ from presentator.application.identity import SESSION_LIFETIME
 from presentator.contracts.models import Role, User
 from presentator.host import main
 from presentator.host.config import load_settings
-from tests.support.fake_issuer import FakeIssuer
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,
@@ -30,6 +30,7 @@ from tests.support.lobby import (
     hand_over_session_cookies,
 )
 from tests.support.people import a_session_id, seed_user
+from tests.support.sign_in_support import a_logout_token, an_issuer
 from tests.support.talk_support import (
     A_DECK,
     B_DECK,
@@ -244,10 +245,7 @@ def test_the_talk_hosts_sign_in_stores_no_id_token_while_the_lobbys_does(
 ) -> None:
     """The lobby row keeps the ID token, talk row none."""
     settings = load_settings()
-    now = datetime.now(UTC)
-    issuer = FakeIssuer(
-        issuer=settings.oidc_issuer, client_id=settings.realm.client_id, now=now
-    )
+    issuer = FakeIssuer(issuer=settings.oidc_issuer, client_id=settings.realm.client_id)
 
     router = main.served_by_host(
         main.build_instance(
@@ -275,7 +273,9 @@ def test_the_talk_hosts_sign_in_stores_no_id_token_while_the_lobbys_does(
         )
         started = browser.get("/login/oidc").headers["location"]
         query = issuer.authorize(
-            started, subject="subject-1", groups=["/apps/presentator"], username="felix"
+            started,
+            subject="subject-1",
+            claims={"groups": ["/apps/presentator"], "preferred_username": "felix"},
         )
         assert (
             browser.get(f"/auth/callback?{query}").status_code == HTTPStatus.SEE_OTHER
@@ -348,19 +348,17 @@ def test_a_valid_logout_token_under_a_foreign_host_ends_the_subjects_sessions(
         _caller(hosts, address),
         "POST",
         BACKCHANNEL_LOGOUT_PATH,
-        _logout_token_form(hosts.issuer.mint_logout_token(subject="subject-1")),
+        _logout_token_form(hosts.issuer.logout_token("subject-1")),
     )
 
     assert ended.status_code == HTTPStatus.OK
     assert hosts.session_count() == 0
 
 
-_REFUSED_TOKENS: dict[str, Callable[[FakeIssuer], str]] = {
-    "another key": lambda issuer: issuer.mint_logout_token(
-        subject="subject-1", by_another_key=True
-    ),
-    "too old": lambda issuer: issuer.mint_logout_token(
-        subject="subject-1", seconds_ago=3600
+_REFUSED_TOKENS: dict[str, Callable[[Hosts], str]] = {
+    "another key": lambda hosts: an_issuer(hosts.clock).logout_token("subject-1"),
+    "too old": lambda hosts: a_logout_token(
+        hosts.issuer, hosts.clock.now(), "subject-1", seconds_ago=3600
     ),
     "no token": lambda _: "",
 }
@@ -369,10 +367,10 @@ _REFUSED_TOKENS: dict[str, Callable[[FakeIssuer], str]] = {
 @pytest.mark.parametrize("address", _FOREIGN_ADDRESSES)
 @pytest.mark.parametrize("token", _REFUSED_TOKENS.values(), ids=_REFUSED_TOKENS.keys())
 def test_an_invalid_logout_token_under_a_foreign_host_is_refused_as_at_the_lobby(
-    hosts: Hosts, address: str | None, token: Callable[[FakeIssuer], str]
+    hosts: Hosts, address: str | None, token: Callable[[Hosts], str]
 ) -> None:
     _signed_in_twice(hosts)
-    form = _logout_token_form(token(hosts.issuer))
+    form = _logout_token_form(token(hosts))
 
     at_the_lobby = _send(
         hosts.browser(A_BROWSERS_ADDRESS), "POST", BACKCHANNEL_LOGOUT_PATH, form
@@ -426,7 +424,7 @@ def test_every_other_path_under_a_foreign_host_is_a_not_found_without_a_redirect
         _caller(hosts, address),
         method,
         path,
-        _logout_token_form(hosts.issuer.mint_logout_token(subject="subject-1")),
+        _logout_token_form(hosts.issuer.logout_token("subject-1")),
     )
 
     assert answer.status_code == _NOT_FOUND
@@ -460,7 +458,7 @@ def test_the_talk_host_never_serves_the_logout_path_and_keeps_its_session(
         talk,
         method,
         BACKCHANNEL_LOGOUT_PATH,
-        _logout_token_form(hosts.issuer.mint_logout_token(subject="subject-1")),
+        _logout_token_form(hosts.issuer.logout_token("subject-1")),
         **{"origin": A_TALK_ADDRESS, "sec-fetch-site": "same-origin"},
     )
 
@@ -505,7 +503,7 @@ def test_forwarded_headers_change_nothing_about_the_logout_under_a_foreign_host(
         caller,
         "POST",
         BACKCHANNEL_LOGOUT_PATH,
-        _logout_token_form(hosts.issuer.mint_logout_token(subject="subject-1")),
+        _logout_token_form(hosts.issuer.logout_token("subject-1")),
     )
 
     assert elsewhere.status_code == _NOT_FOUND

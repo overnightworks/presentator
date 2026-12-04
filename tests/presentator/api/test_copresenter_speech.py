@@ -40,6 +40,7 @@ from tests.support.lobby import (
     A_TALK_ADDRESS,
 )
 from tests.support.log_lines import LogLine, json_logged
+from tests.support.sign_in_support import workload_scopes
 from tests.support.speech_drive import (
     ORIGIN,
     THE_ASKED_DECK,
@@ -353,7 +354,7 @@ def test_one_ask_makes_two_refresh_grants_one_workload_grant_whatever_the_senten
         "refresh_token",
         "client_credentials",
     ]
-    assert instance.hosts.issuer.workload_scopes == [A_SPEECH_SCOPE]
+    assert workload_scopes(instance.hosts.issuer) == [A_SPEECH_SCOPE]
 
 
 def test_an_ask_refused_at_the_groups_read_makes_no_workload_grant(
@@ -364,11 +365,11 @@ def test_an_ask_refused_at_the_groups_read_makes_no_workload_grant(
         run = ask_over(instance)
 
     assert run.response.status_code == HTTPStatus.UNAUTHORIZED
-    assert instance.hosts.issuer.workload_scopes == []
+    assert workload_scopes(instance.hosts.issuer) == []
 
 
 def _revoke_rotated(hosts: Hosts) -> None:
-    hosts.issuer.revoke_refresh_token(ROTATED)
+    del hosts.issuer.refresh_tokens[ROTATED]
 
 
 def _end_the_session(hosts: Hosts) -> None:
@@ -376,7 +377,7 @@ def _end_the_session(hosts: Hosts) -> None:
 
 
 def _take_the_issuer_down(hosts: Hosts) -> None:
-    hosts.issuer.token_endpoint_is_down = True
+    hosts.issuer.token_endpoint_down = True
 
 
 def _raise_the_token_in_the_thread(_hosts: Hosts) -> None:

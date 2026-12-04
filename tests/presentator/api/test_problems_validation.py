@@ -27,7 +27,7 @@ from tests.support.lobby import (
 )
 from tests.support.lobby_app import a_lobby
 from tests.support.log_lines import request_lines
-from tests.support.sign_in_support import ADMIN, Scene, a_scene
+from tests.support.sign_in_support import ADMIN, Scene, a_scene, an_access_token
 
 _ADMIN_PEOPLE = "/api/admin/people/"
 _HAL = "hal-client"
@@ -115,8 +115,13 @@ def test_an_admin_route_answers_a_bad_query_without_the_value(
     engine: Engine,
 ) -> None:
     scene: Scene = a_scene(engine, token_clients=frozenset({_HAL}))
-    minted = scene.issuer.mint_access_token(
-        subject="a-person", groups=ADMIN, authorized_party=_HAL, audience=None
+    minted = an_access_token(
+        scene.issuer,
+        scene.clock.now(),
+        subject="a-person",
+        groups=ADMIN,
+        authorized_party=_HAL,
+        audience=None,
     )
 
     answer = scene.lobby.client.delete(

@@ -18,11 +18,17 @@ from presentator.contracts.copresenter import AccessRefusal, CoPresenterUnavaila
 from tests.presentator.agent.support.driving import on_an_event_loop
 from tests.support.lobby import A_SPEECH_SCOPE
 from tests.support.log_lines import json_logged
-from tests.support.sign_in_support import Scene, a_scene
+from tests.support.sign_in_support import (
+    Scene,
+    a_scene,
+    grant_types,
+    hands_out_the_refresh_token,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Coroutine
 
+    from webauth.oidc import TokenRequest
     from webauth.ports import SessionRecord
 
 REFRESH = "refresh-MARKER"
@@ -38,7 +44,7 @@ class Arranged:
 
     def __init__(self, scene: Scene) -> None:
         """Sign a person in; their one session row is the one asked about."""
-        scene.issuer.issue_refresh_token(REFRESH)
+        hands_out_the_refresh_token(scene.issuer, REFRESH)
         scene.sign_in(groups=GROUPS)
         self.session_id = scene.session_id_of()
         self.scene = scene
@@ -73,7 +79,7 @@ def test_a_signed_in_session_gets_the_groups_the_issuer_holds_now(
     arranged: Arranged,
 ) -> None:
     """CP-3: the groups of the refresh grant, not those of the sign-in."""
-    arranged.scene.issuer.hold_groups(["/changed"])
+    arranged.scene.issuer.subject_claims["subject-1"]["groups"] = ["/changed"]
 
     groups = asyncio.run(arranged.reader.groups_of(arranged.session_id))
 
@@ -82,20 +88,20 @@ def test_a_signed_in_session_gets_the_groups_the_issuer_holds_now(
 
 def test_a_rotated_refresh_token_is_stored(arranged: Arranged) -> None:
     """The library stores the rotation, and the reader asks the issuer once."""
-    arranged.scene.issuer.rotate_refresh_token_to(ROTATED)
-    before = len(arranged.scene.issuer.grant_types)
+    arranged.scene.issuer.refresh_answer_members["refresh_token"] = ROTATED
+    before = len(grant_types(arranged.scene.issuer))
 
     asyncio.run(arranged.reader.groups_of(arranged.session_id))
 
     assert arranged.scene.stored_tokens() == [ROTATED]
-    assert len(arranged.scene.issuer.grant_types) - before == 1
+    assert len(grant_types(arranged.scene.issuer)) - before == 1
 
 
 def test_a_revoked_refresh_token_asks_the_person_to_sign_in_again(
     arranged: Arranged,
 ) -> None:
     """A revoked refresh token is a sign-in-again refusal."""
-    arranged.scene.issuer.revoke_refresh_token(REFRESH)
+    del arranged.scene.issuer.refresh_tokens[REFRESH]
 
     refusal = asyncio.run(arranged.reader.groups_of(arranged.session_id))
 
@@ -106,9 +112,9 @@ def test_a_session_row_deleted_between_the_two_transactions_ends_the_session(
     arranged: Arranged,
 ) -> None:
     """A row deleted mid-rotation ends the session."""
-    arranged.scene.issuer.rotate_refresh_token_to(ROTATED)
-    arranged.scene.issuer.during_token_request = lambda: arranged.scene.sessions.delete(
-        arranged.session_id
+    arranged.scene.issuer.refresh_answer_members["refresh_token"] = ROTATED
+    arranged.scene.issuer.before_exchange = lambda _request: (
+        arranged.scene.sessions.delete(arranged.session_id)
     )
 
     refusal = asyncio.run(arranged.reader.groups_of(arranged.session_id))
@@ -118,7 +124,7 @@ def test_a_session_row_deleted_between_the_two_transactions_ends_the_session(
 
 
 def _the_token_endpoint_is_down(arranged: Arranged, _: pytest.MonkeyPatch) -> None:
-    arranged.scene.issuer.token_endpoint_is_down = True
+    arranged.scene.issuer.token_endpoint_down = True
 
 
 def _a_refusal_without_an_issuer_cause(
@@ -233,11 +239,11 @@ def _hold_the_thread(arranged: Arranged) -> tuple[asyncio.Event, threading.Event
     entered = asyncio.Event()
     release = threading.Event()
 
-    def hold_the_thread() -> None:
+    def hold_the_thread(_request: TokenRequest) -> None:
         loop.call_soon_threadsafe(entered.set)
         release.wait(_THREAD_WAIT_SECONDS)
 
-    arranged.scene.issuer.during_token_request = hold_the_thread
+    arranged.scene.issuer.before_exchange = hold_the_thread
     return entered, release
 
 
@@ -283,7 +289,7 @@ def test_a_cancelled_read_still_stores_the_rotation_and_leaves_no_chain(
 ) -> None:
     """Cancelling either read leaves no chain; the rotation stands."""
     arranged = arranged_read
-    arranged.scene.issuer.rotate_refresh_token_to(ROTATED)
+    arranged.scene.issuer.refresh_answer_members["refresh_token"] = ROTATED
 
     @on_an_event_loop
     async def drive() -> None:

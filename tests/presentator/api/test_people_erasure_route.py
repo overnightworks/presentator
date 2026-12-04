@@ -34,13 +34,10 @@ from tests.presentator.application.support.person_instance_support import (
     Instance,
     an_instance,
 )
-from tests.support.fake_issuer import FakeIssuer
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,
-    A_CLIENT_ID,
     A_TALK_ADDRESS,
-    AN_ISSUER,
     NOW,
     Lobby,
     NoSignInTransaction,
@@ -55,6 +52,11 @@ from tests.support.lobby_app import (
     behind_the_front,
 )
 from tests.support.log_lines import json_lines, json_logged
+from tests.support.sign_in_support import (
+    FakeIssuerWithWorkloadRefusal,
+    an_access_token,
+    an_issuer,
+)
 
 pytestmark = pytest.mark.usefixtures("redis_environment")
 
@@ -75,7 +77,7 @@ class Scene:
     """A lobby over two people with every kind of row, and the issuer of its tokens."""
 
     instance: Instance
-    issuer: FakeIssuer
+    issuer: FakeIssuerWithWorkloadRefusal
     people: FakePeople
     lobby: Lobby
 
@@ -86,7 +88,9 @@ class Scene:
         authorized_party: str = HAL,
         audience: str | None = None,
     ) -> dict[str, str]:
-        minted = self.issuer.mint_access_token(
+        minted = an_access_token(
+            self.issuer,
+            NOW,
             subject=THE_CALLER,
             groups=groups,
             authorized_party=authorized_party,
@@ -131,7 +135,7 @@ def a_scene(
     instance = an_instance(folders=folders, source_store=source_store)
     clock = FrozenClock(instant=NOW)
     people = FakePeople(users=instance.users, sessions=instance.sessions, clock=clock)
-    issuer = FakeIssuer(issuer=AN_ISSUER, client_id=A_CLIENT_ID, now=NOW)
+    issuer = an_issuer(clock)
     app, _ = a_lobby_app(
         people=people,
         signing_in=SigningIn(

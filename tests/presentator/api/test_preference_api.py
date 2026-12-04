@@ -16,7 +16,7 @@ from presentator.contracts.preferences import InstanceSettings, ThemeChoice
 from tests.presentator.application.support.fakes import FakePersonPreferencesStore
 from tests.support.lobby import NEIGHBOUR, Lobby
 from tests.support.lobby_app import a_lobby, a_lobby_that_claims_no_origin_of_its_own
-from tests.support.sign_in_support import ADMIN, MEMBER, Scene, a_scene
+from tests.support.sign_in_support import ADMIN, MEMBER, Scene, a_scene, an_access_token
 
 _ACCOUNT = "/api/account"
 _SETTINGS = "/api/settings"
@@ -345,8 +345,13 @@ def scene(engine: Engine) -> Scene:
 
 
 def a_bearer(scene: Scene, *, subject: str, groups: list[str]) -> dict[str, str]:
-    minted = scene.issuer.mint_access_token(
-        subject=subject, groups=groups, authorized_party=_HAL, audience=None
+    minted = an_access_token(
+        scene.issuer,
+        scene.clock.now(),
+        subject=subject,
+        groups=groups,
+        authorized_party=_HAL,
+        audience=None,
     )
     return {"authorization": f"Bearer {minted}", **_JSON}
 

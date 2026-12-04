@@ -18,10 +18,15 @@ from pathlib import Path
 from typing import Final
 
 from webauth.web_auth import IssuerCalls
+from webauth_testing import FakeIssuer
 
 from presentator.adapters.postgres.migrate import MIGRATIONS_DIRECTORY
 from presentator.host.main import main
-from tests.support.fake_issuer import FakeIssuer
+from tests.support.sign_in_support import (
+    an_access_token,
+    hands_out_the_refresh_token,
+    the_query_of_signing_in,
+)
 
 ANSWER_PREFIX: Final = "issuer-answer "
 # Names the refresh token the issuer hands every sign-in, so a session can renew.
@@ -33,17 +38,22 @@ def directory_name_of(port: str | int) -> str:
     return f"port-{port}"
 
 
-def _answer_the_parent(issuer: FakeIssuer) -> None:
+def _answer_the_parent(issuer: FakeIssuer, realm: str, client_id: str) -> None:
     for line in sys.stdin:
         question = json.loads(line)
         if "authorized_party" in question:
-            answer = issuer.mint_access_token(
+            answer = an_access_token(
+                issuer,
+                datetime.now(UTC),
+                realm=realm,
+                client_id=client_id,
                 subject=question["subject"],
                 groups=question["groups"],
                 authorized_party=question["authorized_party"],
             )
         else:
-            answer = issuer.authorize(
+            answer = the_query_of_signing_in(
+                issuer,
                 question["authorization_url"],
                 subject=question["subject"],
                 groups=question["groups"],
@@ -69,15 +79,15 @@ def run() -> None:
             f"PRESENTATOR_{name.upper()}",
             str(Path.cwd() / directory_name_of(sys.argv[1]) / name),
         )
-    issuer = FakeIssuer(
-        issuer=os.environ["PRESENTATOR_OIDC_ISSUER"],
-        client_id=os.environ["REALM_CLIENT_ID"],
-        now=datetime.now(UTC),
-    )
+    realm = os.environ["PRESENTATOR_OIDC_ISSUER"]
+    client_id = os.environ["REALM_CLIENT_ID"]
+    issuer = FakeIssuer(issuer=realm, client_id=client_id)
     refresh_token = os.environ.pop(REFRESH_TOKEN_VARIABLE, None)
     if refresh_token:
-        issuer.issue_refresh_token(refresh_token)
-    threading.Thread(target=_answer_the_parent, args=(issuer,), daemon=True).start()
+        hands_out_the_refresh_token(issuer, refresh_token)
+    threading.Thread(
+        target=_answer_the_parent, args=(issuer, realm, client_id), daemon=True
+    ).start()
     main(
         [],
         migrations_directory=_migrations_directory(),

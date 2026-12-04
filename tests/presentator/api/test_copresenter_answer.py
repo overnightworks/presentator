@@ -67,6 +67,7 @@ from tests.support.lobby import (
     A_GATEWAY_KEY,
     NOW,
 )
+from tests.support.sign_in_support import grant_types
 from tests.support.talk_support import B_DECK, A, Hosts
 
 if TYPE_CHECKING:
@@ -252,7 +253,7 @@ def test_a_doubled_session_cookie_is_refused_before_any_grant(engine: Engine) ->
     is pinned in test_copresenter.py.
     """
     run = drive(engine)
-    grants = len(run.hosts.issuer.grant_types)
+    grants = len(grant_types(run.hosts.issuer))
     session = run.talk.cookies[DEFAULT_SESSION_COOKIE_NAME]
     named = f"{DEFAULT_SESSION_COOKIE_NAME}={session}"
 
@@ -265,7 +266,7 @@ def test_a_doubled_session_cookie_is_refused_before_any_grant(engine: Engine) ->
     assert refused.status_code == HTTPStatus.UNAUTHORIZED
     assert refused.json() == {"detail": "Invalid session"}
     assert len(run.gateway.requests) == 1
-    assert len(run.hosts.issuer.grant_types) == grants
+    assert len(grant_types(run.hosts.issuer)) == grants
 
 
 def test_a_person_outside_the_api_group_is_not_enabled_and_no_call_is_made(
@@ -288,7 +289,7 @@ def test_a_group_removed_at_the_issuer_between_two_questions_refuses_the_second(
 ) -> None:
     """CP-3: the groups are read anew for every question."""
     run = drive(engine)
-    run.hosts.issuer.hold_groups(ADMIN_GROUPS)
+    run.hosts.issuer.subject_claims[A.id]["groups"] = ADMIN_GROUPS
 
     second = ask_as_asked(run.talk)
 
