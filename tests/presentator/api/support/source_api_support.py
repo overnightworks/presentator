@@ -145,9 +145,7 @@ def an_admin_bearer_instance(
     return Instance(
         a_client_with_no_header_of_its_own(scene),
         store,
-        a_bearer(
-            scene, subject=BEARER_PERSON, groups=ADMIN_GROUPS, authorized_party=HAL
-        ),
+        an_admins_bearer(scene),
         BEARER_PERSON,
     )
 
@@ -248,6 +246,13 @@ def a_client_with_no_header_of_its_own(scene: Scene) -> TestClient:
     """Reaches the scene's lobby with nothing but what the test adds per request."""
     return TestClient(
         scene.lobby.served, base_url=A_BROWSERS_ADDRESS, follow_redirects=False
+    )
+
+
+def an_admins_bearer(scene: Scene) -> dict[str, str]:
+    """The headers of an admin's access token for the hal token client."""
+    return a_bearer(
+        scene, subject=BEARER_PERSON, groups=ADMIN_GROUPS, authorized_party=HAL
     )
 
 

@@ -24,9 +24,10 @@ from presentator.contracts.decks import (
     SourceState,
 )
 from tests.presentator.api.support.source_api_support import (
-    BEARER_PERSON,
+    a_members_bearer,
     a_source_store,
     an_admin_over,
+    an_admins_bearer,
     decks_over,
 )
 from tests.presentator.application.support.fakes import (
@@ -35,7 +36,7 @@ from tests.presentator.application.support.fakes import (
 from tests.support.lobby import ADMIN, NEIGHBOUR, NOW, GivenDecks, a_configured_source
 from tests.support.lobby_app import a_lobby, a_signed_in_lobby
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import MEMBER, Scene, a_bearer, a_scene
+from tests.support.sign_in_support import Scene, a_scene
 
 _LIST = "/api/sources"
 _PAGE = "/api/sources/{name}"
@@ -418,9 +419,7 @@ def test_an_admins_bearer_alone_is_answered_as_the_cookie_is_in_an_empty_instanc
     answer = getattr(scene.browser(), method)(
         path,
         headers={
-            **a_bearer(
-                scene, subject=BEARER_PERSON, groups=ADMIN_GROUPS, authorized_party=_HAL
-            ),
+            **an_admins_bearer(scene),
             **_SAME_ORIGIN,
         },
     )
@@ -439,9 +438,7 @@ def test_a_members_bearer_is_refused_with_a_problem(
     answer = getattr(scene.browser(), method)(
         path,
         headers={
-            **a_bearer(
-                scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=_HAL
-            ),
+            **a_members_bearer(scene),
             **_SAME_ORIGIN,
         },
     )
