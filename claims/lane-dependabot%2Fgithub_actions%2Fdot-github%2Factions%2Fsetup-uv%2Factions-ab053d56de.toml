@@ -1,7 +1,0 @@
-claim_id = "57514e42e6734c658a67ee878781c731"
-agent = "Claude ff3ae058-0d5e-49d7-83af-3b450e54d4bf"
-role = "builder"
-base = "11f7171faa81faa632df81378bacb33901616c28"
-branch = "dependabot/github_actions/dot-github/actions/setup-uv/actions-ab053d56de"
-scope = [".github/actions/setup-uv/action.yml"]
-opened_commit = "3bf1cf4f8f9e0ce20130875bd2357f0bc4022f5c"
