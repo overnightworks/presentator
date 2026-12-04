@@ -3,8 +3,8 @@
 dependency_paths = [
   "pyproject.toml",
   "uv.lock",
-  "slidev/package.json",
-  "slidev/pnpm-lock.yaml",
+  "packages/slidev/package.json",
+  "packages/slidev/pnpm-lock.yaml",
   "frontend/package.json",
   "frontend/pnpm-lock.yaml",
   "Dockerfile",

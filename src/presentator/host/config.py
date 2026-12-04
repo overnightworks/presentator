@@ -398,7 +398,7 @@ class Settings(
     # whose Slidev builds them.
     builds: Path = Path("builds")
     build_cache_bytes: int = Field(default=DEFAULT_BUILD_CACHE_BYTES, gt=0)
-    toolchain: Path = Path("slidev")
+    toolchain: Path = Path("packages/slidev")
     # Where the lobby app's build lies; a direct run serves the checkout's
     # `pnpm build` output, and the image fixes it to the copy it carries.
     lobby_build: Path = Path("frontend/build")

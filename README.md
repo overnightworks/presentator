@@ -17,7 +17,7 @@ presentator is a self-hosted web service for giving a Slidev talk from any brows
 
 - [Decks](docs/decks.md): the deck folder contract and the build.
 - [Prepare a deck for the build](docs/runbooks/prepare-a-deck-for-the-build.md).
-- [`examples/`](examples/): decks to start from.
+- [`docs/examples/`](docs/examples/): decks to start from.
 
 **Operating an instance**
 

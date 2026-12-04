@@ -89,16 +89,6 @@ item = "#708"
 date = 2026-11-08
 reason = "written by pnpm generate:types, proven by the job's git diff --exit-code on src/lib/api"
 
-[[root.allow]]
-entry = "examples/"
-reason = "the example decks the documentation and the probes build"
-ends = "#1495"
-
-[[root.allow]]
-entry = "slidev/"
-reason = "the Slidev addon and its pnpm toolchain, built apart from the Python package"
-ends = "#1495"
-
 [[layout.allow]]
 path = "tests/presentator/api/fixtures/lobby_build/_app/announcer-style-hash"
 rule = "file-suffix"
@@ -106,49 +96,49 @@ reason = "a fixture copy of the file the frontend build emits under this name an
 ends = "#1497"
 
 [[layout.allow]]
-path = "slidev/tests/addon-package.test.ts"
+path = "packages/slidev/tests/addon-package.test.ts"
 rule = "test-layout"
 reason = "its subject is a deck built by the addon's name, which no addon source file mirrors"
 ends = "#1496"
 
 [[layout.allow]]
-path = "slidev/tests/controls-words.test.ts"
+path = "packages/slidev/tests/controls-words.test.ts"
 rule = "test-layout"
-reason = "its subject, controls-words.js, sits in the addon root; sonar indexes only slidev/tests as tests, and a test beside the module would count as production code"
+reason = "its subject, controls-words.js, sits in the addon root; sonar indexes only packages/slidev/tests as tests, and a test beside the module would count as production code"
 ends = "#1496"
 
 [[layout.allow]]
-path = "slidev/tests/copresenter-refusals.browser.test.ts"
+path = "packages/slidev/tests/copresenter-refusals.browser.test.ts"
 rule = "test-layout"
 reason = "it exercises the addon's overlay in a browser through a built deck, which no single addon source file mirrors"
 ends = "#1496"
 
 [[layout.allow]]
-path = "slidev/tests/opaque-frame.browser.test.ts"
+path = "packages/slidev/tests/opaque-frame.browser.test.ts"
 rule = "test-layout"
 reason = "it frames a built deck on an opaque origin in a browser, which no single addon source file mirrors"
 ends = "#1496"
 
 [[layout.allow]]
-path = "slidev/tests/overlay-render-pass.browser.test.ts"
+path = "packages/slidev/tests/overlay-render-pass.browser.test.ts"
 rule = "test-layout"
 reason = "it renders the addon's overlay in a browser through a built deck, which no single addon source file mirrors"
 ends = "#1496"
 
 [[layout.allow]]
-path = "slidev/tests/template-branches.test.ts"
+path = "packages/slidev/tests/template-branches.test.ts"
 rule = "test-layout"
-reason = "its subject, template-branches.ts, sits in slidev/scripts; sonar indexes only slidev/tests as tests, and a test beside the script would count as production code"
+reason = "its subject, template-branches.ts, sits in packages/slidev/scripts; sonar indexes only packages/slidev/tests as tests, and a test beside the script would count as production code"
 ends = "#1496"
 
 [[layout.allow]]
-path = "slidev/tests/presenter-controls.browser.test.ts"
+path = "packages/slidev/tests/presenter-controls.browser.test.ts"
 rule = "test-layout"
 reason = "it exercises the addon's overlay in a browser through a built deck, which no single addon source file mirrors"
 ends = "#1496"
 
 [[layout.allow]]
-path = "slidev/tests/room-notice.browser.test.ts"
+path = "packages/slidev/tests/room-notice.browser.test.ts"
 rule = "test-layout"
 reason = "it exercises the room notice across a presenter and a projector window in a browser through built decks, which no single addon source file mirrors"
 ends = "#1496"
@@ -158,39 +148,3 @@ path = "tests/presentator/adapters/test_person_records.py"
 rule = "test-layout"
 reason = "it checks every store of a person at once, so no single adapter module is its subject"
 ends = "#1497"
-
-[[gate.loosened]]
-what = "size baseline adds ccn slidev/tests/overlay-render-pass.browser.test.ts inspectRoot 19"
-item = "#1437"
-date = 2026-11-23
-reason = "quality v0.25.0 measures TypeScript functions; the operator ruled the adoption path on quality#884 (18.11.2026): the existing entry is recorded by hand and declared here until the operator's door merges it"
-
-[[gate.loosened]]
-what = "size baseline adds ccn slidev/tests/presenter-overlay-harness.ts createOverlayDeckServer 17"
-item = "#1437"
-date = 2026-11-23
-reason = "quality v0.25.0 measures TypeScript functions; the operator ruled the adoption path on quality#884 (18.11.2026): the existing entry is recorded by hand and declared here until the operator's door merges it"
-
-[[gate.loosened]]
-what = "size baseline adds ccn slidev/tests/presenter-overlay-harness.ts startServer 41"
-item = "#1437"
-date = 2026-11-23
-reason = "quality v0.25.0 measures TypeScript functions; the operator ruled the adoption path on quality#884 (18.11.2026): the existing entry is recorded by hand and declared here until the operator's door merges it"
-
-[[gate.loosened]]
-what = "size baseline adds function_lines slidev/tests/presenter-overlay-harness.ts createOverlayDeckServer 68"
-item = "#1437"
-date = 2026-11-23
-reason = "quality v0.25.0 measures TypeScript functions; the operator ruled the adoption path on quality#884 (18.11.2026): the existing entry is recorded by hand and declared here until the operator's door merges it"
-
-[[gate.loosened]]
-what = "size baseline adds function_lines slidev/tests/presenter-overlay-harness.ts installMediaFakes 128"
-item = "#1437"
-date = 2026-11-23
-reason = "quality v0.25.0 measures TypeScript functions; the operator ruled the adoption path on quality#884 (18.11.2026): the existing entry is recorded by hand and declared here until the operator's door merges it"
-
-[[gate.loosened]]
-what = "size baseline adds function_lines slidev/tests/presenter-overlay-harness.ts startServer 175"
-item = "#1437"
-date = 2026-11-23
-reason = "quality v0.25.0 measures TypeScript functions; the operator ruled the adoption path on quality#884 (18.11.2026): the existing entry is recorded by hand and declared here until the operator's door merges it"

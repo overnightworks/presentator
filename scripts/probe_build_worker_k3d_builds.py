@@ -1,6 +1,6 @@
 """The programs the k3d probe sends into a pod and what they print.
 
-`copy_deck` puts `examples/hello-deck` into the web pod's scratch directory and
+`copy_deck` puts `docs/examples/hello-deck` into the web pod's scratch directory and
 `build_outcome` runs the web's client there, as the container's own user with its
 environment: only the web's composition runs, `load_settings`, `the_build_worker`
 and the network. The scratch directory is the web container's own `emptyDir`
@@ -82,7 +82,7 @@ def read_outcome(done: Completed) -> Outcome | str:
 
 def copy_deck(run: Run, deployment: Document, web_pod: str) -> str | None:
     """Copy hello-deck into the web pod's scratch directory; give the problem."""
-    deck = run.repository / "examples" / HELLO_DECK
+    deck = run.repository / "docs" / "examples" / HELLO_DECK
     copied = run(
         f"timeout {COPY_SECONDS} kubectl cp",
         *(str(deck), f"{web_pod}:{scratch_mount(deployment)}/{HELLO_DECK}"),

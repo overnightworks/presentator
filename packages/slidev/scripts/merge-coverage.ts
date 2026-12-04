@@ -12,9 +12,9 @@ import reports from 'istanbul-reports'
 
 import { type InstrumentedCoverage, placeTemplateArmsOnSource } from './template-branches.ts'
 
-const reportsDirectory = fileURLToPath(new URL('../../reports/slidev-coverage', import.meta.url))
-const browserDirectory = fileURLToPath(new URL('../../reports/slidev-browser-coverage', import.meta.url))
-const repositoryRoot = fileURLToPath(new URL('../..', import.meta.url))
+const reportsDirectory = fileURLToPath(new URL('../../../reports/slidev-coverage', import.meta.url))
+const browserDirectory = fileURLToPath(new URL('../../../reports/slidev-browser-coverage', import.meta.url))
+const repositoryRoot = fileURLToPath(new URL('../../..', import.meta.url))
 
 function read(path: string): CoverageMapData {
   return JSON.parse(readFileSync(path, 'utf8')) as CoverageMapData

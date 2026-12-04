@@ -13,8 +13,8 @@ toolchain's words there.
 
 ## Fix
 
-1. A theme, addon or plugin builds only if `slidev/` carries it too. Widen
-   that set through a change to `slidev/package.json`, not a push of the deck.
+1. A theme, addon or plugin builds only if `packages/slidev/` carries it too. Widen
+   that set through a change to `packages/slidev/package.json`, not a push of the deck.
    Rollback: revert that change.
 2. Strip a Vue component wired to a service the deck does not bring with it:
    the build has nowhere to call, and a deck's own Vue components and global
@@ -26,7 +26,7 @@ toolchain's words there.
    the commit.
 4. Set `fonts.provider: none` and `favicon: false` in the frontmatter: a talk
    loads nothing from other hosts, and the content security policy admits only
-   its own origin. `examples/hello-deck/slides.md` shows both. Rollback:
+   its own origin. `docs/examples/hello-deck/slides.md` shows both. Rollback:
    revert the commit.
 5. Push the deck and re-run the Check.
 
@@ -34,5 +34,5 @@ toolchain's words there.
 
 When the build still fails after these steps, the failure text names what the
 toolchain refused: the deck's author fixes the deck, and the instance's
-operator decides whether `slidev/` carries a further theme or addon
+operator decides whether `packages/slidev/` carries a further theme or addon
 ([what a deck may build with](../decks.md)).

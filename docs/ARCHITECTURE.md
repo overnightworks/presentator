@@ -51,7 +51,7 @@ flowchart TD
   presentator's stores fill its ports.
 - **`frontend/`** is a SvelteKit single-page shell built in the image; FastAPI serves it and no Node
   service runs.
-- **`slidev/`** owns every theme and addon a deck may name, among them the overlay addon
+- **`packages/slidev/`** owns every theme and addon a deck may name, among them the overlay addon
   `slidev-addon-presentator`.
 
 ## 3. Runtime View
@@ -184,7 +184,7 @@ A delegated agent proves a person's flow at a surface; a leak fails the run.
   builds stop running deck code.
 - Deck uploads or editing in the lobby: a deck is a git folder, so history and editor come with the
   remote. Reopens for authors without git.
-- A deck's own dependencies: the build has no network, so `slidev/package.json` is the one set.
+- A deck's own dependencies: the build has no network, so `packages/slidev/package.json` is the one set.
 - A wake word: the engines are proprietary or English-only. Reopens with a self-hosted German one.
 - Required pull request approvals: agents review before it opens. Reopens if review moves to GitHub.
 

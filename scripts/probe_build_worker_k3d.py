@@ -62,7 +62,7 @@ argument or a file; they live in the run's cluster. The Secrets go in before
 cell 7, as the worker pods mount the workers' key.
 
 Cell 10 awaits the web Ready with no worker pod and no Service, restartCount 0,
-copies `examples/hello-deck` into the web pod's `emptyDir` with `kubectl cp` and
+copies `docs/examples/hello-deck` into the web pod's `emptyDir` with `kubectl cp` and
 runs the web's own client there with `kubectl exec`: its first step must end
 unavailable, an outage with no failure of its own. Cell 11 applies the workers'
 documents with two replicas, runs two web pods and builds hello-deck in each
