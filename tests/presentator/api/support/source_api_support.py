@@ -46,7 +46,7 @@ from tests.support.lobby import (
 )
 from tests.support.lobby_app import a_browser_at, a_lobby_app
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import Scene, a_bearer, a_scene
+from tests.support.sign_in_support import MEMBER, Scene, a_bearer, a_scene
 
 ACCESS = "/api/sources/{name}/access"
 WEBHOOK_RENEWAL = "/api/sources/{name}/webhook-secret"
@@ -249,6 +249,11 @@ def a_client_with_no_header_of_its_own(scene: Scene) -> TestClient:
     return TestClient(
         scene.lobby.served, base_url=A_BROWSERS_ADDRESS, follow_redirects=False
     )
+
+
+def a_members_bearer(scene: Scene) -> dict[str, str]:
+    """The headers of a plain member's access token for the hal token client."""
+    return a_bearer(scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=HAL)
 
 
 def assert_no_store(answer: Response) -> None:

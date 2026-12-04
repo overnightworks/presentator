@@ -17,8 +17,6 @@ from tests.presentator.api.support.source_api_support import (
     A_SOURCE_NAME,
     AN_ADMIN_BY_COOKIE_AND_BEARER,
     ASKING_FOR_JSON,
-    BEARER_PERSON,
-    HAL,
     SAME_ORIGIN,
     WEBHOOK_RENEWAL,
     AdminReach,
@@ -28,6 +26,7 @@ from tests.presentator.api.support.source_api_support import (
     a_created_source,
     a_lobby_over,
     a_member_over,
+    a_members_bearer,
     a_scene_that_must_not_run,
     a_world,
     an_admin_over,
@@ -45,7 +44,7 @@ from tests.presentator.application.support.fakes import (
     FakeSourceStore,
 )
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import MEMBER, Scene, a_bearer
+from tests.support.sign_in_support import Scene
 
 _NAME = A_SOURCE_NAME
 _SSH = "git@git.example.invalid:talks.git"
@@ -173,7 +172,7 @@ def test_a_members_bearer_is_refused_with_a_problem(scene: Scene) -> None:
     answer = renew_webhook(
         a_client_with_no_header_of_its_own(scene),
         _NAME,
-        a_bearer(scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=HAL),
+        a_members_bearer(scene),
     )
 
     assert_problem(answer, HTTPStatus.FORBIDDEN)
@@ -190,9 +189,7 @@ def test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights(
         browser,
         _NAME,
         {
-            **a_bearer(
-                scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=HAL
-            ),
+            **a_members_bearer(scene),
             **SAME_ORIGIN,
         },
     )

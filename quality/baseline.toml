@@ -30,7 +30,7 @@ tree_of = [["tests/presentator/adapters/test_build_wire_walk.py", "tree_of"]]
 test_a_malformed_check_is_the_validation_answer_without_what_was_sent = [["tests/presentator/api/test_source_api_create.py", "test_a_malformed_create_is_the_validation_answer_without_what_was_sent"]]
 
 [clones."tests/presentator/api/test_source_api_create.py"]
-test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights = [["tests/presentator/api/test_source_api_removal.py", "test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights"], ["tests/presentator/api/test_source_api_webhook.py", "test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights"]]
+test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights = [["tests/presentator/api/test_source_api_webhook.py", "test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights"]]
 
 [clones."tests/presentator/api/test_source_api_removal.py"]
 test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights = [["tests/presentator/api/test_source_api_webhook.py", "test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights"]]
