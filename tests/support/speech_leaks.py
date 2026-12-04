@@ -16,6 +16,7 @@ from tests.support.copresenter_support import (
     the_token_thread_fails,
 )
 from tests.support.hearing_endings import HEARING_ENDS
+from tests.support.sign_in_support import refusing_workload_grants_as_the_package_does
 from tests.support.speech_drive import (
     ANSWER_SENTENCES,
     HEARD_WORDS,
@@ -55,9 +56,13 @@ def the_marked_answer() -> Gateway:
 
 def refusing_every_workload_grant(error: str) -> Callable[[Hosts], None]:
     def arrange(hosts: Hosts) -> None:
-        hosts.issuer.workload_refusal = (error, PLANTED)
+        hosts.workload_refusals.refuse(error, PLANTED)
 
     return arrange
+
+
+def refusing_as_the_package_does(hosts: Hosts) -> None:
+    refusing_workload_grants_as_the_package_does(hosts.issuer)
 
 
 def _hearing_the_words() -> Hear:
@@ -110,6 +115,7 @@ def _refused_before_any_service_is_asked() -> dict[str, Callable[[], SpeechScena
         "workload-scope-refused": _arranged(
             refusing_every_workload_grant("invalid_scope")
         ),
+        "package-refusal": _arranged(refusing_as_the_package_does),
         "thread-raises-the-token": _arranged(the_token_thread_fails),
         "revoked-refresh-token": _arranged(the_refresh_token_is_revoked),
     }

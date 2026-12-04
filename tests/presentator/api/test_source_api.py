@@ -24,6 +24,7 @@ from presentator.contracts.decks import (
     SourceState,
 )
 from tests.presentator.api.support.source_api_support import (
+    BEARER_PERSON,
     a_source_store,
     an_admin_over,
     decks_over,
@@ -34,7 +35,7 @@ from tests.presentator.application.support.fakes import (
 from tests.support.lobby import ADMIN, NEIGHBOUR, NOW, GivenDecks, a_configured_source
 from tests.support.lobby_app import a_lobby, a_signed_in_lobby
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import MEMBER, Scene, a_scene, an_access_token
+from tests.support.sign_in_support import MEMBER, Scene, a_bearer, a_scene
 
 _LIST = "/api/sources"
 _PAGE = "/api/sources/{name}"
@@ -392,18 +393,6 @@ def scene(engine: Engine) -> Scene:
     return a_scene(engine, token_clients=frozenset({_HAL}))
 
 
-def a_bearer(scene: Scene, groups: list[str]) -> dict[str, str]:
-    minted = an_access_token(
-        scene.issuer,
-        scene.clock.now(),
-        subject="a-person",
-        groups=groups,
-        authorized_party=_HAL,
-        audience=None,
-    )
-    return {"authorization": f"Bearer {minted}", **_JSON}
-
-
 _ROUTES = [
     pytest.param("get", _LIST, id="list"),
     pytest.param("get", _PAGE.format(name="decks"), id="page"),
@@ -427,7 +416,13 @@ def test_an_admins_bearer_alone_is_answered_as_the_cookie_is_in_an_empty_instanc
     scene: Scene, method: str, path: str, status: HTTPStatus
 ) -> None:
     answer = getattr(scene.browser(), method)(
-        path, headers={**a_bearer(scene, ADMIN_GROUPS), **_SAME_ORIGIN}
+        path,
+        headers={
+            **a_bearer(
+                scene, subject=BEARER_PERSON, groups=ADMIN_GROUPS, authorized_party=_HAL
+            ),
+            **_SAME_ORIGIN,
+        },
     )
 
     assert answer.status_code == status
@@ -442,7 +437,13 @@ def test_a_members_bearer_is_refused_with_a_problem(
     scene: Scene, method: str, path: str
 ) -> None:
     answer = getattr(scene.browser(), method)(
-        path, headers={**a_bearer(scene, MEMBER), **_SAME_ORIGIN}
+        path,
+        headers={
+            **a_bearer(
+                scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=_HAL
+            ),
+            **_SAME_ORIGIN,
+        },
     )
 
     assert answer.status_code == HTTPStatus.FORBIDDEN

@@ -15,6 +15,7 @@ from starlette.types import ASGIApp, Message, Scope
 from webauth.config import WebAuthConfig, installed_web_auth_config
 from webauth.proxies import TrustedProxies
 from webauth.web_auth import WebAuth
+from webauth_testing import FakeIssuer
 
 from presentator.adapters.audit import LoggingAuditSink
 from presentator.adapters.postgres.sessions import PostgresSessions
@@ -48,7 +49,7 @@ from tests.support.lobby import (
 from tests.support.lobby_app import a_lobby_app
 from tests.support.people import a_session_id, seed_user
 from tests.support.sign_in_support import (
-    FakeIssuerWithWorkloadRefusal,
+    WorkloadRefusals,
     an_issuer,
     the_query_of_signing_in,
 )
@@ -78,7 +79,8 @@ class Hosts:
     talk: FastAPI
     lobby_config: WebAuthConfig
     talk_config: WebAuthConfig
-    issuer: FakeIssuerWithWorkloadRefusal
+    issuer: FakeIssuer
+    workload_refusals: WorkloadRefusals
     database: Engine
     clock: FrozenClock
     store: FakeDeckStore
@@ -238,9 +240,11 @@ def two_hosts(
     decks, decks_store = _decks_over_a_store(given, clock)
     sessions = PostgresSessions(database)
     issuer = an_issuer(clock)
+    workload_refusals = WorkloadRefusals(issuer)
     transaction = PostgresIdentityWrites(database, LoggingAuditSink())
     issuer_calls = an_issuer_calls(
-        post_token_request=issuer.post_token_request, fetch_key_set=issuer.fetch_key_set
+        post_token_request=workload_refusals.post_token_request,
+        fetch_key_set=issuer.fetch_key_set,
     )
     lobby, _ = a_lobby_app(
         people=people,
@@ -269,6 +273,7 @@ def two_hosts(
         lobby_config=installed_web_auth_config(lobby),
         talk_config=talk_auth.config,
         issuer=issuer,
+        workload_refusals=workload_refusals,
         database=database,
         clock=clock,
         store=decks_store,

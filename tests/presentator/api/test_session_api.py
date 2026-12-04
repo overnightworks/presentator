@@ -33,7 +33,7 @@ from tests.support.lobby_app import (
     a_lobby_app,
     a_lobby_that_claims_no_origin_of_its_own,
 )
-from tests.support.sign_in_support import ADMIN, MEMBER, Scene, a_scene, an_access_token
+from tests.support.sign_in_support import ADMIN, MEMBER, Scene, a_bearer, a_scene
 
 _SESSION = "/api/session"
 _JSON = {"accept": "application/json"}
@@ -248,18 +248,6 @@ def scene(engine: Engine) -> Scene:
     return a_scene(engine, token_clients=frozenset({_HAL}))
 
 
-def a_bearer(scene: Scene, *, subject: str, groups: list[str]) -> dict[str, str]:
-    minted = an_access_token(
-        scene.issuer,
-        scene.clock.now(),
-        subject=subject,
-        groups=groups,
-        authorized_party=_HAL,
-        audience=None,
-    )
-    return {"authorization": f"Bearer {minted}", **_JSON}
-
-
 @pytest.mark.parametrize(
     ("groups", "role"), [(MEMBER, "user"), (ADMIN, "admin")], ids=["user", "admin"]
 )
@@ -269,7 +257,10 @@ def test_a_persons_bearer_alone_is_that_person_with_the_role_in_the_token(
     program = scene.browser()
 
     answer = program.get(
-        _SESSION, headers=a_bearer(scene, subject=_SUBJECT, groups=groups)
+        _SESSION,
+        headers={
+            **a_bearer(scene, subject=_SUBJECT, groups=groups, authorized_party=_HAL),
+        },
     )
 
     assert answer.status_code == HTTPStatus.OK
@@ -286,7 +277,10 @@ def test_a_bearer_wins_over_another_persons_cookie_and_keeps_its_own_overrides(
     owner.put("/api/account", json={"theme": "dark"})
 
     answer = browser.get(
-        _SESSION, headers=a_bearer(scene, subject=_SUBJECT, groups=MEMBER)
+        _SESSION,
+        headers={
+            **a_bearer(scene, subject=_SUBJECT, groups=MEMBER, authorized_party=_HAL),
+        },
     )
 
     body = answer.json()

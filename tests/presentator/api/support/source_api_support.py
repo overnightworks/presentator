@@ -46,7 +46,7 @@ from tests.support.lobby import (
 )
 from tests.support.lobby_app import a_browser_at, a_lobby_app
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import Scene, a_scene, an_access_token
+from tests.support.sign_in_support import MEMBER, Scene, a_bearer, a_scene
 
 ACCESS = "/api/sources/{name}/access"
 WEBHOOK_RENEWAL = "/api/sources/{name}/webhook-secret"
@@ -145,7 +145,9 @@ def an_admin_bearer_instance(
     return Instance(
         a_client_with_no_header_of_its_own(scene),
         store,
-        a_bearer(scene, ADMIN_GROUPS),
+        a_bearer(
+            scene, subject=BEARER_PERSON, groups=ADMIN_GROUPS, authorized_party=HAL
+        ),
         BEARER_PERSON,
     )
 
@@ -183,19 +185,6 @@ def without_raising(lobby: Lobby) -> TestClient:
 
 
 BEARER_PERSON: Final = "a-person"
-
-
-def a_bearer(scene: Scene, groups: list[str]) -> dict[str, str]:
-    """The headers of a person's access token minted for a token client."""
-    minted = an_access_token(
-        scene.issuer,
-        scene.clock.now(),
-        subject=BEARER_PERSON,
-        groups=groups,
-        authorized_party=HAL,
-        audience=None,
-    )
-    return {"authorization": f"Bearer {minted}", **ASKING_FOR_JSON}
 
 
 def renew(
@@ -260,6 +249,11 @@ def a_client_with_no_header_of_its_own(scene: Scene) -> TestClient:
     return TestClient(
         scene.lobby.served, base_url=A_BROWSERS_ADDRESS, follow_redirects=False
     )
+
+
+def a_members_bearer(scene: Scene) -> dict[str, str]:
+    """The headers of a plain member's access token for the hal token client."""
+    return a_bearer(scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=HAL)
 
 
 def assert_no_store(answer: Response) -> None:
