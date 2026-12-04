@@ -24,6 +24,7 @@ from presentator.contracts.decks import (
     SourceState,
 )
 from tests.presentator.api.support.source_api_support import (
+    HAL,
     a_members_bearer,
     a_source_store,
     an_admin_over,
@@ -44,7 +45,6 @@ _FETCH = "/api/sources/{name}/fetch"
 _ADDRESS = "git@heimserver:decks.git"
 _SSH_ADDRESS = "git@git.example.invalid:talks.git"
 _COMMIT = "a3f19c2b8d4e5f60718293a4b5c6d7e8f9012345"
-_HAL = "hal-client"
 _PROBLEM = "application/problem+json"
 _JSON = {"accept": "application/json"}
 _SAME_ORIGIN = {"sec-fetch-site": "same-origin"}
@@ -391,7 +391,7 @@ def test_a_signed_out_caller_meets_webauth_not_a_problem() -> None:
 
 @pytest.fixture
 def scene(engine: Engine) -> Scene:
-    return a_scene(engine, token_clients=frozenset({_HAL}))
+    return a_scene(engine, token_clients=frozenset({HAL}))
 
 
 _ROUTES = [
