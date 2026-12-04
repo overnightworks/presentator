@@ -27,6 +27,7 @@ from presentator.host.main import main
 from tests.support.sign_in_support import (
     an_access_token,
     hands_out_the_refresh_token,
+    knows_the_person_signed_in_elsewhere,
     the_query_of_signing_in,
 )
 
@@ -47,11 +48,13 @@ def _answer_the_parent(
         question = json.loads(line)
         if "signed_in_elsewhere" in question:
             assert refresh_token is not None
-            issuer.refresh_tokens[refresh_token] = question["subject"]
-            issuer.subject_claims[question["subject"]] = {
-                "groups": question["groups"],
-                "preferred_username": question["subject"],
-            }
+            knows_the_person_signed_in_elsewhere(
+                issuer,
+                refresh_token,
+                subject=question["subject"],
+                groups=question["groups"],
+                username=question["subject"],
+            )
             answer = ""
         elif "authorized_party" in question:
             answer = an_access_token(

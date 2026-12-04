@@ -113,11 +113,30 @@ def the_query_of_signing_in(
     return issuer.authorize(
         authorization_url,
         subject=subject,
-        claims={
-            "groups": groups,
-            "preferred_username": ABSENT if username is None else username,
-        },
+        claims=_the_claims_of_signing_in(groups, username),
     )
+
+
+def knows_the_person_signed_in_elsewhere(
+    issuer: FakeIssuer,
+    refresh_token: str,
+    *,
+    subject: str,
+    groups: list[str],
+    username: str | None,
+) -> None:
+    """Make the issuer renew `refresh_token` for `subject` as a sign-in would."""
+    issuer.refresh_tokens[refresh_token] = subject
+    issuer.subject_claims[subject] = _the_claims_of_signing_in(groups, username)
+
+
+def _the_claims_of_signing_in(
+    groups: list[str], username: str | None
+) -> dict[str, object]:
+    return {
+        "groups": groups,
+        "preferred_username": ABSENT if username is None else username,
+    }
 
 
 def hands_out_the_refresh_token(issuer: FakeIssuer, refresh_token: str | None) -> None:
