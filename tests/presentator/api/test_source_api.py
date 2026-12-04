@@ -7,7 +7,6 @@ from threading import Event, Thread
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
 
 from presentator.api.hooks import hook_address
 from presentator.api.source_api import SourceFetchView, SourceListView, SourceView
@@ -24,7 +23,6 @@ from presentator.contracts.decks import (
     SourceState,
 )
 from tests.presentator.api.support.source_api_support import (
-    HAL,
     a_members_bearer,
     a_source_store,
     an_admin_over,
@@ -37,7 +35,7 @@ from tests.presentator.application.support.fakes import (
 from tests.support.lobby import ADMIN, NEIGHBOUR, NOW, GivenDecks, a_configured_source
 from tests.support.lobby_app import a_lobby, a_signed_in_lobby
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import Scene, a_scene
+from tests.support.sign_in_support import Scene
 
 _LIST = "/api/sources"
 _PAGE = "/api/sources/{name}"
@@ -387,11 +385,6 @@ def test_a_signed_out_caller_meets_webauth_not_a_problem() -> None:
     assert fetching.headers.get("content-type") != _PROBLEM
     assert reading.status_code in {HTTPStatus.UNAUTHORIZED, HTTPStatus.FOUND}
     assert fetching.status_code in {HTTPStatus.UNAUTHORIZED, HTTPStatus.FOUND}
-
-
-@pytest.fixture
-def scene(engine: Engine) -> Scene:
-    return a_scene(engine, token_clients=frozenset({HAL}))
 
 
 _ROUTES = [
