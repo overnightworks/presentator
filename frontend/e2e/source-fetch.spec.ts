@@ -126,7 +126,7 @@ for (const surface of ['the source page', 'the list'] as const) {
 			}
 		}
 
-		test('clears the line when the next press starts and never shows it before the request ends', async ({
+		test('SR-10: clears the line when the next press starts and never shows it before the request ends', async ({
 			page
 		}, testInfo) => {
 			const words = await wordsOf(page);

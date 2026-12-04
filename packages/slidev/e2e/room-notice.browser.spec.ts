@@ -27,6 +27,8 @@ vi.setConfig({ testTimeout: 90_000 })
 
 // The sentences and the pill words, as the overlay's catalogs hold them.
 const BANNER = { de: wordsDe['roomNotice.band'], en: wordsEn['roomNotice.band'] }
+// Providers the notice must never name; it points to the privacy notice instead.
+const PROVIDER_NAMES = /openai|anthropic|claude|gemini|google|mistral|azure|microsoft|amazon|bedrock|cohere|llama/i
 const PILL = {
   de: { listening: wordsDe['roomNotice.listening'], answering: wordsDe['roomNotice.answering'] },
   en: { listening: wordsEn['roomNotice.listening'], answering: wordsEn['roomNotice.answering'] },
@@ -174,6 +176,20 @@ describe('the room notice', () => {
       })
     },
   )
+
+  it('CP-11: the band as the room sees it names no provider, in either language', async () => {
+    for (const language of ['de', 'en'] as const) {
+      state.whoLanguage = language
+      state.heardOnConnect = false
+      await inRoom(async ({ presenter, projector }) => {
+        await switchOn(presenter)
+        await showsBand(projector, language)
+        const shown = (await readNotice(projector))!.text
+        expect(shown.length).toBeGreaterThan(0)
+        expect(shown).not.toMatch(PROVIDER_NAMES)
+      })
+    }
+  })
 
   it.each([
     { deck: 'en', account: 'de', heard: 'de' },

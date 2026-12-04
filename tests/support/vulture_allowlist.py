@@ -15,7 +15,7 @@ from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.agent.voice_loop import LeasedBackend, TalkVoice
 from presentator.api.copresenter import AskRequest
 from presentator.api.decks import TalkFiles
-from presentator.api.lobby_shell import _InlineScripts  # pyright: ignore[reportPrivateUsage] - HTMLParser.feed, not Python code, calls its hooks
+from presentator.api.lobby_shell import InlineScripts
 from presentator.api.problems import ValidationFault
 from presentator.api.session_api import SessionAddresses, SessionView
 from presentator.contracts import words
@@ -26,9 +26,9 @@ from presentator.host.config import RealmSettings, Settings
 from presentator.host.worker_settings import WorkerSettings
 
 # `HTMLParser.feed` dispatches to these by name; nothing calls them directly.
-_InlineScripts.handle_starttag
-_InlineScripts.handle_data
-_InlineScripts.handle_endtag
+InlineScripts.handle_starttag
+InlineScripts.handle_data
+InlineScripts.handle_endtag
 
 # `StaticFiles.__call__` dispatches to this override for every talk request.
 TalkFiles.get_response

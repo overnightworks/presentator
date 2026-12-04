@@ -84,14 +84,6 @@ _DEPENDENCY_SECTIONS: Final = ("dependencies", "devDependencies")
 # deck's own build-time code.
 _INHERITED: Final = ("PATH", "HOME")
 _READ_AT_ONCE: Final = 64 * 1024
-# Adding up what a build wrote is walking a tree that build filled, so it is
-# bounded like everything else it touches: a talk is hundreds of files, and
-# adding up even a hundred thousand of them is a moment's work. Past either
-# bound the build is refused rather than added up in the dark.
-_ADDING_UP_WITHIN: Final = timedelta(seconds=10)
-# How often a step is asked what it has written by now, so a build that fills
-# this machine is stopped while it runs rather than found out afterwards.
-_ACCOUNTED_EVERY: Final = timedelta(seconds=2)
 _DECK_ID_LENGTH: Final = 12
 _BUILD_EVENT: Final = "deck_build.ended"
 _STEP_EVENT: Final = "build_step.ended"
@@ -146,6 +138,7 @@ class _HowItIsRun:
     in_directory: Path
     environment: dict[str, str]
     bound: timedelta
+    accounted_every: timedelta
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -220,6 +213,10 @@ class HostToolchain:
 
     project: Path
     bound: timedelta
+    # How often a step is asked what it has written by now, so a build that
+    # fills this machine is stopped while it runs rather than found out
+    # afterwards.
+    accounted_every: timedelta = timedelta(seconds=2)
 
     def ran(self, step: BuildStep) -> BuildFailure | None:
         """Run that step out of this machine's own toolchain project."""
@@ -230,6 +227,7 @@ class HostToolchain:
                 in_directory=self.project,
                 environment=_the_environment_of_this_server(),
                 bound=self.bound,
+                accounted_every=self.accounted_every,
             ),
         )
 
@@ -325,6 +323,11 @@ class SlidevBuilds:
     toolchain: DeckToolchain
     mirrors: SourceMirrors
     output_megabytes: int
+    # Adding up what a build wrote is walking a tree that build filled, so it is
+    # bounded like everything else it touches: a talk is hundreds of files, and
+    # adding up even a hundred thousand of them is a moment's work. Past either
+    # bound the build is refused rather than added up in the dark.
+    adding_up_within: timedelta = timedelta(seconds=10)
     # The identity of the web's own toolchain project, read once at start: the
     # worker and the host runner build from the same project, so a build records
     # this and the wire carries no identity.
@@ -538,7 +541,7 @@ class SlidevBuilds:
         """
         added = added_up(
             place.here / OUTPUT_DIRECTORY,
-            ends_by=monotonic() + _ADDING_UP_WITHIN.total_seconds(),
+            ends_by=monotonic() + self.adding_up_within.total_seconds(),
         )
         line.add(entry_count=added.entries)
         if added.unreadable is not None:
@@ -667,7 +670,7 @@ def _what_a_step_said(
             # The child holds the writing end now, and only this process
             # letting go of it lets the reading end ever see an end.
             os.close(writing)
-        went = _the_end_of_what_it_printed(printed, process, step=step, bound=how.bound)
+        went = _the_end_of_what_it_printed(printed, process, step=step, how=how)
     if went.refused is not None or not went.in_time:
         os.killpg(os.getpgid(process.pid), signal.SIGKILL)
         process.wait()
@@ -692,7 +695,7 @@ def _the_end_of_what_it_printed(
     process: subprocess.Popen[bytes],
     *,
     step: BuildStep,
-    bound: timedelta,
+    how: _HowItIsRun,
 ) -> _HowItWent:
     """The last of what a step printed, and what stopped it before it was done.
 
@@ -702,7 +705,7 @@ def _the_end_of_what_it_printed(
     asks, at every turn, whether the build has by now written more than it may
     leave — a machine is filled while a build runs, not when it ends.
     """
-    ends_by = monotonic() + bound.total_seconds()
+    ends_by = monotonic() + how.bound.total_seconds()
     accounted_at = monotonic()
     said = b""
     while True:
@@ -715,7 +718,7 @@ def _the_end_of_what_it_printed(
                 return _HowItWent(said=said, refused=refused, in_time=True)
             # On its own turn, whatever the step is printing: a build that
             # talks without stopping would otherwise be counted at every word.
-            accounted_at = monotonic() + _ACCOUNTED_EVERY.total_seconds()
+            accounted_at = monotonic() + how.accounted_every.total_seconds()
         waited_for = max(min(ends_by, accounted_at) - monotonic(), 0.0)
         if not select.select([printed], [], [], waited_for)[0]:
             continue

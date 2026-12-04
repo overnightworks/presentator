@@ -26,6 +26,7 @@ def _kinds(frames: list[dict[str, object]]) -> list[object]:
 def test_a_stop_that_begins_while_a_sound_plays_lets_the_decision_end(
     engine: Engine, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """CP-16: a stopping pod lets a running answer finish."""
     with json_logged(capsys) as logged, a_talk(engine) as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         first = talk.next_sound()
@@ -68,6 +69,7 @@ def test_a_line_heard_after_the_stop_wakes_no_decision_and_sends_no_error(
 def test_the_talk_closes_1012_as_soon_as_the_drained_decision_ends(
     engine: Engine,
 ) -> None:
+    """CP-16: a stopping pod closes the hearing with 1012."""
     with a_talk(engine) as talk:
         talk.say(A_LINE)
         first = talk.next_sound()

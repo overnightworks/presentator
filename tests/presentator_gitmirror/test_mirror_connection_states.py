@@ -209,6 +209,7 @@ def test_a_stored_empty_credential_meets_a_demanded_login_as_unreachable(
 def test_a_check_without_a_secret_meets_a_demanded_login_as_unreachable(
     challenge: str | None,
 ) -> None:
+    """SR-6: a private repository without a secret is unreachable to Check."""
     with a_host_demanding_a_login(challenge) as url:
         checked = check_connection(
             url=url,

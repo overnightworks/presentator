@@ -509,7 +509,7 @@ def test_an_audit_record_reaches_stdout_as_json_after_the_hosts_logging_setup(
     ) -> None:
         del instance, settings, stop_line
 
-    monkeypatch.setattr(main, "_serve", without_serving)
+    monkeypatch.setattr(main, "serve", without_serving)
 
     main.main([])
     LoggingAuditSink().account_event(

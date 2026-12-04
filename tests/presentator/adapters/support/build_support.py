@@ -1,5 +1,6 @@
 """A toolchain stand-in on PATH and the build adapter over it, for the build tests."""
 
+from dataclasses import replace
 from datetime import timedelta
 from pathlib import Path
 
@@ -95,11 +96,20 @@ def builds_ready_for(
     *,
     toolchain: DeckToolchain | None = None,
     output_megabytes: int = A_TALK_THIS_BIG_IS_FINE,
+    accounted_every: timedelta | None = None,
 ) -> SlidevBuilds:
-    """The adapter with the source already mirrored, as a take-in leaves it."""
+    """The adapter with the source already mirrored, as a take-in leaves it.
+
+    `accounted_every` shortens the interval of the default toolchain on this
+    machine, so it cannot come with a `toolchain` of the caller's own.
+    """
+    assert toolchain is None or accounted_every is None
+    on_machine = on_this_machine(tmp_path)
+    if accounted_every is not None:
+        on_machine = replace(on_machine, accounted_every=accounted_every)
     builds = builds_under(
         tmp_path,
-        toolchain=toolchain if toolchain is not None else on_this_machine(tmp_path),
+        toolchain=toolchain if toolchain is not None else on_machine,
         output_megabytes=output_megabytes,
     )
     mirror = builds.mirrors.of(source)

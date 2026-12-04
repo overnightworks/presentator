@@ -10,7 +10,7 @@
 [file_lines]
 "tests/presentator/adapters/test_builds.py" = 1043
 "tests/presentator/adapters/test_decks.py" = 1211
-"tests/presentator/application/test_decks.py" = 1778
+"tests/presentator/application/test_decks.py" = 1776
 
 [function_lines."packages/slidev/e2e/presenter-overlay-harness.ts"]
 "createOverlayDeckServer" = 68
@@ -38,19 +38,6 @@ test_a_nested_upload_over_a_controller_gets_status_built_talk_entries_end_and_eo
 
 [clones."tests/presentator/host/test_worker_record_life.py"]
 test_the_upload_wait_is_what_remains_of_the_budget_taken_at_the_accepted_exit = [["tests/presentator/host/test_worker_reply.py", "test_the_sender_wait_is_what_remains_of_the_reply_budget"]]
-
-[spec_citations]
-uncited = [
-    "CP-11",
-    "CP-16",
-    "DK-19",
-    "DK-20",
-    "LB-5",
-    "SR-10",
-    "SR-11",
-    "SR-6",
-    "SR-7",
-]
 
 [test_twins]
 "tests/conftest.py" = { helpers = 1 }

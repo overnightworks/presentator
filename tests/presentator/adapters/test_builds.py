@@ -21,7 +21,6 @@ from pathlib import Path, PurePosixPath
 import pytest
 
 from presentator.adapters import build_tree
-from presentator.adapters import builds as builds_module
 from presentator.adapters.build_wire import MAXIMUM_ENTRIES
 from presentator.contracts.decks import (
     FAILURE_TEXT_LIMIT,
@@ -65,7 +64,7 @@ from tests.support.git_remote import (
 from tests.support.log_lines import json_logged
 
 _PUSHED_AT = datetime(2026, 1, 15, 9, tzinfo=UTC)
-_ONLY_A_MEGABYTE_MAY_BE_LEFT = 1
+_ONE_MEGABYTE_LEFT = 1
 _MEGABYTES_A_GREEDY_BUILD_WRITES = 3
 _WATCHED_OFTEN = timedelta(milliseconds=50)
 _CLOSED_TO_EVERYONE = 0o000
@@ -714,7 +713,6 @@ def test_a_talk_larger_than_a_build_may_leave_is_refused_with_that_reason(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     # No watch may see a half-written file: the final check adds up what was left.
-    machine.setattr(builds_module, "_ACCOUNTED_EVERY", timedelta(hours=1))
     with_the_toolchain(
         machine,
         tmp_path,
@@ -725,7 +723,10 @@ def test_a_talk_larger_than_a_build_may_leave_is_refused_with_that_reason(
         ),
     )
     builds = builds_ready_for(
-        tmp_path, source, output_megabytes=_ONLY_A_MEGABYTE_MAY_BE_LEFT
+        tmp_path,
+        source,
+        output_megabytes=_ONE_MEGABYTE_LEFT,
+        accounted_every=timedelta(hours=1),
     )
 
     with json_logged(capsys) as logged:
@@ -734,7 +735,7 @@ def test_a_talk_larger_than_a_build_may_leave_is_refused_with_that_reason(
     assert built == BuildFailure(
         reason=BuildFailureReason.OUTPUT_MEGABYTES,
         written_megabytes=_MEGABYTES_A_GREEDY_BUILD_WRITES,
-        allowed_megabytes=_ONLY_A_MEGABYTE_MAY_BE_LEFT,
+        allowed_megabytes=_ONE_MEGABYTE_LEFT,
     )
     assert list(builds.builds.iterdir()) == []
     (ended,) = lines_of(logged, "deck_build.ended")
@@ -783,7 +784,6 @@ def test_a_build_that_has_written_too_much_is_stopped_where_it_stands(
 ) -> None:
     # A machine is filled while a build runs, so the step that is still
     # running when it happens does not get to finish.
-    machine.setattr(builds_module, "_ACCOUNTED_EVERY", _WATCHED_OFTEN)
     with_the_toolchain(
         machine,
         tmp_path,
@@ -794,7 +794,10 @@ def test_a_build_that_has_written_too_much_is_stopped_where_it_stands(
         ),
     )
     builds = builds_ready_for(
-        tmp_path, source, output_megabytes=_ONLY_A_MEGABYTE_MAY_BE_LEFT
+        tmp_path,
+        source,
+        output_megabytes=_ONE_MEGABYTE_LEFT,
+        accounted_every=_WATCHED_OFTEN,
     )
 
     began = time.monotonic()
@@ -837,9 +840,9 @@ def test_a_talk_that_cannot_be_added_up_in_time_is_refused_without_words(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    machine.setattr(builds_module, "_ADDING_UP_WITHIN", _NO_BUDGET_AT_ALL)
     with_the_toolchain(machine, tmp_path, _A_TOOLCHAIN_THAT_BUILDS)
     builds = builds_ready_for(tmp_path, source)
+    builds = replace(builds, adding_up_within=_NO_BUDGET_AT_ALL)
 
     with json_logged(capsys) as logged:
         built = builds.build(a_deck(remote), source=source)
@@ -883,9 +886,7 @@ def test_a_link_out_of_the_run_is_counted_as_the_name_it_is(
         tmp_path,
         _A_TOOLCHAIN_THAT_LEAVES_A_LINK_OUT.format(outside=outside),
     )
-    builds = builds_ready_for(
-        tmp_path, source, output_megabytes=_ONLY_A_MEGABYTE_MAY_BE_LEFT
-    )
+    builds = builds_ready_for(tmp_path, source, output_megabytes=_ONE_MEGABYTE_LEFT)
 
     artefacts = what_it_built(builds.build(a_deck(remote), source=source))
 
@@ -986,9 +987,8 @@ def test_a_talk_that_is_gone_by_the_time_it_is_added_up_is_refused(
     # The step keeps running after taking its own output away, so only a
     # watch taken while it is still going catches it gone: a machine is
     # filled, or here emptied, while a build runs, not once it has ended.
-    machine.setattr(builds_module, "_ACCOUNTED_EVERY", _WATCHED_OFTEN)
     with_the_toolchain(machine, tmp_path, _A_TOOLCHAIN_THAT_TAKES_ITS_OWN_TALK_AWAY)
-    builds = builds_ready_for(tmp_path, source)
+    builds = builds_ready_for(tmp_path, source, accounted_every=_WATCHED_OFTEN)
 
     with json_logged(capsys) as logged:
         built = builds.build(a_deck(remote), source=source)
