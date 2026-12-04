@@ -11,6 +11,7 @@ from typing import Final, cast
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import SecretStr
+from webauth.people import PEOPLE_PATH_PREFIX
 from webauth_testing import FakeIssuer
 
 from presentator.application.people import People
@@ -44,7 +45,6 @@ from tests.support.sign_in_support import (
 
 _HAL: Final = "hal-client"
 _ADMINS: Final = ["/apps/presentator", "/apps/presentator/admin"]
-_PATH: Final = "/api/admin/people/"
 _A_HOOK_HASH: Final = b"hook-hash-nobody-may-read"
 _A_REFRESH_WORD: Final = "refresh-word-nobody-may-read"
 _A_CREDENTIAL_WORD: Final = "credential-nobody-may-read"
@@ -76,7 +76,7 @@ class Scene:
             audience=None,
         )
         headers = {"authorization": f"Bearer {minted}"} if authorized else {}
-        return self.client.get(f"{_PATH}{subject}/export", headers=headers)
+        return self.client.get(f"{PEOPLE_PATH_PREFIX}{subject}/export", headers=headers)
 
 
 def a_scene() -> Scene:

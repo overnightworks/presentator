@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
+from webauth.people import PEOPLE_PATH_PREFIX
 from webauth_testing import FakeIssuer
 
 from presentator.application.people import People
@@ -64,7 +65,6 @@ THE_CALLER = "keycloak-subject-of-the-operator"
 ADMINS = ["/apps/presentator", "/apps/presentator/admin"]
 ADMINS_OF_A_SUBGROUP = ["/apps/presentator", "/apps/presentator/admin/ops"]
 MEMBERS = ["/apps/presentator"]
-_PATH = "/api/admin/people/"
 _NO_STORE = "no-store"
 
 
@@ -113,7 +113,7 @@ class Scene:
             )
         )
         return client.delete(
-            f"{_PATH}{subject}{query}",
+            f"{PEOPLE_PATH_PREFIX}{subject}{query}",
             headers=self.token() if headers is None else headers,
         )
 
@@ -439,7 +439,7 @@ def test_the_talk_host_serves_no_such_route() -> None:
         follow_redirects=False,
     )
 
-    answer = talk.delete(f"{_PATH}{THE_PERSON.id}", headers=scene.token())
+    answer = talk.delete(f"{PEOPLE_PATH_PREFIX}{THE_PERSON.id}", headers=scene.token())
 
     assert answer.status_code != HTTPStatus.OK
     assert scene.state() == before
@@ -455,7 +455,7 @@ def test_the_server_logs_no_request_path(
 
     # The rejected handshake, as the server writes it.
     server_log.info(
-        '%s - "WebSocket %s" 403', "127.0.0.1", "/api/admin/people/subject-id"
+        '%s - "WebSocket %s" 403', "127.0.0.1", f"{PEOPLE_PATH_PREFIX}subject-id"
     )
     # A line that must still reach the log, so an empty log proves nothing;
     # logline names a record it does not know without keeping its text.
@@ -522,7 +522,7 @@ def test_without_a_named_client_the_admin_prefix_falls_to_the_session_gate(
     environment: pytest.MonkeyPatch,
 ) -> None:
     """PE-28: the prefix answers like any unknown path until a client is named."""
-    path = "/api/admin/people/someone"
+    path = f"{PEOPLE_PATH_PREFIX}someone"
     settings = load_settings()
     browser = TestClient(
         main.served_by_host(main.build_instance(settings), settings),

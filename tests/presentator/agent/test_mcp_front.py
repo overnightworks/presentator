@@ -18,10 +18,10 @@ from agents.mcp_wire import MCP_ENDPOINT_PATH, PROTOCOL_VERSION
 from fastapi.testclient import TestClient
 from mcp_types import UNSUPPORTED_PROTOCOL_VERSION
 from sqlalchemy import Engine
+from webauth.people import PEOPLE_PATH_PREFIX
 from webauth.ports import AccountKind
 from webauth.proxies import TrustedProxies
 
-from presentator.api.auth import PEOPLE_PATH_PREFIX
 from presentator.api.copresenter import OpenTalks
 from presentator.api.deck_list_api import DECK_LIST_PATH
 from presentator.api.preference_api import ACCOUNT_PATH, SETTINGS_PATH

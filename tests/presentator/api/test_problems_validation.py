@@ -13,6 +13,7 @@ from fastapi.openapi.utils import (
 )
 from httpx2 import Response
 from sqlalchemy import Engine
+from webauth.people import PEOPLE_PATH_PREFIX
 
 from presentator.api.json_bodies import UNSTORABLE_STRING
 from presentator.contracts.decks import AccessKind
@@ -29,7 +30,6 @@ from tests.support.lobby_app import a_lobby
 from tests.support.log_lines import request_lines
 from tests.support.sign_in_support import ADMIN, Scene, a_scene, an_access_token
 
-_ADMIN_PEOPLE = "/api/admin/people/"
 _HAL = "hal-client"
 _MARKER = "zq-marker-7431"
 _NUMBER_MARKER = 987654321
@@ -125,7 +125,7 @@ def test_the_people_route_answers_a_bad_query_without_the_value(
     )
 
     answer = scene.lobby.client.delete(
-        f"{_ADMIN_PEOPLE}someone?dry_run={_MARKER}",
+        f"{PEOPLE_PATH_PREFIX}someone?dry_run={_MARKER}",
         headers={"authorization": f"Bearer {minted}", **_JSON},
     )
 

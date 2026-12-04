@@ -32,7 +32,7 @@ from webauth.middleware.bearer_gate import (
 )
 from webauth.middleware.session_gate import SessionGate
 from webauth.oidc import OidcClientConfig
-from webauth.people import install_people_routes
+from webauth.people import PEOPLE_PATH_PREFIX, install_people_routes
 from webauth.policies import (
     AuthorizedParties,
     BodySizePolicy,
@@ -122,8 +122,6 @@ def talk_sign_in_refusal_path(refusal: RefusalPage) -> str:
 
 
 _PERSON_API: Final = "/api/"
-# The prefix webauth mounts the people routes below; its constant is private.
-PEOPLE_PATH_PREFIX: Final = "/api/admin/people/"
 
 _REFUSAL_PATHS: Final = frozenset(
     path
