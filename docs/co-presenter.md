@@ -9,6 +9,8 @@ the cluster, and that hop's trust sentence is in
 
 ## What it knows and whom it answers
 
+Ruled by the operator.
+
 - CP-1: The co-presenter knows only the deck being presented: only that deck's
   words go to the model, and the model gets one tool, `show_slide`, and
   nothing else.
@@ -23,6 +25,8 @@ the cluster, and that hop's trust sentence is in
   account id, never as a name, an address or a token.
 
 ## What the presenter sees
+
+Ruled by the operator.
 
 - CP-6: The overlay shows only its own words, each with a German version in the
   overlay's catalog, and navigates only by the model's `show_slide` call, inside
@@ -56,6 +60,8 @@ A screen reader hears "Home" for the icon button and "Presenter on" or
 overlay's catalog.
 
 ## What the room sees
+
+Ruled by the operator.
 
 - CP-8: The room notice shows only while the AI listens or answers.
 - CP-9: Once the AI listens, the projector shows the whole notice sentence as a
@@ -104,6 +110,8 @@ heard in none is answered in the asking person's language of the controls
 (CP-10), never the deck's.
 
 ## Where it runs and when it stops
+
+Ruled by the operator.
 
 - CP-13: The microphone is allowed only on the talk host.
 - CP-14: Signing out, an expired session or a lost account ends the hearing
