@@ -1,5 +1,6 @@
-# A `No-Item: deps` pull request may change only these paths: the manifests and
-# lockfiles `.github/dependabot.yml` writes. Review still judges workflow changes.
+# A `No-Item: deps` pull request may change only these paths: the manifests,
+# lockfiles, workflow files and composite action files `.github/dependabot.yml`
+# updates. Review still judges workflow changes.
 dependency_paths = [
   "pyproject.toml",
   "uv.lock",
