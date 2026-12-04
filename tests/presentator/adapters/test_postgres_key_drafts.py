@@ -116,6 +116,7 @@ def test_sweeping_deletes_only_drafts_older_than_the_given_moment(
 def test_a_draft_is_counted_and_removed_whether_or_not_its_key_still_opens(
     engine: Engine,
 ) -> None:
+    """PE-1: the key drafts go with the person and no other owner's do."""
     database = an_instance_that_was_set_up(engine)
     minted = a_key_drafts_store(database, instance_key="the key another instance had")
     minted.mint(_OWNER.id, at=_PUSHED_AT)

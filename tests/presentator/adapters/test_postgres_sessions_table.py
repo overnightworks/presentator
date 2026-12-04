@@ -110,6 +110,7 @@ def test_migrating_over_live_sessions_ends_every_one_and_keeps_every_other_row(
 def test_removing_a_users_row_takes_its_sessions_and_leaves_another_accounts(
     engine: Engine,
 ) -> None:
+    """PE-1: the sessions go with the person and no other account's do."""
     sessions = PostgresSessions(engine)
     for person in (_THE_PERSON, _ANOTHER):
         seed_user(engine, person)

@@ -170,6 +170,7 @@ def _a_lobby_over(engine: Engine) -> Lobby:
 def test_deleting_preferences_removes_only_that_persons_row(
     people: PostgresPersonPreferencesStore,
 ) -> None:
+    """PE-1, PE-3: the preferences go with the person; an unknown one has none."""
     people.write(_PERSON, PersonPreferences(theme=ThemeChoice.DARK))
     people.write(_NEIGHBOUR, PersonPreferences(theme=ThemeChoice.DARK))
 

@@ -166,8 +166,10 @@ def test_a_subject_that_exists_is_not_reported_as_a_taken_username(
 def test_deleting_an_account_ends_its_sessions_and_leaves_the_others(
     stores: _Stores,
 ) -> None:
+    """PE-1: the account and its sessions go; another account stays untouched."""
+    created = {}
     for subject in ("leaver", "stayer"):
-        stores.accounts.create_for_subject(
+        created[subject] = stores.accounts.create_for_subject(
             subject, subject, Role.USER.value, AccountKind.PERSON
         )
         stores.sessions.create(
@@ -184,7 +186,7 @@ def test_deleting_an_account_ends_its_sessions_and_leaves_the_others(
 
     assert stores.writes.get("leaver") is None
     assert stores.sessions.load("leaver-session") is None
-    assert stores.writes.get("stayer") is not None
+    assert stores.writes.get("stayer") == created["stayer"]
     assert stores.sessions.load("stayer-session") is not None
 
 
