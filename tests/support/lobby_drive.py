@@ -69,7 +69,6 @@ from tests.support.lobby_app import a_lobby, a_lobby_app, behind_the_front
 _LOOPBACK: Final = "127.0.0.1"
 _DRIVE_HOST: Final = "localhost"
 _JSON_ROUTES: Final = "/api/"
-_MACHINE_ROUTES: Final = "/api/admin/"
 _SCHEMA_REFERENCE: Final = "#/components/schemas/"
 _SECRET: Final = SecretStr("a drive's own key of at least 32 bytes")
 _PERSON_ROUTE: Final = "/drive/person"
@@ -346,11 +345,7 @@ def _references(node: JsonNode) -> set[str]:
 
 
 def json_route_document() -> dict[str, JsonNode]:
-    """The lobby's OpenAPI document cut to its JSON routes and the schemas they use.
-
-    The machine routes under `/api/admin/` are called by an admin with their own
-    access token, are not the app's, and stay out.
-    """
+    """The lobby's OpenAPI document cut to its JSON routes and the schemas they use."""
     spec: dict[str, JsonNode] = a_lobby().app.openapi()
     all_paths = spec["paths"]
     all_schemas = spec["components"]
@@ -361,7 +356,7 @@ def json_route_document() -> dict[str, JsonNode]:
     paths: dict[str, JsonNode] = {
         path: operations
         for path, operations in all_paths.items()
-        if path.startswith(_JSON_ROUTES) and not path.startswith(_MACHINE_ROUTES)
+        if path.startswith(_JSON_ROUTES)
     }
     reached: set[str] = set()
     pending = _references(paths)
