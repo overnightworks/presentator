@@ -1,7 +1,5 @@
 # Sources
 
-Ruled by the operator.
-
 Audience: whoever changes or operates sources. This page holds the sources
 surface's ruled sentences, each with the ID its test cites. The operator's facts
 about sources stand in [configuration](configuration.md) and the runbook to
