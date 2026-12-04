@@ -66,6 +66,7 @@ def store(tmp_path: Path) -> DirectoryRunObjects:
 def test_a_run_one_process_kept_is_served_by_another_from_the_store(
     tmp_path: Path, store: DirectoryRunObjects
 ) -> None:
+    """DK-20: every process serves a build the store holds from its own disk."""
     building = a_cache(tmp_path / "a", store)
     built_run(building, "run-1")
     assert building.keep("run-1")

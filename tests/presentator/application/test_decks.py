@@ -468,6 +468,7 @@ def test_a_revert_to_the_talk_that_stands_is_ready_again_without_building() -> N
 def test_an_attempt_the_holder_finds_running_is_built_again_however_recent(
     started_ago: timedelta,
 ) -> None:
+    """DK-19: a build found running is interrupted and built again."""
     builder = FakeBuildRunner()
     decks = decks_over(
         a_folder("kundenfeedback"),
@@ -1661,6 +1662,7 @@ def test_removing_a_source_waits_for_a_refresh_then_checks_the_fresh_count() -> 
 def test_https_and_ssh_urls_name_their_access_kind(
     url: str, kind: AccessKind | None
 ) -> None:
+    """SR-7: one parser names the access an address needs."""
     assert access_kind_of(url) is kind
 
 

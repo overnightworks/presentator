@@ -86,7 +86,7 @@ describe('the secret on the wire', () => {
 		expect(sentTo(fetched, CHECK)).toEqual([expect.objectContaining({ secret: 'a-typed-token' })]);
 	});
 
-	it('sends no secret once a typed token meets an ssh address', async () => {
+	it('SR-7: sends no secret once a typed token meets an ssh address', async () => {
 		const fetched = open();
 		type(URL_FIELD, addresses.https.url);
 		await vi.waitFor(() => expect(secretField()).not.toBeNull());

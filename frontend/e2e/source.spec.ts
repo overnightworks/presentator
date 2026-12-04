@@ -331,7 +331,7 @@ test.describe('as an admin', () => {
 	});
 
 	// Cell 12.
-	test('Fetch now answers 200, re-reads the page, disables the buttons meanwhile and adds no entry', async ({
+	test('SR-10: Fetch now answers 200, re-reads the page, disables the buttons meanwhile and adds no entry', async ({
 		page
 	}, testInfo) => {
 		const words = await wordsOf(page);

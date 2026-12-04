@@ -22,6 +22,7 @@ from tests.presentator.application.support.refresh_ownership_fake import (
 
 
 def test_a_refresh_another_process_holds_takes_nothing_in_and_a_fetch_says_so() -> None:
+    """SR-11: a fetch meeting another process's refresh does nothing, runs nothing."""
     fakes = DecksFakes(ownership=FakeRefreshOwnership(held_elsewhere=True))
     decks = decks_over(a_folder("kundenfeedback"), fakes=fakes)
 
