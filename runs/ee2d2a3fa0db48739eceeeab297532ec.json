@@ -140,6 +140,11 @@
         "sample": "none",
         "recut": false
       }
+    },
+    {
+      "run": "b7619fc2f2eb4dc595430c1ebfabc5c9",
+      "start_tip": "c2d1de5d1f3199f33a1cc45adbdc45f50cb0ba89",
+      "follows": true
     }
   ]
 }
