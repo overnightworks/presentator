@@ -1,0 +1,7 @@
+claim_id = "8f16ad184e6e436c85f20bc94cbca730"
+agent = "Claude ff3ae058-0d5e-49d7-83af-3b450e54d4bf"
+role = "builder"
+base = "68555ea0553ab3971ab2d4fe3e081a363c8c71f8"
+branch = "claude/issue-1525-two-overlay-browser-specs-repeat-the-sce"
+scope = ["packages/slidev/e2e/copresenter-refusals.browser.spec.ts", "packages/slidev/e2e/room-notice.browser.spec.ts"]
+opened_commit = "e5fcbe31187b94f1ad00f233494dbd48b755e487"
