@@ -1,0 +1,7 @@
+claim_id = "19ce21b1f7b64e78bc70dec08125a3e5"
+agent = "Claude ff3ae058-0d5e-49d7-83af-3b450e54d4bf"
+role = "builder"
+base = "35783035900eb69fbd8b54c9b0cd78b4f638e070"
+branch = "dependabot/npm_and_yarn/frontend/npm-frontend-08485e3739"
+scope = ["frontend/package.json", "frontend/pnpm-lock.yaml"]
+opened_commit = "489af755dbd5932448ffd6f641e65d7cd7a40cb9"
