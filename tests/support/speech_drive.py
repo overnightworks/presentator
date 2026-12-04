@@ -67,7 +67,11 @@ from tests.support.lobby import (
     an_agent_config,
     the_speech_voices,
 )
-from tests.support.sign_in_support import grant_types, hands_out_the_refresh_token
+from tests.support.sign_in_support import (
+    grant_types,
+    hands_out_the_refresh_token,
+    the_package_refusal_description,
+)
 from tests.support.speech_service import (
     PLANTED,
     FakeSpeechService,
@@ -459,6 +463,7 @@ def _every_marker(instance: SpeechInstance) -> tuple[str, ...]:
         str(SPOKEN_QUESTION["said"]),
         *A_DECK_WORDS,
         PLANTED,
+        the_package_refusal_description(),
     )
 
 

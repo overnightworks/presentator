@@ -24,6 +24,7 @@ from presentator.contracts.decks import (
     SourceState,
 )
 from tests.presentator.api.support.source_api_support import (
+    a_bearer,
     a_source_store,
     an_admin_over,
     decks_over,
@@ -34,7 +35,7 @@ from tests.presentator.application.support.fakes import (
 from tests.support.lobby import ADMIN, NEIGHBOUR, NOW, GivenDecks, a_configured_source
 from tests.support.lobby_app import a_lobby, a_signed_in_lobby
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import MEMBER, Scene, a_scene, an_access_token
+from tests.support.sign_in_support import MEMBER, Scene, a_scene
 
 _LIST = "/api/sources"
 _PAGE = "/api/sources/{name}"
@@ -390,18 +391,6 @@ def test_a_signed_out_caller_meets_webauth_not_a_problem() -> None:
 @pytest.fixture
 def scene(engine: Engine) -> Scene:
     return a_scene(engine, token_clients=frozenset({_HAL}))
-
-
-def a_bearer(scene: Scene, groups: list[str]) -> dict[str, str]:
-    minted = an_access_token(
-        scene.issuer,
-        scene.clock.now(),
-        subject="a-person",
-        groups=groups,
-        authorized_party=_HAL,
-        audience=None,
-    )
-    return {"authorization": f"Bearer {minted}", **_JSON}
 
 
 _ROUTES = [

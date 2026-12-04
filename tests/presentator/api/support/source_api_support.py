@@ -46,7 +46,8 @@ from tests.support.lobby import (
 )
 from tests.support.lobby_app import a_browser_at, a_lobby_app
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import Scene, a_scene, an_access_token
+from tests.support.sign_in_support import Scene, a_scene
+from tests.support.sign_in_support import a_bearer as a_bearer_of
 
 ACCESS = "/api/sources/{name}/access"
 WEBHOOK_RENEWAL = "/api/sources/{name}/webhook-secret"
@@ -187,15 +188,12 @@ BEARER_PERSON: Final = "a-person"
 
 def a_bearer(scene: Scene, groups: list[str]) -> dict[str, str]:
     """The headers of a person's access token minted for a token client."""
-    minted = an_access_token(
-        scene.issuer,
-        scene.clock.now(),
-        subject=BEARER_PERSON,
-        groups=groups,
-        authorized_party=HAL,
-        audience=None,
-    )
-    return {"authorization": f"Bearer {minted}", **ASKING_FOR_JSON}
+    return {
+        **a_bearer_of(
+            scene, subject=BEARER_PERSON, groups=groups, authorized_party=HAL
+        ),
+        **ASKING_FOR_JSON,
+    }
 
 
 def renew(

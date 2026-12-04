@@ -16,6 +16,8 @@ from tests.support.sign_in_support import (
     a_scene,
     grant_types,
     hands_out_the_refresh_token,
+    refusing_workload_grants_as_the_package_does,
+    the_package_refusal_description,
     workload_scopes,
 )
 
@@ -80,7 +82,7 @@ def test_the_workload_grant_asks_for_exactly_the_configured_scope(
 def test_a_refused_workload_grant_is_unavailable_with_a_closed_reason(
     arranged: Arranged, error: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    arranged.scene.issuer.workload_refusal = (error, "description-MARKER")
+    arranged.scene.workload_refusals.refuse(error, "description-MARKER")
 
     with json_logged(capsys) as logged:
         assert arranged.read() is AccessRefusal.ISSUER_UNAVAILABLE
@@ -89,6 +91,19 @@ def test_a_refused_workload_grant_is_unavailable_with_a_closed_reason(
     assert line["issuer_reason"] == "token-request-refused"
     assert line["purpose"] == "speech_tokens"
     assert "description-MARKER" not in logged.text
+
+
+def test_a_workload_grant_the_realm_refuses_is_unavailable_and_shows_no_description(
+    arranged: Arranged, capsys: pytest.CaptureFixture[str]
+) -> None:
+    refusing_workload_grants_as_the_package_does(arranged.scene.issuer)
+
+    with json_logged(capsys) as logged:
+        assert arranged.read() is AccessRefusal.ISSUER_UNAVAILABLE
+
+    (line,) = [one for one in logged.lines if one["event"] == ACCESS_LINE]
+    assert line["issuer_reason"] == "token-request-refused"
+    assert the_package_refusal_description() not in logged.text
 
 
 def test_a_refused_refresh_makes_no_workload_grant(arranged: Arranged) -> None:

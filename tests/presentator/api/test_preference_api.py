@@ -16,7 +16,7 @@ from presentator.contracts.preferences import InstanceSettings, ThemeChoice
 from tests.presentator.application.support.fakes import FakePersonPreferencesStore
 from tests.support.lobby import NEIGHBOUR, Lobby
 from tests.support.lobby_app import a_lobby, a_lobby_that_claims_no_origin_of_its_own
-from tests.support.sign_in_support import ADMIN, MEMBER, Scene, a_scene, an_access_token
+from tests.support.sign_in_support import ADMIN, MEMBER, Scene, a_bearer, a_scene
 
 _ACCOUNT = "/api/account"
 _SETTINGS = "/api/settings"
@@ -344,18 +344,6 @@ def scene(engine: Engine) -> Scene:
     return a_scene(engine, token_clients=frozenset({_HAL}))
 
 
-def a_bearer(scene: Scene, *, subject: str, groups: list[str]) -> dict[str, str]:
-    minted = an_access_token(
-        scene.issuer,
-        scene.clock.now(),
-        subject=subject,
-        groups=groups,
-        authorized_party=_HAL,
-        audience=None,
-    )
-    return {"authorization": f"Bearer {minted}", **_JSON}
-
-
 def a_program(scene: Scene) -> TestClient:
     """A non-browser client: it claims no origin at all."""
     return TestClient(scene.lobby.served, base_url=str(scene.lobby.client.base_url))
@@ -365,7 +353,12 @@ def test_a_members_bearer_reads_and_writes_the_members_own_account_without_origi
     scene: Scene,
 ) -> None:
     program = a_program(scene)
-    bearer = a_bearer(scene, subject="member-subject", groups=MEMBER)
+    bearer = {
+        **a_bearer(
+            scene, subject="member-subject", groups=MEMBER, authorized_party=_HAL
+        ),
+        **_JSON,
+    }
 
     written = program.put(
         _ACCOUNT, json=an_account(ThemeChoice.DARK.value), headers=bearer
@@ -381,7 +374,12 @@ def test_a_members_bearer_is_turned_away_from_settings(
     scene: Scene, method: str
 ) -> None:
     program = a_program(scene)
-    bearer = a_bearer(scene, subject="member-subject", groups=MEMBER)
+    bearer = {
+        **a_bearer(
+            scene, subject="member-subject", groups=MEMBER, authorized_party=_HAL
+        ),
+        **_JSON,
+    }
 
     answer = program.request(
         method,
@@ -395,7 +393,10 @@ def test_a_members_bearer_is_turned_away_from_settings(
 
 def test_an_admins_bearer_writes_the_instance_defaults(scene: Scene) -> None:
     program = a_program(scene)
-    bearer = a_bearer(scene, subject="admin-subject", groups=ADMIN)
+    bearer = {
+        **a_bearer(scene, subject="admin-subject", groups=ADMIN, authorized_party=_HAL),
+        **_JSON,
+    }
 
     answer = program.put(_SETTINGS, json=some_settings(), headers=bearer)
 

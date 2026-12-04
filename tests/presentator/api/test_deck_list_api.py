@@ -33,7 +33,7 @@ from tests.support.lobby import (
     put_a_built_deck,
 )
 from tests.support.lobby_app import a_lobby
-from tests.support.sign_in_support import MEMBER, a_scene, an_access_token
+from tests.support.sign_in_support import MEMBER, a_bearer, a_scene
 
 
 def a_commit() -> str:
@@ -264,18 +264,11 @@ def test_a_persons_bearer_reads_only_that_persons_own_decks(engine: Engine) -> N
     scene.users.create_for_subject(subject, "anna", Role.USER, AccountKind.PERSON)
     put_a_built_deck(store, slug="mine", owner_id=subject)
     put_a_built_deck(store, slug="theirs", owner_id=ADMIN)
-    minted = an_access_token(
-        scene.issuer,
-        scene.clock.now(),
-        subject=subject,
-        groups=MEMBER,
-        authorized_party=client_id,
-        audience=None,
-    )
+    bearer = a_bearer(scene, subject=subject, groups=MEMBER, authorized_party=client_id)
 
     answer = scene.browser().get(
         DECK_LIST_PATH,
-        headers={"authorization": f"Bearer {minted}", **asking_for_json()},
+        headers={**bearer, **asking_for_json()},
     )
 
     assert answer.status_code == HTTPStatus.OK

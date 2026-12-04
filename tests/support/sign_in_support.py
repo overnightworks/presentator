@@ -7,13 +7,14 @@ from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
-from functools import partial
+from functools import cache, partial
 from http import HTTPStatus
 from typing import Literal
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx2 import Response as BrowserAnswer
+from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from webauth.config import WebAuthConfig
 from webauth.oidc import (
@@ -60,37 +61,56 @@ _ACCESS_TOKEN_LIFETIME_SECONDS = 300
 CLIENT_CREDENTIALS = "client_credentials"
 
 
-class FakeIssuerWithWorkloadRefusal(FakeIssuer):
-    """The package's issuer, which can refuse a workload grant with a description.
+class WorkloadRefusals:
+    """The token endpoint of a scene: the package issuer and refusals it cannot give.
 
-    No refusal the package builds carries an `error_description`, so a refusal
-    that does is built here.
+    A workload grant the package refuses itself (`service_accounts_enabled` off)
+    needs nothing here; a refusal of another kind, with a description of the
+    test's own, is set with `refuse`.
     """
 
-    def __init__(
-        self, *, issuer: str, client_id: str, clock: Callable[[], float]
-    ) -> None:
-        """Build the issuer; no workload grant is refused until a test says so."""
-        super().__init__(issuer=issuer, client_id=client_id, clock=clock)
-        self.workload_refusal: tuple[str, str] | None = None
+    def __init__(self, issuer: FakeIssuer) -> None:
+        """Wrap `issuer`; no workload grant is refused until a test says so."""
+        self._issuer = issuer
+        self._refusal: tuple[str, str] | None = None
+
+    def refuse(self, error: str, description: str) -> None:
+        """Answer every later workload grant with 400, `error` and `description`."""
+        self._refusal = (error, description)
 
     def post_token_request(self, request: TokenRequest) -> TokenEndpointAnswer:
-        answer = super().post_token_request(request)
-        if (
-            self.workload_refusal is None
-            or request.form["grant_type"] != CLIENT_CREDENTIALS
-        ):
+        answer = self._issuer.post_token_request(request)
+        if self._refusal is None or request.form["grant_type"] != CLIENT_CREDENTIALS:
             return answer
-        error, description = self.workload_refusal
+        error, description = self._refusal
         document = {"error": error, "error_description": description}
         return TokenEndpointAnswer(
             HTTPStatus.BAD_REQUEST, json.dumps(document).encode()
         )
 
 
-def an_issuer(clock: FrozenClock) -> FakeIssuerWithWorkloadRefusal:
+def refusing_workload_grants_as_the_package_does(issuer: FakeIssuer) -> None:
+    """Make the issuer refuse every later workload grant as the realm does."""
+    issuer.service_accounts_enabled = False
+
+
+@cache
+def the_package_refusal_description() -> str:
+    """The `error_description` the package's issuer gives a refused workload grant."""
+    issuer = FakeIssuer(issuer=AN_ISSUER, client_id=A_CLIENT_ID, clock=lambda: 0.0)
+    refusing_workload_grants_as_the_package_does(issuer)
+    request = TokenRequest(
+        url=AN_ISSUER,
+        form={"grant_type": CLIENT_CREDENTIALS},
+        authorization=SecretStr(""),
+    )
+    document = json.loads(issuer.post_token_request(request).body)
+    return str(document["error_description"])
+
+
+def an_issuer(clock: FrozenClock) -> FakeIssuer:
     """The issuer of the lobby's realm, issuing at the instant `clock` reads."""
-    issuer = FakeIssuerWithWorkloadRefusal(
+    issuer = FakeIssuer(
         issuer=AN_ISSUER,
         client_id=A_CLIENT_ID,
         clock=lambda: clock.now().timestamp(),
@@ -229,7 +249,8 @@ class Scene:
     """A lobby that signs people in through a fake issuer, over real stores."""
 
     lobby: Lobby
-    issuer: FakeIssuerWithWorkloadRefusal
+    issuer: FakeIssuer
+    workload_refusals: WorkloadRefusals
     engine: Engine
     users: PostgresSubjectUserStore
     audit: RecordingAudit
@@ -315,6 +336,21 @@ def _browser_at_the_lobby(app: FastAPI, people: FakePeople) -> Lobby:
     )
 
 
+def a_bearer(
+    scene: Scene, *, subject: str, groups: list[str], authorized_party: str
+) -> dict[str, str]:
+    """The authorization header of a person's access token for a token client."""
+    minted = an_access_token(
+        scene.issuer,
+        scene.clock.now(),
+        subject=subject,
+        groups=groups,
+        authorized_party=authorized_party,
+        audience=None,
+    )
+    return {"authorization": f"Bearer {minted}"}
+
+
 def a_scene(  # noqa: PLR0913
     engine: Engine,
     *,
@@ -331,12 +367,13 @@ def a_scene(  # noqa: PLR0913
 ) -> Scene:
     people = a_crowd()
     issuer = an_issuer(people.clock)
+    workload_refusals = WorkloadRefusals(issuer)
     users = PostgresSubjectUserStore(engine)
     recording = RecordingAudit()
     writes = PostgresIdentityWrites(engine, audit(recording))
     sessions = PostgresSessions(engine)
     issuer_calls = an_issuer_calls(
-        post_token_request=token_requests(issuer.post_token_request),
+        post_token_request=token_requests(workload_refusals.post_token_request),
         fetch_key_set=issuer.fetch_key_set,
     )
     signing_in = SigningIn(
@@ -346,7 +383,6 @@ def a_scene(  # noqa: PLR0913
         client=a_client(issuer=realm),
         decks=decks,
     )
-
     lobby_over_the_stores = partial(
         a_lobby_app,
         texts=texts,
@@ -359,6 +395,7 @@ def a_scene(  # noqa: PLR0913
     return Scene(
         lobby=lobby,
         issuer=issuer,
+        workload_refusals=workload_refusals,
         engine=engine,
         users=users,
         audit=recording,
