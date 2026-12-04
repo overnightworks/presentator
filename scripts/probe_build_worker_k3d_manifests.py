@@ -38,18 +38,19 @@ WORKER_CONTAINER = "worker"
 WEB_CONTAINER = "web"
 # The web needs a Redis and a Postgres; the probe runs a throwaway one of each in
 # its namespace, from the image that CI's service container of that store uses.
-# The runner pulls each pinned digest from a mirror without Docker Hub's
-# anonymous rate limit and imports it under a local name; the cluster never
-# pulls it.
+# The runner pulls each pinned digest from Docker Hub, as CI's service
+# containers and Garage's image are pulled, and imports it under a local name;
+# the cluster never pulls it. A mirror's shared project quota is not used, as
+# runners exhaust it.
 REDIS = "probe-redis"
 REDIS_PINNED = (
-    "mirror.gcr.io/library/redis:7.4.12-alpine"
+    "docker.io/library/redis:7.4.12-alpine"
     "@sha256:338fbfc036dc5517ac0b04d6de21521085935336e565f223406180e9d84166e2"
 )
 REDIS_PORT = 6379
 REDIS_URL_VARIABLE = "PRESENTATOR_REDIS_URL"
 POSTGRES_PINNED = (
-    "mirror.gcr.io/library/postgres:18.6-alpine3.24"
+    "docker.io/library/postgres:18.6-alpine3.24"
     "@sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395"
 )
 DATABASE_URL_VARIABLE = "PRESENTATOR_DATABASE_URL"
