@@ -1,7 +1,0 @@
-claim_id = "e0c9f1a824a240cc927b0ea6e9933931"
-agent = "Claude ff3ae058-0d5e-49d7-83af-3b450e54d4bf"
-role = "builder"
-base = "2affdc4876b9460cee235917f33913253c9633a2"
-branch = "claude/issue-1513-three-places-still-describe-the-machine"
-scope = ["docs/ARCHITECTURE.md", "src/presentator/host/config.py", "tests/support/lobby_drive.py"]
-opened_commit = "a6865f81f166d3a515582b274f82f303e04e2e2b"
