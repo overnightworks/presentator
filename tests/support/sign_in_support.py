@@ -63,8 +63,8 @@ CLIENT_CREDENTIALS = "client_credentials"
 class FakeIssuerWithWorkloadRefusal(FakeIssuer):
     """The package's issuer, which can refuse a workload grant with a description.
 
-    The package answers every workload grant with 200, so a refusal that carries
-    an `error_description` is built here.
+    No refusal the package builds carries an `error_description`, so a refusal
+    that does is built here.
     """
 
     def __init__(
