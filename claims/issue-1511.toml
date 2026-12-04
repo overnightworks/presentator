@@ -1,0 +1,8 @@
+claim_id = "eb5601ed082a4fa7822a5b46e74179f6"
+agent = "Claude 1095d8e6-c35b-4063-abb9-de533414b70e"
+role = "builder"
+base = "e63acef54476330b36fe459a4855ce93318f254b"
+branch = "claude/issue-1511-the-source-api-tests-share-their-member"
+scope = ["tests/presentator/api/support/source_api_support.py", "tests/presentator/api/test_source_api_access.py", "tests/presentator/api/test_source_api_check.py", "tests/presentator/api/test_source_api_removal.py"]
+opened_commit = "a611e435b96f6b941755555c8e7ad22cb0964828"
+whole_reason = "One owner and its three remaining caller files change together, so the builder never has half its callers."
