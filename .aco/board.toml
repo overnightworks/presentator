@@ -9,6 +9,7 @@ dependency_paths = [
   "frontend/pnpm-lock.yaml",
   "Dockerfile",
   ".github/workflows/",
+  ".github/actions/",
 ]
 
 # Every lane that shrinks or moves a ratchet baseline writes this one file,
