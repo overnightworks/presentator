@@ -18,11 +18,12 @@ from presentator.contracts.decks import Source
 from tests.presentator.api.support.source_api_support import (
     ACCESS,
     ASKING_FOR_JSON,
+    BEARER_PERSON,
+    HAL,
     LIST,
     PAGE,
     SAME_ORIGIN,
     Instance,
-    a_bearer,
     a_client_with_no_header_of_its_own,
     a_lobby_over,
     a_member_over,
@@ -46,7 +47,7 @@ from tests.presentator.application.support.fakes import (
 )
 from tests.support.lobby import ADMIN
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import MEMBER, Scene
+from tests.support.sign_in_support import MEMBER, Scene, a_bearer
 
 _OLD = "the-token-this-scenario-replaces"
 _NEW = "the-token-this-scenario-sends"
@@ -130,7 +131,9 @@ def test_a_members_bearer_is_refused_with_a_problem(scene: Scene) -> None:
         a_client_with_no_header_of_its_own(scene),
         _NAME,
         {"secret": _NEW},
-        headers=a_bearer(scene, MEMBER),
+        headers=a_bearer(
+            scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=HAL
+        ),
     )
 
     assert_problem(answer, HTTPStatus.FORBIDDEN, _OLD, _NEW)
@@ -147,7 +150,12 @@ def test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights(
         browser,
         _NAME,
         {"secret": _NEW},
-        headers={**a_bearer(scene, MEMBER), **SAME_ORIGIN},
+        headers={
+            **a_bearer(
+                scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=HAL
+            ),
+            **SAME_ORIGIN,
+        },
     )
 
     assert_problem(answer, HTTPStatus.FORBIDDEN, _OLD, _NEW)

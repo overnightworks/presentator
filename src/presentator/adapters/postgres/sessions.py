@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from pydantic import SecretStr
-from sqlalchemy import Connection, Engine, func, select
+from sqlalchemy import Connection, Engine
 from webauth.ports import SessionRecord, SessionSummary
 from webauth.postgres import (
     PostgresSessionStore,
@@ -15,9 +15,7 @@ from webauth.postgres import (
 )
 
 from presentator.adapters.postgres.accounts import PostgresSubjectUserStore
-from presentator.adapters.postgres.engine import in_utc
 from presentator.adapters.postgres.session_schema import SESSIONS
-from presentator.contracts.people import SessionExport, SessionSecretsHeld
 
 
 @dataclass(frozen=True, slots=True)
@@ -101,36 +99,6 @@ class PostgresSessions:
         """Delete every session that ended before `at`, read in whole seconds."""
         with self._connection() as connection:
             return delete_expired(connection, SESSIONS, at)
-
-    def sessions_of(self, user_id: str) -> tuple[SessionExport, ...]:
-        """When each sign-in of one account began and ends and its language."""
-        with self._connection() as connection:
-            found = connection.execute(
-                select(
-                    SESSIONS.c.created_at,
-                    SESSIONS.c.expires_at,
-                    SESSIONS.c.account_language,
-                ).where(SESSIONS.c.account_id == user_id)
-            ).all()
-        return tuple(
-            SessionExport(
-                created_at=in_utc(created_at),
-                expires_at=in_utc(expires_at),
-                account_language=account_language,
-            )
-            for created_at, expires_at, account_language in found
-        )
-
-    def secrets_held(self, user_id: str) -> SessionSecretsHeld:
-        """How many sessions of one account hold each token, never the token."""
-        with self._connection() as connection:
-            refresh_tokens, id_tokens = connection.execute(
-                select(
-                    func.count(SESSIONS.c.refresh_token),
-                    func.count(SESSIONS.c.id_token),
-                ).where(SESSIONS.c.account_id == user_id)
-            ).one()
-        return SessionSecretsHeld(refresh_tokens=refresh_tokens, id_tokens=id_tokens)
 
     @contextmanager
     def _connection(self) -> Generator[Connection]:

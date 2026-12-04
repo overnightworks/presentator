@@ -88,8 +88,6 @@ def test_the_lobby_starts_with_every_operation_decided_with_and_without_token_cl
 
     assert operations
     assert all(AGENT_TOOL_EXTENSION in node for _, _, node in operations)
-    admin_people = [path for _, path, _ in operations if "/api/admin/" in path]
-    assert bool(admin_people) is bool(token_clients)
 
 
 def test_no_marked_template_is_met_by_another_route_of_its_method(

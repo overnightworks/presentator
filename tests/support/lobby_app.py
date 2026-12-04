@@ -7,10 +7,9 @@ from webauth.config import installed_web_auth_config
 from webauth.proxies import TrustedProxies
 from webauth.web_auth import web_auth_front
 
-from presentator.api.auth import AgentFront, LobbyPrivate, create_lobby
+from presentator.api.auth import AgentFront, LobbyPrivate, PeopleAccess, create_lobby
 from presentator.api.copresenter import CoPresenterSurface
 from presentator.api.lobby_shell import LobbyShell
-from presentator.api.people import AdminPeople
 from presentator.api.talk import create_talk
 from presentator.application.own_decks import OwnDecks
 from presentator.application.preferences import Preferences
@@ -69,7 +68,7 @@ def a_lobby_app(  # noqa: PLR0913 - each part is the seam one test replaces
     preferences: Preferences | None = None,
     given: GivenDecks = NO_DECKS,
     signing_in: SigningIn | None = None,
-    admin_people: AdminPeople | None = None,
+    admin_people: PeopleAccess | None = None,
     agent: AgentFront | None = None,
     texts: DeckTexts | None = None,
     shell: LobbyShell = LOBBY_SHELL,

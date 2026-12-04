@@ -50,11 +50,12 @@ from presentator.adapters.secrets import talk_session_secret
 from presentator.agent.mcp import MCP_ENDPOINT_PATH
 from presentator.agent.settings import AgentSettings
 from presentator.api.auth import (
+    PeopleAccess,
     content_security_policy,
     lobby_web_auth,
 )
 from presentator.api.lobby_shell import LobbyShell
-from presentator.api.people import AdminPeople
+from presentator.api.person_holdings import PresentatorHoldings
 from presentator.api.talk import talk_web_auth
 from presentator.application.decks import Decks
 from presentator.application.people import People
@@ -545,15 +546,11 @@ class GivenDecks:
 NO_DECKS: Final = GivenDecks()
 
 
-def an_admin_people(
-    people: People,
-    *,
-    clients: frozenset[str],
-    clock: FrozenClock | None = None,
-) -> AdminPeople:
-    """The people route over `people`, stamping exports from `clock` (default `NOW`)."""
-    stamping = FrozenClock(instant=NOW) if clock is None else clock
-    return AdminPeople(people=people, admitted_clients=clients, clock=stamping.now)
+def an_admin_people(people: People, *, clients: frozenset[str]) -> PeopleAccess:
+    """The people routes over `people`, called by the token `clients`."""
+    return PeopleAccess(
+        holdings=PresentatorHoldings(people=people), admitted_clients=clients
+    )
 
 
 def a_crowd(users: FakeUserStore | None = None) -> FakePeople:

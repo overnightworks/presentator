@@ -13,6 +13,7 @@ from fastapi.openapi.utils import (
 )
 from httpx2 import Response
 from sqlalchemy import Engine
+from webauth.people import PEOPLE_PATH_PREFIX
 
 from presentator.api.json_bodies import UNSTORABLE_STRING
 from presentator.contracts.decks import AccessKind
@@ -27,9 +28,8 @@ from tests.support.lobby import (
 )
 from tests.support.lobby_app import a_lobby
 from tests.support.log_lines import request_lines
-from tests.support.sign_in_support import ADMIN, Scene, a_scene
+from tests.support.sign_in_support import ADMIN, Scene, a_scene, an_access_token
 
-_ADMIN_PEOPLE = "/api/admin/people/"
 _HAL = "hal-client"
 _MARKER = "zq-marker-7431"
 _NUMBER_MARKER = 987654321
@@ -111,20 +111,28 @@ def test_a_body_that_is_not_json_is_answered_without_a_word_of_it() -> None:
     is_the_frameworks_validation_answer(answer, marker=_MARKER)
 
 
-def test_an_admin_route_answers_a_bad_query_without_the_value(
+def test_the_people_route_answers_a_bad_query_without_the_value(
     engine: Engine,
 ) -> None:
     scene: Scene = a_scene(engine, token_clients=frozenset({_HAL}))
-    minted = scene.issuer.mint_access_token(
-        subject="a-person", groups=ADMIN, authorized_party=_HAL, audience=None
+    minted = an_access_token(
+        scene.issuer,
+        scene.clock.now(),
+        subject="a-person",
+        groups=ADMIN,
+        authorized_party=_HAL,
+        audience=None,
     )
 
     answer = scene.lobby.client.delete(
-        f"{_ADMIN_PEOPLE}someone?dry_run={_MARKER}",
+        f"{PEOPLE_PATH_PREFIX}someone?dry_run={_MARKER}",
         headers={"authorization": f"Bearer {minted}", **_JSON},
     )
 
-    is_the_frameworks_validation_answer(answer, marker=_MARKER)
+    assert answer.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    assert answer.headers["cache-control"] == _NO_STORE
+    assert set(answer.json()) == {"detail"}
+    assert _MARKER not in answer.text
 
 
 def test_the_generated_spec_keeps_the_frameworks_validation_definitions() -> None:

@@ -15,6 +15,7 @@ from starlette.types import ASGIApp, Message, Scope
 from webauth.config import WebAuthConfig, installed_web_auth_config
 from webauth.proxies import TrustedProxies
 from webauth.web_auth import WebAuth
+from webauth_testing import FakeIssuer
 
 from presentator.adapters.audit import LoggingAuditSink
 from presentator.adapters.postgres.sessions import PostgresSessions
@@ -27,10 +28,8 @@ from presentator.contracts.models import Role, User
 from presentator.host.main import Instance, served_by_host
 from presentator.host.polling import ChoreCode, Schedule
 from tests.presentator.application.support.fakes import FakeDeckStore, FrozenClock
-from tests.support.fake_issuer import FakeIssuer
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
-    A_CLIENT_ID,
     A_SPEECH_SCOPE,
     A_TALK_ADDRESS,
     ADMIN,
@@ -49,6 +48,11 @@ from tests.support.lobby import (
 )
 from tests.support.lobby_app import a_lobby_app
 from tests.support.people import a_session_id, seed_user
+from tests.support.sign_in_support import (
+    WorkloadRefusals,
+    an_issuer,
+    the_query_of_signing_in,
+)
 
 ONLY_THIS_TEST_WROTE_IT: Final = "the secret beside the build directory"
 A_DECK: Final = "a-deck"
@@ -76,6 +80,7 @@ class Hosts:
     lobby_config: WebAuthConfig
     talk_config: WebAuthConfig
     issuer: FakeIssuer
+    workload_refusals: WorkloadRefusals
     database: Engine
     clock: FrozenClock
     store: FakeDeckStore
@@ -130,7 +135,8 @@ class Hosts:
             f"{address}/login/oidc",
             params={} if next_path is None else {"next": next_path},
         )
-        query = self.issuer.authorize(
+        query = the_query_of_signing_in(
+            self.issuer,
             started.headers["location"],
             subject=subject,
             groups=MEMBER if groups is None else groups,
@@ -233,10 +239,12 @@ def two_hosts(
     clock = people.clock
     decks, decks_store = _decks_over_a_store(given, clock)
     sessions = PostgresSessions(database)
-    issuer = FakeIssuer(issuer=AN_ISSUER, client_id=A_CLIENT_ID, now=clock.now())
+    issuer = an_issuer(clock)
+    workload_refusals = WorkloadRefusals(issuer)
     transaction = PostgresIdentityWrites(database, LoggingAuditSink())
     issuer_calls = an_issuer_calls(
-        post_token_request=issuer.post_token_request, fetch_key_set=issuer.fetch_key_set
+        post_token_request=workload_refusals.post_token_request,
+        fetch_key_set=issuer.fetch_key_set,
     )
     lobby, _ = a_lobby_app(
         people=people,
@@ -265,6 +273,7 @@ def two_hosts(
         lobby_config=installed_web_auth_config(lobby),
         talk_config=talk_auth.config,
         issuer=issuer,
+        workload_refusals=workload_refusals,
         database=database,
         clock=clock,
         store=decks_store,

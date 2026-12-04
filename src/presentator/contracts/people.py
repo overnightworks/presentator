@@ -1,5 +1,6 @@
-"""What erasing or exporting a person reports: the kinds of row they own."""
+"""What exporting or erasing a person reports: the kinds of row they own."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -11,13 +12,12 @@ from presentator.contracts.preferences import PersonPreferences
 
 
 class PersonKind(StrEnum):
-    """One kind of thing a person owns, as the erasure counts it.
+    """One kind of thing a person owns, as a census counts it.
 
-    The last five are the secrets an export withholds, each under its own word.
+    The last three are the secrets an export withholds, each under its own word.
     """
 
     ACCOUNT = "account"
-    SESSIONS = "sessions"
     PREFERENCES = "preferences"
     KEY_DRAFT = "key-draft"
     SOURCES = "sources"
@@ -29,42 +29,13 @@ class PersonKind(StrEnum):
     SOURCE_CREDENTIAL = "source-credential"
     HOOK_SECRET_HASH = "hook-secret-hash"  # noqa: S105 - the value names a kind of secret and is not one
     KEY_DRAFT_PRIVATE_KEY = "key-draft-private-key"
-    REFRESH_TOKEN = "refresh-token"  # noqa: S105 - the value names a kind of secret and is not one
-    ID_TOKEN = "id-token"  # noqa: S105 - the value names a kind of secret and is not one
+
+
+type KindCounts = Mapping[PersonKind, int]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class SessionSecretsHeld:
-    """How many of one person's sessions hold each secret, never the secrets."""
-
-    refresh_tokens: int
-    id_tokens: int
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class KindCount:
-    """How many of one kind a person owns."""
-
-    kind: PersonKind
-    count: int
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class PersonErased:
-    """The counts of what was removed, or of what a dry run would remove."""
-
-    kinds: tuple[KindCount, ...]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class PersonBusy:
-    """Work is running that the erasure waits for; nothing was deleted."""
-
-    running: tuple[KindCount, ...]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class LeftoverDirectory:
+class RemainingDirectory:
     """One mirror or build directory an erasure could not take away.
 
     The path is relative to the data volume and names no person, source
@@ -76,44 +47,16 @@ class LeftoverDirectory:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class PersonDiskLeftover:
+class PersonRemains:
     """Directories or store runs survived; their sources and the person remain.
 
     `removed` counts what this attempt took away; a repeat run finishes it.
-    `leftovers` names only directories still on disk; a run the store did not
-    delete is no directory and says `store_unavailable` instead.
+    `directories` names only what is still on disk; a run the store did not
+    delete is no directory and is named by none.
     """
 
-    removed: tuple[KindCount, ...]
-    leftovers: tuple[LeftoverDirectory, ...]
-    store_unavailable: bool
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SessionExport:
-    """One sign-in: its times and language, nothing that could resume it."""
-
-    created_at: datetime
-    expires_at: datetime
-    account_language: str | None
-
-
-PersonErasure = PersonErased | PersonBusy | PersonDiskLeftover
-
-
-class WithheldReason(StrEnum):
-    """Why an export leaves a kind out."""
-
-    SECRET = "secret"  # noqa: S105 - the value names a kind of secret and is not one
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Withheld:
-    """A kind the export counts but does not show."""
-
-    kind: PersonKind
-    reason: WithheldReason
-    count: int
+    removed: KindCounts
+    directories: tuple[RemainingDirectory, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -166,7 +109,6 @@ class PersonData:
     """Everything shown of a person, by kind; a kind they lack is empty."""
 
     account: User | None
-    sessions: tuple[SessionExport, ...]
     preferences: PersonPreferences | None
     key_draft: KeyDraftExport | None
     sources: tuple[SourceExport, ...]
@@ -174,7 +116,7 @@ class PersonData:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PersonExport:
-    """A person's data and the kinds left out of it; files stay empty."""
+    """A person's data and the secrets left out of it, counted by kind."""
 
     data: PersonData
-    withheld: tuple[Withheld, ...]
+    secrets_withheld: KindCounts

@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import Connection, Engine, text
+from webauth.people import PEOPLE_PATH_PREFIX
 
 from presentator.adapters.postgres.locks import REFRESH_LOCK, LockClass, parameters
 from presentator.contracts.decks import BuildFailureReason, BuildOutcome
@@ -49,7 +50,6 @@ _BUILD_OF_THE_DECK = "SELECT built_run, built_commit FROM decks"
 _BUILD_AND_TOOLCHAIN = "SELECT built_run, built_commit, built_toolchain FROM decks"
 _HAL = "hal-client"
 _TOKEN_CLIENTS = {"PRESENTATOR_TOKEN_CLIENTS": _HAL}
-_PEOPLE = "/api/admin/people"
 _WHAT_ERASURE_REMOVES = (
     "SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM sources),"
     " (SELECT count(*) FROM decks)"
@@ -527,7 +527,7 @@ def _erasure_of(subject: str, token: str) -> Callable[[App], int]:
     def erase(app: App) -> int:
         return app.request(
             "DELETE",
-            f"{_PEOPLE}/{subject}",
+            f"{PEOPLE_PATH_PREFIX}{subject}",
             {"authorization": f"Bearer {token}", "sec-fetch-site": "same-origin"},
         ).status_code
 
