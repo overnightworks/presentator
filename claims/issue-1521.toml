@@ -1,8 +1,0 @@
-claim_id = "476568c62b294b76bfd5348db33da0ef"
-agent = "Claude ff3ae058-0d5e-49d7-83af-3b450e54d4bf"
-role = "builder"
-base = "2c53cd0d75df895cffc6d3f14faa2eca404d25e1"
-branch = "claude/issue-1521-quality-v0-31-0"
-scope = [".github/workflows/ci.yml", ".github/workflows/code-scanning.yml", ".github/workflows/release.yml", "docs", "pyproject.toml", "src/presentator/adapters/builds.py", "src/presentator/api/lobby_shell.py", "src/presentator/host/main.py", "tests"]
-opened_commit = "670f2cb5a90f5a1b066cff59b9a2c68db49ab5a9"
-whole_reason = "The pin and the findings it turns red move together, or quality check stays red."
