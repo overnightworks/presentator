@@ -9,7 +9,6 @@ import { words as wordsEn } from '../words/en'
 import {
   buildAddonDeck,
   closeBrowser,
-  createMediaObservation,
   createOverlayDeckServer,
   endHearings,
   freezePage,
@@ -237,7 +236,6 @@ describe('the room notice', () => {
 
   it.each(['/who', 'the microphone'] as const)('CP-8: shows nothing and opens no hearing once switched off while %s is pending', async (pending) => {
     state.heardOnConnect = false
-    state.media = createMediaObservation()
     const hearingsBefore = state.hearingOpened
     let answerWho = () => {}
     if (pending === '/who') state.whoGate = new Promise<void>((resolve) => { answerWho = resolve })

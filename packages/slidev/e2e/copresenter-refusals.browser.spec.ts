@@ -98,8 +98,6 @@ describe('co-presenter refusals', () => {
         await expectPanelCoversNoSlidevControl(page)
         await saveEvidence(page, `presenter-refusal-${language}-${line.replace(/\W+/g, '-')}-${width}.png`)
       } finally {
-        state.answerMode = 'audio'
-        state.errorEvent = {}
         await closeBrowser(browser)
       }
     }
@@ -149,10 +147,9 @@ describe('co-presenter refusals', () => {
         }
       }
     } finally {
-      state.answerMode = 'audio'
       await closeBrowser(browser)
     }
-  }, 30_000)
+  })
 
   it('CP-6: clears the refusal line when the next ask is answered', async () => {
     state.answerMode = 'refused-then-answered'
@@ -166,7 +163,6 @@ describe('co-presenter refusals', () => {
       await page.getByText('The second ask is answered.').waitFor({ state: 'visible', timeout: 5_000 })
       expect(await page.getByText(en['controls.noAnswer'], { exact: true }).count()).toBe(0)
     } finally {
-      state.answerMode = 'audio'
       await closeBrowser(browser)
     }
   })
