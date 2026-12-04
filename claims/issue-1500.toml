@@ -1,7 +1,0 @@
-claim_id = "aa92617f7e0748759145f3bed1bb8a25"
-agent = "Claude ff3ae058-0d5e-49d7-83af-3b450e54d4bf"
-role = "builder"
-base = "116c4168a65b1eba3d1e73c352f6b4d47ef48538"
-branch = "claude/issue-1500-two-presenter-controls-browser-tests-fai"
-scope = ["packages/slidev/e2e/presenter-controls.browser.spec.ts", "packages/slidev/e2e/presenter-overlay-harness.ts"]
-opened_commit = "1e46af68b50310fd3b0bfc24ed13f55f18f23765"
