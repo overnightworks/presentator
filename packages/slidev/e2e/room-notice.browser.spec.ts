@@ -28,6 +28,8 @@ vi.setConfig({ testTimeout: 90_000 })
 
 // The sentences and the pill words, as the overlay's catalogs hold them.
 const BANNER = { de: wordsDe['roomNotice.band'], en: wordsEn['roomNotice.band'] }
+// Providers the notice must never name; it points to the privacy notice instead.
+const PROVIDER_NAMES = /openai|anthropic|claude|gemini|google|mistral|azure|microsoft|amazon|bedrock|cohere|llama/i
 const PILL = {
   de: { listening: wordsDe['roomNotice.listening'], answering: wordsDe['roomNotice.answering'] },
   en: { listening: wordsEn['roomNotice.listening'], answering: wordsEn['roomNotice.answering'] },
@@ -145,7 +147,7 @@ async function clearanceOf(pages: Page[], label: string) {
 
 describe('the room notice', () => {
   it.each(['de', 'en'] as const)(
-    'CP-9: the band for ten seconds, then the listening pill, then the answering pill in %s',
+    'CP-9, CP-11: the band for ten seconds, naming no provider, then the listening pill, then the answering pill in %s',
     async (language) => {
       state.whoLanguage = language
       state.heardOnConnect = false
@@ -153,6 +155,9 @@ describe('the room notice', () => {
         await switchOn(presenter)
         await waitForCapture(presenter)
         await showsBand(projector, language)
+        const band = (await readNotice(projector))?.text ?? ''
+        expect(band).toContain('Datenschutzerklärung')
+        expect(band).not.toMatch(PROVIDER_NAMES)
         await showsPhase(presenter, 'listening', PILL[language].listening)
         await saveEvidence(projector, `room-band-${language}-1024.png`)
         await saveEvidence(presenter, `room-presenter-listening-${language}.png`)
