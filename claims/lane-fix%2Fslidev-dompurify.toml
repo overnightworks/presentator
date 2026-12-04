@@ -1,7 +1,0 @@
-claim_id = "395b3d97021d4f8499d4284e10a29e12"
-agent = "Claude 1095d8e6-c35b-4063-abb9-de533414b70e"
-role = "builder"
-base = "5d408bd9129411fe4100c8e40a5bafbc06787b6f"
-branch = "fix/slidev-dompurify"
-scope = ["slidev/pnpm-lock.yaml", "slidev/pnpm-workspace.yaml"]
-opened_commit = "b9513eecc9f0df05daa6aba1b41e24fd95d78296"
