@@ -1,5 +1,5 @@
 claim_id = "3cfbd39ca48e4989a2af801bde79901a"
-agent = "Claude 1095d8e6-c35b-4063-abb9-de533414b70e"
+agent = "Claude ff3ae058-0d5e-49d7-83af-3b450e54d4bf"
 role = "builder"
 base = "5d9667b45d4cb6cee3cbde1b9f24e63cf18aed1c"
 branch = "claude/issue-1495-the-deck-toolchain-and-the-example-decks"
