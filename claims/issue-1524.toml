@@ -1,7 +1,0 @@
-claim_id = "7f806e315a3643d6a3bec29fa9b242ab"
-agent = "Claude ff3ae058-0d5e-49d7-83af-3b450e54d4bf"
-role = "builder"
-base = "2c53cd0d75df895cffc6d3f14faa2eca404d25e1"
-branch = "claude/issue-1524-the-k3d-probe-pulls-its-redis-and-postgr"
-scope = ["scripts/probe_build_worker_k3d_manifests.py"]
-opened_commit = "88073caa97ddbe10d9fa23c089f23b469af758fd"
