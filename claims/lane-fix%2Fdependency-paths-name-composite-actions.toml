@@ -1,7 +1,0 @@
-claim_id = "015a1d5f6cd24f50a9bc8bd056268bcb"
-agent = "Claude ff3ae058-0d5e-49d7-83af-3b450e54d4bf"
-role = "builder"
-base = "2affdc4876b9460cee235917f33913253c9633a2"
-branch = "fix/dependency-paths-name-composite-actions"
-scope = [".aco/board.toml"]
-opened_commit = "1b3d9bfd694e337cbf6f5986e10c9369975b69c4"
