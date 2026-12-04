@@ -353,12 +353,9 @@ def test_a_members_bearer_reads_and_writes_the_members_own_account_without_origi
     scene: Scene,
 ) -> None:
     program = a_program(scene)
-    bearer = {
-        **a_bearer(
-            scene, subject="member-subject", groups=MEMBER, authorized_party=_HAL
-        ),
-        **_JSON,
-    }
+    bearer = a_bearer(
+        scene, subject="member-subject", groups=MEMBER, authorized_party=_HAL
+    )
 
     written = program.put(
         _ACCOUNT, json=an_account(ThemeChoice.DARK.value), headers=bearer
@@ -374,12 +371,9 @@ def test_a_members_bearer_is_turned_away_from_settings(
     scene: Scene, method: str
 ) -> None:
     program = a_program(scene)
-    bearer = {
-        **a_bearer(
-            scene, subject="member-subject", groups=MEMBER, authorized_party=_HAL
-        ),
-        **_JSON,
-    }
+    bearer = a_bearer(
+        scene, subject="member-subject", groups=MEMBER, authorized_party=_HAL
+    )
 
     answer = program.request(
         method,
@@ -393,10 +387,9 @@ def test_a_members_bearer_is_turned_away_from_settings(
 
 def test_an_admins_bearer_writes_the_instance_defaults(scene: Scene) -> None:
     program = a_program(scene)
-    bearer = {
-        **a_bearer(scene, subject="admin-subject", groups=ADMIN, authorized_party=_HAL),
-        **_JSON,
-    }
+    bearer = a_bearer(
+        scene, subject="admin-subject", groups=ADMIN, authorized_party=_HAL
+    )
 
     answer = program.put(_SETTINGS, json=some_settings(), headers=bearer)
 

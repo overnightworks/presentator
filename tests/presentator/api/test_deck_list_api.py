@@ -268,7 +268,7 @@ def test_a_persons_bearer_reads_only_that_persons_own_decks(engine: Engine) -> N
 
     answer = scene.browser().get(
         DECK_LIST_PATH,
-        headers={**bearer, **asking_for_json()},
+        headers=bearer,
     )
 
     assert answer.status_code == HTTPStatus.OK

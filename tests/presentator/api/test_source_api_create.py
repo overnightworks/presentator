@@ -26,7 +26,9 @@ from tests.presentator.api.support.source_api_support import (
     A_SOURCE_NAME,
     AN_ADMIN_BY_COOKIE_AND_BEARER,
     ASKING_FOR_JSON,
+    BEARER_PERSON,
     CHECK,
+    HAL,
     HTTPS,
     LIST,
     PAGE,
@@ -34,7 +36,6 @@ from tests.presentator.api.support.source_api_support import (
     SENT,
     AdminReach,
     World,
-    a_bearer,
     a_client_with_no_header_of_its_own,
     a_created_source,
     a_lobby_over,
@@ -61,7 +62,7 @@ from tests.presentator.application.support.fakes import (
 )
 from tests.support.lobby import Lobby
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import MEMBER, Scene
+from tests.support.sign_in_support import MEMBER, Scene, a_bearer
 
 _NAME = A_SOURCE_NAME
 _OTHER_URL = "https://git.example.invalid/other.git"
@@ -164,7 +165,7 @@ def test_a_member_is_refused_with_a_problem() -> None:
 def test_a_members_bearer_is_refused_with_a_problem(scene: Scene) -> None:
     answer = create(
         a_client_with_no_header_of_its_own(scene),
-        a_bearer(scene, MEMBER),
+        a_bearer(scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=HAL),
         fingerprint=_NO_PROOF,
     )
 
@@ -179,7 +180,14 @@ def test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights(
     scene.sign_in(browser, groups=ADMIN_GROUPS)
 
     answer = create(
-        browser, {**a_bearer(scene, MEMBER), **SAME_ORIGIN}, fingerprint=_NO_PROOF
+        browser,
+        {
+            **a_bearer(
+                scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=HAL
+            ),
+            **SAME_ORIGIN,
+        },
+        fingerprint=_NO_PROOF,
     )
 
     assert_problem(answer, HTTPStatus.FORBIDDEN, SENT)

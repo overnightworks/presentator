@@ -330,7 +330,7 @@ def scene(engine: Engine) -> Scene:
 def test_a_persons_bearer_reaches_the_route_and_gets_the_problem(scene: Scene) -> None:
     bearer = a_bearer(scene, subject="a-member", groups=MEMBER, authorized_party=_HAL)
 
-    answer = scene.browser().get(f"/api/decks/{SLUG}", headers={**bearer, **_JSON})
+    answer = scene.browser().get(f"/api/decks/{SLUG}", headers=bearer)
 
     assert answer.status_code == HTTPStatus.NOT_FOUND
     assert answer.content == _NOT_FOUND
@@ -353,7 +353,7 @@ def test_a_persons_bearer_reads_that_persons_own_deck(engine: Engine) -> None:
     scene.users.create_for_subject(subject, "anna", Role.USER, AccountKind.PERSON)
     bearer = a_bearer(scene, subject=subject, groups=MEMBER, authorized_party=_HAL)
 
-    answer = scene.browser().get(f"/api/decks/{SLUG}", headers={**bearer, **_JSON})
+    answer = scene.browser().get(f"/api/decks/{SLUG}", headers=bearer)
 
     assert answer.status_code == HTTPStatus.OK
     assert DeckView.model_validate(answer.json()).state is DeckState.READY

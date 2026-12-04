@@ -46,8 +46,7 @@ from tests.support.lobby import (
 )
 from tests.support.lobby_app import a_browser_at, a_lobby_app
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import Scene, a_scene
-from tests.support.sign_in_support import a_bearer as a_bearer_of
+from tests.support.sign_in_support import Scene, a_bearer, a_scene
 
 ACCESS = "/api/sources/{name}/access"
 WEBHOOK_RENEWAL = "/api/sources/{name}/webhook-secret"
@@ -146,7 +145,9 @@ def an_admin_bearer_instance(
     return Instance(
         a_client_with_no_header_of_its_own(scene),
         store,
-        a_bearer(scene, ADMIN_GROUPS),
+        a_bearer(
+            scene, subject=BEARER_PERSON, groups=ADMIN_GROUPS, authorized_party=HAL
+        ),
         BEARER_PERSON,
     )
 
@@ -184,16 +185,6 @@ def without_raising(lobby: Lobby) -> TestClient:
 
 
 BEARER_PERSON: Final = "a-person"
-
-
-def a_bearer(scene: Scene, groups: list[str]) -> dict[str, str]:
-    """The headers of a person's access token minted for a token client."""
-    return {
-        **a_bearer_of(
-            scene, subject=BEARER_PERSON, groups=groups, authorized_party=HAL
-        ),
-        **ASKING_FOR_JSON,
-    }
 
 
 def renew(

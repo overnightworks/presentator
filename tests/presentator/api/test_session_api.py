@@ -260,7 +260,6 @@ def test_a_persons_bearer_alone_is_that_person_with_the_role_in_the_token(
         _SESSION,
         headers={
             **a_bearer(scene, subject=_SUBJECT, groups=groups, authorized_party=_HAL),
-            **_JSON,
         },
     )
 
@@ -281,7 +280,6 @@ def test_a_bearer_wins_over_another_persons_cookie_and_keeps_its_own_overrides(
         _SESSION,
         headers={
             **a_bearer(scene, subject=_SUBJECT, groups=MEMBER, authorized_party=_HAL),
-            **_JSON,
         },
     )
 

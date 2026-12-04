@@ -339,7 +339,7 @@ def _browser_at_the_lobby(app: FastAPI, people: FakePeople) -> Lobby:
 def a_bearer(
     scene: Scene, *, subject: str, groups: list[str], authorized_party: str
 ) -> dict[str, str]:
-    """The authorization header of a person's access token for a token client."""
+    """The headers of a person's access token for a token client, asking for JSON."""
     minted = an_access_token(
         scene.issuer,
         scene.clock.now(),
@@ -348,7 +348,7 @@ def a_bearer(
         authorized_party=authorized_party,
         audience=None,
     )
-    return {"authorization": f"Bearer {minted}"}
+    return {"authorization": f"Bearer {minted}", "accept": "application/json"}
 
 
 def a_scene(  # noqa: PLR0913
