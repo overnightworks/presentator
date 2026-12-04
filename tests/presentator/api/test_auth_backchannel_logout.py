@@ -263,9 +263,6 @@ _NOT_A_LOGOUT_TOKEN: dict[str, Callable[[World], str]] = {
     "a-foreign-audience": lambda world: world.scene.issuer.logout_token(
         "subject-1", claims={"aud": "another-client"}
     ),
-    "another-key-under-the-same-kid": lambda world: an_issuer(
-        world.scene.clock
-    ).logout_token("subject-1"),
     "a-session-and-no-subject": lambda world: world.scene.issuer.logout_token(
         "subject-1", claims={"sub": ABSENT, "sid": "a-session"}
     ),

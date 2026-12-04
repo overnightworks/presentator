@@ -30,7 +30,11 @@ from tests.support.lobby import (
     hand_over_session_cookies,
 )
 from tests.support.people import a_session_id, seed_user
-from tests.support.sign_in_support import a_logout_token, an_issuer
+from tests.support.sign_in_support import (
+    a_logout_token,
+    an_issuer,
+    the_query_of_signing_in,
+)
 from tests.support.talk_support import (
     A_DECK,
     B_DECK,
@@ -272,10 +276,12 @@ def test_the_talk_hosts_sign_in_stores_no_id_token_while_the_lobbys_does(
             headers=A_BROWSERS_HEADERS,
         )
         started = browser.get("/login/oidc").headers["location"]
-        query = issuer.authorize(
+        query = the_query_of_signing_in(
+            issuer,
             started,
             subject="subject-1",
-            claims={"groups": ["/apps/presentator"], "preferred_username": "felix"},
+            groups=["/apps/presentator"],
+            username="felix",
         )
         assert (
             browser.get(f"/auth/callback?{query}").status_code == HTTPStatus.SEE_OTHER

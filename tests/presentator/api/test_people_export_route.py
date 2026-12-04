@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import SecretStr
+from webauth_testing import FakeIssuer
 
 from presentator.application.people import People
 from presentator.contracts.preferences import ThemeChoice
@@ -39,7 +40,6 @@ from tests.support.lobby_app import a_browser_at, a_lobby_app
 from tests.support.log_lines import json_logged
 from tests.support.people import a_session_id
 from tests.support.sign_in_support import (
-    FakeIssuerWithWorkloadRefusal,
     an_access_token,
     an_issuer,
 )
@@ -74,7 +74,7 @@ class Scene:
     """A lobby over two people with every kind of row, and the realm's token issuer."""
 
     instance: Instance
-    issuer: FakeIssuerWithWorkloadRefusal
+    issuer: FakeIssuer
     client: TestClient
 
     def export(self, subject: str, *, authorized: bool = True) -> Response:

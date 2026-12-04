@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
+from webauth_testing import FakeIssuer
 
 from presentator.application.people import People
 from presentator.host import main
@@ -53,7 +54,6 @@ from tests.support.lobby_app import (
 )
 from tests.support.log_lines import json_lines, json_logged
 from tests.support.sign_in_support import (
-    FakeIssuerWithWorkloadRefusal,
     an_access_token,
     an_issuer,
 )
@@ -77,7 +77,7 @@ class Scene:
     """A lobby over two people with every kind of row, and the issuer of its tokens."""
 
     instance: Instance
-    issuer: FakeIssuerWithWorkloadRefusal
+    issuer: FakeIssuer
     people: FakePeople
     lobby: Lobby
 
