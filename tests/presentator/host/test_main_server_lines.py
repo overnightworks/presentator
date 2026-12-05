@@ -179,7 +179,8 @@ def test_a_served_request_uvicorn_reports_is_one_coded_event_without_its_query(
     data: bytes,
     event: str,
     values: dict[str, str],
-    carries_traceback: bool,  # noqa: FBT001 - a parametrized case value
+    *,
+    carries_traceback: bool,
 ) -> None:
     with json_logged(capsys) as logged, _serving_in_a_thread(_App()) as server:
         _sent(server, data)

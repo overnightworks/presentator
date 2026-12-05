@@ -203,7 +203,8 @@ def test_signed_out_a_caller_that_asks_for_json_gets_a_401_from_the_talk_host(
 @pytest.mark.parametrize("signed_in", [True, False], ids=["signed in", _SIGNED_OUT])
 def test_the_talk_hosts_root_sends_the_browser_to_the_lobby(
     hosts: Hosts,
-    signed_in: bool,  # noqa: FBT001
+    *,
+    signed_in: bool,
 ) -> None:
     browser = (
         hosts.signed_in_at(A_TALK_ADDRESS)
@@ -368,7 +369,8 @@ def test_a_pending_login_of_one_host_cannot_be_completed_at_the_other(
 )
 def test_two_sign_ins_in_one_browser_complete_each_on_its_own_host(
     hosts: Hosts,
-    lobby_first: bool,  # noqa: FBT001
+    *,
+    lobby_first: bool,
 ) -> None:
     browser = hosts.browser(A_BROWSERS_ADDRESS)
     queries: dict[str, str] = {}

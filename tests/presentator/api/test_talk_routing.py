@@ -104,7 +104,8 @@ def test_with_two_host_headers_only_the_first_hosts_app_answers(
     hosts: Hosts,
     first: str,
     second: str,
-    answered_by_talk: bool,  # noqa: FBT001
+    *,
+    answered_by_talk: bool,
 ) -> None:
     answer = ask_at_the_door(hosts.router, hosts=(first, second), path="/")
 
@@ -157,7 +158,8 @@ def test_an_absolute_form_target_naming_the_lobby_is_the_talk_hosts_not_found(
 def test_a_socket_to_a_talk_is_closed_before_it_is_accepted(
     hosts: Hosts,
     slug: str,
-    signed_in: bool,  # noqa: FBT001
+    *,
+    signed_in: bool,
 ) -> None:
     browser = (
         hosts.signed_in_at(A_TALK_ADDRESS)
@@ -447,9 +449,10 @@ def test_every_other_path_under_a_foreign_host_is_a_not_found_without_a_redirect
 @pytest.mark.parametrize("method", ["GET", "POST"])
 def test_the_talk_host_never_serves_the_logout_path_and_keeps_its_session(
     hosts: Hosts,
-    signed_in: bool,  # noqa: FBT001
     status: int,
     method: str,
+    *,
+    signed_in: bool,
 ) -> None:
     talk = hosts.browser(A_TALK_ADDRESS)
     if signed_in:

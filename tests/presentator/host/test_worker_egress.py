@@ -89,9 +89,10 @@ def pod_without_ipv6_path(ends: str, *, at_creation: bool) -> Callable[..., obje
 @pytest.mark.parametrize("ends", sorted(SEND_WITHOUT_IPV6_PATH))
 def test_the_probe_program_in_a_pod_without_an_ipv6_path_is_accepted(
     ends: str,
-    at_creation: bool,  # noqa: FBT001 - parametrized stage
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    *,
+    at_creation: bool,
 ) -> None:
     monkeypatch.setattr(
         socket, "socket", pod_without_ipv6_path(ends, at_creation=at_creation)
