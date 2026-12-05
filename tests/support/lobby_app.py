@@ -18,7 +18,7 @@ from presentator.api.copresenter import CoPresenterSurface
 from presentator.api.talk import TalkParts, create_talk
 from presentator.application.own_decks import OwnDecks
 from presentator.application.preferences import Preferences
-from presentator.host.main import agent_front
+from presentator.host.lobby_surface import agent_front
 from presentator.ports.preferences import PersonPreferencesStore
 from tests.presentator.application.support.fakes import (
     FakePeople,

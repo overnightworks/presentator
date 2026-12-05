@@ -40,7 +40,8 @@ flowchart TD
     host & api & agent & adapters --> webauth
 ```
 
-- **Layers.** `host` composes the instance and alone names an adapter; layers depend only downward
+- **Layers.** `host` composes the instance and alone names an adapter: it builds each subsystem in its
+  own module, and `main` composes them in start-up order; layers depend only downward
   (import-linter in `pyproject.toml`). A library an adapter owns behind a port is barred above the
   adapters; webauth is barred only from `application`, `ports`, `contracts`. `api` alone may import
   `agents.tools`, to declare beside each route whether an agent may call it.
