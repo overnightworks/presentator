@@ -21,7 +21,7 @@ from presentator.adapters.audit import LoggingAuditSink
 from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.adapters.postgres.sign_in import PostgresIdentityWrites
 from presentator.api.copresenter import CoPresenterSurface, OpenTalks
-from presentator.api.talk import create_talk
+from presentator.api.talk import TalkParts, create_talk
 from presentator.application.decks import Decks
 from presentator.application.identity import SESSION_LIFETIME
 from presentator.contracts.models import Role, User
@@ -199,11 +199,13 @@ def _talk_over(
         None if copresenter is None else copresenter(decks_store, sessions, web_auth)
     )
     talk = create_talk(
-        sessions=sessions,
-        decks=decks,
-        web_auth=web_auth,
-        lobby_origin=A_BROWSERS_ADDRESS,
-        copresenter=surface,
+        TalkParts(
+            sessions=sessions,
+            decks=decks,
+            web_auth=web_auth,
+            lobby_origin=A_BROWSERS_ADDRESS,
+            copresenter=surface,
+        )
     )
     return talk, OpenTalks() if surface is None else surface.open_talks
 

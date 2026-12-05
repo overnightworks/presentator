@@ -9,7 +9,7 @@ import re
 import threading
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, TypedDict, Unpack
 
 from agents.backend.fake_gateway import FakeGateway, completion
 from speech_client.relay import HopClose
@@ -348,15 +348,21 @@ def a_use(fakes: PrivateFakes, decks: FakeDeckStore) -> CoPresenterUse:
     )
 
 
-def a_copresenter_talk_host(  # noqa: PLR0913 - each is one thing a scenario varies
+class _SurfaceKnobs(TypedDict, total=False):
+    """What a scenario varies of the surface the talk host serves."""
+
+    delay: Callable[[float], Awaitable[None]]
+    limiter: AskLimiter | None
+    deadline_seconds: float
+    stopping: Callable[[], bool]
+    browser_origin: str
+
+
+def a_copresenter_talk_host(
     *,
     users: FakeUserStore | None = None,
-    delay: Callable[[float], Awaitable[None]] = asyncio.sleep,
-    limiter: AskLimiter | None = None,
     decks: FakeDeckStore | None = None,
-    deadline_seconds: float = AN_ANSWER_DEADLINE_SECONDS,
-    stopping: Callable[[], bool] = never_stopping,
-    browser_origin: str = TALK_ORIGIN,
+    **knobs: Unpack[_SurfaceKnobs],
 ) -> tuple[Lobby, PrivateFakes, FrozenClock]:
     private = PrivateFakes()
     people = a_crowd(users)
@@ -364,11 +370,11 @@ def a_copresenter_talk_host(  # noqa: PLR0913 - each is one thing a scenario var
         people=people,
         copresenter=CoPresenterSurface(
             use=a_use(private, decks or the_admins_decks()),
-            limiter=limiter or FakeAskLimiter(),
-            browser_origin=browser_origin,
-            deadline_seconds=deadline_seconds,
-            delay=delay,
-            stopping=stopping,
+            limiter=knobs.get("limiter") or FakeAskLimiter(),
+            browser_origin=knobs.get("browser_origin", TALK_ORIGIN),
+            deadline_seconds=knobs.get("deadline_seconds", AN_ANSWER_DEADLINE_SECONDS),
+            delay=knobs.get("delay", asyncio.sleep),
+            stopping=knobs.get("stopping", never_stopping),
         ),
     )
     browser = a_browser_at(

@@ -349,17 +349,24 @@ def _sign_in_pages(
     )
 
 
-def lobby_web_auth(  # noqa: PLR0913 - the host's one call names each input of the lobby's auth
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SignInParts:
+    """What either host's auth is built from: its configuration, client and stores."""
+
+    config: WebAuthConfig
+    client: OidcClientConfig
+    admission: AdmissionConfig
+    sign_in: SignInTransaction
+    sessions: SessionRecordStore
+    issuer_calls: IssuerCalls | None = None
+
+
+def lobby_web_auth(
+    parts: SignInParts,
     *,
-    config: WebAuthConfig,
-    client: OidcClientConfig,
-    admission: AdmissionConfig,
-    sign_in: SignInTransaction,
-    sessions: SessionRecordStore,
     preferences: Preferences,
     shell: LobbyShell,
     own_body_readers: frozenset[str],
-    issuer_calls: IssuerCalls | None = None,
 ) -> WebAuth:
     """The lobby's auth, built before its routes and installed after the last one.
 
@@ -371,7 +378,7 @@ def lobby_web_auth(  # noqa: PLR0913 - the host's one call names each input of t
     """
     return WebAuth.build(
         WebAuthSettings(
-            config=config,
+            config=parts.config,
             max_sessions=None,
             security_headers=SecurityHeadersPolicy(
                 content_security_policy=content_security_policy(shell),
@@ -384,14 +391,16 @@ def lobby_web_auth(  # noqa: PLR0913 - the host's one call names each input of t
             body_size=LOBBY_BODY_SIZE,
             rate_limit=LOBBY_RATE_LIMIT,
         ),
-        stores=WebAuthStores(sign_in=sign_in, sessions=lambda: nullcontext(sessions)),
+        stores=WebAuthStores(
+            sign_in=parts.sign_in, sessions=lambda: nullcontext(parts.sessions)
+        ),
         oidc=OidcSignIn(
-            client=client,
+            client=parts.client,
             sign_in_paths=LOBBY_SIGN_IN,
             keeps_id_token=True,
-            groups=admission,
-            pages=_sign_in_pages(preferences, sessions),
-            issuer_calls=issuer_calls,
+            groups=parts.admission,
+            pages=_sign_in_pages(preferences, parts.sessions),
+            issuer_calls=parts.issuer_calls,
         ),
         front=ServedBehind.SHARED_FRONT,
         gate=SessionGate(
@@ -452,19 +461,23 @@ def _session_routes(
     )
 
 
-def create_lobby(  # noqa: PLR0913 - the composition root's one call names each owner
-    *,
-    sessions: SessionRecordStore,
-    decks: Decks,
-    preferences: Preferences,
-    web_auth: WebAuth,
-    talk_origin: str,
-    private: LobbyPrivate,
-    agent: AgentFront,
-    own_decks: OwnDecks,
-    shell: LobbyShell,
-    readiness: Readiness = always_ready,
-) -> FastAPI:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LobbyParts:
+    """What the composition root hands the lobby: each owner it is built around."""
+
+    sessions: SessionRecordStore
+    decks: Decks
+    preferences: Preferences
+    web_auth: WebAuth
+    talk_origin: str
+    private: LobbyPrivate
+    agent: AgentFront
+    own_decks: OwnDecks
+    shell: LobbyShell
+    readiness: Readiness = always_ready
+
+
+def create_lobby(parts: LobbyParts) -> FastAPI:
     """Build the lobby around the use cases and the adapters the host chose.
 
     The fetch hook always stands under `/sources/`; a call that cannot name a
@@ -473,14 +486,20 @@ def create_lobby(  # noqa: PLR0913 - the composition root's one call names each 
     addresses under 403. The talk host signs in through its own auth; the
     lobby sends a refused talk sign-in's retry there.
     """
-    surfaces = _Surfaces(preferences=preferences, sessions=sessions, shell=shell)
+    sessions = parts.sessions
+    decks = parts.decks
+    preferences = parts.preferences
+    web_auth = parts.web_auth
+    talk_origin = parts.talk_origin
+    private = parts.private
+    surfaces = _Surfaces(preferences=preferences, sessions=sessions, shell=parts.shell)
     lobby = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     install_error_answers(lobby)
     _add_refusal_pages(lobby, surfaces)
-    add_health_route(lobby, readiness)
+    add_health_route(lobby, parts.readiness)
     lobby.include_router(_session_routes(preferences, sessions, web_auth, talk_origin))
     lobby.include_router(deck_list_routes(decks=decks))
-    lobby.include_router(deck_text_routes(own_decks=own_decks))
+    lobby.include_router(deck_text_routes(own_decks=parts.own_decks))
     lobby.include_router(preference_api_routes(preferences=preferences))
     lobby.include_router(source_api_routes(decks=decks))
     add_deck_pages(
@@ -491,7 +510,7 @@ def create_lobby(  # noqa: PLR0913 - the composition root's one call names each 
     )
     lobby.include_router(fetch_hook(decks=decks))
     _install_lobby_app(lobby, surfaces)
-    resource = agent.install_resource(lobby)
+    resource = parts.agent.install_resource(lobby)
     web_auth.install(lobby, bearer=_bearer_gate(private.admin_people, resource))
     if private.admin_people is not None:
         install_people_routes(lobby, holdings=private.admin_people.holdings)

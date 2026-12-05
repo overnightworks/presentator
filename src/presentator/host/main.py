@@ -74,12 +74,14 @@ from presentator.adapters.secrets import (
     talk_session_secret,
 )
 from presentator.adapters.shared_redis import RateLimitedHost, SharedRedis
-from presentator.agent.mcp import MCP_ENDPOINT_PATH, install_mcp_front
+from presentator.agent.mcp import MCP_ENDPOINT_PATH, McpFront, install_mcp_front
 from presentator.api.auth import (
     BACKCHANNEL_LOGOUT_PATH,
     AgentFront,
+    LobbyParts,
     LobbyPrivate,
     PeopleAccess,
+    SignInParts,
     create_lobby,
     lobby_web_auth,
 )
@@ -87,7 +89,7 @@ from presentator.api.copresenter import CoPresenterSurface, OpenTalks
 from presentator.api.health import Readiness, Stopping
 from presentator.api.lobby_shell import LobbyBuildError, LobbyShell
 from presentator.api.person_holdings import PresentatorHoldings
-from presentator.api.talk import create_talk, talk_web_auth
+from presentator.api.talk import TalkParts, create_talk, talk_web_auth
 from presentator.application.decks import Decks
 from presentator.application.identity import SESSION_LIFETIME, SESSION_SWEEP_INTERVAL
 from presentator.application.own_decks import OwnDecks
@@ -102,7 +104,7 @@ from presentator.host.command_line import (
     unpin_the_host,
 )
 from presentator.host.config import RealmSettings, Settings, load_settings
-from presentator.host.copresenter_surface import copresenter_surface
+from presentator.host.copresenter_surface import SurfaceOwners, copresenter_surface
 from presentator.host.deck_toolchain import (
     build_bound_of,
     identity_of_the_toolchain,
@@ -215,56 +217,79 @@ def build_instance(
         return _instance_over(
             settings,
             stores,
-            redis=redis,
-            shell=shell,
-            toolchain=toolchain,
-            stopping=stopping,
-            issuer_calls=issuer_calls,
+            _InstanceInputs(
+                redis=redis,
+                shell=shell,
+                toolchain=toolchain,
+                stopping=stopping,
+                issuer_calls=issuer_calls,
+            ),
         )
     except BaseException:
         stores.close()
         raise
 
 
-def _instance_over(  # noqa: PLR0913 - the composition root hands the instance each owner
-    settings: Settings,
-    stores: Stores,
-    *,
-    redis: SharedRedis,
-    shell: LobbyShell,
-    toolchain: ToolchainIdentity,
-    stopping: Stopping,
-    issuer_calls: IssuerCalls | None,
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _InstanceInputs:
+    """What the instance is built with beside the settings and the opened stores."""
+
+    redis: SharedRedis
+    shell: LobbyShell
+    toolchain: ToolchainIdentity
+    stopping: Stopping
+    issuer_calls: IssuerCalls | None
+
+
+def _instance_over(
+    settings: Settings, stores: Stores, inputs: _InstanceInputs
 ) -> Instance:
     """The two hosts and the schedules beside them, over the opened stores."""
+    redis = inputs.redis
+    shell = inputs.shell
+    stopping = inputs.stopping
     mirrors = _source_mirrors(settings, stores)
     cache = _build_cache(settings)
-    decks = _decks(settings, stores, mirrors=mirrors, cache=cache, toolchain=toolchain)
+    decks = _decks(
+        settings, stores, mirrors=mirrors, cache=cache, toolchain=inputs.toolchain
+    )
     texts = BuiltDeckTexts(cache=cache)
     preferences = _preferences(stores)
     lobby_auth, talk_auth = built_auths(
         settings,
-        sign_in=stores.identity_writes,
-        sessions=stores.sessions,
-        preferences=preferences,
-        shell=shell,
-        redis=redis,
-        issuer_calls=issuer_calls,
+        AuthOwners(
+            sign_in=stores.identity_writes,
+            sessions=stores.sessions,
+            preferences=preferences,
+            shell=shell,
+            redis=redis,
+            issuer_calls=inputs.issuer_calls,
+        ),
     )
     trusted_proxies = TrustedProxies.parse(settings.trusted_proxies)
     copresenter = copresenter_surface(
-        settings, stores.sessions, decks, talk_auth, texts, redis, stopping
+        settings,
+        SurfaceOwners(
+            sessions=stores.sessions,
+            decks=decks,
+            web_auth=talk_auth,
+            texts=texts,
+            redis=redis,
+            stopping=stopping,
+        ),
     )
     return Instance(
         lobby=_lobby(
             settings,
             stores,
-            decks=decks,
-            web_auth=lobby_auth,
-            preferences=preferences,
-            texts=texts,
-            shell=shell,
-            trusted_proxies=trusted_proxies,
+            _LobbyOwners(
+                decks=decks,
+                web_auth=lobby_auth,
+                preferences=preferences,
+                texts=texts,
+                shell=shell,
+                trusted_proxies=trusted_proxies,
+            ),
         ),
         talk=_talk(settings, stores, decks, talk_auth, copresenter=copresenter),
         trusted_proxies=trusted_proxies,
@@ -373,38 +398,43 @@ def _poller(settings: Settings, decks: Decks) -> Schedule:
     )
 
 
-def _lobby(  # noqa: PLR0913 - the composition root hands the lobby each owner
-    settings: Settings,
-    stores: Stores,
-    *,
-    decks: Decks,
-    web_auth: WebAuth,
-    preferences: Preferences,
-    texts: DeckTexts,
-    shell: LobbyShell,
-    trusted_proxies: TrustedProxies,
-) -> FastAPI:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _LobbyOwners:
+    """The owners the lobby is built beside the settings and the opened stores."""
+
+    decks: Decks
+    web_auth: WebAuth
+    preferences: Preferences
+    texts: DeckTexts
+    shell: LobbyShell
+    trusted_proxies: TrustedProxies
+
+
+def _lobby(settings: Settings, stores: Stores, owners: _LobbyOwners) -> FastAPI:
     """The lobby over the use cases, the sign-in wiring and the agent's front."""
+    decks = owners.decks
     return create_lobby(
-        sessions=stores.sessions,
-        decks=decks,
-        preferences=preferences,
-        web_auth=web_auth,
-        talk_origin=settings.talk_origin,
-        private=_lobby_private(settings, stores, decks),
-        agent=agent_front(
-            origin=settings.public_origin,
-            issuer=settings.oidc_issuer,
-            trusted_proxies=trusted_proxies,
-            realm=settings.realm,
-        ),
-        own_decks=OwnDecks(
-            decks=decks.store,
-            sources=decks.sources,
-            texts=texts,
-        ),
-        shell=shell,
-        readiness=stores.readiness,
+        LobbyParts(
+            sessions=stores.sessions,
+            decks=decks,
+            preferences=owners.preferences,
+            web_auth=owners.web_auth,
+            talk_origin=settings.talk_origin,
+            private=_lobby_private(settings, stores, decks),
+            agent=agent_front(
+                origin=settings.public_origin,
+                issuer=settings.oidc_issuer,
+                trusted_proxies=owners.trusted_proxies,
+                realm=settings.realm,
+            ),
+            own_decks=OwnDecks(
+                decks=decks.store,
+                sources=decks.sources,
+                texts=owners.texts,
+            ),
+            shell=owners.shell,
+            readiness=stores.readiness,
+        )
     )
 
 
@@ -415,13 +445,15 @@ def agent_front(
     return AgentFront(
         install_resource=partial(
             install_mcp_front,
-            origin=origin,
-            issuer=issuer,
-            trusted_proxies=trusted_proxies,
-            mcp_scope=realm.mcp_scope,
-            mcp_group=realm.mcp_group,
-            agent_group=realm.agent_group,
-            mcp_client_id=realm.mcp_client_id,
+            front=McpFront(
+                origin=origin,
+                issuer=issuer,
+                trusted_proxies=trusted_proxies,
+                mcp_scope=realm.mcp_scope,
+                mcp_group=realm.mcp_group,
+                agent_group=realm.agent_group,
+                mcp_client_id=realm.mcp_client_id,
+            ),
         ),
     )
 
@@ -513,12 +545,14 @@ def _talk(
 ) -> FastAPI:
     """The talk host, with the co-presenter it speaks to."""
     return create_talk(
-        sessions=stores.sessions,
-        decks=decks,
-        web_auth=web_auth,
-        lobby_origin=settings.public_origin,
-        copresenter=copresenter,
-        readiness=stores.readiness,
+        TalkParts(
+            sessions=stores.sessions,
+            decks=decks,
+            web_auth=web_auth,
+            lobby_origin=settings.public_origin,
+            copresenter=copresenter,
+            readiness=stores.readiness,
+        )
     )
 
 
@@ -546,16 +580,19 @@ def _lobby_private(settings: Settings, stores: Stores, decks: Decks) -> LobbyPri
     )
 
 
-def built_auths(  # noqa: PLR0913 - the composition root hands the builders each owner
-    settings: Settings,
-    *,
-    sign_in: SignInTransaction,
-    sessions: SessionRecordStore,
-    preferences: Preferences,
-    shell: LobbyShell,
-    redis: SharedRedis,
-    issuer_calls: IssuerCalls | None = None,
-) -> tuple[WebAuth, WebAuth]:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AuthOwners:
+    """The owners both hosts' auths are built over."""
+
+    sign_in: SignInTransaction
+    sessions: SessionRecordStore
+    preferences: Preferences
+    shell: LobbyShell
+    redis: SharedRedis
+    issuer_calls: IssuerCalls | None = None
+
+
+def built_auths(settings: Settings, owners: AuthOwners) -> tuple[WebAuth, WebAuth]:
     """The lobby's auth and the talk host's, over one identity-writes owner.
 
     Each host spends its own budgets in the Redis every pod shares.
@@ -567,33 +604,38 @@ def built_auths(  # noqa: PLR0913 - the composition root hands the builders each
     """
     lobby_client, talk_client = client_configs_of(settings)
     admission = admission_of(settings)
+    redis = owners.redis
     lobby = lobby_web_auth(
-        config=web_auth_config_for(
-            settings.secret_key,
-            origin=settings.public_origin,
-            rate_limits=redis.rate_limits(RateLimitedHost.LOBBY),
+        SignInParts(
+            config=web_auth_config_for(
+                settings.secret_key,
+                origin=settings.public_origin,
+                rate_limits=redis.rate_limits(RateLimitedHost.LOBBY),
+            ),
+            client=lobby_client,
+            admission=admission,
+            sign_in=owners.sign_in,
+            sessions=owners.sessions,
+            issuer_calls=owners.issuer_calls,
         ),
-        client=lobby_client,
-        admission=admission,
-        sign_in=sign_in,
-        sessions=sessions,
-        preferences=preferences,
-        shell=shell,
+        preferences=owners.preferences,
+        shell=owners.shell,
         own_body_readers=frozenset({MCP_ENDPOINT_PATH}),
-        issuer_calls=issuer_calls,
     )
     talk = talk_web_auth(
-        config=web_auth_config_for(
-            SecretStr(talk_session_secret(settings.secret_key.get_secret_value())),
-            origin=settings.talk_origin,
-            rate_limits=redis.rate_limits(RateLimitedHost.TALK),
+        SignInParts(
+            config=web_auth_config_for(
+                SecretStr(talk_session_secret(settings.secret_key.get_secret_value())),
+                origin=settings.talk_origin,
+                rate_limits=redis.rate_limits(RateLimitedHost.TALK),
+            ),
+            client=talk_client,
+            admission=admission,
+            sign_in=owners.sign_in,
+            sessions=owners.sessions,
+            issuer_calls=owners.issuer_calls,
         ),
-        client=talk_client,
-        admission=admission,
-        sign_in=sign_in,
-        sessions=sessions,
         lobby_origin=settings.public_origin,
-        issuer_calls=issuer_calls,
     )
     return lobby, talk
 

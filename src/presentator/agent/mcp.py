@@ -69,17 +69,20 @@ def _run_front_with_the_lobby(lobby: FastAPI, front: McpPersonFront) -> None:
     lobby.router.lifespan_context = lifespan
 
 
-def install_mcp_front(  # noqa: PLR0913 - the host's one call names each input of the front
-    lobby: FastAPI,
-    *,
-    origin: str,
-    issuer: str,
-    trusted_proxies: TrustedProxies,
-    mcp_scope: str,
-    mcp_group: GroupPath,
-    agent_group: GroupPath,
-    mcp_client_id: str,
-) -> ProtectedResource:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class McpFront:
+    """What the host names for the front: where it is served and the realm's names."""
+
+    origin: str
+    issuer: str
+    trusted_proxies: TrustedProxies
+    mcp_scope: str
+    mcp_group: GroupPath
+    agent_group: GroupPath
+    mcp_client_id: str
+
+
+def install_mcp_front(lobby: FastAPI, front: McpFront) -> ProtectedResource:
     """Serve `/mcp` on `lobby` and answer the resource its gate admits tokens for.
 
     Every schema-bearing route of `lobby` is registered already. The realm names
@@ -88,21 +91,23 @@ def install_mcp_front(  # noqa: PLR0913 - the host's one call names each input o
     service accounts that sign in with their own client, and the one public
     client whose tokens act as the person who signed in.
     """
-    tools = marked_tools(lobby, trusted_proxies=trusted_proxies)
+    tools = marked_tools(lobby, trusted_proxies=front.trusted_proxies)
 
     def person_of(scope: Scope) -> Principal:
         # The identity store keys an account by the issuer's `sub`, which is the id.
-        return Principal(iss=issuer, sub=resource_person(HTTPConnection(scope)).id)
+        return Principal(
+            iss=front.issuer, sub=resource_person(HTTPConnection(scope)).id
+        )
 
-    front = McpPersonFront(tools.tools, resolve_person=person_of)
+    person_front = McpPersonFront(tools.tools, resolve_person=person_of)
     # An exact route, never a mount: the gate decides by the path it sees.
-    lobby.router.routes.append(Route(MCP_ENDPOINT_PATH, _NamedFront(front)))
-    _run_front_with_the_lobby(lobby, front)
+    lobby.router.routes.append(Route(MCP_ENDPOINT_PATH, _NamedFront(person_front)))
+    _run_front_with_the_lobby(lobby, person_front)
     return ProtectedResource(
-        url=f"{origin}{MCP_ENDPOINT_PATH}",
-        scope=mcp_scope,
-        required_group=mcp_group,
-        agent_group=agent_group,
-        authorized_parties=AuthorizedParties(frozenset({mcp_client_id})),
+        url=f"{front.origin}{MCP_ENDPOINT_PATH}",
+        scope=front.mcp_scope,
+        required_group=front.mcp_group,
+        agent_group=front.agent_group,
+        authorized_parties=AuthorizedParties(frozenset({front.mcp_client_id})),
         marked_routes=tools.marks,
     )

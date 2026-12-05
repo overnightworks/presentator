@@ -3,6 +3,7 @@
 Composition only: it names the adapter behind each port, as the composition root does.
 """
 
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Final
 
@@ -27,16 +28,28 @@ from presentator.ports.copresenter import AskLimiter, DeckTexts
 ASK_LEASE_MARGIN_SECONDS: Final = 30
 
 
-def copresenter_surface(  # noqa: PLR0913, PLR0917 - the composition root hands the surface each owner
-    settings: Settings,
-    sessions: PostgresSessions,
-    decks: Decks,
-    web_auth: WebAuth,
-    texts: DeckTexts,
-    redis: SharedRedis,
-    stopping: Stopping,
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SurfaceOwners:
+    """The owners the composition root hands the co-presenter surface."""
+
+    sessions: PostgresSessions
+    decks: Decks
+    web_auth: WebAuth
+    texts: DeckTexts
+    redis: SharedRedis
+    stopping: Stopping
+
+
+def copresenter_surface(
+    settings: Settings, owners: SurfaceOwners
 ) -> CoPresenterSurface:
     """What only a signed-in admin may reach at the talk host: the gateway's answers."""
+    sessions = owners.sessions
+    decks = owners.decks
+    web_auth = owners.web_auth
+    texts = owners.texts
+    redis = owners.redis
+    stopping = owners.stopping
     agent = settings.agent.configured(settings.realm.ai_group)
     answers = gateway_answerer(agent, web_auth.relying_party)
     return CoPresenterSurface(
