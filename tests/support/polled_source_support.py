@@ -7,7 +7,7 @@ from sqlalchemy import Engine
 from presentator.adapters.identity import TokenIdentifierFactory
 from presentator.adapters.postgres.sources import PostgresSourceStore
 from presentator.adapters.secrets import secret_box
-from presentator.application.decks import hash_webhook_secret
+from presentator.application.source_onboarding import hash_webhook_secret
 from presentator.contracts.decks import SourceWrite
 from tests.support.git_remote import GitRemote
 from tests.support.lobby import INSTANCE_KEY

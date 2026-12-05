@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Final
 
-from presentator.application.decks import Decks
+from presentator.application.source_refresh import SourceRefresh
 from presentator.application.source_removal import (
     SourceRemovalRefused,
     SourceRemovalStale,
@@ -34,7 +34,12 @@ from presentator.contracts.people import (
     RunExport,
     SourceExport,
 )
-from presentator.ports.decks import DeployKeyDrafts
+from presentator.ports.decks import (
+    DeckStore,
+    DeployKeyDrafts,
+    SourceRuns,
+    SourceStore,
+)
 from presentator.ports.identity import PersonAccounts
 from presentator.ports.preferences import PersonPreferencesStore
 
@@ -48,7 +53,10 @@ _CLEAR: Final[KindCounts] = {}
 class People:
     """The one use case that shows, counts and takes away everything a person owns."""
 
-    decks: Decks
+    refresh: SourceRefresh
+    sources: SourceStore
+    store: DeckStore
+    source_runs: SourceRuns
     accounts: PersonAccounts
     preferences: PersonPreferencesStore
     key_drafts: DeployKeyDrafts
@@ -62,7 +70,7 @@ class People:
         """
         owned = self._sources_of(subject)
         counted = self._census(subject, owned)
-        if owned and not self._refresh_is_idle():
+        if owned and not self.refresh.is_idle():
             return {**counted, **_RUNNING}
         return counted
 
@@ -78,14 +86,8 @@ class People:
         if not self._sources_of(subject):
             yield _CLEAR
             return
-        lock = self.decks.one_at_a_time
-        if not lock.acquire(timeout=self.lock_wait.total_seconds()):
-            yield _RUNNING
-            return
-        try:
-            yield _CLEAR
-        finally:
-            lock.release()
+        with self.refresh.held_for(self.lock_wait) as held:
+            yield _CLEAR if held else _RUNNING
 
     def erase(self, subject: str) -> KindCounts | PersonRemains:
         """Remove the person, files before rows, the account last.
@@ -134,7 +136,7 @@ class People:
         return None
 
     def _hook_hashes_among(self, owned: tuple[Source, ...]) -> int:
-        sources = self.decks.sources
+        sources = self.sources
         return sum(
             sources.hook_secret_hash(source.name) is not None for source in owned
         )
@@ -147,19 +149,10 @@ class People:
             folder=source.folder,
             public_key=source.public_key,
             decks=tuple(
-                _deck_export(deck) for deck in self.decks.store.for_source(source.id)
+                _deck_export(deck) for deck in self.store.for_source(source.id)
             ),
-            runs=tuple(
-                _run_export(run) for run in self.decks.source_runs.recent(source.id)
-            ),
+            runs=tuple(_run_export(run) for run in self.source_runs.recent(source.id)),
         )
-
-    def _refresh_is_idle(self) -> bool:
-        lock = self.decks.one_at_a_time
-        if not lock.acquire(blocking=False):
-            return False
-        lock.release()
-        return True
 
     def _erased_owned(
         self, subject: str, owned: tuple[Source, ...]
@@ -195,7 +188,7 @@ class People:
         unplaced: list[str] = []
         for source in owned:
             try:
-                self.decks.store.for_source(source.id)
+                self.store.for_source(source.id)
             except UnplacedBuildError:
                 unplaced.append(source.id)
             else:
@@ -211,7 +204,7 @@ class People:
 
     def _removed(self, source: Source) -> SourceRemovalRefused | None:
         confirmed = self._removal_of(source)
-        outcome = self.decks.remove_source(
+        outcome = self.refresh.remove_source(
             source.name,
             expected_deck_count=confirmed.deck_count,
             expected_run_count=confirmed.run_count,
@@ -224,7 +217,7 @@ class People:
         return None
 
     def _removal_of(self, source: Source) -> SourceRemoval:
-        removal = self.decks.removal(source.name)
+        removal = self.refresh.removal(source.name)
         if removal is None:
             message = f"source {source.name} vanished while the person was counted"
             raise RuntimeError(message)
@@ -232,12 +225,12 @@ class People:
 
     def _sources_of(self, subject: str) -> tuple[Source, ...]:
         return tuple(
-            source for source in self.decks.sources.all() if source.owner_id == subject
+            source for source in self.sources.all() if source.owner_id == subject
         )
 
     def _census(self, subject: str, owned: tuple[Source, ...]) -> KindCounts:
         removals = [self._removal_of(source) for source in owned]
-        carried = [self.decks.store.for_source(source.id) for source in owned]
+        carried = [self.store.for_source(source.id) for source in owned]
         return {
             PersonKind.ACCOUNT: int(self.accounts.get(subject) is not None),
             PersonKind.PREFERENCES: int(self.preferences.read(subject) is not None),

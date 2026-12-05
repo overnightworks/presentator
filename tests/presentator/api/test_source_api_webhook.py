@@ -11,7 +11,7 @@ from httpx2 import Response
 from sqlalchemy import Engine
 
 from presentator.api.problems import PROBLEM_MEDIA_TYPE
-from presentator.application.decks import RESERVED_SOURCE_NAME
+from presentator.application.source_onboarding import RESERVED_SOURCE_NAME
 from presentator.contracts.decks import AccessKind
 from tests.presentator.api.support.source_api_support import (
     A_SOURCE_NAME,

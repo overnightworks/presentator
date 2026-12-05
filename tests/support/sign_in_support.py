@@ -38,11 +38,11 @@ from presentator.adapters.postgres.accounts import PostgresSubjectUserStore
 from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.adapters.postgres.sign_in import PostgresIdentityWrites
 from presentator.api.auth import PeopleAccess
-from presentator.application.decks import Decks
 from presentator.application.preferences import Preferences
 from presentator.ports.copresenter import DeckTexts
 from tests.presentator.application.support.fakes import FakePeople, FrozenClock
 from tests.presentator.application.support.person_instance_support import an_instance
+from tests.support.deck_owners import DeckOwners
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,
@@ -433,7 +433,7 @@ class SceneWiring:
     realm: str = AN_ISSUER
     token_requests: Callable[[TokenRequestPost], TokenRequestPost] = lambda real: real
     token_clients: frozenset[str] = frozenset()
-    decks: Decks | None = None
+    decks: DeckOwners | None = None
     preferences: Preferences | None = None
     texts: DeckTexts | None = None
 

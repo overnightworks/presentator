@@ -6,7 +6,6 @@ from threading import Thread
 
 import pytest
 
-from presentator.application.decks import Decks
 from presentator.contracts.decks import (
     Source,
     SourceFetch,
@@ -32,15 +31,16 @@ from tests.presentator.application.support.fakes import (
 from tests.presentator.application.support.refresh_ownership_fake import (
     FakeRefreshOwnership,
 )
+from tests.support.deck_owners import DeckOwners
 from tests.support.log_lines import events_of, json_logged
 
 
-def _fetched(mirror: FakeDeckFolders, builder: FakeBuildRunner) -> Decks:
+def _fetched(mirror: FakeDeckFolders, builder: FakeBuildRunner) -> DeckOwners:
     return decks_over(mirror=mirror, fakes=DecksFakes(builder=builder))
 
 
-def _fetch(decks: Decks) -> SourceFetch:
-    fetched = decks.refresh_named(SOURCE.name)
+def _fetch(decks: DeckOwners) -> SourceFetch:
+    fetched = decks.refresh.refresh_named(SOURCE.name)
     assert fetched is not None
     return fetched
 
@@ -123,7 +123,7 @@ def test_fetching_a_source_that_cannot_be_read_answers_the_failure_and_its_reaso
 def test_fetching_while_another_refresh_holds_the_lock_answers_no_run() -> None:
     held = HeldDeckFolders(found=(a_folder("kundenfeedback"),))
     decks = decks_over(mirror=held)
-    running = Thread(target=decks.refresh)
+    running = Thread(target=decks.refresh.refresh)
     running.start()
     assert held.entered.wait(PATIENCE.total_seconds())
 
@@ -157,7 +157,7 @@ def test_a_slow_pull_records_the_run_at_the_instant_the_pass_began() -> None:
     began = fakes.clock.instant
     decks = decks_over(mirror=mirror, fakes=fakes)
 
-    decks.refresh()
+    decks.refresh.refresh()
 
     run = fakes.source_runs.newest(SOURCE.id)
     assert run is not None
@@ -173,11 +173,11 @@ def test_a_slow_pull_marks_a_vanished_deck_removed_at_the_instant_the_pass_began
         clock=fakes.clock,
     )
     decks = decks_over(mirror=mirror, fakes=fakes)
-    decks.refresh()
+    decks.refresh.refresh()
     mirror.carried[SOURCE.id] = (a_folder("kundenfeedback"),)
     began = fakes.clock.instant
 
-    decks.refresh()
+    decks.refresh.refresh()
 
     assert set(fakes.store.removed.values()) == {began}
 
@@ -188,7 +188,7 @@ def test_a_refresh_that_built_a_deck_writes_one_line_with_its_counts(
     decks = _fetched(carrying(a_folder("kundenfeedback")), FakeBuildRunner())
 
     with json_logged(capsys) as logged:
-        decks.refresh()
+        decks.refresh.refresh()
 
     [refreshed] = events_of(logged, "refresh.completed")
     assert refreshed["level"] == "info"
@@ -203,11 +203,11 @@ def test_a_refresh_that_found_no_work_writes_no_line(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     decks = _fetched(carrying(a_folder("kundenfeedback")), FakeBuildRunner())
-    decks.refresh()
+    decks.refresh.refresh()
 
     with json_logged(capsys) as logged:
-        decks.refresh()
-        decks.refresh_named(SOURCE.name)
+        decks.refresh.refresh()
+        decks.refresh.refresh_named(SOURCE.name)
 
     assert events_of(logged, "refresh.completed") == []
 

@@ -6,7 +6,7 @@ from typing import Final
 
 import pytest
 
-from presentator.application.decks import SourceRefusal
+from presentator.application.source_onboarding import SourceRefusal
 from tests.presentator.api.support.source_api_support import (
     A_SOURCE_NAME,
     LIST,

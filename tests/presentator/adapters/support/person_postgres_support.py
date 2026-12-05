@@ -36,7 +36,6 @@ from presentator.adapters.postgres.sign_in import PostgresIdentityWrites
 from presentator.adapters.postgres.source_runs import PostgresSourceRunStore
 from presentator.adapters.postgres.sources import PostgresSourceStore
 from presentator.adapters.secrets import TokenWebhookSecrets, secret_box
-from presentator.application.decks import Decks
 from presentator.application.people import People
 from presentator.contracts.decks import (
     Build,
@@ -68,6 +67,7 @@ from tests.presentator.application.support.fakes import (
 from tests.presentator.application.support.refresh_ownership_fake import (
     FakeRefreshOwnership,
 )
+from tests.support.deck_owners import DeckOwners, DeckPorts, deck_owners_over
 from tests.support.mirror_support import PinsInMemory
 from tests.support.people import a_session_id, seed_user
 from tests.support.postgres import NO_FENCE, engine_on
@@ -90,7 +90,7 @@ class PostgresInstance:
 
     mirrors: SourceMirrors
     builds: Path
-    decks: Decks
+    decks: DeckOwners
     people: People
     kept_by: dict[str, tuple[Source, Path, Path]]
     store: DirectoryRunObjects
@@ -204,28 +204,30 @@ def _decks_application(
     mirrors: SourceMirrors,
     cache: BuildCache,
     tmp_path: Path,
-) -> Decks:
-    return Decks(
-        sources=stores.sources,
-        key_drafts=stores.key_drafts,
-        members=FakePersonDirectory(),
-        folders=MirroredDeckFolders(mirrors=mirrors),
-        store=stores.decks,
-        builder=SlidevBuilds(
-            cache=cache,
-            identity=THE_TOOLCHAIN,
-            toolchain=HostToolchain(project=tmp_path, bound=_A_BOUND),
-            mirrors=mirrors,
-            output_megabytes=1,
-        ),
-        source_runs=stores.runs,
-        checker=FakeConnectionChecker(),
-        toolchain_themes=FakeToolchainThemes(),
-        clock=FrozenClock(instant=_NOW),
-        ownership=FakeRefreshOwnership(),
-        poll_interval=timedelta(0),
-        fingerprint_key=b"a fingerprint key of some length",
-        webhook_secrets=TokenWebhookSecrets(),
+) -> DeckOwners:
+    return deck_owners_over(
+        DeckPorts(
+            sources=stores.sources,
+            key_drafts=stores.key_drafts,
+            members=FakePersonDirectory(),
+            folders=MirroredDeckFolders(mirrors=mirrors),
+            store=stores.decks,
+            builder=SlidevBuilds(
+                cache=cache,
+                identity=THE_TOOLCHAIN,
+                toolchain=HostToolchain(project=tmp_path, bound=_A_BOUND),
+                mirrors=mirrors,
+                output_megabytes=1,
+            ),
+            source_runs=stores.runs,
+            checker=FakeConnectionChecker(),
+            toolchain_themes=FakeToolchainThemes(),
+            clock=FrozenClock(instant=_NOW),
+            ownership=FakeRefreshOwnership(),
+            poll_interval=timedelta(0),
+            fingerprint_key=b"a fingerprint key of some length",
+            webhook_secrets=TokenWebhookSecrets(),
+        )
     )
 
 
@@ -259,7 +261,10 @@ def _instance_with_both_people(
         builds=builds,
         decks=decks,
         people=People(
-            decks=decks,
+            refresh=decks.refresh,
+            sources=decks.ports.sources,
+            store=decks.ports.store,
+            source_runs=decks.ports.source_runs,
             accounts=stores.accounts,
             preferences=stores.preferences,
             key_drafts=stores.key_drafts,

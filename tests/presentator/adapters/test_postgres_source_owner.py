@@ -1,10 +1,9 @@
 """A source created for a member through the real Postgres stores."""
 
-from dataclasses import replace
 
 from sqlalchemy import Engine
 
-from presentator.application.decks import AddedSource, NewSourceDraft
+from presentator.application.source_onboarding import AddedSource, NewSourceDraft
 from presentator.contracts.decks import ConnectionCheckResult
 from presentator.contracts.models import Role, User
 from tests.presentator.adapters.support.key_draft_support import a_key_drafts_store
@@ -29,14 +28,14 @@ def test_an_ssh_source_an_admin_creates_for_a_member_belongs_to_the_member(
     seed_user(database, _MEMBER)
     sources = a_source_store(database)
     drafts = a_key_drafts_store(database)
-    decks = replace(decks_over(), sources=sources, key_drafts=drafts)
-    draft = decks.source_key_draft(owner_id=ADMIN.id)
-    checked = decks.check_connection(
+    decks = decks_over().with_ports(sources=sources, key_drafts=drafts)
+    draft = decks.onboarding.source_key_draft(owner_id=ADMIN.id)
+    checked = decks.onboarding.check_connection(
         url=_ADDRESS, secret="", prover_id=ADMIN.id, key_draft_id=draft.id
     )
     assert isinstance(checked, ConnectionCheckResult)
 
-    added = decks.add_source(
+    added = decks.onboarding.add_source(
         NewSourceDraft(
             name="talks",
             url=_ADDRESS,

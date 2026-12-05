@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict
 
 from presentator.api.admission import gated_person
 from presentator.api.problems import ProblemError, problem_response
-from presentator.application.decks import Decks
+from presentator.application.deck_catalog import DeckCatalog
 from presentator.contracts.decks import (
     BuildFailure,
     BuildFailureReason,
@@ -81,7 +81,7 @@ class DeckView(BaseModel):
     views_open: bool
 
 
-def deck_routes(*, decks: Decks, talk_origin: str) -> APIRouter:
+def deck_routes(*, catalog: DeckCatalog, talk_origin: str) -> APIRouter:
     """The router that answers one deck's view, which is also an agent tool."""
     router = APIRouter()
 
@@ -92,7 +92,7 @@ def deck_routes(*, decks: Decks, talk_origin: str) -> APIRouter:
     )
     def deck(request: Request, slug: str) -> DeckView:
         """Show one of your decks, how its build stands and why a build failed."""
-        page = decks.page(slug, viewer=gated_person(request).id)
+        page = catalog.page(slug, viewer=gated_person(request).id)
         if page is None:
             raise ProblemError(HTTPStatus.NOT_FOUND)
         attempt = page.attempt

@@ -1,4 +1,4 @@
-"""Decks of a source that names a folder, from a real repository to the deck rows."""
+"""The deck owners over a real repository, from a folder-naming source to rows."""
 
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
@@ -11,9 +11,8 @@ from presentator.adapters.postgres.deck_store import PostgresDeckStore
 from presentator.adapters.postgres.source_runs import PostgresSourceRunStore
 from presentator.adapters.postgres.sources import PostgresSourceStore
 from presentator.application.build_retention import REMOVED_DECK_KEPT
-from presentator.application.decks import (
+from presentator.application.source_onboarding import (
     AddedSource,
-    Decks,
     NewSourceDraft,
     SourceRefusal,
     hash_webhook_secret,
@@ -48,6 +47,7 @@ from tests.presentator.application.support.fakes import (
 from tests.presentator.application.support.refresh_ownership_fake import (
     FakeRefreshOwnership,
 )
+from tests.support.deck_owners import DeckOwners, DeckPorts, deck_owners_over
 from tests.support.deck_source_support import (
     a_source_database,
     a_source_store,
@@ -74,7 +74,7 @@ def a_deck_tree(under: str, slug: str, *, words: str = "one") -> dict[str, str]:
 class Wired:
     """The use cases and the real stores and mirror they run over."""
 
-    decks: Decks
+    decks: DeckOwners
     sources: PostgresSourceStore
     store: PostgresDeckStore
     runs: PostgresSourceRunStore
@@ -91,21 +91,23 @@ def wired(tmp_path: Path, engine: Engine) -> Wired:
     runs = PostgresSourceRunStore(engine=database, fence=NO_FENCE)
     builder = FakeBuildRunner()
     clock = FrozenClock(instant=_LATER)
-    decks = Decks(
-        sources=sources,
-        key_drafts=FakeDeployKeyDrafts(),
-        members=FakePersonDirectory(),
-        folders=folders_under(tmp_path),
-        store=store,
-        builder=builder,
-        source_runs=runs,
-        checker=FakeConnectionChecker(),
-        toolchain_themes=FakeToolchainThemes(),
-        clock=clock,
-        webhook_secrets=FakeWebhookSecrets(),
-        ownership=FakeRefreshOwnership(),
-        poll_interval=timedelta(0),
-        fingerprint_key=FINGERPRINT_KEY,
+    decks = deck_owners_over(
+        DeckPorts(
+            sources=sources,
+            key_drafts=FakeDeployKeyDrafts(),
+            members=FakePersonDirectory(),
+            folders=folders_under(tmp_path),
+            store=store,
+            builder=builder,
+            source_runs=runs,
+            checker=FakeConnectionChecker(),
+            toolchain_themes=FakeToolchainThemes(),
+            clock=clock,
+            webhook_secrets=FakeWebhookSecrets(),
+            ownership=FakeRefreshOwnership(),
+            poll_interval=timedelta(0),
+            fingerprint_key=FINGERPRINT_KEY,
+        )
     )
     return Wired(
         decks=decks,
@@ -123,14 +125,14 @@ def slugs(world: Wired) -> list[str]:
 
 
 def added_with_folder(
-    decks: Decks, url: str, folder: str, *, owner_id: str, secret: str = ""
+    decks: DeckOwners, url: str, folder: str, *, owner_id: str, secret: str = ""
 ) -> AddedSource | SourceRefusal:
     """Check the address without a folder, then create the source with one."""
-    checked = decks.check_connection(
+    checked = decks.onboarding.check_connection(
         url=url, secret=secret, prover_id=owner_id, key_draft_id=""
     )
     assert isinstance(checked, ConnectionCheckResult)
-    return decks.add_source(
+    return decks.onboarding.add_source(
         NewSourceDraft(
             name="talks",
             url=url,
@@ -149,10 +151,10 @@ def test_a_push_outside_the_folder_rebuilds_no_deck(
     world = wired(tmp_path, engine)
     remote.commit(a_deck_tree("examples", "a"), at=_PUSHED_AT)
     world.sources.add(a_source_write(remote.url, folder="examples"))
-    world.decks.refresh()
+    world.decks.refresh.refresh()
     remote.commit(a_deck_tree("", "elsewhere"), at=_LATER)
 
-    world.decks.refresh()
+    world.decks.refresh.refresh()
 
     assert world.builder.built == ["a"]
     assert slugs(world) == ["a"]
@@ -166,11 +168,11 @@ def test_a_push_inside_one_deck_rebuilds_only_that_deck(
         a_deck_tree("examples", "a") | a_deck_tree("examples", "b"), at=_PUSHED_AT
     )
     world.sources.add(a_source_write(remote.url, folder="examples"))
-    world.decks.refresh()
+    world.decks.refresh.refresh()
     world.builder.built.clear()
 
     remote.commit(a_deck_tree("examples", "a", words="two"), at=_LATER)
-    world.decks.refresh()
+    world.decks.refresh.refresh()
 
     assert world.builder.built == ["a"]
 
@@ -185,12 +187,12 @@ def test_a_folder_that_goes_missing_ends_its_decks_and_they_return_when_it_does(
     remote.commit(a_deck_tree("examples", "a"), at=_PUSHED_AT)
     stored = world.sources.add(a_source_write(remote.url, folder="examples"))
     assert stored is not None
-    world.decks.refresh()
+    world.decks.refresh.refresh()
 
     remote.remove("examples", at=_LATER)
     if replacement:
         remote.commit(replacement, at=_LATER)
-    world.decks.refresh()
+    world.decks.refresh.refresh()
     newest = world.runs.newest(stored.id)
 
     assert slugs(world) == []
@@ -200,7 +202,7 @@ def test_a_folder_that_goes_missing_ends_its_decks_and_they_return_when_it_does(
     if replacement:
         (remote.work / "examples").unlink()
     remote.commit(a_deck_tree("examples", "a"), at=_LATER)
-    world.decks.refresh()
+    world.decks.refresh.refresh()
 
     assert slugs(world) == ["a"]
 
@@ -212,13 +214,13 @@ def test_a_decks_row_is_deleted_only_once_its_folder_was_missing_past_the_expiry
     remote.commit(a_deck_tree("examples", "a"), at=_PUSHED_AT)
     stored = world.sources.add(a_source_write(remote.url, folder="examples"))
     assert stored is not None
-    world.decks.refresh()
+    world.decks.refresh.refresh()
     remote.remove("examples", at=_LATER)
 
-    world.decks.refresh()
+    world.decks.refresh.refresh()
     kept = world.store.for_source(stored.id)
     world.clock.advance(REMOVED_DECK_KEPT + timedelta(days=1))
-    world.decks.refresh()
+    world.decks.refresh.refresh()
 
     assert [deck.slug for deck in kept] == ["a"]
     assert world.store.for_source(stored.id) == ()
@@ -236,7 +238,7 @@ def test_the_first_source_keeps_a_deck_name_a_second_one_also_carries(
     world.sources.add(a_source_write(another_remote.url, name="second"))
     assert first is not None
 
-    world.decks.refresh()
+    world.decks.refresh.refresh()
 
     kept = world.store.get("a")
     assert kept is not None
@@ -250,10 +252,10 @@ def test_removing_a_source_with_a_folder_takes_its_mirror_and_decks_away(
     remote.commit(a_deck_tree("examples", "a"), at=_PUSHED_AT)
     stored = world.sources.add(a_source_write(remote.url, folder="examples"))
     assert stored is not None
-    world.decks.refresh()
+    world.decks.refresh.refresh()
     assert any(world.mirrors.iterdir())
 
-    removed = world.decks.remove_source(
+    removed = world.decks.refresh.remove_source(
         stored.name, expected_deck_count=1, expected_run_count=1
     )
 
@@ -274,10 +276,10 @@ def test_a_webhook_refresh_takes_in_the_decks_of_a_source_with_a_folder(
     )
     stored = world.sources.add(written)
     assert stored is not None
-    world.decks.refresh()
+    world.decks.refresh.refresh()
     remote.commit(a_deck_tree("examples", "b"), at=_LATER)
 
-    accepted = world.decks.accept_hook(stored.name, offered)
+    accepted = world.decks.onboarding.accept_hook(stored.name, offered)
 
     assert accepted
     assert slugs(world) == ["a", "b"]

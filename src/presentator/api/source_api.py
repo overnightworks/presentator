@@ -22,12 +22,14 @@ from presentator.api.problems import (
     problem_beside_validation,
     problem_response,
 )
-from presentator.application.decks import (
+from presentator.application.deck_catalog import DeckCatalog
+from presentator.application.source_onboarding import (
     RESERVED_SOURCE_NAME,
-    Decks,
     NewSourceDraft,
+    SourceOnboarding,
     SourceRefusal,
 )
+from presentator.application.source_refresh import SourceRefresh
 from presentator.application.source_removal import (
     SourceRemovalRefusal,
     SourceRemovalRefused,
@@ -290,7 +292,9 @@ class SourceRemovalPreview(BaseModel):
 class _SourceData:
     """Answers the Sources data to an admin, reading through the owner."""
 
-    decks: Decks
+    catalog: DeckCatalog
+    refresh: SourceRefresh
+    onboarding: SourceOnboarding
 
     def source_list(self) -> SourceListView:
         return SourceListView(
@@ -303,14 +307,14 @@ class _SourceData:
                     reason=source.reason,
                     fetched_at=source.fetched_at,
                 )
-                for source in self.decks.listed_sources()
+                for source in self.catalog.listed_sources()
             ]
         )
 
     def source(
         self, request: Request, name: str, admin: Annotated[User, Depends(gated_admin)]
     ) -> SourceView:
-        page = self.decks.shown_source(name, viewer=admin.id)
+        page = self.catalog.shown_source(name, viewer=admin.id)
         if page is None:
             raise ProblemError(HTTPStatus.NOT_FOUND)
         return SourceView(
@@ -330,7 +334,7 @@ class _SourceData:
         )
 
     def removal(self, name: str) -> SourceRemovalPreview:
-        preview = self.decks.removal(name)
+        preview = self.refresh.removal(name)
         if preview is None:
             raise ProblemError(HTTPStatus.NOT_FOUND)
         return SourceRemovalPreview(
@@ -343,7 +347,7 @@ class _SourceData:
         deck_count: Annotated[int, Query(ge=0)],
         run_count: Annotated[int, Query(ge=0)],
     ) -> Response:
-        removed = self.decks.remove_source(
+        removed = self.refresh.remove_source(
             name, expected_deck_count=deck_count, expected_run_count=run_count
         )
         if removed is None:
@@ -364,7 +368,7 @@ class _SourceData:
         return Response(status_code=HTTPStatus.NO_CONTENT)
 
     def fetch_now(self, name: str) -> SourceFetchView:
-        fetched = self.decks.refresh_named(name)
+        fetched = self.refresh.refresh_named(name)
         if fetched is None:
             raise ProblemError(HTTPStatus.NOT_FOUND)
         return SourceFetchView(
@@ -380,20 +384,20 @@ class _SourceData:
         renewal: AccessRenewal,
         admin: Annotated[User, Depends(gated_admin)],
     ) -> Response:
-        if not self.decks.renew_access(name, _owners_secret(renewal.secret)):
-            if self.decks.shown_source(name, viewer=admin.id) is None:
+        if not self.onboarding.renew_access(name, _owners_secret(renewal.secret)):
+            if self.catalog.shown_source(name, viewer=admin.id) is None:
                 raise ProblemError(HTTPStatus.NOT_FOUND)
             raise ProblemError(HTTPStatus.UNPROCESSABLE_ENTITY)
         return Response(status_code=HTTPStatus.NO_CONTENT)
 
     def renew_webhook_secret(self, name: str) -> WebhookSecretView:
-        secret = self.decks.renew_webhook(name)
+        secret = self.onboarding.renew_webhook(name)
         if secret is None:
             raise ProblemError(HTTPStatus.NOT_FOUND)
         return WebhookSecretView(webhook_secret=secret)
 
     def key_draft(self, admin: Annotated[User, Depends(gated_admin)]) -> KeyDraftView:
-        draft = self.decks.source_key_draft(owner_id=admin.id)
+        draft = self.onboarding.source_key_draft(owner_id=admin.id)
         return KeyDraftView(id=draft.id, public_key=draft.public_key)
 
     def address_access(self, address: SourceAddress) -> AddressAccessView:
@@ -403,7 +407,7 @@ class _SourceData:
         self, probe: SourceProbe, admin: Annotated[User, Depends(gated_admin)]
     ) -> ConnectionCheckView:
         secret, key_draft_id = probe.in_the_owners_form()
-        checked = self.decks.check_connection(
+        checked = self.onboarding.check_connection(
             url=probe.url,
             secret=secret,
             prover_id=admin.id,
@@ -418,7 +422,7 @@ class _SourceData:
         named = typed.strip(" ")
         if named in {"", admin.username}:
             return admin.id
-        return self.decks.member_id_named(named)
+        return self.onboarding.member_id_named(named)
 
     def create(
         self,
@@ -433,7 +437,7 @@ class _SourceData:
                 _REFUSED, SourceRefusedProblem(reason=SourceRefusal.UNKNOWN_OWNER)
             )
         secret, key_draft_id = new.in_the_owners_form()
-        added = self.decks.add_source(
+        added = self.onboarding.add_source(
             NewSourceDraft(
                 name=new.name,
                 url=new.url,
@@ -525,9 +529,11 @@ def _add_draft_routes(router: APIRouter, data: _SourceData) -> None:
     )
 
 
-def source_api_routes(*, decks: Decks) -> APIRouter:
+def source_api_routes(
+    *, catalog: DeckCatalog, refresh: SourceRefresh, onboarding: SourceOnboarding
+) -> APIRouter:
     """The router that answers the Sources data to an admin."""
-    data = _SourceData(decks=decks)
+    data = _SourceData(catalog=catalog, refresh=refresh, onboarding=onboarding)
     forbidden = problem_response(HTTPStatus.FORBIDDEN)
     not_found = forbidden | problem_response(HTTPStatus.NOT_FOUND)
     router = APIRouter(dependencies=[Depends(gated_admin)])

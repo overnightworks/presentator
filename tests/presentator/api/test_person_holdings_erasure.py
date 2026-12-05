@@ -142,7 +142,10 @@ def a_scene(
         if clients is None
         else an_admin_people(
             People(
-                decks=instance.decks,
+                refresh=instance.decks.refresh,
+                sources=instance.decks.ports.sources,
+                store=instance.decks.ports.store,
+                source_runs=instance.decks.ports.source_runs,
                 accounts=instance.users,
                 preferences=instance.preferences,
                 key_drafts=instance.fakes.key_drafts,
@@ -167,7 +170,7 @@ def _no_authorization() -> dict[str, str]:
 
 def _lock_is_free(scene: Scene) -> bool:
     """Whether this thread can take the lock; a worker that kept it blocks it."""
-    lock = scene.instance.decks.one_at_a_time
+    lock = scene.instance.decks.refresh.one_at_a_time
     taken = lock.acquire(blocking=False)
     if taken:
         lock.release()
@@ -274,7 +277,7 @@ def test_a_running_build_answers_409_deletes_nothing_and_leaves_the_lock_free() 
     """PE-6: busy is 409 with the running work listed, no deletion, no lock kept."""
     scene = a_scene(lock_wait=timedelta(milliseconds=50))
     before = scene.state()
-    with scene.instance.decks.one_at_a_time:
+    with scene.instance.decks.refresh.one_at_a_time:
         answer = scene.erase()
 
     assert answer.status_code == HTTPStatus.CONFLICT
@@ -397,11 +400,11 @@ def test_a_removal_timed_out_by_another_process_answers_500_and_a_repeat_erases(
     scene = a_scene()
     ownership = scene.instance.fakes.ownership
     ownership.held_elsewhere = True
-    sources_before = tuple(scene.instance.decks.sources.all())
+    sources_before = tuple(scene.instance.decks.refresh.sources.all())
 
     answer = scene.erase(query="?dry_run=false", raise_server_exceptions=False)
     person_kept = THE_PERSON.id in scene.instance.users.users
-    sources_kept = tuple(scene.instance.decks.sources.all())
+    sources_kept = tuple(scene.instance.decks.refresh.sources.all())
     ownership.held_elsewhere = False
     repeat = scene.erase(query="?dry_run=false")
 

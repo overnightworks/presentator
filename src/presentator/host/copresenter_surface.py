@@ -19,9 +19,9 @@ from presentator.agent.voice_loop import VoiceLoopTalks
 from presentator.api.copresenter import CoPresenterSurface
 from presentator.api.health import Stopping
 from presentator.application.copresenter import CoPresenterUse
-from presentator.application.decks import Decks
 from presentator.host.config import Settings
 from presentator.ports.copresenter import AskLimiter, DeckTexts
+from presentator.ports.decks import DeckStore, SourceStore
 
 # The wait between taking the lease and the answer's clock starting, so the lease
 # outlives the whole answer. It feeds the hold's `lasts`.
@@ -33,7 +33,8 @@ class SurfaceOwners:
     """The owners the composition root hands the co-presenter surface."""
 
     sessions: PostgresSessions
-    decks: Decks
+    decks: DeckStore
+    sources: SourceStore
     web_auth: WebAuth
     texts: DeckTexts
     redis: SharedRedis
@@ -58,8 +59,8 @@ def copresenter_surface(
             speech=SpeechHearing(
                 settings.speech_service, voices=settings.speech_voices
             ),
-            decks=decks.store,
-            sources=decks.sources,
+            decks=decks,
+            sources=owners.sources,
             texts=texts,
             boundaries=split_sentences,
             speaking=SpeechSpeaking(

@@ -3,7 +3,7 @@
 import re
 import unicodedata
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from ipaddress import IPv6Address
 from pathlib import Path, PurePosixPath
@@ -199,6 +199,11 @@ class Source:
     def deck_path(self, name: str) -> str:
         """Where the deck folder of that name stands in the repository."""
         return f"{self.folder}/{name}" if self.folder else name
+
+
+# A draft nobody creates a source from is discarded after this long (operator
+# ruling 07.09.2026), and reused on every Add opened before then.
+DRAFT_MAX_AGE: Final = timedelta(days=1)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

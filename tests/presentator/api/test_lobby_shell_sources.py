@@ -5,7 +5,7 @@ from http import HTTPStatus
 import pytest
 from fastapi.testclient import TestClient
 
-from presentator.application.decks import RESERVED_SOURCE_NAME
+from presentator.application.source_onboarding import RESERVED_SOURCE_NAME
 from presentator.contracts.models import Role
 from tests.presentator.api.support import source_api_support
 from tests.presentator.api.support.source_api_support import (

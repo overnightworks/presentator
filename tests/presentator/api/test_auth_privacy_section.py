@@ -9,8 +9,8 @@ from webauth.oidc import PENDING_LOGIN_MAX_AGE_SECONDS
 
 from presentator.api.auth import LOBBY_RATE_LIMIT
 from presentator.application.build_retention import REMOVED_DECK_KEPT
-from presentator.application.decks import DRAFT_MAX_AGE
 from presentator.application.identity import SESSION_LIFETIME, SESSION_SWEEP_INTERVAL
+from presentator.contracts.decks import DRAFT_MAX_AGE
 
 _SECTION = Path(__file__).parents[3] / "legal" / "datenschutz.html"
 _DAY = timedelta(days=1)
