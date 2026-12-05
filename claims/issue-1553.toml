@@ -1,8 +1,0 @@
-claim_id = "3eb390c207ae454c816cef177a0557b1"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "3d44cf6f3c23ca2411ce4b37fc2423041a85e2e4"
-branch = "claude/issue-1553-composition-root-builders"
-scope = ["docs/ARCHITECTURE.md", "src/presentator/host/deck_uses.py", "src/presentator/host/lobby_surface.py", "src/presentator/host/main.py", "src/presentator/host/oidc.py", "src/presentator/host/stores.py", "tests/presentator/adapters/test_identity.py", "tests/presentator/host/test_oidc.py", "tests/support/lobby.py", "tests/support/lobby_app.py", "tests/support/lobby_drive.py"]
-opened_commit = "24b64d53fda47814b57dd8a889ef09e929f3daee"
-whole_reason = "One relocation of the composition root into the per-subsystem pattern host already uses, plus the import lines of the tests that name a moved function; splitting it would leave main half-composed."
