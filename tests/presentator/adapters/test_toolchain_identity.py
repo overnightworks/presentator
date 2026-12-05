@@ -241,6 +241,16 @@ def test_an_edit_to_what_a_deck_build_never_reads_keeps_the_real_toolchains_iden
     assert toolchain_identity_of(the_real_toolchain) == before
 
 
+def test_a_unit_test_added_beside_a_component_keeps_the_real_toolchains_identity(
+    the_real_toolchain: Path,
+) -> None:
+    before = toolchain_identity_of(the_real_toolchain)
+
+    (the_real_toolchain / "components" / "Panel.test.ts").write_text("// new\n")
+
+    assert toolchain_identity_of(the_real_toolchain) == before
+
+
 @pytest.mark.parametrize(
     "read",
     [
