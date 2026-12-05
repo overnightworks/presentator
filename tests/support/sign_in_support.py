@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from functools import cache, partial
 from http import HTTPStatus
-from typing import Literal
+from typing import Literal, override
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -23,7 +23,15 @@ from webauth.oidc import (
     TokenRequest,
     TokenRequestPost,
 )
-from webauth.ports import AccountEvent, AuditSink, SignInStores, SignInTransaction
+from webauth.ports import (
+    AccountEvent,
+    AuditSink,
+    SessionRecord,
+    SessionRecordStore,
+    SessionSummary,
+    SignInStores,
+    SignInTransaction,
+)
 from webauth_testing import ABSENT, FakeIssuer
 
 from presentator.adapters.postgres.accounts import PostgresSubjectUserStore
@@ -244,6 +252,65 @@ class RecordingAudit:
 
     def account_event(self, event: AccountEvent) -> None:
         self.events.append(event)
+
+
+@dataclass(frozen=True)
+class SessionsAround(SessionRecordStore):
+    """The real session store; a subclass overrides the one call a test breaks."""
+
+    real: SessionRecordStore
+
+    @override
+    def create(
+        self,
+        user_id: str,
+        *,
+        session_id: str,
+        now: datetime,
+        expires_at: datetime,
+        refresh_token: SecretStr | None,
+        id_token: SecretStr | None,
+        account_language: str | None,
+    ) -> SessionRecord:
+        return self.real.create(
+            user_id,
+            session_id=session_id,
+            now=now,
+            expires_at=expires_at,
+            refresh_token=refresh_token,
+            id_token=id_token,
+            account_language=account_language,
+        )
+
+    @override
+    def load(self, session_id: str) -> SessionRecord | None:
+        return self.real.load(session_id)
+
+    @override
+    def touch(self, session_id: str, *, expires_at: datetime) -> bool:
+        return self.real.touch(session_id, expires_at=expires_at)
+
+    @override
+    def replace_refresh_token(
+        self, session_id: str, *, refresh_token: SecretStr
+    ) -> bool:
+        return self.real.replace_refresh_token(session_id, refresh_token=refresh_token)
+
+    @override
+    def delete(self, session_id: str) -> None:
+        self.real.delete(session_id)
+
+    @override
+    def delete_for_user(self, user_id: str) -> int:
+        return self.real.delete_for_user(user_id)
+
+    @override
+    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
+        return self.real.summaries_for_user(user_id)
+
+    @override
+    def prune_overflow(self, user_id: str, keep_newest: int) -> None:
+        self.real.prune_overflow(user_id, keep_newest)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

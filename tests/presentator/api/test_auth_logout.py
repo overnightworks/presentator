@@ -2,7 +2,6 @@
 
 import re
 from dataclasses import dataclass, replace
-from datetime import datetime
 from html import unescape
 from http import HTTPStatus
 from http.cookies import SimpleCookie
@@ -14,7 +13,6 @@ from pydantic import SecretStr
 from sqlalchemy import Engine
 from sqlalchemy.exc import OperationalError
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
-from webauth.ports import SessionRecord, SessionRecordStore, SessionSummary
 
 from presentator.api.auth import LOGIN_PATH, LOGOUT_PATH
 from presentator.application.identity import SESSION_LIFETIME
@@ -28,7 +26,13 @@ from tests.support.lobby import (
     hand_over_session_cookies,
 )
 from tests.support.people import a_session_id
-from tests.support.sign_in_support import Scene, SceneWiring, TransactionDouble, a_scene
+from tests.support.sign_in_support import (
+    Scene,
+    SceneWiring,
+    SessionsAround,
+    TransactionDouble,
+    a_scene,
+)
 
 _A_FORM = {"content-type": "application/x-www-form-urlencoded"}
 _END_SESSION = oidc_client_config(
@@ -45,59 +49,17 @@ class Breakdown:
 
 
 @dataclass(frozen=True)
-class SessionsThatBreakOnDelete(SessionRecordStore):
+class SessionsThatBreakOnDelete(SessionsAround):
     """The real session store, whose delete raises once the breakdown has begun."""
 
-    real: SessionRecordStore
     breakdown: Breakdown
 
     @override
-    def create(
-        self,
-        user_id: str,
-        *,
-        session_id: str,
-        now: datetime,
-        expires_at: datetime,
-        refresh_token: SecretStr | None,
-        id_token: SecretStr | None,
-        account_language: str | None,
-    ) -> SessionRecord:
-        return self.real.create(
-            user_id,
-            session_id=session_id,
-            now=now,
-            expires_at=expires_at,
-            refresh_token=refresh_token,
-            id_token=id_token,
-            account_language=account_language,
-        )
-
-    def load(self, session_id: str) -> SessionRecord | None:
-        return self.real.load(session_id)
-
-    def touch(self, session_id: str, *, expires_at: datetime) -> bool:
-        return self.real.touch(session_id, expires_at=expires_at)
-
-    def replace_refresh_token(
-        self, session_id: str, *, refresh_token: SecretStr
-    ) -> bool:
-        return self.real.replace_refresh_token(session_id, refresh_token=refresh_token)
-
     def delete(self, session_id: str) -> None:
         if self.breakdown.now:
             message = "disk I/O error"
             raise OperationalError(None, None, Exception(message))
-        self.real.delete(session_id)
-
-    def delete_for_user(self, user_id: str) -> int:
-        return self.real.delete_for_user(user_id)
-
-    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
-        return self.real.summaries_for_user(user_id)
-
-    def prune_overflow(self, user_id: str, keep_newest: int) -> None:
-        self.real.prune_overflow(user_id, keep_newest)
+        super().delete(session_id)
 
 
 @pytest.fixture
