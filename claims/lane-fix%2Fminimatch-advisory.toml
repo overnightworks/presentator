@@ -1,8 +1,0 @@
-claim_id = "d99626ab61504c4092007b0abb651507"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "359044087725731f54c048c07051465c7dad7da0"
-branch = "fix/minimatch-advisory"
-scope = ["frontend/pnpm-lock.yaml", "frontend/pnpm-workspace.yaml", "packages/slidev/pnpm-lock.yaml", "packages/slidev/pnpm-workspace.yaml"]
-opened_commit = "1fe74eb7d56f9a4b2a2fdc37da9c954ff5782a01"
-whole_reason = "One advisory in both pnpm workspaces: each override, exclusion and lockfile must move together."
