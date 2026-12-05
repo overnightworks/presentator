@@ -110,7 +110,7 @@ class HearingRequest:
     origin: str
     cookie: str
     target: str = HEARING_TARGET
-    headers: Mapping[str, str] = field(default_factory=dict)
+    headers: Mapping[str, str] = field(default_factory=dict[str, str])
 
 
 class HearingSocket:
