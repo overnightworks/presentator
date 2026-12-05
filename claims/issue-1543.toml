@@ -1,0 +1,8 @@
+claim_id = "da3aaf2030d8452cb8df7432ceb06e11"
+agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
+role = "builder"
+base = "b4300a2183d5464cd77b8737b0debab5123fefa9"
+branch = "claude/issue-1543-toolchain-digest-leaves-tests-out"
+scope = [".dockerignore", "Dockerfile", "src/presentator/adapters/toolchain_identity.py", "tests/presentator/adapters/test_toolchain_identity.py"]
+opened_commit = "e75e6479fe49ad40136e5871e8ab871382ce3230"
+whole_reason = "What the build reads is one fact that the digest and the image copy both follow."
