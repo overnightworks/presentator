@@ -6,7 +6,7 @@ import threading
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import PurePosixPath
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, override
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -112,7 +112,8 @@ class FakeSessionRecordStore:
     loads: int = 0
     touches: int = 0
 
-    def create(  # noqa: PLR0913 - the webauth port fixes this signature
+    @override
+    def create(
         self,
         user_id: str,
         *,

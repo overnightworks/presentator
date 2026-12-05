@@ -4,6 +4,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
+from typing import override
 
 from pydantic import SecretStr
 from sqlalchemy import Connection, Engine
@@ -32,7 +33,8 @@ class PostgresSessions:
 
     engine: Engine
 
-    def create(  # noqa: PLR0913 - the webauth port fixes this signature
+    @override
+    def create(
         self,
         user_id: str,
         *,

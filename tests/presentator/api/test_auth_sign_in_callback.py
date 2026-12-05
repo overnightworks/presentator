@@ -10,6 +10,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from http import HTTPStatus
 from types import SimpleNamespace
+from typing import override
 from urllib.parse import parse_qs
 
 import pytest
@@ -412,7 +413,8 @@ def test_a_store_failure_inside_the_callback_leaves_no_account_no_session_and_no
     create = PostgresSessionStore.create
     failures = [OperationalError(None, None, Exception("disk I/O error"))]
 
-    def create_unless_the_disk_fails(  # noqa: PLR0913
+    @override
+    def create_unless_the_disk_fails(
         store: PostgresSessionStore,
         user_id: str,
         *,

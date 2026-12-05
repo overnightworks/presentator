@@ -6,6 +6,7 @@ from datetime import datetime
 from html import unescape
 from http import HTTPStatus
 from http.cookies import SimpleCookie
+from typing import override
 from urllib.parse import urlsplit
 
 import pytest
@@ -50,7 +51,8 @@ class SessionsThatBreakOnDelete:
     real: SessionRecordStore
     breakdown: Breakdown
 
-    def create(  # noqa: PLR0913 - the webauth port fixes this signature
+    @override
+    def create(
         self,
         user_id: str,
         *,
