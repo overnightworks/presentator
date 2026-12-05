@@ -3,8 +3,11 @@ minimumReleaseAge: 10080
 
 # cross-spawn below 7.1.0 (GHSA-ghv9-86vm-4v8m) is fixed by a release younger than
 # seven days; delete this exclusion on 2026-12-06, when 7.1.2 is seven days old.
+# minimatch below 11.0.10 (GHSA-3924-r96c-gp9w) is fixed by a release younger than
+# seven days; delete this exclusion on 2026-12-08, when 11.0.10 is seven days old.
 minimumReleaseAgeExclude:
   - cross-spawn@7.1.2
+  - minimatch@11.0.10
 
 # Security pins for transitive dependencies; pnpm reads overrides only from here.
 overrides:
@@ -14,7 +17,7 @@ overrides:
   hono: ^4.13.16
   '@modelcontextprotocol/node': 2.1.0
   katex: ^0.18.2
-  minimatch: ^11.0.1
+  minimatch: ^11.0.10
   '@comark/markdown-it>markdown-it': ^14.1.0
 
 # The image installs the browser itself with `playwright install`, and Slidev's
