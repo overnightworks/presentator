@@ -57,6 +57,7 @@ from tests.support.sign_in_support import (
 ACCESS = "/api/sources/{name}/access"
 WEBHOOK_RENEWAL = "/api/sources/{name}/webhook-secret"
 PAGE = "/api/sources/{name}"
+FETCH = "/api/sources/{name}/fetch"
 REMOVAL = "/api/sources/{name}/removal"
 LIST = "/api/sources"
 PROBLEM = "application/problem+json"

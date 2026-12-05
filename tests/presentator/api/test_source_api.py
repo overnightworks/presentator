@@ -23,7 +23,6 @@ from presentator.contracts.decks import (
     SourceState,
 )
 from tests.presentator.api.support.source_api_support import (
-    a_members_bearer,
     a_source_store,
     an_admin_over,
     an_admins_bearer,
@@ -32,9 +31,8 @@ from tests.presentator.api.support.source_api_support import (
 from tests.presentator.application.support.fakes import (
     FakeDeckStore,
 )
-from tests.support.lobby import ADMIN, NEIGHBOUR, NOW, GivenDecks, a_configured_source
+from tests.support.lobby import ADMIN, NOW, GivenDecks, a_configured_source
 from tests.support.lobby_app import a_lobby, a_signed_in_lobby
-from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
 from tests.support.sign_in_support import Scene
 
 _LIST = "/api/sources"
@@ -263,15 +261,6 @@ def test_an_unknown_source_is_a_not_found_problem(name: str) -> None:
         assert answer.headers["content-type"] == _PROBLEM
 
 
-def test_a_name_that_is_not_a_single_segment_is_the_frameworks_not_found() -> None:
-    client = a_signed_in_lobby()
-
-    answer = client.get("/api/sources/a/b", headers=_JSON)
-
-    assert answer.status_code == HTTPStatus.NOT_FOUND
-    assert answer.headers["content-type"] != _PROBLEM
-
-
 def test_fetch_now_answers_what_it_changed_and_records_a_run_and_builds() -> None:
     source = a_configured_source(_ADDRESS)
     client = a_signed_in_lobby(
@@ -350,51 +339,6 @@ def test_a_write_to_the_reads_is_the_frameworks_method_not_allowed(
 
 
 @pytest.mark.parametrize(
-    ("method", "path"),
-    [
-        ("get", _LIST),
-        ("get", _PAGE.format(name="decks")),
-        ("post", _FETCH.format(name="decks")),
-    ],
-)
-def test_a_member_is_refused_with_a_problem_and_nothing_is_fetched(
-    method: str, path: str
-) -> None:
-    source = a_configured_source(_ADDRESS)
-    lobby = a_lobby(
-        given=GivenDecks(sources=(source,), carried={source.id: (a_folder(),)})
-    )
-    member = lobby.another_browser()
-    member.sign_in(username=NEIGHBOUR)
-    lobby.sign_in()
-
-    answer = getattr(member.client, method)(path, headers={**_JSON, **_SAME_ORIGIN})
-
-    assert answer.status_code == HTTPStatus.FORBIDDEN
-    assert answer.headers["content-type"] == _PROBLEM
-    assert shown(lobby.client).state is SourceState.NEVER_FETCHED
-
-
-def test_a_signed_out_caller_meets_webauth_not_a_problem() -> None:
-    lobby = a_lobby(given=GivenDecks(source=a_configured_source(_ADDRESS)))
-
-    reading = lobby.client.get(_LIST, headers=_JSON)
-    fetching = lobby.client.post(_FETCH.format(name="decks"))
-
-    assert reading.headers.get("content-type") != _PROBLEM
-    assert fetching.headers.get("content-type") != _PROBLEM
-    assert reading.status_code in {HTTPStatus.UNAUTHORIZED, HTTPStatus.FOUND}
-    assert fetching.status_code in {HTTPStatus.UNAUTHORIZED, HTTPStatus.FOUND}
-
-
-_ROUTES = [
-    pytest.param("get", _LIST, id="list"),
-    pytest.param("get", _PAGE.format(name="decks"), id="page"),
-    pytest.param("post", _FETCH.format(name="decks"), id="fetch"),
-]
-
-
-@pytest.mark.parametrize(
     ("method", "path", "status"),
     [
         pytest.param("get", _LIST, HTTPStatus.OK, id="list"),
@@ -422,37 +366,6 @@ def test_an_admins_bearer_alone_is_answered_as_the_cookie_is_in_an_empty_instanc
         assert SourceListView.model_validate(answer.json()).sources == []
     else:
         assert answer.headers["content-type"] == _PROBLEM
-
-
-@pytest.mark.parametrize(("method", "path"), _ROUTES)
-def test_a_members_bearer_is_refused_with_a_problem(
-    scene: Scene, method: str, path: str
-) -> None:
-    answer = getattr(scene.browser(), method)(
-        path,
-        headers={
-            **a_members_bearer(scene),
-            **_SAME_ORIGIN,
-        },
-    )
-
-    assert answer.status_code == HTTPStatus.FORBIDDEN
-    assert answer.headers["content-type"] == _PROBLEM
-
-
-@pytest.mark.parametrize(("method", "path"), _ROUTES)
-def test_an_invalid_bearer_beside_an_admin_cookie_is_refused(
-    scene: Scene, method: str, path: str
-) -> None:
-    browser = scene.browser()
-    scene.sign_in(browser, groups=ADMIN_GROUPS)
-
-    answer = getattr(browser, method)(
-        path, headers={"authorization": "Bearer nonsense", **_JSON, **_SAME_ORIGIN}
-    )
-
-    assert answer.status_code == HTTPStatus.UNAUTHORIZED
-    assert 'error="invalid_token"' in answer.headers["www-authenticate"]
 
 
 class _UnreadableDecks(FakeDeckStore):

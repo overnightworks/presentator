@@ -16,19 +16,12 @@ from presentator.contracts.decks import AccessKind
 from tests.presentator.api.support.source_api_support import (
     A_SOURCE_NAME,
     AN_ADMIN_BY_COOKIE_AND_BEARER,
-    ASKING_FOR_JSON,
     SAME_ORIGIN,
     WEBHOOK_RENEWAL,
     AdminReach,
     Instance,
     World,
-    a_client_with_no_header_of_its_own,
     a_created_source,
-    a_lobby_over,
-    a_member_over,
-    a_members_bearer,
-    a_members_bearer_beside_an_admin_cookie,
-    a_scene_that_must_not_run,
     a_world,
     an_admin_over,
     assert_no_store,
@@ -44,8 +37,6 @@ from tests.presentator.api.support.source_api_support import (
 from tests.presentator.application.support.fakes import (
     FakeSourceStore,
 )
-from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import Scene
 
 _NAME = A_SOURCE_NAME
 _SSH = "git@git.example.invalid:talks.git"
@@ -78,11 +69,6 @@ class _FailsOnTheFirstHashWrite(FakeSourceStore):
             self.failed = True
             raise RuntimeError(name)
         return super().put_hook_secret_hash(name, digest)
-
-
-@pytest.fixture
-def scene(engine: Engine) -> Scene:
-    return a_scene_that_must_not_run(engine)
 
 
 def _recording[**Call](
@@ -143,65 +129,6 @@ _NOT_SENT_BY_THE_SAME_ORIGIN = pytest.mark.parametrize(
         pytest.param({}, id="no-claim-at-all"),
     ],
 )
-
-
-# 1
-def test_a_signed_out_caller_meets_webauths_answer_not_a_problem() -> None:
-    lobby = a_lobby_over(decks_that_must_not_run())
-
-    asking_json = renew_webhook(lobby.client, _NAME, ASKING_FOR_JSON)
-    asking_html = renew_webhook(lobby.client, _NAME)
-
-    assert asking_json.status_code == HTTPStatus.UNAUTHORIZED
-    assert asking_html.status_code == HTTPStatus.FOUND
-    for answer in (asking_json, asking_html):
-        assert answer.headers.get("content-type") != PROBLEM_MEDIA_TYPE
-        assert_no_store(answer)
-
-
-# 2
-def test_a_member_is_refused_with_a_problem() -> None:
-    lobby = a_member_over(decks_that_must_not_run())
-
-    answer = renew_webhook(lobby.client, _NAME)
-
-    assert_problem(answer, HTTPStatus.FORBIDDEN)
-
-
-# 3
-def test_a_members_bearer_is_refused_with_a_problem(scene: Scene) -> None:
-    answer = renew_webhook(
-        a_client_with_no_header_of_its_own(scene),
-        _NAME,
-        a_members_bearer(scene),
-    )
-
-    assert_problem(answer, HTTPStatus.FORBIDDEN)
-
-
-# 4
-def test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights(
-    scene: Scene,
-) -> None:
-    browser, headers = a_members_bearer_beside_an_admin_cookie(scene)
-
-    answer = renew_webhook(browser, _NAME, headers)
-
-    assert_problem(answer, HTTPStatus.FORBIDDEN)
-
-
-# 5
-def test_an_invalid_bearer_beside_an_admin_cookie_is_refused(scene: Scene) -> None:
-    browser = scene.browser()
-    scene.sign_in(browser, groups=ADMIN_GROUPS)
-
-    answer = renew_webhook(
-        browser, _NAME, {"authorization": "Bearer nonsense", **SAME_ORIGIN}
-    )
-
-    assert answer.status_code == HTTPStatus.UNAUTHORIZED
-    assert 'error="invalid_token"' in answer.headers["www-authenticate"]
-    assert_no_store(answer)
 
 
 # 6

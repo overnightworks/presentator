@@ -74,10 +74,6 @@ test_the_upload_wait_is_what_remains_of_the_budget_taken_at_the_accepted_exit = 
 "tests/presentator/api/test_preference_api.py" = { helpers = 3 }
 "tests/presentator/api/test_problems_validation.py" = { helpers = 2 }
 "tests/presentator/api/test_session_api.py" = { helpers = 1 }
-"tests/presentator/api/test_source_api_access.py" = { helpers = 1 }
-"tests/presentator/api/test_source_api_check.py" = { helpers = 1 }
-"tests/presentator/api/test_source_api_create.py" = { helpers = 1 }
-"tests/presentator/api/test_source_api_webhook.py" = { helpers = 1 }
 "tests/presentator/api/test_talk_host.py" = { helpers = 1 }
 "tests/presentator/api/test_talk_routing.py" = { helpers = 1 }
 "tests/presentator/application/support/ask_leases.py" = { helpers = 1 }
