@@ -276,10 +276,12 @@ def test_a_pull_that_runs_past_its_bound_says_nothing_rather_than_waiting(
     assert poll.failure is SourceRunFailure.UNREACHABLE
 
 
-def a_checker() -> MirroredConnectionChecker:
+def a_checker(
+    directory: Path = Path("/nowhere-a-test-names-mirrors"),
+) -> MirroredConnectionChecker:
     return MirroredConnectionChecker(
         check_timeout=A_GENEROUS_BOUND,
-        known_hosts=mirrors_under(Path("/nowhere-a-test-names-mirrors")).known_hosts,
+        known_hosts=mirrors_under(directory).known_hosts,
     )
 
 
@@ -292,6 +294,18 @@ def test_an_unreachable_check_names_its_own_failure_without_a_commit() -> None:
 
     assert checked.failure is SourceRunFailure.UNREACHABLE
     assert checked.commit is None
+
+
+def test_an_ssh_key_on_an_scp_address_with_a_scheme_in_its_path_is_not_refused(
+    tmp_path: Path,
+) -> None:
+    checked = a_checker(tmp_path).check(
+        url="git@host.example.invalid:team/a://b.git",
+        ref=MAIN_BRANCH,
+        secret="-----BEGIN OPENSSH PRIVATE KEY-----\nfake\n-----END OPENSSH PRIVATE KEY-----\n",
+    )
+
+    assert checked.failure is not SourceRunFailure.REFUSED
 
 
 def test_a_reachable_check_answers_the_full_commit(remote: GitRemote) -> None:

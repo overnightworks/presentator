@@ -482,10 +482,17 @@ def test_git_runs_without_the_machine_settings_that_could_hang_or_leak_it() -> N
     [
         ("ssh://git@example.invalid/talks.git", True),
         ("git@example.invalid:talks.git", True),
+        ("git@example.invalid:team/a://b.git", True),
         ("https://example.invalid/talks.git", False),
         ("/an/absolute/path", False),
     ],
-    ids=["ssh scheme", "scp form", "https", "bare path"],
+    ids=[
+        "ssh scheme",
+        "scp form",
+        "scp form with :// in its path",
+        "https",
+        "bare path",
+    ],
 )
 def test_is_ssh_remote_reads_the_urls_own_shape(url: str, *, expected: bool) -> None:
     assert is_ssh_remote(url) is expected
