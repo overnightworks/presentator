@@ -1,7 +1,0 @@
-claim_id = "28598611e7514e91ab55def3ba6719fc"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "d56a2214c268c14eebc977d4c8f1c3350bcda57a"
-branch = "claude/issue-1546-board-declares-standing-audits"
-scope = [".aco/board.toml"]
-opened_commit = "a1d504e52ed53966cf4eb077a6228db9a3c919e5"
