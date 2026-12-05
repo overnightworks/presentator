@@ -29,7 +29,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import HTTPConnection
 from starlette.responses import Response
 
-from presentator.api.failure_frames import failure_frames
+from presentator.api.failure_frames import log_failure
 from presentator.api.health import never_stopping
 from presentator.api.session_api import language_of
 from presentator.application.copresenter import Hearing
@@ -630,19 +630,11 @@ async def serve_hearing(
         return
     except (RuntimeError, ExceptionGroup) as error:
         # A voice loop raises its unexpected failures inside an ExceptionGroup.
-        _log_hearing_failure(error)
+        log_failure(_log, "hearing.failed", error)
         with suppress(RuntimeError):
             await socket.close(code=INTERNAL_ERROR)
     finally:
         await finish_tasks((session_watch,))
-
-
-def _log_hearing_failure(error: BaseException) -> None:
-    """Log types and frames only: a traceback renders every message of the chain."""
-    _log.error(
-        "hearing.failed",
-        extra={"error_type": type(error).__name__, "frames": failure_frames(error)},
-    )
 
 
 async def read_tokens(

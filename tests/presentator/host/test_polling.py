@@ -221,8 +221,9 @@ def test_a_chore_that_is_cancelled_on_its_own_stops_the_schedule_without_a_recov
         ).polling():
             await asyncio.to_thread(called.wait, PATIENCE.total_seconds())
 
+    run = run_through_the_cancelled_run()
     with json_logged(capsys) as logged, pytest.raises(asyncio.CancelledError):
-        asyncio.run(run_through_the_cancelled_run())
+        asyncio.run(run)
 
     assert not [
         line for line in logged.lines if line["event"] == "scheduled_run.recovered"

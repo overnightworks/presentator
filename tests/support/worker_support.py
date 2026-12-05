@@ -604,10 +604,8 @@ class ServingThread(threading.Thread):
     ) -> bool:
         """Keep the run's failure for `serving`, which raises or notes it."""
         del error_type, traceback
-        if isinstance(error, Exception):
-            self.failure = error
-            return True
-        return False
+        self.failure = error if isinstance(error, Exception) else None
+        return self.failure is not None
 
 
 def wake_until_ended(volume: Path, thread: threading.Thread) -> None:
