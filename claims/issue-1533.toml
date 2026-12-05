@@ -1,8 +1,0 @@
-claim_id = "4bbc29bd08504132a7f0e1b667796aff"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "c45d0a03062ee3303e0eee9a938c7f57fca75008"
-branch = "claude/issue-1533-probe-scripts-lose-their-markers"
-scope = ["scripts/probe_build_worker/plant_residue.py", "scripts/probe_build_worker_k3d.py", "scripts/probe_build_worker_k3d_cluster.py", "scripts/probe_build_worker_k3d_manifests.py", "scripts/probe_build_worker_web.py", "tests/scripts/support/k3d_render.py", "tests/scripts/support/k3d_world.py", "tests/scripts/support/web_client_output.py", "tests/scripts/test_probe_build_worker_k3d.py", "tests/scripts/test_probe_build_worker_k3d_lives.py", "tests/scripts/test_probe_build_worker_k3d_web.py", "tests/scripts/test_render_probe_judge.py"]
-opened_commit = "ae6ade2009e8104cdfb9fefea2d934a2b5763805"
-whole_reason = "Effects.run's keyword-only shape changes its definition, its callers and its test doubles together, or the tree does not type-check."
