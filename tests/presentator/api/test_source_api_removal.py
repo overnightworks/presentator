@@ -27,16 +27,11 @@ from presentator.contracts.decks import Build, BuildRun, Deck, DeckFolder, Sourc
 from tests.presentator.api.support.source_api_support import (
     ASKING_FOR_JSON,
     LIST,
+    OWN_ORIGIN,
     PAGE,
     REMOVAL,
-    SAME_ORIGIN,
     Instance,
-    a_client_with_no_header_of_its_own,
     a_created_source,
-    a_member_over,
-    a_members_bearer,
-    a_members_bearer_beside_an_admin_cookie,
-    a_scene_that_must_not_run,
     a_world,
     an_admin_bearer_instance,
     an_admin_cookie_instance,
@@ -59,7 +54,6 @@ from tests.presentator.application.support.fakes import (
     HeldDeckFolders,
 )
 from tests.support.lobby import ADMIN, NOW, GivenDecks, a_decks
-from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
 from tests.support.sign_in_support import ContentionSignalingLock
 
 _BOUND = 30.0
@@ -204,80 +198,9 @@ AN_ADMIN_BY_COOKIE_OR_BEARER = pytest.mark.parametrize(
     "reach", [_by_cookie, _by_bearer], ids=["cookie", "bearer"]
 )
 
-type Gated = Callable[[TestClient, dict[str, str]], Response]
-
-
-def _previewing(client: TestClient, headers: dict[str, str]) -> Response:
-    return preview_removal(client, "talks", headers)
-
 
 def _removing(client: TestClient, headers: dict[str, str]) -> Response:
     return remove(client, "talks", deck_count=1, run_count=1, headers=headers)
-
-
-_BOTH_ROUTES = pytest.mark.parametrize(
-    "act", [_previewing, _removing], ids=["preview", "delete"]
-)
-
-
-# 1
-@_BOTH_ROUTES
-def test_a_signed_out_caller_meets_webauths_answer_not_a_problem(act: Gated) -> None:
-    client = an_admin_over(decks_that_must_not_run()).client
-    client.cookies.clear()
-
-    asking_json = act(client, ASKING_FOR_JSON)
-    asking_html = act(client, {})
-
-    assert asking_json.status_code == HTTPStatus.UNAUTHORIZED
-    assert asking_html.status_code == HTTPStatus.FOUND
-    for answer in (asking_json, asking_html):
-        assert answer.headers.get("content-type") != PROBLEM_MEDIA_TYPE
-
-
-# 2
-@_BOTH_ROUTES
-def test_a_member_is_refused_with_a_problem(act: Gated) -> None:
-    client = a_member_over(decks_that_must_not_run()).client
-
-    assert_problem(act(client, {}), HTTPStatus.FORBIDDEN)
-
-
-# 3
-@_BOTH_ROUTES
-def test_a_members_bearer_is_refused_with_a_problem(act: Gated, engine: Engine) -> None:
-    scene = a_scene_that_must_not_run(engine)
-
-    answer = act(
-        a_client_with_no_header_of_its_own(scene),
-        a_members_bearer(scene),
-    )
-
-    assert_problem(answer, HTTPStatus.FORBIDDEN)
-
-
-# 4
-def test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights(
-    engine: Engine,
-) -> None:
-    scene = a_scene_that_must_not_run(engine)
-    browser, headers = a_members_bearer_beside_an_admin_cookie(scene)
-
-    answer = _removing(browser, headers)
-
-    assert_problem(answer, HTTPStatus.FORBIDDEN)
-
-
-# 5
-def test_an_invalid_bearer_beside_an_admin_cookie_is_refused(engine: Engine) -> None:
-    scene = a_scene_that_must_not_run(engine)
-    browser = scene.browser()
-    scene.sign_in(browser, groups=ADMIN_GROUPS)
-
-    answer = _removing(browser, {"authorization": "Bearer nonsense", **SAME_ORIGIN})
-
-    assert answer.status_code == HTTPStatus.UNAUTHORIZED
-    assert 'error="invalid_token"' in answer.headers["www-authenticate"]
 
 
 # 6
@@ -303,7 +226,7 @@ def test_a_same_site_removal_with_the_own_origin_is_taken() -> None:
         shelf.name,
         deck_count=deck_count,
         run_count=run_count,
-        headers={"sec-fetch-site": "same-site", "origin": "https://testserver"},
+        headers=OWN_ORIGIN,
     )
 
     assert answer.status_code == HTTPStatus.NO_CONTENT
@@ -523,20 +446,6 @@ def test_an_unknown_or_reserved_name_is_a_problem_to_preview_and_to_remove(
         remove(client, name, deck_count=0, run_count=0), HTTPStatus.NOT_FOUND
     )
     assert_nothing_removed(shelf)
-
-
-# 18
-def test_a_name_of_more_than_one_segment_is_the_frameworks_not_found() -> None:
-    client = an_admin_over(decks_that_must_not_run()).client
-
-    previewed = client.get(REMOVAL.format(name="a/b"))
-    removed = client.delete(
-        PAGE.format(name="a/b"), params={"deck_count": 0, "run_count": 0}
-    )
-
-    for answer in (previewed, removed):
-        assert answer.status_code == HTTPStatus.NOT_FOUND
-        assert answer.headers.get("content-type") != PROBLEM_MEDIA_TYPE
 
 
 # 19

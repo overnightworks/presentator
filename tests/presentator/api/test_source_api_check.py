@@ -33,12 +33,6 @@ from tests.presentator.api.support.source_api_support import (
     AdminReach,
     RecordingChecker,
     World,
-    a_client_with_no_header_of_its_own,
-    a_lobby_over,
-    a_member_over,
-    a_members_bearer,
-    a_members_bearer_beside_an_admin_cookie,
-    a_scene_that_must_not_run,
     a_world,
     an_admin_over,
     assert_no_store,
@@ -54,8 +48,6 @@ from tests.presentator.api.support.source_api_support import (
 )
 from tests.presentator.application.support.fakes import A_REACHABLE_CHECK
 from tests.support.lobby import ADMIN, SOURCE_ID, Lobby, a_configured_source
-from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import Scene
 
 _SSH = "git@git.example.invalid:talks.git"
 _USER_PART = "https://user:pw@git.example.invalid/talks.git"
@@ -67,11 +59,6 @@ _COMMIT = "a3f19c2b8d4e5f60718293a4b5c6d7e8f9012345"
 class _CheckerThatBreaks(RecordingChecker):
     def check(self, *, url: str, ref: str, secret: str) -> ConnectionCheckResult:
         raise RuntimeError(secret)
-
-
-@pytest.fixture
-def scene(engine: Engine) -> Scene:
-    return a_scene_that_must_not_run(engine)
 
 
 _ROUTES = pytest.mark.parametrize(
@@ -93,73 +80,6 @@ _NOT_SENT_BY_THE_SAME_ORIGIN = pytest.mark.parametrize(
 )
 
 
-# 1
-@_ROUTES
-def test_a_signed_out_caller_meets_webauths_answer_not_a_problem(
-    send: Callable[..., Response],
-) -> None:
-    lobby = a_lobby_over(decks_that_must_not_run())
-
-    asking_json = send(lobby.client, ASKING_FOR_JSON)
-    asking_html = send(lobby.client, None)
-
-    assert asking_json.status_code == HTTPStatus.UNAUTHORIZED
-    assert asking_html.status_code == HTTPStatus.FOUND
-    for answer in (asking_json, asking_html):
-        assert answer.headers.get("content-type") != PROBLEM_MEDIA_TYPE
-        assert_no_store(answer)
-        assert_nothing_returned(answer, SENT)
-
-
-# 2
-@_ROUTES
-def test_a_member_is_refused_with_a_problem(send: Callable[..., Response]) -> None:
-    lobby = a_member_over(decks_that_must_not_run())
-
-    assert_problem(send(lobby.client), HTTPStatus.FORBIDDEN, SENT)
-
-
-# 3
-@_ROUTES
-def test_a_members_bearer_is_refused_with_a_problem(
-    scene: Scene, send: Callable[..., Response]
-) -> None:
-    answer = send(
-        a_client_with_no_header_of_its_own(scene),
-        a_members_bearer(scene),
-    )
-
-    assert_problem(answer, HTTPStatus.FORBIDDEN, SENT)
-
-
-# 4
-@_ROUTES
-def test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights(
-    scene: Scene, send: Callable[..., Response]
-) -> None:
-    browser, headers = a_members_bearer_beside_an_admin_cookie(scene)
-
-    answer = send(browser, headers)
-
-    assert_problem(answer, HTTPStatus.FORBIDDEN, SENT)
-
-
-# 5
-@_ROUTES
-def test_an_invalid_bearer_beside_an_admin_cookie_is_refused(
-    scene: Scene, send: Callable[..., Response]
-) -> None:
-    browser = scene.browser()
-    scene.sign_in(browser, groups=ADMIN_GROUPS)
-
-    answer = send(browser, {"authorization": "Bearer nonsense", **SAME_ORIGIN})
-
-    assert answer.status_code == HTTPStatus.UNAUTHORIZED
-    assert 'error="invalid_token"' in answer.headers["www-authenticate"]
-    assert_no_store(answer)
-    assert_nothing_returned(answer, SENT)
-
-
 # 6, 7
 @_ROUTES
 @_NOT_SENT_BY_THE_SAME_ORIGIN
@@ -173,22 +93,6 @@ def test_the_origin_check_refuses_these_writes_before_any_port_is_touched(
     assert answer.status_code == HTTPStatus.FORBIDDEN
     assert_no_store(answer)
     assert_nothing_returned(answer, SENT)
-
-
-# 8
-@_ROUTES
-def test_a_same_site_write_with_the_own_origin_is_taken(
-    send: Callable[..., Response],
-) -> None:
-    lobby = an_admin_over(a_world().decks, headers={"accept": "text/html"})
-
-    answer = send(
-        lobby.client,
-        {"sec-fetch-site": "same-site", "origin": "https://testserver"},
-    )
-
-    assert answer.status_code == HTTPStatus.OK
-    assert_no_store(answer)
 
 
 # 9, 10

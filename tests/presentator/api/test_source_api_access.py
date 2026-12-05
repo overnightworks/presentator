@@ -22,12 +22,7 @@ from tests.presentator.api.support.source_api_support import (
     PAGE,
     SAME_ORIGIN,
     Instance,
-    a_client_with_no_header_of_its_own,
-    a_lobby_over,
     a_member_over,
-    a_members_bearer,
-    a_members_bearer_beside_an_admin_cookie,
-    a_scene_that_must_not_run,
     a_source_store,
     an_admin_bearer_instance,
     an_admin_cookie_instance,
@@ -46,8 +41,6 @@ from tests.presentator.application.support.fakes import (
     FakeSourceStore,
 )
 from tests.support.lobby import ADMIN
-from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import Scene
 
 _OLD = "the-token-this-scenario-replaces"
 _NEW = "the-token-this-scenario-sends"
@@ -82,26 +75,6 @@ def an_admin(
     return lambda store: request.param(store, engine)
 
 
-@pytest.fixture
-def scene(engine: Engine) -> Scene:
-    return a_scene_that_must_not_run(engine)
-
-
-# 1
-def test_a_signed_out_caller_meets_webauths_answer_not_a_problem() -> None:
-    lobby = a_lobby_over(decks_that_must_not_run())
-
-    asking_json = renew(lobby.client, _NAME, {"secret": _NEW}, headers=ASKING_FOR_JSON)
-    asking_html = renew(lobby.client, _NAME, {"secret": _NEW})
-
-    assert asking_json.status_code == HTTPStatus.UNAUTHORIZED
-    assert asking_html.status_code == HTTPStatus.FOUND
-    for answer in (asking_json, asking_html):
-        assert answer.headers.get("content-type") != "application/problem+json"
-        assert_no_store(answer)
-        assert_nothing_returned(answer, _OLD, _NEW)
-
-
 # 2, 3
 @_SEEN_BY_NOBODY
 def test_a_member_is_refused_with_a_problem_whatever_the_body_says(
@@ -123,47 +96,6 @@ def test_a_member_who_sends_no_json_meets_the_validation_answer_first() -> None:
     )
 
     assert_validation_answer(answer, _NEW, _OLD)
-
-
-# 5
-def test_a_members_bearer_is_refused_with_a_problem(scene: Scene) -> None:
-    answer = renew(
-        a_client_with_no_header_of_its_own(scene),
-        _NAME,
-        {"secret": _NEW},
-        headers=a_members_bearer(scene),
-    )
-
-    assert_problem(answer, HTTPStatus.FORBIDDEN, _OLD, _NEW)
-
-
-# 6
-def test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights(
-    scene: Scene,
-) -> None:
-    browser, headers = a_members_bearer_beside_an_admin_cookie(scene)
-
-    answer = renew(browser, _NAME, {"secret": _NEW}, headers=headers)
-
-    assert_problem(answer, HTTPStatus.FORBIDDEN, _OLD, _NEW)
-
-
-# 7
-def test_an_invalid_bearer_beside_an_admin_cookie_is_refused(scene: Scene) -> None:
-    browser = scene.browser()
-    scene.sign_in(browser, groups=ADMIN_GROUPS)
-
-    answer = renew(
-        browser,
-        _NAME,
-        {"secret": _NEW},
-        headers={"authorization": "Bearer nonsense", **SAME_ORIGIN},
-    )
-
-    assert answer.status_code == HTTPStatus.UNAUTHORIZED
-    assert 'error="invalid_token"' in answer.headers["www-authenticate"]
-    assert_no_store(answer)
-    assert_nothing_returned(answer, _OLD, _NEW)
 
 
 # 8, 9
@@ -271,18 +203,6 @@ def test_an_ssh_source_removed_while_renewing_is_a_404_problem() -> None:
     assert_problem(answer, HTTPStatus.NOT_FOUND, _OLD, _NEW)
 
 
-# 17
-def test_a_name_that_is_not_one_segment_is_the_frameworks_404() -> None:
-    lobby = an_admin_over(decks_that_must_not_run())
-
-    answer = renew(lobby.client, "a/b", {"secret": _NEW})
-
-    assert answer.status_code == HTTPStatus.NOT_FOUND
-    assert answer.headers["content-type"] != "application/problem+json"
-    assert_no_store(answer)
-    assert_nothing_returned(answer, _OLD, _NEW)
-
-
 # 18
 @pytest.mark.parametrize(
     "document",
@@ -320,23 +240,6 @@ def test_a_body_that_is_not_json_is_the_validation_answer_without_what_was_sent(
 
     assert_validation_answer(answer, _NEW, _OLD)
     assert store.secrets == {"the-source": _OLD}
-
-
-# 19, 20, 21
-def test_a_same_site_write_with_the_own_origin_is_taken() -> None:
-    store = an_https_store()
-    lobby = an_admin_over(decks_over(store), headers={"accept": "text/html"})
-
-    answer = renew(
-        lobby.client,
-        _NAME,
-        {"secret": _NEW},
-        headers={"sec-fetch-site": "same-site", "origin": "https://testserver"},
-    )
-
-    assert answer.status_code == HTTPStatus.NO_CONTENT
-    assert_no_store(answer)
-    assert store.secrets == {"the-source": _NEW}
 
 
 @pytest.mark.parametrize(

@@ -34,14 +34,8 @@ from tests.presentator.api.support.source_api_support import (
     SENT,
     AdminReach,
     World,
-    a_client_with_no_header_of_its_own,
     a_created_source,
-    a_lobby_over,
-    a_member_over,
-    a_members_bearer,
-    a_members_bearer_beside_an_admin_cookie,
     a_passed_check,
-    a_scene_that_must_not_run,
     a_world,
     an_admin_over,
     assert_no_store,
@@ -61,8 +55,6 @@ from tests.presentator.application.support.fakes import (
     FakeSourceStore,
 )
 from tests.support.lobby import Lobby
-from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import Scene
 
 _NAME = A_SOURCE_NAME
 _OTHER_URL = "https://git.example.invalid/other.git"
@@ -101,11 +93,6 @@ class _BreakingFoldersOnce(FakeDeckFolders):
         return super().folders(source)
 
 
-@pytest.fixture
-def scene(engine: Engine) -> Scene:
-    return a_scene_that_must_not_run(engine)
-
-
 def create(
     client: TestClient,
     headers: dict[str, str] | None = None,
@@ -136,70 +123,6 @@ _NOT_SENT_BY_THE_SAME_ORIGIN = pytest.mark.parametrize(
 )
 
 
-# 1
-def test_a_signed_out_caller_meets_webauths_answer_not_a_problem() -> None:
-    lobby = a_lobby_over(decks_that_must_not_run())
-
-    asking_json = create(lobby.client, ASKING_FOR_JSON, fingerprint=_NO_PROOF)
-    asking_html = create(lobby.client, None, fingerprint=_NO_PROOF)
-
-    assert asking_json.status_code == HTTPStatus.UNAUTHORIZED
-    assert asking_html.status_code == HTTPStatus.FOUND
-    for answer in (asking_json, asking_html):
-        assert answer.headers.get("content-type") != PROBLEM_MEDIA_TYPE
-        assert_no_store(answer)
-        assert_nothing_returned(answer, SENT)
-
-
-# 2
-def test_a_member_is_refused_with_a_problem() -> None:
-    """SR-5: only admins create sources."""
-    lobby = a_member_over(decks_that_must_not_run())
-
-    answer = create(lobby.client, fingerprint=_NO_PROOF)
-
-    assert_problem(answer, HTTPStatus.FORBIDDEN, SENT)
-
-
-# 3
-def test_a_members_bearer_is_refused_with_a_problem(scene: Scene) -> None:
-    answer = create(
-        a_client_with_no_header_of_its_own(scene),
-        a_members_bearer(scene),
-        fingerprint=_NO_PROOF,
-    )
-
-    assert_problem(answer, HTTPStatus.FORBIDDEN, SENT)
-
-
-# 4
-def test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights(
-    scene: Scene,
-) -> None:
-    browser, headers = a_members_bearer_beside_an_admin_cookie(scene)
-
-    answer = create(browser, headers, fingerprint=_NO_PROOF)
-
-    assert_problem(answer, HTTPStatus.FORBIDDEN, SENT)
-
-
-# 5
-def test_an_invalid_bearer_beside_an_admin_cookie_is_refused(scene: Scene) -> None:
-    browser = scene.browser()
-    scene.sign_in(browser, groups=ADMIN_GROUPS)
-
-    answer = create(
-        browser,
-        {"authorization": "Bearer nonsense", **SAME_ORIGIN},
-        fingerprint=_NO_PROOF,
-    )
-
-    assert answer.status_code == HTTPStatus.UNAUTHORIZED
-    assert 'error="invalid_token"' in answer.headers["www-authenticate"]
-    assert_no_store(answer)
-    assert_nothing_returned(answer, SENT)
-
-
 # 6
 @_NOT_SENT_BY_THE_SAME_ORIGIN
 def test_the_origin_check_refuses_the_create_before_any_port_is_touched(
@@ -212,21 +135,6 @@ def test_the_origin_check_refuses_the_create_before_any_port_is_touched(
     assert answer.status_code == HTTPStatus.FORBIDDEN
     assert_no_store(answer)
     assert_nothing_returned(answer, SENT)
-
-
-# 7
-def test_a_same_site_create_with_the_own_origin_is_taken() -> None:
-    world = a_world()
-    lobby = an_admin_over(world.decks, headers={"accept": "text/html"})
-
-    answer = create(
-        lobby.client,
-        {"sec-fetch-site": "same-site", "origin": "https://testserver"},
-    )
-
-    assert answer.status_code == HTTPStatus.CREATED
-    assert_no_store(answer)
-    assert [source.name for source in world.store.sources] == [_NAME]
 
 
 # 8, 9

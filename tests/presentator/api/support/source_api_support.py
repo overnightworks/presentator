@@ -57,11 +57,13 @@ from tests.support.sign_in_support import (
 ACCESS = "/api/sources/{name}/access"
 WEBHOOK_RENEWAL = "/api/sources/{name}/webhook-secret"
 PAGE = "/api/sources/{name}"
+FETCH = "/api/sources/{name}/fetch"
 REMOVAL = "/api/sources/{name}/removal"
 LIST = "/api/sources"
 PROBLEM = "application/problem+json"
 ASKING_FOR_JSON = {"accept": "application/json"}
 SAME_ORIGIN = {"sec-fetch-site": "same-origin"}
+OWN_ORIGIN = {"sec-fetch-site": "same-site", "origin": "https://testserver"}
 HAL = "hal-client"
 NEW = f"/api/sources/{RESERVED_SOURCE_NAME}"
 KEY_DRAFT = f"{NEW}/key-draft"
