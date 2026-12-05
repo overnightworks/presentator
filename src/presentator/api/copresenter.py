@@ -32,6 +32,7 @@ from starlette.responses import Response
 from presentator.api.failure_frames import failure_frames
 from presentator.api.health import never_stopping
 from presentator.api.session_api import language_of
+from presentator.application.copresenter import Hearing
 from presentator.application.spoken_answer import spoken_language
 from presentator.contracts.copresenter import (
     TALK_DRAIN_SECONDS,
@@ -55,7 +56,6 @@ from presentator.contracts.copresenter import (
 )
 from presentator.contracts.decks import MAXIMUM_NAME_BYTES
 from presentator.contracts.words import SOURCE_LANGUAGE, Language
-from presentator.ports.copresenter import Hearing
 
 if TYPE_CHECKING:
     from webauth.ports import SessionRecordStore

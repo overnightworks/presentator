@@ -43,8 +43,9 @@ from presentator.ports.copresenter import (
 )
 from presentator.ports.decks import DeckStore, SourceStore
 
-# The routes name the ask lease through this module, never a port.
-__all__ = ["AskLimiter", "AskTicket", "CoPresenterUse", "PreparedAsk"]
+# The routes name the ask lease and the hearing record through this module,
+# never a port.
+__all__ = ["AskLimiter", "AskTicket", "CoPresenterUse", "Hearing", "PreparedAsk"]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

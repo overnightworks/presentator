@@ -35,7 +35,7 @@ from presentator.api.copresenter import (
     serve_hearing,
 )
 from presentator.api.session_api import language_of
-from presentator.application.copresenter import TalkStart
+from presentator.application.copresenter import Hearing, TalkStart
 from presentator.contracts.copresenter import (
     AnswerStopReason,
     DecisionBegan,
@@ -51,7 +51,6 @@ from presentator.contracts.copresenter import (
     UnreadableTalkMessageError,
 )
 from presentator.contracts.words import Language
-from presentator.ports.copresenter import Hearing
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -517,10 +516,9 @@ async def _talking(
     decisions = _Decisions(down)
     browser = TalkSounds(down.send, decisions.first_output)
     ended = asyncio.Event()
-    use = surface.use
     sender = asyncio.create_task(down.send_all())
     relay = asyncio.create_task(
-        use.relay_hearing(
+        surface.use.relay_hearing(
             Hearing(
                 browser=socket,
                 language=talk.language,
