@@ -19,6 +19,7 @@ from httpx2 import Response as BrowserAnswer
 from pydantic import SecretStr
 from sqlalchemy import Engine
 from sqlalchemy.exc import OperationalError
+from webauth import postgres as webauth_postgres
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 from webauth.ports import (
     AccountEvent,
@@ -30,7 +31,6 @@ from webauth.ports import (
 from webauth.postgres import PostgresSessionStore
 
 from presentator.adapters.audit import LoggingAuditSink
-from presentator.adapters.postgres import sessions as postgres_sessions
 from presentator.api.auth import LOGOUT_PATH
 from presentator.application.identity import SESSION_LIFETIME
 from presentator.host import main
@@ -440,7 +440,7 @@ def test_a_store_failure_inside_the_callback_leaves_no_account_no_session_and_no
             )
 
     monkeypatch.setattr(
-        postgres_sessions, "PostgresSessionStore", DiskFailingSessionStore
+        webauth_postgres, "PostgresSessionStore", DiskFailingSessionStore
     )
     browser = scene.browser(raise_server_exceptions=False)
 
