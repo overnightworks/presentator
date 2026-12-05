@@ -1,8 +1,0 @@
-claim_id = "2c3918893e4a474485f9434aed846ab3"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "c45d0a03062ee3303e0eee9a938c7f57fca75008"
-branch = "claude/issue-1532-long-parameter-lists-become-records"
-scope = ["src/presentator/adapters/speech.py", "src/presentator/agent/mcp.py", "src/presentator/api/auth.py", "src/presentator/api/copresenter.py", "src/presentator/api/copresenter_talk.py", "src/presentator/api/talk.py", "src/presentator/application/copresenter.py", "src/presentator/host/copresenter_surface.py", "src/presentator/host/main.py", "src/presentator/ports/copresenter.py", "tests/presentator/adapters/test_speech_hearing.py", "tests/presentator/host/test_oidc.py", "tests/support/copresenter_support.py", "tests/support/failing_hearing.py", "tests/support/lobby.py", "tests/support/lobby_app.py", "tests/support/lobby_drive.py", "tests/support/sign_in_support.py", "tests/support/speech_drive.py", "tests/support/talk_support.py"]
-opened_commit = "77b9d397526b0574c5b2a4f05b08172aee3e425c"
-whole_reason = "One record per long signature changes the function, its callers and the fakes and builders that implement it together, or the tree does not type-check."
