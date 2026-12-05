@@ -18,7 +18,7 @@ import tomllib
 from collections.abc import Callable, Generator, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 from probe_build_worker_harness import refuse, say
 from ruamel.yaml import YAML
@@ -83,7 +83,8 @@ class SubprocessRunner:
         command: tuple[str, ...],
         environment: Mapping[str, str],
         stdin: str | None,
-        stderr_into_stdout: bool = False,  # noqa: FBT001, FBT002 - Effects.run's positional shape
+        *,
+        stderr_into_stdout: bool = False,
     ) -> Completed:
         """Run the command to its end with exactly this environment.
 
@@ -136,11 +137,26 @@ class SubprocessRunner:
             child.wait()
 
 
+class CommandRunner(Protocol):
+    """Run a command to its end with exactly the environment given."""
+
+    def __call__(
+        self,
+        command: tuple[str, ...],
+        environment: Mapping[str, str],
+        stdin: str | None,
+        *,
+        stderr_into_stdout: bool,
+    ) -> Completed:
+        """The command's completion."""
+        ...
+
+
 @dataclass(frozen=True)
 class Effects:
     """Every way the driver reaches outside itself."""
 
-    run: Callable[[tuple[str, ...], Mapping[str, str], str | None, bool], Completed]
+    run: CommandRunner
     watch: Callable[[tuple[str, ...], Mapping[str, str]], Generator[str]]
     which: Callable[[str], str | None]
     platform_head: Callable[[Path], str]
@@ -229,7 +245,9 @@ class Run:
         A failing command refuses unless `check` is off.
         """
         command = (*words.split(), *arguments)
-        done = self.effects.run(command, self.environment, stdin, stderr_into_stdout)
+        done = self.effects.run(
+            command, self.environment, stdin, stderr_into_stdout=stderr_into_stdout
+        )
         if check and done.returncode:
             output = done.stderr or done.stdout
             refuse(f"{words} ended {done.returncode}: {output[-2000:]}")

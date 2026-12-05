@@ -9,12 +9,14 @@ has dropped to the identity and exits 1 when it could not.
 """
 
 import ctypes
+import logging
 import os
 import signal
 import sys
 from collections.abc import Callable
 from pathlib import Path
 
+LOG = logging.getLogger(__name__)
 IPC_CREAT = 0o1000
 OWNER_ONLY = 0o600
 SHARED_MEMORY_KEY = 0x5331
@@ -46,8 +48,8 @@ def as_build_user(identity: tuple[int, int], plant: Callable[[], object]) -> Non
         try:
             become(identity)
             plant()
-        except BaseException as error:  # noqa: BLE001 - the child reports and ends either way
-            sys.stderr.write(f"plant failed: {error!r}\n")
+        except BaseException:
+            LOG.exception("plant failed")
             os._exit(1)
         os._exit(0)
     _, status = os.waitpid(child, 0)
@@ -65,8 +67,8 @@ def leave_a_sleeping_child(identity: tuple[int, int]) -> None:
             os.write(ready_write, b"1")
             os.close(ready_write)
             signal.pause()
-        except BaseException as error:  # noqa: BLE001 - the child reports and ends either way
-            sys.stderr.write(f"plant failed: {error!r}\n")
+        except BaseException:
+            LOG.exception("plant failed")
         finally:
             os._exit(1)
     os.close(ready_write)

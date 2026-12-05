@@ -15,7 +15,6 @@ import json
 import os
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
-from typing import Any, cast
 from urllib.parse import urlsplit
 
 from probe_build_worker_harness import refuse, say
@@ -79,16 +78,19 @@ INIT_CONTAINER = "nft-rules"
 TERMINATION_MESSAGE_POLICY = "FallbackToLogsOnError"
 
 
-def _first_difference(before: Any, after: Any, path: str) -> str | None:  # noqa: ANN401 - a parsed YAML value is any scalar, list or mapping
-    pairs: list[tuple[Any, Any, str]] = []
+type YamlValue = (
+    str | int | float | bool | list[YamlValue] | dict[str, YamlValue] | None
+)
+
+
+def _first_difference(before: YamlValue, after: YamlValue, path: str) -> str | None:
+    pairs: list[tuple[YamlValue, YamlValue, str]] = []
     if isinstance(before, dict) and isinstance(after, dict):
-        left, right = cast("Document", before), cast("Document", after)
-        for key in sorted(left.keys() | right.keys()):
-            if key not in left or key not in right:
+        for key in sorted(before.keys() | after.keys()):
+            if key not in before or key not in after:
                 return f"{path}.{key}: present on one side only"
-            pairs.append((left[key], right[key], f"{path}.{key}"))
+            pairs.append((before[key], after[key], f"{path}.{key}"))
     elif isinstance(before, list) and isinstance(after, list):
-        before, after = cast("list[Any]", before), cast("list[Any]", after)
         if len(before) != len(after):
             return f"{path}: {len(before)} items against {len(after)}"
         pairs = [

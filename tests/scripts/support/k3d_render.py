@@ -1,7 +1,6 @@
 """The k3d driver tests' fake platform render: the workloads it holds."""
 
 import json
-from typing import Any
 
 from tests.scripts.support.k3d_pods import Document
 
@@ -97,7 +96,7 @@ def workload_documents(image: str) -> list[Document]:
             spec["initContainers"] = [{"name": "nft-rules", "image": NFT_IMAGE}]
         return {"spec": spec}
 
-    def document(kind: str, name: str, **spec: Any) -> Document:  # noqa: ANN401
+    def document(kind: str, name: str, **spec: object) -> Document:
         return {"kind": kind, "metadata": {"name": name}, "spec": spec}
 
     job = {"spec": {"template": template("restore-test")}}

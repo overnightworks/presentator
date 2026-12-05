@@ -1,17 +1,23 @@
 """What the web probe's client prints, built from the probe's own outcome types."""
 
+from __future__ import annotations
+
 import json
-from types import ModuleType
-from typing import Any
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from types import ModuleType
+
+    from scripts.probe_build_worker_web import Outcome
 
 
-def outage_outcome(web_module: ModuleType) -> Any:  # noqa: ANN401 - the web probe's Outcome, loaded by name
+def outage_outcome(web_module: ModuleType) -> Outcome:
     """The outcome of a client whose first step found no worker."""
     step = web_module.StepOutcome("build", failed=True, failure=None)
     return web_module.Outcome(steps=(step,), out=(), talk_page=False, pdf=False)
 
 
-def delivered_outcome(web_module: ModuleType) -> Any:  # noqa: ANN401 - the web probe's Outcome, loaded by name
+def delivered_outcome(web_module: ModuleType) -> Outcome:
     """The outcome of a client whose build and export delivered the talk and PDF."""
     steps = tuple(
         web_module.StepOutcome(step, failed=False, failure=None)
@@ -22,7 +28,7 @@ def delivered_outcome(web_module: ModuleType) -> Any:  # noqa: ANN401 - the web 
     )
 
 
-def client_output(outcome: Any) -> str:  # noqa: ANN401 - the web probe's Outcome, loaded by name
+def client_output(outcome: Outcome) -> str:
     """What the web's client prints: its outcome."""
     steps = [
         {
