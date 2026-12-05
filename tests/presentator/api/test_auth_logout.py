@@ -28,7 +28,7 @@ from tests.support.lobby import (
     hand_over_session_cookies,
 )
 from tests.support.people import a_session_id
-from tests.support.sign_in_support import Scene, TransactionDouble, a_scene
+from tests.support.sign_in_support import Scene, SceneWiring, TransactionDouble, a_scene
 
 _A_FORM = {"content-type": "application/x-www-form-urlencoded"}
 _END_SESSION = oidc_client_config(
@@ -45,7 +45,7 @@ class Breakdown:
 
 
 @dataclass(frozen=True)
-class SessionsThatBreakOnDelete:
+class SessionsThatBreakOnDelete(SessionRecordStore):
     """The real session store, whose delete raises once the breakdown has begun."""
 
     real: SessionRecordStore
@@ -215,7 +215,7 @@ def test_the_fallback_button_is_worded_in_the_catalog_source_without_other_hints
 def test_the_logout_page_carries_the_browsers_language_as_its_lang_and_its_button(
     engine: Engine,
 ) -> None:
-    scene = a_scene(engine, preferences=a_preferences())
+    scene = a_scene(engine, SceneWiring(preferences=a_preferences()))
     scene.sign_in()
 
     answer = scene.lobby.client.post(
@@ -234,7 +234,7 @@ def test_the_logout_page_carries_the_browsers_language_as_its_lang_and_its_butto
 def test_the_logout_page_follows_the_account_language_where_a_catalog_has_it(
     engine: Engine, account: str, spoken: Language
 ) -> None:
-    scene = a_scene(engine, preferences=a_preferences())
+    scene = a_scene(engine, SceneWiring(preferences=a_preferences()))
     scene.sign_in()
     scene.sessions.delete_for_user("subject-1")
     session = scene.sessions.create(
@@ -352,7 +352,7 @@ def test_a_logout_enters_the_transaction_once_on_a_worker_thread(
     engine: Engine,
 ) -> None:
     double = TransactionDouble()
-    scene = a_scene(engine, transaction=double.around)
+    scene = a_scene(engine, SceneWiring(transaction=double.around))
     scene.sign_in()
     double.log.clear()
 
@@ -371,7 +371,7 @@ def test_a_store_failure_in_the_logout_answers_503_clears_no_cookie_and_keeps_th
             stores, sessions=SessionsThatBreakOnDelete(stores.sessions, breakdown)
         )
     )
-    scene = a_scene(engine, transaction=double.around)
+    scene = a_scene(engine, SceneWiring(transaction=double.around))
     browser = scene.browser(raise_server_exceptions=False)
     scene.sign_in(browser)
     breakdown.now = True

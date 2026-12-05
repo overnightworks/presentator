@@ -52,10 +52,7 @@ from tests.support.lobby_app import (
     behind_the_front,
 )
 from tests.support.log_lines import json_lines
-from tests.support.sign_in_support import (
-    an_access_token,
-    an_issuer,
-)
+from tests.support.sign_in_support import AccessTokenClaims, an_access_token, an_issuer
 
 pytestmark = pytest.mark.usefixtures("redis_environment")
 
@@ -86,10 +83,12 @@ class Scene:
         minted = an_access_token(
             self.issuer,
             NOW,
-            subject=THE_CALLER,
-            groups=groups,
-            authorized_party=authorized_party,
-            audience=audience,
+            AccessTokenClaims(
+                subject=THE_CALLER,
+                groups=groups,
+                authorized_party=authorized_party,
+                audience=audience,
+            ),
         )
         return {"authorization": f"Bearer {minted}"}
 

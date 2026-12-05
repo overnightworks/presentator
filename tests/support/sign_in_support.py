@@ -166,39 +166,41 @@ def hands_out_the_refresh_token(issuer: FakeIssuer, refresh_token: str | None) -
     )
 
 
-def an_access_token(  # noqa: PLR0913 - each claim is one scenario knob
-    issuer: FakeIssuer,
-    now: datetime,
-    *,
-    subject: str,
-    groups: list[str],
-    authorized_party: str,
-    realm: str = AN_ISSUER,
-    client_id: str = A_CLIENT_ID,
-    audience: str | None = None,
-    scope: str | None = None,
-    agent: tuple[str, str] | None = None,
-) -> str:
-    """An access token as a client other than the realm's own holds it.
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AccessTokenClaims:
+    """What an access token states, as a client other than the realm's own holds it.
 
-    It is issued by `realm` at `now` to `authorized_party` and names `audience`
+    It is issued by `realm` to `authorized_party` and names `audience`
     (`client_id` by default). `agent` is the owner's subject and the name an
     own-account agent's token states about itself.
     """
+
+    subject: str
+    groups: list[str]
+    authorized_party: str
+    realm: str = AN_ISSUER
+    client_id: str = A_CLIENT_ID
+    audience: str | None = None
+    scope: str | None = None
+    agent: tuple[str, str] | None = None
+
+
+def an_access_token(issuer: FakeIssuer, now: datetime, token: AccessTokenClaims) -> str:
+    """An access token issued at `now` stating `token`."""
     issued_at = int(now.timestamp())
     claims: dict[str, object] = {
-        "iss": realm,
-        "aud": client_id if audience is None else audience,
-        "azp": authorized_party,
-        "sub": subject,
+        "iss": token.realm,
+        "aud": token.client_id if token.audience is None else token.audience,
+        "azp": token.authorized_party,
+        "sub": token.subject,
         "iat": issued_at,
         "exp": issued_at + _ACCESS_TOKEN_LIFETIME_SECONDS,
-        "groups": groups,
+        "groups": token.groups,
     }
-    if scope is not None:
-        claims["scope"] = scope
-    if agent is not None:
-        claims["agent_owner"], claims["agent_name"] = agent
+    if token.scope is not None:
+        claims["scope"] = token.scope
+    if token.agent is not None:
+        claims["agent_owner"], claims["agent_name"] = token.agent
     return issuer.sign(claims, header={"typ": "at+jwt"})
 
 
@@ -343,53 +345,61 @@ def a_bearer(
     minted = an_access_token(
         scene.issuer,
         scene.clock.now(),
-        subject=subject,
-        groups=groups,
-        authorized_party=authorized_party,
-        audience=None,
+        AccessTokenClaims(
+            subject=subject,
+            groups=groups,
+            authorized_party=authorized_party,
+            audience=None,
+        ),
     )
     return {"authorization": f"Bearer {minted}", "accept": "application/json"}
 
 
-def a_scene(  # noqa: PLR0913
-    engine: Engine,
-    *,
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SceneWiring:
+    """The parts a scene replaces: sign-in seams, the realm, token clients, apps."""
+
     transaction: Callable[[PostgresIdentityWrites], SignInTransaction] = lambda real: (
         real
-    ),
-    audit: Callable[[RecordingAudit], AuditSink] = lambda recording: recording,
-    realm: str = AN_ISSUER,
-    token_requests: Callable[[TokenRequestPost], TokenRequestPost] = lambda real: real,
-    token_clients: frozenset[str] = frozenset(),
-    decks: Decks | None = None,
-    preferences: Preferences | None = None,
-    texts: DeckTexts | None = None,
-) -> Scene:
+    )
+    audit: Callable[[RecordingAudit], AuditSink] = lambda recording: recording
+    realm: str = AN_ISSUER
+    token_requests: Callable[[TokenRequestPost], TokenRequestPost] = lambda real: real
+    token_clients: frozenset[str] = frozenset()
+    decks: Decks | None = None
+    preferences: Preferences | None = None
+    texts: DeckTexts | None = None
+
+
+_PLAIN_SCENE = SceneWiring()
+
+
+def a_scene(engine: Engine, wiring: SceneWiring = _PLAIN_SCENE) -> Scene:
     people = a_crowd()
     issuer = an_issuer(people.clock)
     workload_refusals = WorkloadRefusals(issuer)
     users = PostgresSubjectUserStore(engine)
     recording = RecordingAudit()
-    writes = PostgresIdentityWrites(engine, audit(recording))
+    writes = PostgresIdentityWrites(engine, wiring.audit(recording))
     sessions = PostgresSessions(engine)
     issuer_calls = an_issuer_calls(
-        post_token_request=token_requests(workload_refusals.post_token_request),
+        post_token_request=wiring.token_requests(workload_refusals.post_token_request),
         fetch_key_set=issuer.fetch_key_set,
     )
     signing_in = SigningIn(
         sessions=sessions,
-        transaction=transaction(writes),
+        transaction=wiring.transaction(writes),
         issuer_calls=issuer_calls,
-        client=a_client(issuer=realm),
-        decks=decks,
-        texts=texts,
+        client=a_client(issuer=wiring.realm),
+        decks=wiring.decks,
+        texts=wiring.texts,
     )
     lobby_over_the_stores = partial(
         a_lobby_app,
         people=people,
-        preferences=preferences,
+        preferences=wiring.preferences,
         signing_in=signing_in,
-        admin_people=_admin_of(token_clients),
+        admin_people=_admin_of(wiring.token_clients),
     )
     lobby = _browser_at_the_lobby(lobby_over_the_stores()[0], people)
     return Scene(
@@ -404,7 +414,7 @@ def a_scene(  # noqa: PLR0913
             people.clock,
             post_token_request=issuer_calls.post_token_request,
             fetch_key_set=issuer_calls.fetch_key_set,
-            issuer=realm,
+            issuer=wiring.realm,
         ),
         config=lobby.config,
         clock=people.clock,

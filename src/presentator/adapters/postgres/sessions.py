@@ -8,7 +8,7 @@ from typing import override
 
 from pydantic import SecretStr
 from sqlalchemy import Connection, Engine
-from webauth.ports import SessionRecord, SessionSummary
+from webauth.ports import SessionRecord, SessionRecordStore, SessionSummary
 from webauth.postgres import (
     PostgresSessionStore,
     database_errors_as_store_errors,
@@ -20,7 +20,7 @@ from presentator.adapters.postgres.session_schema import SESSIONS
 
 
 @dataclass(frozen=True, slots=True)
-class PostgresSessions:
+class PostgresSessions(SessionRecordStore):
     """The `sessions` table behind webauth's `SessionRecordStore` and the records.
 
     Every call is one transaction of its own, which the extra's store runs on.

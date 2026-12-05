@@ -15,7 +15,14 @@ from webauth.ports import AccountEvent, AccountEventKind
 
 from tests.presentator.api.support.source_api_support import HAL
 from tests.support.lobby import A_BROWSERS_ADDRESS
-from tests.support.sign_in_support import ADMIN, MEMBER, Scene, a_scene, an_access_token
+from tests.support.sign_in_support import (
+    ADMIN,
+    MEMBER,
+    AccessTokenClaims,
+    Scene,
+    a_scene,
+    an_access_token,
+)
 
 THE_SUBJECT = "keycloak-subject-of-a-member"
 _UNSERVED = "/api/nothing"
@@ -45,10 +52,12 @@ def bearer(
     minted = an_access_token(
         scene.issuer,
         scene.clock.now(),
-        subject=subject,
-        groups=MEMBER if groups is None else groups,
-        authorized_party=authorized_party,
-        audience=audience,
+        AccessTokenClaims(
+            subject=subject,
+            groups=MEMBER if groups is None else groups,
+            authorized_party=authorized_party,
+            audience=audience,
+        ),
     )
     return {"authorization": f"Bearer {minted}", "accept": "application/json"}
 

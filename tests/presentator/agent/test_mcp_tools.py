@@ -18,7 +18,7 @@ from webauth.proxies import TrustedProxies
 
 from presentator.agent.mcp import marked_tools
 from tests.presentator.agent.support.mcp_world import World
-from tests.support.sign_in_support import a_scene
+from tests.support.sign_in_support import SceneWiring, a_scene
 
 _METHODS = frozenset({"get", "put", "post", "delete", "patch"})
 
@@ -82,7 +82,7 @@ def test_the_lobby_starts_with_every_operation_decided_with_and_without_token_cl
     engine: Engine, token_clients: frozenset[str]
 ) -> None:
     """A forgotten decision stops the start, so a built lobby holds none."""
-    app = a_scene(engine, token_clients=token_clients).lobby.app
+    app = a_scene(engine, SceneWiring(token_clients=token_clients)).lobby.app
 
     operations = operations_of(app)
 

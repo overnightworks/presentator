@@ -38,10 +38,7 @@ from tests.support.lobby import (
 )
 from tests.support.lobby_app import a_browser_at, a_lobby_app
 from tests.support.people import a_session_id
-from tests.support.sign_in_support import (
-    an_access_token,
-    an_issuer,
-)
+from tests.support.sign_in_support import AccessTokenClaims, an_access_token, an_issuer
 
 _HAL: Final = "hal-client"
 _ADMINS: Final = ["/apps/presentator", "/apps/presentator/admin"]
@@ -70,10 +67,12 @@ class Scene:
         minted = an_access_token(
             self.issuer,
             NOW,
-            subject="keycloak-subject-of-the-operator",
-            groups=_ADMINS,
-            authorized_party=_HAL,
-            audience=None,
+            AccessTokenClaims(
+                subject="keycloak-subject-of-the-operator",
+                groups=_ADMINS,
+                authorized_party=_HAL,
+                audience=None,
+            ),
         )
         headers = {"authorization": f"Bearer {minted}"} if authorized else {}
         return self.client.get(f"{PEOPLE_PATH_PREFIX}{subject}/export", headers=headers)

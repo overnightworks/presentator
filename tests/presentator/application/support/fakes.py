@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 from pydantic import SecretStr
-from webauth.ports import AccountKind, SessionSummary
+from webauth.ports import AccountKind, SessionRecordStore, SessionSummary
 
 from presentator.application.identity import SESSION_LIFETIME
 from presentator.contracts.decks import (
@@ -104,7 +104,7 @@ class FakeSession:
 
 
 @dataclass
-class FakeSessionRecordStore:
+class FakeSessionRecordStore(SessionRecordStore):
     """Session rows in a dictionary, joined to the accounts like the real table."""
 
     users: FakeUserStore

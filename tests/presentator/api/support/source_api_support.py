@@ -46,7 +46,13 @@ from tests.support.lobby import (
 )
 from tests.support.lobby_app import a_browser_at, a_lobby_app
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import MEMBER, Scene, a_bearer, a_scene
+from tests.support.sign_in_support import (
+    MEMBER,
+    Scene,
+    SceneWiring,
+    a_bearer,
+    a_scene,
+)
 
 ACCESS = "/api/sources/{name}/access"
 WEBHOOK_RENEWAL = "/api/sources/{name}/webhook-secret"
@@ -141,7 +147,7 @@ def an_admin_bearer_instance(
     decks: Decks, store: FakeSourceStore, engine: Engine
 ) -> Instance:
     """An admin reaching the lobby by a bearer alone, with no cookie."""
-    scene = a_scene(engine, token_clients=frozenset({HAL}), decks=decks)
+    scene = a_scene(engine, SceneWiring(token_clients=frozenset({HAL}), decks=decks))
     return Instance(
         a_client_with_no_header_of_its_own(scene),
         store,
@@ -153,7 +159,8 @@ def an_admin_bearer_instance(
 def a_scene_that_must_not_run(engine: Engine) -> Scene:
     """A lobby with a bearer client whose every deck port fails the test."""
     return a_scene(
-        engine, token_clients=frozenset({HAL}), decks=decks_that_must_not_run()
+        engine,
+        SceneWiring(token_clients=frozenset({HAL}), decks=decks_that_must_not_run()),
     )
 
 

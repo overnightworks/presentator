@@ -145,7 +145,7 @@ class _Request:
     origin: str
     method: str
     tail: str
-    headers: dict[str, str] = field(default_factory=dict)
+    headers: dict[str, str] = field(default_factory=dict[str, str])
 
 
 _REQUESTS: Final = [

@@ -30,7 +30,7 @@ from tests.support.lobby import (
     a_decks,
 )
 from tests.support.lobby_app import a_lobby
-from tests.support.sign_in_support import MEMBER, Scene, a_bearer, a_scene
+from tests.support.sign_in_support import MEMBER, Scene, SceneWiring, a_bearer, a_scene
 
 _ADDRESS = "git@heimserver:decks.git"
 _JSON = {"accept": "application/json"}
@@ -324,7 +324,7 @@ def test_a_store_that_fails_is_the_plain_server_error_never_a_problem() -> None:
 
 @pytest.fixture
 def scene(engine: Engine) -> Scene:
-    return a_scene(engine, token_clients=frozenset({_HAL}))
+    return a_scene(engine, SceneWiring(token_clients=frozenset({_HAL})))
 
 
 def test_a_persons_bearer_reaches_the_route_and_gets_the_problem(scene: Scene) -> None:
@@ -340,14 +340,16 @@ def test_a_persons_bearer_reads_that_persons_own_deck(engine: Engine) -> None:
     subject = "a-member"
     scene = a_scene(
         engine,
-        token_clients=frozenset({_HAL}),
-        decks=a_decks(
-            GivenDecks(
-                store=a_deck_store(built=a_build(), owner=subject),
-                source=a_configured_source(_ADDRESS),
-                themes=("seriph",),
+        SceneWiring(
+            token_clients=frozenset({_HAL}),
+            decks=a_decks(
+                GivenDecks(
+                    store=a_deck_store(built=a_build(), owner=subject),
+                    source=a_configured_source(_ADDRESS),
+                    themes=("seriph",),
+                ),
+                FrozenClock(instant=NOW),
             ),
-            FrozenClock(instant=NOW),
         ),
     )
     scene.users.create_for_subject(subject, "anna", Role.USER, AccountKind.PERSON)

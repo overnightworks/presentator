@@ -41,7 +41,14 @@ from tests.support.lobby import (
     a_decks,
     put_a_built_deck,
 )
-from tests.support.sign_in_support import MEMBER, Scene, a_scene, an_access_token
+from tests.support.sign_in_support import (
+    MEMBER,
+    AccessTokenClaims,
+    Scene,
+    SceneWiring,
+    a_scene,
+    an_access_token,
+)
 
 
 class World:
@@ -108,11 +115,13 @@ class World:
         minted = an_access_token(
             self.scene.issuer,
             self.scene.clock.now(),
-            subject=subject,
-            groups=[*MEMBER, str(A_REALM.mcp_group)] if groups is None else groups,
-            authorized_party=authorized_party,
-            audience=audience,
-            scope=scope,
+            AccessTokenClaims(
+                subject=subject,
+                groups=[*MEMBER, str(A_REALM.mcp_group)] if groups is None else groups,
+                authorized_party=authorized_party,
+                audience=audience,
+                scope=scope,
+            ),
         )
         return {"authorization": f"Bearer {minted}"}
 
@@ -121,12 +130,14 @@ class World:
         minted = an_access_token(
             self.scene.issuer,
             self.scene.clock.now(),
-            subject=self.AGENT_BOT,
-            groups=groups,
-            authorized_party="a-service-account-client",
-            audience=self.MCP_URL,
-            scope=A_REALM.mcp_scope,
-            agent=(self.FELIX, "notes-bot"),
+            AccessTokenClaims(
+                subject=self.AGENT_BOT,
+                groups=groups,
+                authorized_party="a-service-account-client",
+                audience=self.MCP_URL,
+                scope=A_REALM.mcp_scope,
+                agent=(self.FELIX, "notes-bot"),
+            ),
         )
         return {"authorization": f"Bearer {minted}"}
 
@@ -165,12 +176,14 @@ def _a_world_over(
     store = FakeDeckStore()
     scene = a_scene(
         engine,
-        token_clients=token_clients,
-        decks=a_decks(
-            GivenDecks(store=store, source=a_configured_source("an-address")),
-            FrozenClock(instant=NOW),
+        SceneWiring(
+            token_clients=token_clients,
+            decks=a_decks(
+                GivenDecks(store=store, source=a_configured_source("an-address")),
+                FrozenClock(instant=NOW),
+            ),
+            texts=FakeDeckTexts() if texts is None else texts,
         ),
-        texts=FakeDeckTexts() if texts is None else texts,
     )
     program = TestClient(
         scene.lobby.served, base_url=A_BROWSERS_ADDRESS, follow_redirects=False

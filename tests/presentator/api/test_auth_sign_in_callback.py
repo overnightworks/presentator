@@ -43,6 +43,7 @@ from tests.support.sign_in_support import (
     ADMIN,
     MEMBER,
     Scene,
+    SceneWiring,
     TransactionDouble,
     a_scene,
     cookie_names,
@@ -376,7 +377,7 @@ def test_a_refusal_writes_no_session_and_no_account(
 def test_an_issuer_that_differs_in_case_from_the_bound_one_is_a_foreign_issuer(
     engine: Engine,
 ) -> None:
-    scene = a_scene(engine, realm=AN_ISSUER.replace("auth.", "AUTH."))
+    scene = a_scene(engine, SceneWiring(realm=AN_ISSUER.replace("auth.", "AUTH.")))
 
     page = scene.sign_in()
 
@@ -398,7 +399,7 @@ def test_one_callback_enters_the_transaction_once_on_a_worker_thread(
     engine: Engine,
 ) -> None:
     double = TransactionDouble()
-    scene = a_scene(engine, transaction=double.around)
+    scene = a_scene(engine, SceneWiring(transaction=double.around))
 
     scene.sign_in()
 
