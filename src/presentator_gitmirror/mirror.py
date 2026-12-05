@@ -130,6 +130,8 @@ _UNREACHABLE_WORDS: Final = (
     "connection refused",
     "connection timed out",
 )
+# The scheme git requires before `://` to read an address as a URL.
+_URL_SCHEME: Final = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://")
 # Any `scheme://user:pass@` a URL can carry, wherever it stands in the text:
 # git reflects a redirect target or the remote's own reply verbatim, so this
 # runs over the whole diagnostic, not only the source's own URL.
@@ -424,8 +426,12 @@ def unattended_environment(
 
 
 def is_ssh_remote(url: str) -> bool:
-    """Whether this git remote is reached over ssh: `ssh://` or the scp form."""
-    return url.startswith("ssh://") or ("://" not in url and "@" in url)
+    """Whether this git remote is reached over ssh: `ssh://` or the scp form.
+
+    Like git, it reads an address as a URL only when a valid scheme precedes
+    `://`, so an scp address may hold `://` in its path.
+    """
+    return url.startswith("ssh://") or (_URL_SCHEME.match(url) is None and "@" in url)
 
 
 def _ssh_command(key: Path, known_hosts: Path) -> str:
