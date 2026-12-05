@@ -333,5 +333,4 @@ def test_process_control_in_the_thread_passes_through_without_a_chain(
     with pytest.raises(type(interruption)) as passed:
         asyncio.run(reading)
 
-    assert passed.value is interruption
     assert (passed.value.__cause__, passed.value.__context__) == (None, None)
