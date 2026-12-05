@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import Engine, text
+from sqlalchemy.exc import IntegrityError
 from webauth.ports import (
     AccountEvent,
     AccountEventKind,
@@ -156,12 +157,10 @@ def test_a_subject_that_exists_is_not_reported_as_a_taken_username(
         "holder", "name", Role.USER.value, AccountKind.PERSON
     )
 
-    with pytest.raises(Exception) as refused:  # noqa: PT011 - the store's own error type is the adapter's
+    with pytest.raises(IntegrityError):
         stores.accounts.create_for_subject(
             "holder", "name", Role.USER.value, AccountKind.PERSON
         )
-
-    assert not isinstance(refused.value, UsernameTakenError)
 
 
 def test_deleting_an_account_ends_its_sessions_and_leaves_the_others(

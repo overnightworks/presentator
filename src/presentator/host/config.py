@@ -354,7 +354,8 @@ class RealmSettings(BaseSettings):
     speech_scope: Annotated[str, AfterValidator(_one_scope_token)]
 
     @model_validator(mode="after")
-    def _admin_group_lies_below_the_login_group(self) -> Self:
+    def admin_group_lies_below_the_login_group(self) -> Self:
+        """Refuse an admin group outside the login group."""
         if not self.admin_group.lies_below(self.login_group):
             raise _FieldRefusedError(_ADMIN_BELOW_LOGIN, field="admin_group")
         return self
@@ -517,7 +518,8 @@ class Settings(
         return frozenset(_split_client_ids(self.token_clients))
 
     @model_validator(mode="after")
-    def _voices_speak_their_language(self) -> Self:
+    def voices_speak_their_language(self) -> Self:
+        """Refuse a language without a voice that speaks it."""
         for language in LANGUAGES:
             voice = self.speech_voices.get(language)
             if voice is None or not voice_speaks(voice, language):
@@ -527,7 +529,8 @@ class Settings(
         return self
 
     @model_validator(mode="after")
-    def _worker_is_reached(self) -> Self:
+    def worker_is_reached(self) -> Self:
+        """Refuse a worker address or key file alone, or a worker run without them."""
         named = (self.build_worker_address is None) == (
             self.build_worker_key_file is None
         )
@@ -539,7 +542,8 @@ class Settings(
         return self
 
     @model_validator(mode="after")
-    def _statement_bound_fits_postgres(self) -> Self:
+    def statement_bound_fits_postgres(self) -> Self:
+        """Refuse bounds whose sum the database cannot hold."""
         # A wait for the refresh runs under both bounds added up.
         longest = LONGEST_TIMEOUT.total_seconds()
         if (
@@ -551,7 +555,8 @@ class Settings(
         return self
 
     @model_validator(mode="after")
-    def _two_hostnames(self) -> Self:
+    def two_hostnames(self) -> Self:
+        """Refuse one hostname for both origins."""
         # The cookies of the two origins stay apart only on two hostnames.
         if urlsplit(self.talk_origin).hostname == urlsplit(self.public_origin).hostname:
             raise _FieldRefusedError(_ONE_HOSTNAME, field="talk_origin")

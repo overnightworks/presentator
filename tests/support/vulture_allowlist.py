@@ -43,13 +43,13 @@ AskRequest.empty_language_is_no_language
 WorkerSettings.model_config
 
 # Pydantic runs this `model_validator` after every `Settings` validation.
-Settings._two_hostnames  # noqa: SLF001 - pydantic, not Python code, is the caller  # pyright: ignore[reportPrivateUsage]
-Settings._worker_is_reached  # noqa: SLF001 - pydantic, not Python code, is the caller  # pyright: ignore[reportPrivateUsage]
-Settings._voices_speak_their_language  # noqa: SLF001 - pydantic, not Python code, is the caller  # pyright: ignore[reportPrivateUsage]
-Settings._statement_bound_fits_postgres  # noqa: SLF001 - pydantic, not Python code, is the caller  # pyright: ignore[reportPrivateUsage]
+Settings.two_hostnames
+Settings.worker_is_reached
+Settings.voices_speak_their_language
+Settings.statement_bound_fits_postgres
 
 # Pydantic runs this `model_validator` after every `RealmSettings` validation.
-RealmSettings._admin_group_lies_below_the_login_group  # noqa: SLF001 - pydantic, not Python code, is the caller  # pyright: ignore[reportPrivateUsage]
+RealmSettings.admin_group_lies_below_the_login_group
 
 # Pydantic reads these fields when it writes a validation answer.
 ValidationFault.loc

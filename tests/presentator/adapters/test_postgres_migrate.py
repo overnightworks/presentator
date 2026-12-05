@@ -5,7 +5,8 @@ from datetime import timedelta
 
 import psycopg
 import pytest
-from sqlalchemy import Engine, inspect, make_url, text
+from sqlalchemy import Engine, Text, inspect, literal_column, make_url, select, text
+from sqlalchemy import table as sql_table
 from sqlalchemy.exc import OperationalError
 
 from presentator.adapters.postgres.migrate import (
@@ -71,7 +72,11 @@ def _reading_of(engine: Engine) -> Reading:
                 (column["name"], str(column["type"]), column["nullable"])
                 for column in inspector.get_columns(table)
             ]
-            rows = connection.execute(text(f'SELECT * FROM "{table}" ORDER BY 1')).all()  # noqa: S608 - names read from the database itself
+            rows = connection.execute(
+                select(literal_column("*", Text))
+                .select_from(sql_table(table))
+                .order_by(literal_column("1"))
+            ).all()
             reading[table] = (columns, [tuple(row) for row in rows])
     return reading
 

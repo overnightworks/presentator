@@ -243,11 +243,11 @@ class TalkVoice:
         except SoundRefusedError:
             raise agents_voice.VoiceRefused from None
 
-    async def pause(self) -> None:  # pragma: no cover - only a talk-over pauses
+    async def pause(self) -> None:
         """Refuse: nothing here is held."""
         raise agents_voice.VoiceRefused
 
-    async def resume(self) -> None:  # pragma: no cover - only a talk-over resumes
+    async def resume(self) -> None:
         """Refuse: nothing here is held."""
         raise agents_voice.VoiceRefused
 

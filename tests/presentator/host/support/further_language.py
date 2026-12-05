@@ -8,6 +8,7 @@ language, the prompt for a slide outside the deck, and the start's refusal.
 
 import json
 import sys
+from importlib import import_module
 from importlib.machinery import SourceFileLoader
 from pathlib import Path
 from types import ModuleType
@@ -26,19 +27,21 @@ def main() -> None:
     words, tag = Path(sys.argv[1]), sys.argv[2]
     _install_words(words)
     # Each owner is imported only now, so it reads the installed words module.
-    from presentator.application.copresenter_prompt import user_message  # noqa: PLC0415
-    from presentator.application.preferences import offered_language  # noqa: PLC0415
-    from presentator.contracts.copresenter import DeckText, Question  # noqa: PLC0415
-    from presentator.host.config import load_settings  # noqa: PLC0415
-    from presentator.host.environment import ConfigurationError  # noqa: PLC0415
+    prompt_owner = import_module("presentator.application.copresenter_prompt")
+    preferences = import_module("presentator.application.preferences")
+    contracts = import_module("presentator.contracts.copresenter")
+    config = import_module("presentator.host.config")
+    environment = import_module("presentator.host.environment")
 
-    offered = offered_language(tag)
-    deck = DeckText(title="Deck", language=tag, slides=())
-    prompt = user_message(Question(said="?", slide=2, language=offered), deck)
+    offered = preferences.offered_language(tag)
+    deck = contracts.DeckText(title="Deck", language=tag, slides=())
+    prompt = prompt_owner.user_message(
+        contracts.Question(said="?", slide=2, language=offered), deck
+    )
     reason, variables = None, None
     try:
-        load_settings()
-    except ConfigurationError as refused:
+        config.load_settings()
+    except environment.ConfigurationError as refused:
         reason, variables = str(refused), list(refused.variables)
     print(
         json.dumps(

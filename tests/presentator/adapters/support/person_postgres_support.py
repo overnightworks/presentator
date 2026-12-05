@@ -9,7 +9,20 @@ from pathlib import Path
 from typing import NamedTuple
 
 from pydantic import SecretStr
-from sqlalchemy import Connection, Engine, text
+from sqlalchemy import (
+    Connection,
+    Engine,
+    Text,
+    any_,
+    cast,
+    column,
+    func,
+    literal,
+    select,
+    text,
+)
+from sqlalchemy import table as sql_table
+from sqlalchemy.dialects.postgresql import ARRAY
 
 from presentator.adapters.audit import LoggingAuditSink
 from presentator.adapters.build_cache import BuildCache
@@ -379,16 +392,16 @@ def _following(
     parent_keys: set[str],
     keys: dict[str, str],
 ) -> set[str]:
-    query = text(
-        f'SELECT "{keys[link.child]}"::text FROM "{link.child}"'  # noqa: S608 - names read from the catalog
-        f' WHERE "{link.column}"::text IN'
-        f' (SELECT "{link.target}"::text FROM "{link.parent}"'
-        f' WHERE "{keys[link.parent]}"::text = ANY(:parent_keys))'
+    child = sql_table(link.child, column(keys[link.child]), column(link.column))
+    parent = sql_table(link.parent, column(link.target), column(keys[link.parent]))
+    parents_of_the_keys = select(cast(parent.c[link.target], Text)).where(
+        cast(parent.c[keys[link.parent]], Text)
+        == any_(literal(sorted(parent_keys), ARRAY(Text)))
     )
-    return {
-        found
-        for (found,) in connection.execute(query, {"parent_keys": sorted(parent_keys)})
-    }
+    query = select(cast(child.c[keys[link.child]], Text)).where(
+        cast(child.c[link.column], Text).in_(parents_of_the_keys)
+    )
+    return {found for (found,) in connection.execute(query)}
 
 
 def rows_still_there(
@@ -398,11 +411,12 @@ def rows_still_there(
     keys = dict(connection.execute(_PRIMARY_KEYS).all())
     return {
         table: connection.execute(
-            text(
-                f'SELECT COUNT(*) FROM "{table}"'  # noqa: S608 - names read from the catalog
-                f' WHERE "{keys[table]}"::text = ANY(:owned)'
-            ),
-            {"owned": sorted(ids)},
+            select(func.count())
+            .select_from(sql_table(table, column(keys[table])))
+            .where(
+                cast(column(keys[table]), Text)
+                == any_(literal(sorted(ids), ARRAY(Text)))
+            )
         ).scalar_one()
         for table, ids in owned.items()
     }
