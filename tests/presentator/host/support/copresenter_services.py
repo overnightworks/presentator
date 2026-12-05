@@ -102,32 +102,34 @@ def a_gateway_and_a_speech_service(gateway: HeldGateway) -> Generator[dict[str, 
 HEARING_TARGET: Final = "/copresenter/hear?language=de"
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class HearingRequest:
+    """The browser's address and what it sends to open a hearing."""
+
+    host: str
+    origin: str
+    cookie: str
+    target: str = HEARING_TARGET
+    headers: Mapping[str, str] = field(default_factory=dict)
+
+
 class HearingSocket:
     """A browser's `/hear` or talk WebSocket to one app process, read to its close."""
 
-    def __init__(  # noqa: PLR0913 - the browser's address and what it sends
-        self,
-        port: int,
-        *,
-        host: str,
-        origin: str,
-        cookie: str,
-        target: str = HEARING_TARGET,
-        headers: Mapping[str, str] | None = None,
-    ) -> None:
-        """Open the socket at the app's port, as the browser at `origin` does."""
+    def __init__(self, port: int, request: HearingRequest) -> None:
+        """Open the socket at the app's port, as the browser at its origin does."""
         self._socket = socket.create_connection(("127.0.0.1", port), timeout=_SECONDS)
         self._connection = WSConnection(ConnectionType.CLIENT)
         self._send(
             UpgradeRequest(
-                host=host,
-                target=target,
+                host=request.host,
+                target=request.target,
                 extra_headers=[
-                    (b"origin", origin.encode()),
-                    (b"cookie", cookie.encode()),
+                    (b"origin", request.origin.encode()),
+                    (b"cookie", request.cookie.encode()),
                     *(
                         (name.encode(), value.encode())
-                        for name, value in (headers or {}).items()
+                        for name, value in request.headers.items()
                     ),
                 ],
             )
@@ -192,7 +194,8 @@ def a_hearing(
 ) -> Generator[HearingSocket]:
     """One hearing, or the talk the target names, open for the block."""
     hearing = HearingSocket(
-        port, host=host, origin=origin, cookie=cookie, target=target
+        port,
+        HearingRequest(host=host, origin=origin, cookie=cookie, target=target),
     )
     with closing(hearing):
         yield hearing
