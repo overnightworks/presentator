@@ -1,7 +1,0 @@
-claim_id = "7c7b11a50a9b42e184f4f9b9b479e953"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "5a06a89fca3fd649c4ded64a58ae6a8141c9cf32"
-branch = "claude/issue-1549-console-types-signal-without-flag"
-scope = ["pyproject.toml", "src/presentator/host/console.py", "src/presentator/host/stubs/_signal.pyi"]
-opened_commit = "212c13b5d495bffea1a283715147e214448c7c3a"
