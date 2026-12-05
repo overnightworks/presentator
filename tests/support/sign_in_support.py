@@ -382,10 +382,10 @@ def a_scene(  # noqa: PLR0913
         issuer_calls=issuer_calls,
         client=a_client(issuer=realm),
         decks=decks,
+        texts=texts,
     )
     lobby_over_the_stores = partial(
         a_lobby_app,
-        texts=texts,
         people=people,
         preferences=preferences,
         signing_in=signing_in,

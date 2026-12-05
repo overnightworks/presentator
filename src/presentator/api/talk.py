@@ -9,15 +9,13 @@ redirect to the lobby's refusal route.
 """
 
 from contextlib import nullcontext
+from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Final
 
 from fastapi import FastAPI, Request, Response
 from starlette.middleware import Middleware
-from webauth.admission import AdmissionConfig
-from webauth.config import WebAuthConfig
 from webauth.middleware.session_gate import SessionGate
-from webauth.oidc import OidcClientConfig
 from webauth.policies import (
     BodySizePolicy,
     CacheControlRule,
@@ -28,10 +26,9 @@ from webauth.policies import (
     SecurityHeadersPolicy,
     default_content_security_policy,
 )
-from webauth.ports import SessionRecordStore, SignInTransaction
+from webauth.ports import SessionRecordStore
 from webauth.sign_in_routes import SignInRefusal
 from webauth.web_auth import (
-    IssuerCalls,
     OidcSignIn,
     ServedBehind,
     SignInPages,
@@ -45,6 +42,7 @@ from presentator.api.auth import (
     DEFAULT_BODY_BYTES,
     TALK_RATE_LIMIT,
     TALK_SIGN_IN,
+    SignInParts,
     talk_sign_in_refusal_path,
 )
 from presentator.api.copresenter import CoPresenterSurface, add_copresenter_routes
@@ -89,16 +87,7 @@ def _talk_security_headers() -> SecurityHeadersPolicy:
     )
 
 
-def talk_web_auth(  # noqa: PLR0913 - the host's one call names each input of the talk host's auth
-    *,
-    config: WebAuthConfig,
-    client: OidcClientConfig,
-    admission: AdmissionConfig,
-    sign_in: SignInTransaction,
-    sessions: SessionRecordStore,
-    lobby_origin: str,
-    issuer_calls: IssuerCalls | None = None,
-) -> WebAuth:
+def talk_web_auth(parts: SignInParts, *, lobby_origin: str) -> WebAuth:
     """The talk host's auth, built before its routes and installed after the last one.
 
     The talk host has no page of its own, so a refused sign-in is answered by a
@@ -114,25 +103,27 @@ def talk_web_auth(  # noqa: PLR0913 - the host's one call names each input of th
 
     return WebAuth.build(
         WebAuthSettings(
-            config=config,
+            config=parts.config,
             max_sessions=None,
             security_headers=_talk_security_headers(),
             csrf_origin=CsrfPolicy(),
             body_size=BodySizePolicy(default_max_bytes=DEFAULT_BODY_BYTES),
             rate_limit=TALK_RATE_LIMIT,
         ),
-        stores=WebAuthStores(sign_in=sign_in, sessions=lambda: nullcontext(sessions)),
+        stores=WebAuthStores(
+            sign_in=parts.sign_in, sessions=lambda: nullcontext(parts.sessions)
+        ),
         oidc=OidcSignIn(
-            client=client,
+            client=parts.client,
             sign_in_paths=TALK_SIGN_IN,
             keeps_id_token=False,
-            groups=admission,
+            groups=parts.admission,
             pages=SignInPages(
                 refused=refused,
                 logout_page_text=None,
-                ui_language=lambda request: language_of(request, sessions),
+                ui_language=lambda request: language_of(request, parts.sessions),
             ),
-            issuer_calls=issuer_calls,
+            issuer_calls=parts.issuer_calls,
         ),
         front=ServedBehind.SHARED_FRONT,
         gate=SessionGate(
@@ -147,27 +138,33 @@ def talk_web_auth(  # noqa: PLR0913 - the host's one call names each input of th
     )
 
 
-def create_talk(  # noqa: PLR0913 - the composition root's one call names each owner
-    *,
-    sessions: SessionRecordStore,
-    decks: Decks,
-    web_auth: WebAuth,
-    lobby_origin: str,
-    copresenter: CoPresenterSurface | None = None,
-    readiness: Readiness = always_ready,
-) -> FastAPI:
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TalkParts:
+    """What the composition root hands the talk host: each owner it is built around."""
+
+    sessions: SessionRecordStore
+    decks: Decks
+    web_auth: WebAuth
+    lobby_origin: str
+    copresenter: CoPresenterSurface | None = None
+    readiness: Readiness = always_ready
+
+
+def create_talk(parts: TalkParts) -> FastAPI:
     """Build the talk host around the same stores and use cases as the lobby."""
+    sessions = parts.sessions
+    copresenter = parts.copresenter
 
     def to_the_lobby() -> Response:
         answer = Response(status_code=HTTPStatus.SEE_OTHER)
-        answer.headers["location"] = lobby_origin
+        answer.headers["location"] = parts.lobby_origin
         return answer
 
     talk = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     install_error_answers(talk)
-    add_health_route(talk, readiness)
+    add_health_route(talk, parts.readiness)
     talk.add_api_route(_ROOT, to_the_lobby, methods=["GET"])
-    add_talk_mount(talk, decks=decks)
+    add_talk_mount(talk, decks=parts.decks)
     if copresenter is not None:
         add_copresenter_routes(
             talk,
@@ -181,5 +178,5 @@ def create_talk(  # noqa: PLR0913 - the composition root's one call names each o
             admission=lambda connection: signed_in_connection(connection, sessions),
             sessions=sessions,
         )
-    web_auth.install(talk, bearer=None)
+    parts.web_auth.install(talk, bearer=None)
     return talk
