@@ -63,6 +63,7 @@ LIST = "/api/sources"
 PROBLEM = "application/problem+json"
 ASKING_FOR_JSON = {"accept": "application/json"}
 SAME_ORIGIN = {"sec-fetch-site": "same-origin"}
+OWN_ORIGIN = {"sec-fetch-site": "same-site", "origin": "https://testserver"}
 HAL = "hal-client"
 NEW = f"/api/sources/{RESERVED_SOURCE_NAME}"
 KEY_DRAFT = f"{NEW}/key-draft"

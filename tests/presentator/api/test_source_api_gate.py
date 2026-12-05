@@ -16,6 +16,7 @@ from tests.presentator.api.support.source_api_support import (
     FETCH,
     HTTPS,
     LIST,
+    OWN_ORIGIN,
     PAGE,
     SAME_ORIGIN,
     SENT,
@@ -48,7 +49,6 @@ from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
 from tests.support.sign_in_support import Scene
 
 _NAME = A_SOURCE_NAME
-_OWN_ORIGIN = {"sec-fetch-site": "same-site", "origin": "https://testserver"}
 _A_PAGE = {"accept": "text/html"}
 _THE_OLD_ACCESS = "the-access-this-scenario-replaces"
 
@@ -77,7 +77,7 @@ def _taken_by_a_world(
     def taken() -> None:
         lobby = an_admin_over(a_world().decks, headers=_A_PAGE)
 
-        answer = send(lobby.client, _OWN_ORIGIN)
+        answer = send(lobby.client, OWN_ORIGIN)
 
         assert answer.status_code == HTTPStatus.OK
         assert_no_store(answer)
@@ -88,9 +88,9 @@ def _taken_by_a_world(
 def _create_taken() -> None:
     world = a_world()
     lobby = an_admin_over(world.decks, headers=_A_PAGE)
-    body = a_passed_check(lobby.client, headers=_OWN_ORIGIN)
+    body = a_passed_check(lobby.client, headers=OWN_ORIGIN)
 
-    answer = lobby.client.post(LIST, json=body, headers=_OWN_ORIGIN)
+    answer = lobby.client.post(LIST, json=body, headers=OWN_ORIGIN)
 
     assert answer.status_code == HTTPStatus.CREATED
     assert_no_store(answer)
@@ -102,7 +102,7 @@ def _access_taken() -> None:
     store = a_source_store(source, secret=_THE_OLD_ACCESS)
     lobby = an_admin_over(decks_over(store), headers=_A_PAGE)
 
-    answer = renew(lobby.client, _NAME, {"secret": SENT}, headers=_OWN_ORIGIN)
+    answer = renew(lobby.client, _NAME, {"secret": SENT}, headers=OWN_ORIGIN)
 
     assert answer.status_code == HTTPStatus.NO_CONTENT
     assert_no_store(answer)
@@ -201,7 +201,6 @@ def scene(engine: Engine) -> Scene:
     return a_scene_that_must_not_run(engine)
 
 
-# Cells: access 1, check 1, create 1, removal 1, webhook 1.
 @_EVERY_ROUTE
 def test_a_signed_out_caller_meets_webauths_answer_not_a_problem(
     route: SourceRoute,
@@ -219,7 +218,6 @@ def test_a_signed_out_caller_meets_webauths_answer_not_a_problem(
         assert_nothing_returned(answer, SENT)
 
 
-# Cells: check 2, create 2, removal 2, webhook 2.
 @_EVERY_ROUTE
 def test_a_member_is_refused_with_a_problem(route: SourceRoute) -> None:
     """SR-5: only admins create sources; no Sources route is open to a member."""
@@ -228,7 +226,6 @@ def test_a_member_is_refused_with_a_problem(route: SourceRoute) -> None:
     assert_problem(route.send(lobby.client, _NAME, None), HTTPStatus.FORBIDDEN, SENT)
 
 
-# Cells: access 5, check 3, create 3, removal 3, webhook 3.
 @_EVERY_ROUTE
 def test_a_members_bearer_is_refused_with_a_problem(
     scene: Scene, route: SourceRoute
@@ -240,7 +237,6 @@ def test_a_members_bearer_is_refused_with_a_problem(
     assert_problem(answer, HTTPStatus.FORBIDDEN, SENT)
 
 
-# Cells: access 6, check 4, create 4, removal 4, webhook 4.
 @_EVERY_ROUTE
 def test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights(
     scene: Scene, route: SourceRoute
@@ -252,7 +248,6 @@ def test_a_members_bearer_beside_an_admin_cookie_carries_the_members_rights(
     assert_problem(answer, HTTPStatus.FORBIDDEN, SENT)
 
 
-# Cells: access 7, check 5, create 5, removal 5, webhook 5.
 @_EVERY_ROUTE
 def test_an_invalid_bearer_beside_an_admin_cookie_is_refused(
     scene: Scene, route: SourceRoute
@@ -270,14 +265,12 @@ def test_an_invalid_bearer_beside_an_admin_cookie_is_refused(
     assert_nothing_returned(answer, SENT)
 
 
-# Cells: access 19, 20, 21, check 8, create 7.
 @_ROUTES_TAKING_A_WRITE
 def test_a_same_site_write_with_the_own_origin_is_taken(route: SourceRoute) -> None:
     assert route.own_origin_write
     route.own_origin_write()
 
 
-# Cells: access 17, removal 18.
 @_ROUTES_WITH_A_NAME
 def test_a_name_that_is_not_one_segment_is_the_frameworks_404(
     route: SourceRoute,

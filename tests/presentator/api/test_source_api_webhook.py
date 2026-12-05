@@ -16,6 +16,7 @@ from presentator.contracts.decks import AccessKind
 from tests.presentator.api.support.source_api_support import (
     A_SOURCE_NAME,
     AN_ADMIN_BY_COOKIE_AND_BEARER,
+    OWN_ORIGIN,
     SAME_ORIGIN,
     WEBHOOK_RENEWAL,
     AdminReach,
@@ -41,7 +42,6 @@ from tests.presentator.application.support.fakes import (
 _NAME = A_SOURCE_NAME
 _SSH = "git@git.example.invalid:talks.git"
 _CREATED_AND_RENEWED = 2
-_OWN_ORIGIN = {"sec-fetch-site": "same-site", "origin": "https://testserver"}
 _MALFORMED_JSON = '{"webhook_secret": '
 _NOT_FOUND_NAMES = ("unknown", RESERVED_SOURCE_NAME)
 _SOURCES_BY_KIND = {
@@ -148,9 +148,9 @@ def test_the_origin_check_refuses_the_renewal_before_any_port_is_touched(
 @_WATCHED
 def test_a_same_site_renewal_with_the_own_origin_is_taken(world: World) -> None:
     lobby = an_admin_over(world.decks, headers={"accept": "text/html"})
-    a_created_source(lobby.client, headers=_OWN_ORIGIN)
+    a_created_source(lobby.client, headers=OWN_ORIGIN)
 
-    answer = renew_webhook(lobby.client, _NAME, _OWN_ORIGIN)
+    answer = renew_webhook(lobby.client, _NAME, OWN_ORIGIN)
 
     assert answer.status_code == HTTPStatus.OK
     assert_no_store(answer)

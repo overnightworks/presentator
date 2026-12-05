@@ -27,6 +27,7 @@ from presentator.contracts.decks import Build, BuildRun, Deck, DeckFolder, Sourc
 from tests.presentator.api.support.source_api_support import (
     ASKING_FOR_JSON,
     LIST,
+    OWN_ORIGIN,
     PAGE,
     REMOVAL,
     Instance,
@@ -225,7 +226,7 @@ def test_a_same_site_removal_with_the_own_origin_is_taken() -> None:
         shelf.name,
         deck_count=deck_count,
         run_count=run_count,
-        headers={"sec-fetch-site": "same-site", "origin": "https://testserver"},
+        headers=OWN_ORIGIN,
     )
 
     assert answer.status_code == HTTPStatus.NO_CONTENT
