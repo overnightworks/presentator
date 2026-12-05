@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import LobbyHeader from '#lib/LobbyHeader.svelte';
 	import NoteCard from '#lib/NoteCard.svelte';
@@ -30,7 +29,6 @@
 		<NoteCard
 			title={board.title}
 			explanation={board.explanation}
-			href={resolve('/(lobby)')}
 			label={words['error.decksLink']}
 		/>
 	{:else}

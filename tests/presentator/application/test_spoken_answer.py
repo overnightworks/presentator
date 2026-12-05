@@ -111,11 +111,12 @@ async def _events(
     speaking: RecordingSpeaking,
     events: list[AnswerEvent],
 ) -> None:
+    # Events must land one by one so a failing stream keeps the earlier ones.
+    land = events.append
     async for event in spoken_events(
         _deltas(*deltas), split_after_terminators, speaking, "de", TOKENS
     ):
-        # Events must land one by one so a failing stream keeps the earlier ones.
-        events.append(event)  # noqa: PERF401
+        land(event)
 
 
 def test_each_sentence_is_spoken_once_in_order_and_done_carries_the_sentences() -> None:

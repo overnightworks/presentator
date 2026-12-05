@@ -154,9 +154,7 @@ def two_admin_sessions() -> tuple[TestClient, TestClient]:
     return first.client, second.client
 
 
-def test_the_shell_at_a_sources_address_carries_neither_a_minted_secret_nor_a_sent_token() -> (  # noqa: E501 - the name states the property
-    None
-):
+def test_the_shell_at_a_sources_address_holds_no_minted_secret_or_sent_token() -> None:
     creator, other = two_admin_sessions()
     created = a_created_source(creator)
     renewed = creator.post("/api/sources/talks/webhook-secret").json()["webhook_secret"]

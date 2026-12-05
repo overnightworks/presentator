@@ -22,7 +22,6 @@
 	<NoteCard
 		title={words['deck.unknownTitle']}
 		explanation={words['deck.unknownExplanation']}
-		href={home}
 		label={words['deck.decksLink']}
 	/>
 {:else}

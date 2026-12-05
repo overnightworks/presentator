@@ -6,7 +6,17 @@ from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
 from pydantic import SecretStr
-from sqlalchemy import Connection, Engine, create_engine, text
+from sqlalchemy import (
+    Connection,
+    Engine,
+    Text,
+    cast,
+    create_engine,
+    literal_column,
+    select,
+    text,
+)
+from sqlalchemy import table as sql_table
 from webauth.config import WebAuthConfig
 from webauth.dependencies import ConnectionRefusal, admit_session
 from webauth.ports import AccountKind, SessionRecord, StoreUnavailableError
@@ -66,8 +76,10 @@ def _rows_of(connection: Connection, table: str) -> list[str]:
     """Every row of the table, each as Postgres writes it out."""
     return sorted(
         row
-        for (row,) in connection.exec_driver_sql(
-            f'SELECT CAST(t AS text) FROM "{table}" AS t'  # noqa: S608 - names from the catalogue
+        for (row,) in connection.execute(
+            select(cast(literal_column("t"), Text)).select_from(
+                sql_table(table).alias("t")
+            )
         )
     )
 

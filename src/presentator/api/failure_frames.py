@@ -1,5 +1,6 @@
 """What a log line may say of an unexpected failure: its types and source frames."""
 
+import logging
 import traceback
 from typing import cast
 
@@ -25,6 +26,14 @@ def failure_frames(error: BaseException) -> str:
         )
         pending.extend(reversed(_errors_behind(current)))
     return "\n".join(lines)
+
+
+def log_failure(log: logging.Logger, event: str, error: BaseException) -> None:
+    """Log an unexpected failure as its types and frames, never a message."""
+    log.error(
+        event,
+        extra={"error_type": type(error).__name__, "frames": failure_frames(error)},
+    )
 
 
 def _errors_behind(error: BaseException) -> list[BaseException]:

@@ -316,9 +316,10 @@ def test_the_upgrade_carries_the_issued_tokens_and_names_the_language_before_aud
     ]
     setup, append = service.events
     assert setup["type"] == "session.update"
-    session_input = setup["session"]["audio"]["input"]  # type: ignore[index]
-    transcription = cast("dict[str, list[str]]", session_input["transcription"])  # type: ignore[index]
-    languages = transcription["languages"]
+    update = cast(
+        "dict[str, dict[str, dict[str, dict[str, dict[str, list[str]]]]]]", setup
+    )
+    languages = update["session"]["audio"]["input"]["transcription"]["languages"]
     assert languages[0] == language
     assert set(languages) == set(wire.Language)
     assert append["type"] == "input_audio_buffer.append"

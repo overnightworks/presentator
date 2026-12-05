@@ -21,6 +21,17 @@ frontend/test-results
 frontend/playwright-report
 frontend/playwright
 
+# What the toolchain digest leaves out (`UNREAD_TOP_ENTRIES` and
+# `UNREAD_SUFFIXES` in `toolchain_identity.py`; a test holds the two equal):
+# no deck build reads them, so the image does not carry them.
+packages/slidev/catalogs
+packages/slidev/e2e
+packages/slidev/scripts
+packages/slidev/eslint.config.js
+packages/slidev/pyproject.toml
+packages/slidev/vitest.config.ts
+packages/slidev/**/*.test.ts
+
 # The trees above are admitted whole, so what must never be in an image is
 # named again here: a secret or a key nested inside one of them would otherwise
 # ride in on its parent directory.

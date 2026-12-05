@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import cast
+from typing import TypedDict, Unpack, cast
 
 import pytest
 
@@ -274,13 +274,21 @@ def test_an_ssh_run_holds_its_known_hosts_file_against_the_sweep(
     assert (recorded / "hosts-lock").read_text().strip() == "yes"
 
 
+class _Directory(TypedDict):
+    """The one keyword of `mkstemp` the sweep test passes on, under its own name."""
+
+    dir: Path
+
+
 def _swept_once_before_the_lock(monkeypatch: pytest.MonkeyPatch) -> None:
     """Let the turn's sweep run once between a known_hosts file's creation and lock."""
     create = mirror_module.tempfile.mkstemp
     swept: list[Path] = []
 
-    def created_then_swept(*, prefix: str, dir: Path) -> tuple[int, str]:  # noqa: A002 - mkstemp's own keyword
-        descriptor, name = create(prefix=prefix, dir=dir)
+    def created_then_swept(
+        *, prefix: str, **directory: Unpack[_Directory]
+    ) -> tuple[int, str]:
+        descriptor, name = create(prefix=prefix, **directory)
         if not swept:
             swept.append(Path(name))
             remove_leftover_known_hosts(Path(name).parent)

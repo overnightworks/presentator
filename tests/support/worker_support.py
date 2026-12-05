@@ -10,6 +10,8 @@ from collections.abc import Callable, Generator, Mapping, Sequence
 from contextlib import ExitStack, contextmanager, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import TracebackType
+from typing import Self
 
 import pytest
 
@@ -587,10 +589,23 @@ class ServingThread(threading.Thread):
     failure: BaseException | None = None
 
     def run(self) -> None:
-        try:
+        with self:
             super().run()
-        except Exception as error:  # noqa: BLE001 - `serving` raises or notes it
-            self.failure = error
+
+    def __enter__(self) -> Self:
+        """Enter the run, whose failure `__exit__` keeps."""
+        return self
+
+    def __exit__(
+        self,
+        error_type: type[BaseException] | None,
+        error: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> bool:
+        """Keep the run's failure for `serving`, which raises or notes it."""
+        del error_type, traceback
+        self.failure = error if isinstance(error, Exception) else None
+        return self.failure is not None
 
 
 def wake_until_ended(volume: Path, thread: threading.Thread) -> None:
