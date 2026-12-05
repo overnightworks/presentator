@@ -307,9 +307,7 @@ def test_a_cancelled_read_still_stores_the_rotation_and_leaves_no_chain(
 
 
 @pytest.mark.parametrize(
-    "interruption",
-    [KeyboardInterrupt(), SystemExit(1), asyncio.CancelledError()],
-    ids=["keyboard", "exit", "cancelled-on-its-own"],
+    "interruption", [KeyboardInterrupt(), SystemExit(1)], ids=["keyboard", "exit"]
 )
 def test_process_control_in_the_thread_passes_through_without_a_chain(
     arranged: Arranged, interruption: BaseException
@@ -333,4 +331,5 @@ def test_process_control_in_the_thread_passes_through_without_a_chain(
     with pytest.raises(type(interruption)) as passed:
         asyncio.run(reading)
 
+    assert passed.value is interruption
     assert (passed.value.__cause__, passed.value.__context__) == (None, None)

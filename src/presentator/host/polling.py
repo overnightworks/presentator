@@ -63,8 +63,9 @@ class Schedule:
         while await self._interval_passed(stopped):
             # Awaiting the whole tick is what keeps two of them from running at
             # once, and the chore's own bounds are what end the one that hangs.
-            (outcome,) = await asyncio.gather(self.tick(), return_exceptions=True)
-            if isinstance(outcome, Exception):
+            try:
+                await self.tick()
+            except Exception as failure:  # noqa: BLE001 - any failure waits for the next interval
                 # The next interval is the retry; ending the loop would stop
                 # the chore for good without a word. Only the first failure of a
                 # row of them is written, so a chore that stays broken is one
@@ -75,12 +76,10 @@ class Schedule:
                         _RUN_FAILED,
                         extra={
                             "chore": self.chore_code,
-                            "error_type": type(outcome).__name__,
+                            "error_type": type(failure).__name__,
                             "failed_run_count": failed_run_count,
                         },
                     )
-            elif isinstance(outcome, BaseException):
-                raise outcome
             else:
                 if failed_run_count:
                     _logger.info(

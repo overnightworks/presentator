@@ -122,16 +122,15 @@ async def _in_a_worker[Granted](
 ) -> Granted:
     # A cancelled caller cancels the await, not the worker: it still stores the
     # rotated refresh token, and no later step runs.
+    failure: str | None = None
+    try:
+        return await asyncio.to_thread(read)
     # Every thread failure is one unavailable error; its text may hold a token.
-    (outcome,) = await asyncio.gather(asyncio.to_thread(read), return_exceptions=True)
-    if not isinstance(outcome, BaseException):
-        return outcome
-    if not isinstance(outcome, Exception):
-        raise outcome
-    failure = type(outcome).__name__
+    except Exception as error:  # noqa: BLE001
+        failure = type(error).__name__
     step.fail(TokenFailure.READ_FAILED)
     step.add(cause=failure)
-    # No error is being handled here, so it is not the unavailable error's context.
+    # Raised outside the handler, so the error it replaces is not its context.
     raise CoPresenterUnavailableError
 
 

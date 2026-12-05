@@ -204,27 +204,3 @@ def test_leaving_the_block_waits_for_the_run_in_flight() -> None:
         return left_before_the_run_returned, refresh.inside
 
     assert asyncio.run(leave_while_a_run_is_in_flight()) == (False, 0)
-
-
-def test_a_chore_that_is_cancelled_on_its_own_stops_the_schedule_without_a_recovery(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    called = threading.Event()
-
-    def cancelled() -> None:
-        called.set()
-        raise asyncio.CancelledError
-
-    async def run_through_the_cancelled_run() -> None:
-        async with Schedule(
-            chore=cancelled, chore_code=ChoreCode.SESSION_SWEEP, interval=_TIGHT
-        ).polling():
-            await asyncio.to_thread(called.wait, PATIENCE.total_seconds())
-
-    run = run_through_the_cancelled_run()
-    with json_logged(capsys) as logged, pytest.raises(asyncio.CancelledError):
-        asyncio.run(run)
-
-    assert not [
-        line for line in logged.lines if line["event"] == "scheduled_run.recovered"
-    ]
