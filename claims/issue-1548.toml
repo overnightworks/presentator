@@ -3,6 +3,6 @@ agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
 role = "builder"
 base = "d56a2214c268c14eebc977d4c8f1c3350bcda57a"
 branch = "claude/issue-1548-scp-address-one-ssh-kind"
-scope = ["src/presentator/adapters/decks.py", "src/presentator_gitmirror/mirror.py", "tests/presentator/adapters/test_decks.py", "tests/presentator_gitmirror/test_mirror.py"]
+scope = ["src/presentator/adapters/decks.py", "src/presentator_gitmirror/mirror.py", "tests/presentator/adapters/test_decks.py", "tests/presentator/adapters/test_decks_connection_check.py", "tests/presentator_gitmirror/test_mirror.py"]
 opened_commit = "b23c89a55758024478ae1fb9df0cc9c732c87e9d"
 whole_reason = "One decision, its owner and its one caller in the adapter, with their two test modules."
