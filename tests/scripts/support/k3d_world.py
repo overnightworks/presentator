@@ -182,7 +182,8 @@ class World:
         command: tuple[str, ...],
         environment: Mapping[str, str],
         stdin: str | None,
-        stderr_into_stdout: bool,  # noqa: FBT001 - Effects.run's positional shape
+        *,
+        stderr_into_stdout: bool,
     ) -> tuple[int, str, str]:
         self.commands.append((command, environment, stdin))
         kubeconfig = Path(environment["KUBECONFIG"])
@@ -197,7 +198,9 @@ class World:
             case ("docker", "pull", *_) if self.pull_error:
                 return 1, "", self.pull_error
             case ("k3d", "image", "import", image, *_):
-                return self.import_answer(command, image, stderr_into_stdout)
+                return self.import_answer(
+                    command, image, stderr_into_stdout=stderr_into_stdout
+                )
             case ("docker", "exec", _, "crictl", "inspecti", image):
                 return self.node_image_answer(image)
             case ("timeout", _, "kubectl", "cp", *_):
@@ -212,7 +215,8 @@ class World:
         self,
         command: tuple[str, ...],
         image: str,
-        stderr_into_stdout: bool,  # noqa: FBT001 - Effects.run's positional shape
+        *,
+        stderr_into_stdout: bool,
     ) -> tuple[int, str, str]:
         """How `k3d image import` ends and what it writes, merged or split."""
         if self.store_import_error and image == self.failing_store_image:
@@ -681,10 +685,11 @@ def fake_effects(
         command: tuple[str, ...],
         environment: Mapping[str, str],
         stdin: str | None,
-        stderr_into_stdout: bool,  # noqa: FBT001 - Effects.run's positional shape
+        *,
+        stderr_into_stdout: bool,
     ) -> object:
         returncode, stdout, stderr = world(
-            command, environment, stdin, stderr_into_stdout
+            command, environment, stdin, stderr_into_stdout=stderr_into_stdout
         )
         return cluster_module.Completed(returncode, stdout, stderr)
 

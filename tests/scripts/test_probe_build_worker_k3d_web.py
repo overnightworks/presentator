@@ -1,11 +1,11 @@
 """Cells 10 to 13 of the k3d driver: the web without workers, then over two."""
 
+from __future__ import annotations
+
 import contextlib
 import dataclasses
 import json
-from collections.abc import Callable
-from types import ModuleType
-from typing import Any
+from typing import TYPE_CHECKING
 
 import pytest
 
@@ -25,6 +25,12 @@ from tests.scripts.support.k3d_world import (
     issued_commands,
 )
 from tests.scripts.support.web_client_output import client_output, delivered_outcome
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+    from types import ModuleType
+
+    from scripts.probe_build_worker_web import Outcome
 
 LABEL_POD = ("kubectl", "label", "pod")
 
@@ -51,7 +57,7 @@ def execs(world: World) -> list[tuple[tuple[str, ...], str]]:
     ]
 
 
-def delivered(web_module: ModuleType) -> Any:  # noqa: ANN401 - the web probe's Outcome, loaded by name
+def delivered(web_module: ModuleType) -> Outcome:
     return delivered_outcome(web_module)
 
 
@@ -252,7 +258,7 @@ def test_a_first_build_that_breaks_still_releases_the_cordoned_node(
     assert cordoned < first_build_in_cell_11(world) < released
 
 
-def undelivered(web_module: ModuleType, *, second_step_unavailable: bool) -> Any:  # noqa: ANN401 - the web probe's Outcome, loaded by name
+def undelivered(web_module: ModuleType, *, second_step_unavailable: bool) -> Outcome:
     """A build that left no PDF, or whose second step found no worker."""
     done = delivered(web_module)
     if not second_step_unavailable:
@@ -598,7 +604,7 @@ def test_a_failing_secret_apply_refuses_without_the_value_its_stderr_echoes(
         _command: tuple[str, ...],
         _environment: object,
         stdin: str | None,
-        _stderr_into_stdout: bool,  # noqa: FBT001 - Effects.run's positional shape
+        **_options: object,
     ) -> object:
         return cluster_module.Completed(1, "", stdin or "")
 

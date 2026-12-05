@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from functools import partial
 from types import ModuleType
 
@@ -29,20 +30,24 @@ from tests.scripts.support.k3d_world import (
 )
 
 
-def judge_cell(  # noqa: PLR0913 - each argument is one knob of the judged cell
-    make_fixture: Callable[..., Fixture],
-    lives_module: ModuleType,
-    events: list[Document],
-    refusal: Predicate | None,
-    *,
-    init_container: bool = True,
-    lives: int = 1,
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Cell:
+    """One judged cell: the watch's events and what the cell is expected to show."""
+
+    events: list[Document]
+    refusal: Predicate | None
+    init_container: bool = True
+    lives: int = 1
+
+
+def judge_cell(
+    make_fixture: Callable[..., Fixture], lives_module: ModuleType, cell: Cell
 ) -> tuple[str, World]:
     """Judge one cell over the watch's events; give its problem and the world."""
-    world = World(streams=[events])
+    world = World(streams=[cell.events])
     fixture = make_fixture(world)
     expectation = lives_module.Expectation(
-        refusal=refusal, init_container=init_container, lives=lives
+        refusal=cell.refusal, init_container=cell.init_container, lives=cell.lives
     )
     documents = workload_documents(world.production_image)
     return fixture.driver.drive_cell(fixture.run, 8, documents, expectation), world
@@ -101,7 +106,9 @@ def test_a_wrong_life_fails_naming_its_uid_and_reason_and_asked_for_the_events(
     events: list[Document],
     fragment: str,
 ) -> None:
-    problem, world = judge_cell(make_fixture, lives_module, events, refusal)
+    problem, world = judge_cell(
+        make_fixture, lives_module, Cell(events=events, refusal=refusal)
+    )
     assert "uid one" in problem
     assert fragment in problem
     assert world.issued("kubectl", "get", "events") != []
@@ -125,7 +132,9 @@ def test_a_successor_must_start_below_the_connect_window(
     passes: bool,
 ) -> None:
     events = lives_stream(2, REFUSED, gap=int(gap))
-    problem, _ = judge_cell(make_fixture, lives_module, events, REFUSED, lives=2)
+    problem, _ = judge_cell(
+        make_fixture, lives_module, Cell(events=events, refusal=REFUSED, lives=2)
+    )
     assert (problem == "") is passes
     assert passes or f"{gap:g} s" in problem
 
@@ -141,7 +150,9 @@ def test_a_watch_that_ends_early_fails_naming_the_lives_and_asks_for_the_diagnos
     after: list[Document],
 ) -> None:
     events = lives_stream(2, REFUSED) + after
-    problem, world = judge_cell(make_fixture, lives_module, events, REFUSED, lives=3)
+    problem, world = judge_cell(
+        make_fixture, lives_module, Cell(events=events, refusal=REFUSED, lives=3)
+    )
     assert "2 of 3 lives" in problem
     assert "life-0" in problem
     assert "life-1" in problem
@@ -157,7 +168,9 @@ def test_the_driver_stops_after_its_lives_and_closes_the_watch(
     judged = lives_stream(2, REFUSED)
     later = life_events("later", REFUSED, ended=terminated_state(1))
     problem, world = judge_cell(
-        make_fixture, lives_module, judged + later, REFUSED, lives=2
+        make_fixture,
+        lives_module,
+        Cell(events=judged + later, refusal=REFUSED, lives=2),
     )
     assert problem == ""
     assert world.events_printed == len(judged)
