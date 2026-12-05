@@ -187,6 +187,17 @@ def spawn(command, *, environment, pass_fds):
 def refuse_step(*_arguments, **_keywords):
     raise AssertionError("the step is not part of this test")
 
+# Logs every arm and shortens the emergency arm, the one after the first.
+class CompressedEmergencyWatchdog(FaultHandlerWatchdog):
+    def __init__(self):
+        super().__init__()
+        self.arms = 0
+
+    def arm(self, remaining):
+        print("armed", remaining, file=log, flush=True)
+        self.arms += 1
+        super().arm(remaining if self.arms == 1 else remaining / float(sys.argv[3]))
+
 def clock_announcing_each_reading():
     reading = time.monotonic()
     print(reading, file=log, flush=True)
@@ -208,10 +219,10 @@ serving = Serving(
         environment={},
         project=Path("/unused/project"),
     ),
-    watchdog=FaultHandlerWatchdog(),
+    watchdog=CompressedEmergencyWatchdog(),
     clock=clock_announcing_each_reading,
     readable=readable_within,
-    build_timeout_seconds=1.0,
+    build_timeout_seconds=float(sys.argv[4]),
     build_output_megabytes=300,
 )
 sys.exit(
@@ -223,7 +234,8 @@ sys.exit(
     )
 )
 """
-EMERGENCY_END_SECONDS = 148.0
+EMERGENCY_COMPRESSION = 20
+BUILD_TIMEOUT_SECONDS = 1.0
 TOLERANCE_SECONDS = 1.0
 
 
@@ -233,7 +245,16 @@ def test_a_controller_that_stalls_after_the_upload_spawn_dies_at_the_emergency_e
     log = tmp_path / "controller.log"
     log.touch()
     controller = spawn_gated(
-        [sys.executable, "-I", "-c", STALLED_AFTER_UPLOAD_SPAWN, str(volume), str(log)],
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            STALLED_AFTER_UPLOAD_SPAWN,
+            str(volume),
+            str(log),
+            str(EMERGENCY_COMPRESSION),
+            str(BUILD_TIMEOUT_SECONDS),
+        ],
         identity=OWN_IDENTITY,
         environment={"PATH": PATH},
         pass_fds=(),
@@ -244,13 +265,22 @@ def test_a_controller_that_stalls_after_the_upload_spawn_dies_at_the_emergency_e
             connect_when_serving(volume, controller, HOST_PROCESS_SECONDS)
         ) as client:
             client.sendall(VALID_STEP)
-            exit_status = controller.wait_within(EMERGENCY_END_SECONDS + 30)
-            exited_at = time.monotonic()
+            exit_status = controller.wait_within(HOST_PROCESS_SECONDS)
     finally:
         lines = end_controller(controller, log)
     upload_process_ids = logged_process_ids(lines)
     accepted_at = float(lines[0])
+    arm_indexes = [
+        index for index, line in enumerate(lines) if line.startswith("armed ")
+    ]
+    emergency_arm = arm_indexes[1]
+    armed_remaining = float(lines[emergency_arm].split()[1])
+    read_before_arming = float(lines[emergency_arm - 1])
+    expected_remaining = (
+        worker_serving.emergency_end(accepted_at, BUILD_TIMEOUT_SECONDS)
+        - read_before_arming
+    )
 
     assert len(upload_process_ids) == 1
     assert exit_status == 1
-    assert abs(exited_at - accepted_at - EMERGENCY_END_SECONDS) <= TOLERANCE_SECONDS
+    assert abs(armed_remaining - expected_remaining) <= TOLERANCE_SECONDS
