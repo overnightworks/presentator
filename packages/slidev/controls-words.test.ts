@@ -4,6 +4,7 @@ import { words as german } from './words/de'
 import { words as english } from './words/en'
 
 type ControlsWords = typeof import('./controls-words.js')
+type Words = ReturnType<ControlsWords['currentWords']>
 
 // The module keeps the account language in module state, so each case loads a
 // fresh copy of it.
