@@ -1,0 +1,8 @@
+claim_id = "2c5c2f6de330461f98242f74ab53e311"
+agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
+role = "builder"
+base = "3d44cf6f3c23ca2411ce4b37fc2423041a85e2e4"
+branch = "claude/issue-1554-source-api-gate-once"
+scope = ["quality/baseline.toml", "tests/presentator/api/support/source_api_support.py", "tests/presentator/api/test_source_api.py", "tests/presentator/api/test_source_api_access.py", "tests/presentator/api/test_source_api_check.py", "tests/presentator/api/test_source_api_create.py", "tests/presentator/api/test_source_api_gate.py", "tests/presentator/api/test_source_api_removal.py", "tests/presentator/api/test_source_api_webhook.py"]
+opened_commit = "4773eac2767c2fd955a852d34a2b3fae0801e88a"
+whole_reason = "One copied test matrix folded into one table: the six modules that hold the copies, the new module, their support module and the baseline that may fall."
