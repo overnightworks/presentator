@@ -173,9 +173,11 @@ def test_a_fifo_is_refused_without_ever_being_opened(
     opened: list[OpenablePath] = []
     open_entry = os.open
 
-    def recording_open(path: OpenablePath, *arguments: int, **keywords: int) -> int:
+    def recording_open(
+        path: OpenablePath, flags: int, mode: int = 0o777, *, dir_fd: int | None = None
+    ) -> int:
         opened.append(path)
-        return open_entry(path, *arguments, **keywords)  # type: ignore[call-overload]
+        return open_entry(path, flags, mode, dir_fd=dir_fd)
 
     monkeypatch.setattr(os, "open", recording_open)
 

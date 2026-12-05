@@ -1,13 +1,15 @@
 <script lang="ts">
-	type Props = { title: string; explanation: string; href: string; label: string };
-	let { title, explanation, href, label }: Props = $props();
+	import { resolve } from '$app/paths';
+
+	// The card leads to the lobby's home, the one place both its pages send a person on.
+	type Props = { title: string; explanation: string; label: string };
+	let { title, explanation, label }: Props = $props();
 </script>
 
 <div class="note-card">
 	<h1>{title}</h1>
 	<p>{explanation}</p>
-	<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the callers pass an address `resolve` made -->
-	<a class="btn primary" {href}>{label}</a>
+	<a class="btn primary" href={resolve('/(lobby)')}>{label}</a>
 </div>
 
 <style>

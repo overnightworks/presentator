@@ -27,7 +27,7 @@ def _raise_group() -> None:
 
 
 def _caught(raiser: Callable[[], None]) -> BaseException:
-    with pytest.raises(BaseException) as caught:  # noqa: PT011 - any error is the subject
+    with pytest.raises((RuntimeError, ExceptionGroup)) as caught:
         raiser()
     return caught.value
 

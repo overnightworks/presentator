@@ -3,20 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { words as german } from './words/de'
 import { words as english } from './words/en'
 
-type Words = typeof english | typeof german
-
-interface ControlsWords {
-  controlWords: { value: Words | null }
-  controlLanguage: { value: string }
-  currentWords: () => Words
-  useAccountLanguage: (language: string) => Promise<void>
-}
+type ControlsWords = typeof import('./controls-words.js')
 
 // The module keeps the account language in module state, so each case loads a
 // fresh copy of it.
 async function freshControlsWords(): Promise<ControlsWords> {
   vi.resetModules()
-  // @ts-expect-error -- the addon ships this plain JavaScript module without declarations
   return import('./controls-words.js')
 }
 

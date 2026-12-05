@@ -6,7 +6,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from sqlalchemy import Engine, text
+from sqlalchemy import Engine, Text, literal_column, select, text
+from sqlalchemy import table as sql_table
 from sqlalchemy.schema import SchemaItem
 from webauth.postgres import stored_key
 
@@ -32,8 +33,7 @@ def _only_the_sessions_table(
     item: SchemaItem,
     name: str | None,
     type_: str,
-    reflected: bool,  # noqa: FBT001, ARG001 - alembic fixes this signature
-    compare_to: SchemaItem | None,  # noqa: ARG001
+    *_reflected_and_compared: object,
 ) -> bool:
     if type_ == "table":
         return name == SESSIONS.name
@@ -60,7 +60,9 @@ def database_before_the_extra() -> Iterator[Engine]:
 def _rows_of(engine: Engine, tables: tuple[str, ...]) -> dict[str, Sequence[object]]:
     with engine.connect() as connection:
         return {
-            table: connection.execute(text(f"SELECT * FROM {table}")).all()  # noqa: S608 - fixed names
+            table: connection.execute(
+                select(literal_column("*", Text)).select_from(sql_table(table))
+            ).all()
             for table in tables
         }
 

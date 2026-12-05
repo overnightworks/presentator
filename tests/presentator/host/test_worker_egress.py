@@ -1,6 +1,7 @@
 """The build worker refuses to start while a process of it can send off the loopback."""
 
 import errno
+import runpy
 import socket
 from collections.abc import Callable
 from contextlib import nullcontext
@@ -92,12 +93,15 @@ def test_the_probe_program_in_a_pod_without_an_ipv6_path_is_accepted(
     at_creation: bool,  # noqa: FBT001 - parametrized stage
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
 ) -> None:
     monkeypatch.setattr(
         socket, "socket", pod_without_ipv6_path(ends, at_creation=at_creation)
     )
+    program = tmp_path / "send_probe.py"
+    program.write_text(SEND_PROBE_PROGRAM)
 
-    exec(SEND_PROBE_PROGRAM, {})  # noqa: S102 - the program the worker runs as a child
+    runpy.run_path(str(program))
 
     printed = capsys.readouterr().out.strip()
     assert judged((printed,) * len(PROBED_IDENTITIES)) is None

@@ -1,9 +1,10 @@
 """The talk journey's missing-deck exit means only that the test person owns no deck."""
 
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
-from playwright.sync_api import Error
+from playwright.sync_api import BrowserContext, Error
 
 from tests.support.live_talk import PRECONDITION_MISSING_EXIT, found_talk
 
@@ -20,6 +21,10 @@ class _Context:
         if isinstance(reply, Error):
             raise reply
         return reply
+
+    def as_browser_context(self) -> BrowserContext:
+        """This stand-in where the journey expects a context; it answers `get` alone."""
+        return cast("BrowserContext", self)
 
 
 def _reply(status: int, body: object = None) -> SimpleNamespace:
@@ -58,12 +63,12 @@ def test_a_failing_answer_fails_the_run_not_the_precondition(
 ) -> None:
     context = _Context(replies)
     with pytest.raises(pytest.fail.Exception):
-        found_talk(context, "https://lobby.example")  # type: ignore[arg-type]
+        found_talk(context.as_browser_context(), "https://lobby.example")
     assert printed_count in capsys.readouterr().out
 
 
 def test_a_list_without_a_ready_deck_exits_with_the_precondition_code() -> None:
     context = _Context([_reply(200, {"decks": [{"state": "building", "slug": "a"}]})])
     with pytest.raises(pytest.exit.Exception) as exit_info:
-        found_talk(context, "https://lobby.example")  # type: ignore[arg-type]
+        found_talk(context.as_browser_context(), "https://lobby.example")
     assert exit_info.value.returncode == PRECONDITION_MISSING_EXIT

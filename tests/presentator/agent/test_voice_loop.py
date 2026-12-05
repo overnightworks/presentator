@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import pytest
 from agents.backend import TurnStopKind
@@ -15,9 +15,10 @@ from agents.voice import (
     SentenceRefused,
     SentenceStarted,
     StayedSilent,
+    VoiceRefused,
 )
 
-from presentator.agent.voice_loop import TalkLease, lines_of, told
+from presentator.agent.voice_loop import TalkLease, TalkVoice, lines_of, told
 from presentator.contracts.copresenter import (
     DecisionEnd,
     HeardInTalk,
@@ -34,6 +35,7 @@ if TYPE_CHECKING:
     from agents.voice import VoiceEvent
 
     from presentator.contracts.copresenter import RetryAfter, TalkEvent
+    from presentator.ports.copresenter import TalkBrowser
 
 
 _FAILED = DecisionFailed(
@@ -192,3 +194,17 @@ def test_each_decision_is_told_apart_from_the_one_before() -> None:
         DecisionEnd.SPOKE,
         DecisionEnd.SILENT,
     ]
+
+
+@pytest.mark.parametrize("hold", ["pause", "resume"])
+@on_an_event_loop
+async def test_a_voice_holds_no_sound_so_it_refuses_to_pause_or_resume(
+    hold: str,
+) -> None:
+    async def speak(sentence: str, language: str) -> bytes:
+        raise AssertionError((sentence, language))
+
+    voice = TalkVoice(speak, cast("TalkBrowser", object()), "de")
+
+    with pytest.raises(VoiceRefused):
+        await getattr(voice, hold)()
