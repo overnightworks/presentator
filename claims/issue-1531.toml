@@ -1,0 +1,7 @@
+claim_id = "9f0ac834a5124c309d35d8e7b86fd745"
+agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
+role = "builder"
+base = "c45d0a03062ee3303e0eee9a938c7f57fca75008"
+branch = "claude/issue-1531-record-chain-test-waits-on-its-clock"
+scope = ["tests/presentator/host/test_worker_record_chain.py"]
+opened_commit = "89a6b8640e28053437a6ea061037afc12777702d"
