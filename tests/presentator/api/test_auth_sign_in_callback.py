@@ -19,6 +19,7 @@ from httpx2 import Response as BrowserAnswer
 from pydantic import SecretStr
 from sqlalchemy import Engine
 from sqlalchemy.exc import OperationalError
+from webauth import postgres as webauth_postgres
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 from webauth.ports import (
     AccountEvent,
@@ -411,35 +412,36 @@ def test_a_store_failure_inside_the_callback_leaves_no_account_no_session_and_no
     engine: Engine, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     scene = a_scene(engine)
-    create = PostgresSessionStore.create
     failures = [OperationalError(None, None, Exception("disk I/O error"))]
 
-    @override
-    def create_unless_the_disk_fails(
-        store: PostgresSessionStore,
-        user_id: str,
-        *,
-        session_id: str,
-        now: datetime,
-        expires_at: datetime,
-        refresh_token: SecretStr | None,
-        id_token: SecretStr,
-        account_language: str | None,
-    ) -> SessionRecord:
-        if failures:
-            raise failures.pop()
-        return create(
-            store,
-            user_id,
-            session_id=session_id,
-            now=now,
-            expires_at=expires_at,
-            refresh_token=refresh_token,
-            id_token=id_token,
-            account_language=account_language,
-        )
+    class DiskFailingSessionStore(PostgresSessionStore):
+        @override
+        def create(
+            self,
+            user_id: str,
+            *,
+            session_id: str,
+            now: datetime,
+            expires_at: datetime,
+            refresh_token: SecretStr | None,
+            id_token: SecretStr | None,
+            account_language: str | None,
+        ) -> SessionRecord:
+            if failures:
+                raise failures.pop()
+            return super().create(
+                user_id,
+                session_id=session_id,
+                now=now,
+                expires_at=expires_at,
+                refresh_token=refresh_token,
+                id_token=id_token,
+                account_language=account_language,
+            )
 
-    monkeypatch.setattr(PostgresSessionStore, "create", create_unless_the_disk_fails)
+    monkeypatch.setattr(
+        webauth_postgres, "PostgresSessionStore", DiskFailingSessionStore
+    )
     browser = scene.browser(raise_server_exceptions=False)
 
     failed = scene.sign_in(browser)
