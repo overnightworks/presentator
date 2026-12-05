@@ -7,6 +7,7 @@ the sessions are the real Postgres stores on a database of its own.
 import base64
 import json
 from collections.abc import Callable
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from http import HTTPStatus
 from types import SimpleNamespace
@@ -19,7 +20,6 @@ from httpx2 import Response as BrowserAnswer
 from pydantic import SecretStr
 from sqlalchemy import Engine
 from sqlalchemy.exc import OperationalError
-from webauth import postgres as webauth_postgres
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 from webauth.ports import (
     AccountEvent,
@@ -27,8 +27,9 @@ from webauth.ports import (
     AccountKind,
     AuditSink,
     SessionRecord,
+    SessionRecordStore,
+    SessionSummary,
 )
-from webauth.postgres import PostgresSessionStore
 
 from presentator.adapters.audit import LoggingAuditSink
 from presentator.api.auth import LOGOUT_PATH
@@ -408,40 +409,71 @@ def test_one_callback_enters_the_transaction_once_on_a_worker_thread(
     assert double.log[0] == ("entered", False)
 
 
+@dataclass
+class DiskFailingSessions(SessionRecordStore):
+    """The real session store, whose `create` raises each of `failures` once."""
+
+    real: SessionRecordStore
+    failures: list[Exception]
+
+    @override
+    def create(
+        self,
+        user_id: str,
+        *,
+        session_id: str,
+        now: datetime,
+        expires_at: datetime,
+        refresh_token: SecretStr | None,
+        id_token: SecretStr | None,
+        account_language: str | None,
+    ) -> SessionRecord:
+        if self.failures:
+            raise self.failures.pop()
+        return self.real.create(
+            user_id,
+            session_id=session_id,
+            now=now,
+            expires_at=expires_at,
+            refresh_token=refresh_token,
+            id_token=id_token,
+            account_language=account_language,
+        )
+
+    def load(self, session_id: str) -> SessionRecord | None:
+        return self.real.load(session_id)
+
+    def touch(self, session_id: str, *, expires_at: datetime) -> bool:
+        return self.real.touch(session_id, expires_at=expires_at)
+
+    def replace_refresh_token(
+        self, session_id: str, *, refresh_token: SecretStr
+    ) -> bool:
+        return self.real.replace_refresh_token(session_id, refresh_token=refresh_token)
+
+    def delete(self, session_id: str) -> None:
+        self.real.delete(session_id)
+
+    def delete_for_user(self, user_id: str) -> int:
+        return self.real.delete_for_user(user_id)
+
+    def prune_overflow(self, user_id: str, keep_newest: int) -> None:
+        self.real.prune_overflow(user_id, keep_newest)
+
+    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
+        return self.real.summaries_for_user(user_id)
+
+
 def test_a_store_failure_inside_the_callback_leaves_no_account_no_session_and_no_audit(
-    engine: Engine, monkeypatch: pytest.MonkeyPatch
+    engine: Engine,
 ) -> None:
-    scene = a_scene(engine)
-    failures = [OperationalError(None, None, Exception("disk I/O error"))]
-
-    class DiskFailingSessionStore(PostgresSessionStore):
-        @override
-        def create(
-            self,
-            user_id: str,
-            *,
-            session_id: str,
-            now: datetime,
-            expires_at: datetime,
-            refresh_token: SecretStr | None,
-            id_token: SecretStr | None,
-            account_language: str | None,
-        ) -> SessionRecord:
-            if failures:
-                raise failures.pop()
-            return super().create(
-                user_id,
-                session_id=session_id,
-                now=now,
-                expires_at=expires_at,
-                refresh_token=refresh_token,
-                id_token=id_token,
-                account_language=account_language,
-            )
-
-    monkeypatch.setattr(
-        webauth_postgres, "PostgresSessionStore", DiskFailingSessionStore
+    failures: list[Exception] = [OperationalError(None, None, Exception("disk I/O"))]
+    double = TransactionDouble(
+        through=lambda stores: replace(
+            stores, sessions=DiskFailingSessions(stores.sessions, failures)
+        )
     )
+    scene = a_scene(engine, SceneWiring(transaction=double.around))
     browser = scene.browser(raise_server_exceptions=False)
 
     failed = scene.sign_in(browser)
