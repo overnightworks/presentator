@@ -299,10 +299,12 @@ def test_an_unreachable_check_names_its_own_failure_without_a_commit() -> None:
 def test_an_ssh_key_on_an_scp_address_with_a_scheme_in_its_path_is_not_refused(
     tmp_path: Path,
 ) -> None:
+    deploy_key = "-----BEGIN OPENSSH PRIVATE KEY-----\ntest"
+
     checked = a_checker(tmp_path).check(
         url="git@host.example.invalid:team/a://b.git",
         ref=MAIN_BRANCH,
-        secret="-----BEGIN OPENSSH PRIVATE KEY-----\nfake\n-----END OPENSSH PRIVATE KEY-----\n",
+        secret=deploy_key,
     )
 
     assert checked.failure is not SourceRunFailure.REFUSED
