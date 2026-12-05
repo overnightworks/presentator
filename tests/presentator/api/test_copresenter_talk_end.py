@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
 
@@ -43,51 +44,75 @@ def _play_every_sound(talk: Talking, *, count: int) -> None:
         talk.play_through()
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Ending:
+    replies: tuple[Reply, ...]
+    sounds: int
+    reason: str | None
+    has_first_output: bool
+    outcome: str = "ok"
+
+
 @pytest.mark.parametrize(
-    ("replies", "sounds", "outcome", "reason", "has_first_output"),
+    "ending",
     [
         pytest.param(
-            (completion("[silent]"),), 0, "ok", SILENT_ANSWER, False, id="silent-reply"
+            _Ending(
+                replies=(completion("[silent]"),),
+                sounds=0,
+                reason=SILENT_ANSWER,
+                has_first_output=False,
+            ),
+            id="silent-reply",
         ),
         pytest.param(
-            (tool_round(_SHOW_SLIDE), completion("[silent]")),
-            0,
-            "ok",
-            SILENT_ANSWER,
-            False,
+            _Ending(
+                replies=(tool_round(_SHOW_SLIDE), completion("[silent]")),
+                sounds=0,
+                reason=SILENT_ANSWER,
+                has_first_output=False,
+            ),
             id="silent-round-after-a-slide-move",
         ),
         pytest.param(
-            (tool_round(_SHOW_SLIDE, content=SENTENCES[0]), completion("[silent]")),
-            1,
-            "ok",
-            None,
-            True,
+            _Ending(
+                replies=(
+                    tool_round(_SHOW_SLIDE, content=SENTENCES[0]),
+                    completion("[silent]"),
+                ),
+                sounds=1,
+                reason=None,
+                has_first_output=True,
+            ),
             id="spoke-then-silent-after-a-tool-round-is-not-silent",
         ),
         pytest.param(
-            (completion(SENTENCES[0]),), 1, "ok", None, True, id="spoken-answer"
+            _Ending(
+                replies=(completion(SENTENCES[0]),),
+                sounds=1,
+                reason=None,
+                has_first_output=True,
+            ),
+            id="spoken-answer",
         ),
     ],
 )
-def test_a_decision_the_model_kept_silent_ends_ok_with_the_silent_reason(  # noqa: PLR0913, PLR0917 - one case's expectations
+def test_a_decision_the_model_kept_silent_ends_ok_with_the_silent_reason(
     engine: Engine,
     capsys: pytest.CaptureFixture[str],
-    replies: tuple[Reply, ...],
-    sounds: int,
-    outcome: str,
-    reason: str | None,
-    *,
-    has_first_output: bool,
+    ending: _Ending,
 ) -> None:
-    with json_logged(capsys) as logged, a_talk(engine, *replies) as talk:
+    with json_logged(capsys) as logged, a_talk(engine, *ending.replies) as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
-        _play_every_sound(talk, count=sounds)
+        _play_every_sound(talk, count=ending.sounds)
         talk.until_freed()
 
     (answer,) = events_of(logged, "answer.ended")
-    assert (answer["outcome"], answer.get("reason")) == (outcome, reason)
-    assert ("first_output_ms" in answer) is has_first_output
+    assert (answer["outcome"], answer.get("reason")) == (
+        ending.outcome,
+        ending.reason,
+    )
+    assert ("first_output_ms" in answer) is ending.has_first_output
 
 
 @pytest.mark.parametrize(

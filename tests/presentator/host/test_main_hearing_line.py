@@ -14,6 +14,7 @@ from tests.presentator.host.support.app_processes import (
     serving_apps,
 )
 from tests.presentator.host.support.copresenter_services import (
+    HearingRequest,
     HearingSocket,
     HeldGateway,
     a_gateway_and_a_speech_service,
@@ -66,10 +67,12 @@ def _hear_once(app: App) -> None:
 
     hearing = HearingSocket(
         app.port,
-        host=TALK_HOST,
-        origin=A_TALK_ADDRESS,
-        cookie=person.cookie_header,
-        headers=_BEHIND_THE_PROXY,
+        HearingRequest(
+            host=TALK_HOST,
+            origin=A_TALK_ADDRESS,
+            cookie=person.cookie_header,
+            headers=_BEHIND_THE_PROXY,
+        ),
     )
     with closing(hearing):
         assert hearing.hear_after_saying() != ""

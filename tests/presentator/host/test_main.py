@@ -45,7 +45,11 @@ from tests.support.lobby import (
 )
 from tests.support.lobby_reads import deck_list, listed_titles, signed_in_username
 from tests.support.people import a_session_id, seed_user
-from tests.support.polled_source_support import add_a_polled_source, sources_over
+from tests.support.polled_source_support import (
+    PolledSource,
+    add_a_polled_source,
+    sources_over,
+)
 from tests.support.postgres import NO_FENCE
 
 _PERSON = "felix"
@@ -449,10 +453,12 @@ def a_polled_source(
     add_a_polled_source(
         engine,
         remote,
-        name=name,
-        owner_id=_ADMIN.id,
-        access_secret=_WHAT_THE_GIT_HOST_EXPECTS,
-        hook_secret=_WHAT_THE_HOST_CARRIES,
+        PolledSource(
+            name=name,
+            owner_id=_ADMIN.id,
+            access_secret=_WHAT_THE_GIT_HOST_EXPECTS,
+            hook_secret=_WHAT_THE_HOST_CARRIES,
+        ),
     )
     if not armed:
         with engine.begin() as connection:
@@ -704,10 +710,12 @@ def test_two_sources_each_list_their_own_decks_and_reconcile_alone(
     add_a_polled_source(
         engine,
         another_remote,
-        name=_ANOTHER_SOURCE_NAME,
-        owner_id=_ADMIN.id,
-        access_secret=_WHAT_THE_GIT_HOST_EXPECTS,
-        hook_secret=_WHAT_THE_HOST_CARRIES,
+        PolledSource(
+            name=_ANOTHER_SOURCE_NAME,
+            owner_id=_ADMIN.id,
+            access_secret=_WHAT_THE_GIT_HOST_EXPECTS,
+            hook_secret=_WHAT_THE_HOST_CARRIES,
+        ),
     )
     both = a_real_instance()
 

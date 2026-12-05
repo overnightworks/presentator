@@ -34,6 +34,7 @@ from tests.support.lobby import A_BROWSERS_ADDRESS, a_content_security_policy
 from tests.support.sign_in_support import (
     RecordingAudit,
     Scene,
+    SceneWiring,
     TransactionDouble,
     a_logout_token,
     a_scene,
@@ -149,7 +150,7 @@ def _arranged(
     audit: Callable[[RecordingAudit], AuditSink] = lambda recording: recording,
 ) -> World:
     transaction = TransactionDouble(through=through)
-    scene = a_scene(engine, transaction=transaction.around, audit=audit)
+    scene = a_scene(engine, SceneWiring(transaction=transaction.around, audit=audit))
     transaction.sessions_seen = lambda: scene.count("sessions")
     first, second, other = (scene.browser() for _ in range(3))
     scene.sign_in(first)

@@ -28,7 +28,14 @@ from tests.support.lobby import (
 )
 from tests.support.lobby_app import a_lobby
 from tests.support.log_lines import request_lines
-from tests.support.sign_in_support import ADMIN, Scene, a_scene, an_access_token
+from tests.support.sign_in_support import (
+    ADMIN,
+    AccessTokenClaims,
+    Scene,
+    SceneWiring,
+    a_scene,
+    an_access_token,
+)
 
 _HAL = "hal-client"
 _MARKER = "zq-marker-7431"
@@ -114,14 +121,13 @@ def test_a_body_that_is_not_json_is_answered_without_a_word_of_it() -> None:
 def test_the_people_route_answers_a_bad_query_without_the_value(
     engine: Engine,
 ) -> None:
-    scene: Scene = a_scene(engine, token_clients=frozenset({_HAL}))
+    scene: Scene = a_scene(engine, SceneWiring(token_clients=frozenset({_HAL})))
     minted = an_access_token(
         scene.issuer,
         scene.clock.now(),
-        subject="a-person",
-        groups=ADMIN,
-        authorized_party=_HAL,
-        audience=None,
+        AccessTokenClaims(
+            subject="a-person", groups=ADMIN, authorized_party=_HAL, audience=None
+        ),
     )
 
     answer = scene.lobby.client.delete(

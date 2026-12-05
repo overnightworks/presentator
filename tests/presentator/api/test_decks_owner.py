@@ -1,7 +1,7 @@
 """A deck exists only for the account that owns its source."""
 
 import shutil
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from http import HTTPStatus
 from pathlib import Path
 from typing import Final
@@ -140,41 +140,60 @@ def _alike(answer: Response, unknown: Response) -> None:
     assert cookies_without_values(answer) == cookies_without_values(unknown)
 
 
-_NO_HEADERS: Final[dict[str, str]] = {}
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Request:
+    origin: str
+    method: str
+    tail: str
+    headers: dict[str, str] = field(default_factory=dict[str, str])
+
+
 _REQUESTS: Final = [
-    pytest.param(A_TALK_ADDRESS, "get", "/", _NO_HEADERS, id="the-projector"),
-    pytest.param(A_TALK_ADDRESS, "get", "/presenter/", _NO_HEADERS, id="the-presenter"),
-    pytest.param(A_TALK_ADDRESS, "get", f"/{AN_ASSET}", _NO_HEADERS, id="an-asset"),
     pytest.param(
-        A_TALK_ADDRESS, "get", "/no-such-file", _NO_HEADERS, id="the-fallback"
+        _Request(origin=A_TALK_ADDRESS, method="get", tail="/"), id="the-projector"
     ),
-    pytest.param(A_TALK_ADDRESS, "head", "/presenter/", _NO_HEADERS, id="head"),
     pytest.param(
-        A_TALK_ADDRESS,
-        "get",
-        f"/{AN_ASSET}",
-        {"range": "bytes=0-9"},
+        _Request(origin=A_TALK_ADDRESS, method="get", tail="/presenter/"),
+        id="the-presenter",
+    ),
+    pytest.param(
+        _Request(origin=A_TALK_ADDRESS, method="get", tail=f"/{AN_ASSET}"),
+        id="an-asset",
+    ),
+    pytest.param(
+        _Request(origin=A_TALK_ADDRESS, method="get", tail="/no-such-file"),
+        id="the-fallback",
+    ),
+    pytest.param(
+        _Request(origin=A_TALK_ADDRESS, method="head", tail="/presenter/"), id="head"
+    ),
+    pytest.param(
+        _Request(
+            origin=A_TALK_ADDRESS,
+            method="get",
+            tail=f"/{AN_ASSET}",
+            headers={"range": "bytes=0-9"},
+        ),
         id="a-range",
     ),
-    pytest.param(A_BROWSERS_ADDRESS, "get", "/pdf", _NO_HEADERS, id="the-pdf"),
+    pytest.param(
+        _Request(origin=A_BROWSERS_ADDRESS, method="get", tail="/pdf"), id="the-pdf"
+    ),
 ]
 
 
-@pytest.mark.parametrize(("origin", "method", "tail", "headers"), _REQUESTS)
-def test_a_deck_of_another_account_answers_like_an_unknown_slug(  # noqa: PLR0913, PLR0917 - four parametrized values beside two fixtures
+@pytest.mark.parametrize("request_", _REQUESTS)
+def test_a_deck_of_another_account_answers_like_an_unknown_slug(
     engine: Engine,
     tmp_path: Path,
-    origin: str,
-    method: str,
-    tail: str,
-    headers: dict[str, str],
+    request_: _Request,
 ) -> None:
     """DK-7."""
     admins = _two_admins(engine, tmp_path)
-    send = getattr(admins.as_a_at(origin), method)
+    send = getattr(admins.as_a_at(request_.origin), request_.method)
 
-    foreign = send(f"/deck/b-deck{tail}", headers=headers)
-    unknown = send(f"/deck/{_THE_UNKNOWN}{tail}", headers=headers)
+    foreign = send(f"/deck/b-deck{request_.tail}", headers=request_.headers)
+    unknown = send(f"/deck/{_THE_UNKNOWN}{request_.tail}", headers=request_.headers)
 
     _alike(foreign, unknown)
     assert foreign.status_code == HTTPStatus.NOT_FOUND

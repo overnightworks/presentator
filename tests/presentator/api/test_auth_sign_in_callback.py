@@ -7,9 +7,11 @@ the sessions are the real Postgres stores on a database of its own.
 import base64
 import json
 from collections.abc import Callable
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from http import HTTPStatus
 from types import SimpleNamespace
+from typing import override
 from urllib.parse import parse_qs
 
 import pytest
@@ -26,7 +28,6 @@ from webauth.ports import (
     AuditSink,
     SessionRecord,
 )
-from webauth.postgres import PostgresSessionStore
 
 from presentator.adapters.audit import LoggingAuditSink
 from presentator.api.auth import LOGOUT_PATH
@@ -42,6 +43,8 @@ from tests.support.sign_in_support import (
     ADMIN,
     MEMBER,
     Scene,
+    SceneWiring,
+    SessionsAround,
     TransactionDouble,
     a_scene,
     cookie_names,
@@ -375,7 +378,7 @@ def test_a_refusal_writes_no_session_and_no_account(
 def test_an_issuer_that_differs_in_case_from_the_bound_one_is_a_foreign_issuer(
     engine: Engine,
 ) -> None:
-    scene = a_scene(engine, realm=AN_ISSUER.replace("auth.", "AUTH."))
+    scene = a_scene(engine, SceneWiring(realm=AN_ISSUER.replace("auth.", "AUTH.")))
 
     page = scene.sign_in()
 
@@ -397,7 +400,7 @@ def test_one_callback_enters_the_transaction_once_on_a_worker_thread(
     engine: Engine,
 ) -> None:
     double = TransactionDouble()
-    scene = a_scene(engine, transaction=double.around)
+    scene = a_scene(engine, SceneWiring(transaction=double.around))
 
     scene.sign_in()
 
@@ -405,28 +408,27 @@ def test_one_callback_enters_the_transaction_once_on_a_worker_thread(
     assert double.log[0] == ("entered", False)
 
 
-def test_a_store_failure_inside_the_callback_leaves_no_account_no_session_and_no_audit(
-    engine: Engine, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    scene = a_scene(engine)
-    create = PostgresSessionStore.create
-    failures = [OperationalError(None, None, Exception("disk I/O error"))]
+@dataclass(frozen=True)
+class DiskFailingSessions(SessionsAround):
+    """The real session store, whose `create` raises each of `failures` once."""
 
-    def create_unless_the_disk_fails(  # noqa: PLR0913
-        store: PostgresSessionStore,
+    failures: list[Exception]
+
+    @override
+    def create(
+        self,
         user_id: str,
         *,
         session_id: str,
         now: datetime,
         expires_at: datetime,
         refresh_token: SecretStr | None,
-        id_token: SecretStr,
+        id_token: SecretStr | None,
         account_language: str | None,
     ) -> SessionRecord:
-        if failures:
-            raise failures.pop()
-        return create(
-            store,
+        if self.failures:
+            raise self.failures.pop()
+        return super().create(
             user_id,
             session_id=session_id,
             now=now,
@@ -436,7 +438,17 @@ def test_a_store_failure_inside_the_callback_leaves_no_account_no_session_and_no
             account_language=account_language,
         )
 
-    monkeypatch.setattr(PostgresSessionStore, "create", create_unless_the_disk_fails)
+
+def test_a_store_failure_inside_the_callback_leaves_no_account_no_session_and_no_audit(
+    engine: Engine,
+) -> None:
+    failures: list[Exception] = [OperationalError(None, None, Exception("disk I/O"))]
+    double = TransactionDouble(
+        through=lambda stores: replace(
+            stores, sessions=DiskFailingSessions(stores.sessions, failures)
+        )
+    )
+    scene = a_scene(engine, SceneWiring(transaction=double.around))
     browser = scene.browser(raise_server_exceptions=False)
 
     failed = scene.sign_in(browser)

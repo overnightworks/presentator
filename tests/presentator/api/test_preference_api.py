@@ -16,7 +16,14 @@ from presentator.contracts.preferences import InstanceSettings, ThemeChoice
 from tests.presentator.application.support.fakes import FakePersonPreferencesStore
 from tests.support.lobby import NEIGHBOUR, Lobby
 from tests.support.lobby_app import a_lobby, a_lobby_that_claims_no_origin_of_its_own
-from tests.support.sign_in_support import ADMIN, MEMBER, Scene, a_bearer, a_scene
+from tests.support.sign_in_support import (
+    ADMIN,
+    MEMBER,
+    Scene,
+    SceneWiring,
+    a_bearer,
+    a_scene,
+)
 
 _ACCOUNT = "/api/account"
 _SETTINGS = "/api/settings"
@@ -341,7 +348,7 @@ def test_a_cross_site_account_write_is_refused_too() -> None:
 
 @pytest.fixture
 def scene(engine: Engine) -> Scene:
-    return a_scene(engine, token_clients=frozenset({_HAL}))
+    return a_scene(engine, SceneWiring(token_clients=frozenset({_HAL})))
 
 
 def a_program(scene: Scene) -> TestClient:

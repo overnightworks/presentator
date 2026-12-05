@@ -5,13 +5,25 @@ from pathlib import Path
 
 import pytest
 
+from tests.presentator.adapters.support.build_support import (
+    A_TOOLCHAIN_THAT_BUILDS,
+    with_the_toolchain,
+)
+from tests.presentator.host.support.app_requests import AT
 from tests.presentator.host.support.sealed_snapshot import stage_sealed_root
+from tests.support.git_remote import GitRemote
 from tests.support.worker_support import CLIENTS
 
 
 @pytest.fixture
 def sealed_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     return stage_sealed_root(tmp_path, monkeypatch)
+
+
+@pytest.fixture
+def built(environment: pytest.MonkeyPatch, tmp_path: Path, remote: GitRemote) -> None:
+    with_the_toolchain(environment, tmp_path, A_TOOLCHAIN_THAT_BUILDS)
+    remote.commit_example_deck(at=AT)
 
 
 @pytest.fixture(autouse=True)

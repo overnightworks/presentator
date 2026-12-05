@@ -33,7 +33,14 @@ from tests.support.lobby_app import (
     a_lobby_app,
     a_lobby_that_claims_no_origin_of_its_own,
 )
-from tests.support.sign_in_support import ADMIN, MEMBER, Scene, a_bearer, a_scene
+from tests.support.sign_in_support import (
+    ADMIN,
+    MEMBER,
+    Scene,
+    SceneWiring,
+    a_bearer,
+    a_scene,
+)
 
 _SESSION = "/api/session"
 _JSON = {"accept": "application/json"}
@@ -245,7 +252,7 @@ def test_a_post_without_provenance_is_refused_by_the_origin_check() -> None:
 
 @pytest.fixture
 def scene(engine: Engine) -> Scene:
-    return a_scene(engine, token_clients=frozenset({_HAL}))
+    return a_scene(engine, SceneWiring(token_clients=frozenset({_HAL})))
 
 
 @pytest.mark.parametrize(

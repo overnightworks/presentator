@@ -6,14 +6,14 @@ import threading
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 from pathlib import PurePosixPath
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, override
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
 
 from pydantic import SecretStr
-from webauth.ports import AccountKind, SessionSummary
+from webauth.ports import AccountKind, SessionRecordStore, SessionSummary
 
 from presentator.application.identity import SESSION_LIFETIME
 from presentator.contracts.decks import (
@@ -104,7 +104,7 @@ class FakeSession:
 
 
 @dataclass
-class FakeSessionRecordStore:
+class FakeSessionRecordStore(SessionRecordStore):
     """Session rows in a dictionary, joined to the accounts like the real table."""
 
     users: FakeUserStore
@@ -112,7 +112,8 @@ class FakeSessionRecordStore:
     loads: int = 0
     touches: int = 0
 
-    def create(  # noqa: PLR0913 - the webauth port fixes this signature
+    @override
+    def create(
         self,
         user_id: str,
         *,

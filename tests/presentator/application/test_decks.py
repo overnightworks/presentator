@@ -1,6 +1,7 @@
 """What the lobby calls a deck, which deck it builds, and what it then shows."""
 
 import hashlib
+from dataclasses import replace
 from datetime import timedelta
 from threading import Thread
 
@@ -937,29 +938,20 @@ def _add(
     fingerprint = (
         "" if isinstance(checked, SourceRefusal) else checked.fingerprint or ""
     )
-    return _add_on_proof(decks, fingerprint, url=url, secret=secret, name=name)
+    return _add_on_proof(
+        decks, name=name, url=url, secret=secret, fingerprint=fingerprint
+    )
 
 
-def _add_on_proof(  # noqa: PLR0913 - each argument is one field of the draft a test varies
-    decks: Decks,
-    fingerprint: str,
-    *,
-    url: str = HTTPS_URL,
-    secret: str = READ_ONLY,
-    key_draft_id: str = "",
-    name: str = "talks",
-) -> AddedSource | SourceRefusal:
-    """Add as the owner on the fingerprint given, whatever a check would issue."""
+_UNPROVEN_DRAFT = NewSourceDraft(
+    name="talks", url=HTTPS_URL, secret=READ_ONLY, fingerprint=""
+)
+
+
+def _add_on_proof(decks: Decks, **fields: str) -> AddedSource | SourceRefusal:
+    """Add the draft with these fields changed as the owner, whatever a check issues."""
     return decks.add_source(
-        NewSourceDraft(
-            name=name,
-            url=url,
-            secret=secret,
-            fingerprint=fingerprint,
-            key_draft_id=key_draft_id,
-        ),
-        owner_id=OWNER,
-        prover_id=OWNER,
+        replace(_UNPROVEN_DRAFT, **fields), owner_id=OWNER, prover_id=OWNER
     )
 
 
@@ -1030,7 +1022,7 @@ def test_an_ssh_create_binds_the_shown_draft_and_deletes_it() -> None:
     checked = probed(decks, url=_SSH_URL, secret="", key_draft_id=draft.id)
     added = _add_on_proof(
         decks,
-        checked.fingerprint or "",
+        fingerprint=checked.fingerprint or "",
         url=_SSH_URL,
         secret="",
         key_draft_id=draft.id,
@@ -1045,7 +1037,7 @@ def test_an_ssh_create_without_its_own_check_proof_is_refused() -> None:
     decks = decks_over(sources=having())
     draft = decks.source_key_draft(owner_id=OWNER)
 
-    refused = _add_on_proof(decks, "", url=_SSH_URL, secret="", key_draft_id=draft.id)
+    refused = _add_on_proof(decks, url=_SSH_URL, secret="", key_draft_id=draft.id)
 
     assert refused is SourceRefusal.NOT_CHECKED
     assert decks.source_key_draft(owner_id=OWNER).id == draft.id
@@ -1078,7 +1070,7 @@ def test_a_foreign_or_missing_draft_id_is_refused_and_mints_a_fresh_one() -> Non
     someone_elses_draft = decks.key_drafts.mint("another admin entirely", at=NOW)
 
     refused = _add_on_proof(
-        decks, "", url=_SSH_URL, secret="", key_draft_id=someone_elses_draft.id
+        decks, url=_SSH_URL, secret="", key_draft_id=someone_elses_draft.id
     )
 
     assert refused is SourceRefusal.DEPLOY_KEY_UNAVAILABLE
@@ -1260,7 +1252,7 @@ def test_a_source_never_checked_for_these_values_is_refused() -> None:
     store = having()
     decks = decks_over(sources=store)
 
-    refused = _add_on_proof(decks, "")
+    refused = _add_on_proof(decks)
 
     assert refused is SourceRefusal.NOT_CHECKED
     assert store.all() == ()
@@ -1272,7 +1264,9 @@ def test_a_fingerprint_from_a_different_secret_is_refused() -> None:
     checked = probed(decks)
     assert checked.fingerprint is not None
 
-    refused = _add_on_proof(decks, checked.fingerprint, secret=_A_DIFFERENT_SECRET)
+    refused = _add_on_proof(
+        decks, fingerprint=checked.fingerprint, secret=_A_DIFFERENT_SECRET
+    )
 
     assert refused is SourceRefusal.NOT_CHECKED
     assert store.all() == ()
@@ -1768,7 +1762,7 @@ def test_an_address_naming_no_access_is_refused_whatever_an_earlier_check_proved
         earlier_fingerprint = probed(
             decks_over(fakes=DecksFakes(checker=FakeConnectionChecker())), url=url
         ).fingerprint
-    created = _add_on_proof(decks, earlier_fingerprint or "", url=url)
+    created = _add_on_proof(decks, fingerprint=earlier_fingerprint or "", url=url)
 
     assert earlier_fingerprint is not None
     assert checked is SourceRefusal.UNKNOWN_ACCESS

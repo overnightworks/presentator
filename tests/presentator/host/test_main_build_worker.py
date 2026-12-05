@@ -20,7 +20,10 @@ from presentator.host.environment import ConfigurationError
 from presentator.host.worker_serving import emergency_end
 from tests.support.git_remote import GitRemote
 from tests.support.people import seed_user
-from tests.support.polled_source_support import add_a_polled_source
+from tests.support.polled_source_support import (
+    PolledSource,
+    add_a_polled_source,
+)
 from tests.support.postgres import NO_FENCE, other_connections
 from tests.support.worker_support import KEY
 
@@ -202,10 +205,12 @@ def test_a_deck_the_host_runner_builds_records_the_identity_of_the_toolchain_pro
     add_a_polled_source(
         engine,
         remote,
-        name="talks",
-        owner_id=AN_OWNER.id,
-        access_secret=WHAT_THE_GIT_HOST_EXPECTS,
-        hook_secret=WHAT_THE_GIT_HOST_EXPECTS,
+        PolledSource(
+            name="talks",
+            owner_id=AN_OWNER.id,
+            access_secret=WHAT_THE_GIT_HOST_EXPECTS,
+            hook_secret=WHAT_THE_GIT_HOST_EXPECTS,
+        ),
     )
     remote.commit_example_deck(at=datetime(2026, 1, 15, 9, tzinfo=UTC))
 

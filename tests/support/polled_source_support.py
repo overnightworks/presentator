@@ -1,5 +1,7 @@
 """A source stored in an instance's database, as the poller reads it."""
 
+from dataclasses import dataclass
+
 from sqlalchemy import Engine
 
 from presentator.adapters.identity import TokenIdentifierFactory
@@ -28,24 +30,28 @@ def sources_over(
     )
 
 
-def add_a_polled_source(  # noqa: PLR0913 - each part is one thing a test names
-    database: Engine,
-    remote: GitRemote,
-    *,
-    name: str,
-    owner_id: str,
-    access_secret: str,
-    hook_secret: str,
+@dataclass(frozen=True, slots=True, kw_only=True)
+class PolledSource:
+    """What a test names of a source its owner added."""
+
+    name: str
+    owner_id: str
+    access_secret: str
+    hook_secret: str
+
+
+def add_a_polled_source(
+    database: Engine, remote: GitRemote, source: PolledSource
 ) -> None:
     """Store that remote as a source its owner added, armed with a hook secret."""
     added = sources_over(database).add(
         SourceWrite(
-            name=name,
+            name=source.name,
             url=remote.url,
             ref="main",
-            owner_id=owner_id,
-            access_secret=access_secret,
-            hook_secret_hash=hash_webhook_secret(hook_secret),
+            owner_id=source.owner_id,
+            access_secret=source.access_secret,
+            hook_secret_hash=hash_webhook_secret(source.hook_secret),
         ),
     )
     assert added is not None

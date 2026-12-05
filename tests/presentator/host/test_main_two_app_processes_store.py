@@ -11,10 +11,6 @@ import pytest
 from sqlalchemy import Engine, text
 
 from presentator.adapters.postgres.locks import REFRESH_LOCK, parameters
-from tests.presentator.adapters.support.build_support import (
-    A_TOOLCHAIN_THAT_BUILDS,
-    with_the_toolchain,
-)
 from tests.presentator.host.support.app_process import directory_name_of
 from tests.presentator.host.support.app_processes import (
     TALK_HOST,
@@ -50,12 +46,6 @@ def _talk_reader_at(app: App) -> Browser:
     reader = Browser(host=TALK_HOST)
     reader.sign_in(app, "admin", admin=True)
     return reader
-
-
-@pytest.fixture
-def built(environment: pytest.MonkeyPatch, tmp_path: Path, remote: GitRemote) -> None:
-    with_the_toolchain(environment, tmp_path, A_TOOLCHAIN_THAT_BUILDS)
-    remote.commit_example_deck(at=AT)
 
 
 @pytest.mark.usefixtures("built")

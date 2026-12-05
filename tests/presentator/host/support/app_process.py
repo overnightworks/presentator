@@ -25,6 +25,7 @@ from webauth_testing import ABSENT, FakeIssuer
 from presentator.adapters.postgres.migrate import MIGRATIONS_DIRECTORY
 from presentator.host.main import main
 from tests.support.sign_in_support import (
+    AccessTokenClaims,
     an_access_token,
     hands_out_the_refresh_token,
     knows_the_person_signed_in_elsewhere,
@@ -60,11 +61,13 @@ def _answer_the_parent(
             answer = an_access_token(
                 issuer,
                 datetime.now(UTC),
-                realm=realm,
-                client_id=client_id,
-                subject=question["subject"],
-                groups=question["groups"],
-                authorized_party=question["authorized_party"],
+                AccessTokenClaims(
+                    realm=realm,
+                    client_id=client_id,
+                    subject=question["subject"],
+                    groups=question["groups"],
+                    authorized_party=question["authorized_party"],
+                ),
             )
         else:
             answer = the_query_of_signing_in(

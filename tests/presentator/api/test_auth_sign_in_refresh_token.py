@@ -14,6 +14,7 @@ from presentator.api.auth import LOGOUT_PATH
 from tests.support.leak_support import everything_shown
 from tests.support.sign_in_support import (
     Scene,
+    SceneWiring,
     a_scene,
     cookie_names,
     hands_out_the_refresh_token,
@@ -41,7 +42,7 @@ def scene(engine: Engine, issued_id_tokens: list[str]) -> Scene:
 
         return record
 
-    return a_scene(engine, token_requests=recording)
+    return a_scene(engine, SceneWiring(token_requests=recording))
 
 
 def test_the_sign_ins_refresh_token_is_stored_with_its_session(scene: Scene) -> None:

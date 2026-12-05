@@ -1,7 +1,7 @@
 """The identity bridge against a migrated database of the test's own."""
 
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, timezone
 
 import pytest
@@ -88,23 +88,32 @@ def an_id_token(word: str = _ID_MARKER) -> SecretStr:
     return SecretStr(word)
 
 
-def open_session(  # noqa: PLR0913 - one keyword per stored column
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StoredColumns:
+    """The columns of a session row a test varies."""
+
+    now: datetime = _NOW
+    expires_at: datetime = _NOW
+    refresh_token: SecretStr | None = None
+    account_language: str | None = None
+
+
+_PLAIN_SESSION = StoredColumns()
+
+
+def open_session(
     store: PostgresSessions,
     user_id: str = "user-1",
-    *,
-    now: datetime = _NOW,
-    expires_at: datetime = _NOW,
-    refresh_token: SecretStr | None = None,
-    account_language: str | None = None,
+    columns: StoredColumns = _PLAIN_SESSION,
 ) -> SessionRecord:
     return store.create(
         user_id,
         session_id=a_session_id(),
-        now=now,
-        expires_at=expires_at,
-        refresh_token=refresh_token,
+        now=columns.now,
+        expires_at=columns.expires_at,
+        refresh_token=columns.refresh_token,
         id_token=an_id_token(),
-        account_language=account_language,
+        account_language=columns.account_language,
     )
 
 
@@ -139,7 +148,7 @@ def test_a_session_is_read_back_with_the_account_joined_from_the_users(
 ) -> None:
     expires_at = _NOW + timedelta(hours=1)
 
-    created = open_session(sessions, "user-1", expires_at=expires_at)
+    created = open_session(sessions, "user-1", StoredColumns(expires_at=expires_at))
 
     loaded = sessions.load(created.id)
     assert loaded is not None
@@ -221,7 +230,9 @@ def test_a_session_count_below_the_cap_drops_nothing(
     sessions: PostgresSessions,
 ) -> None:
     created = [
-        open_session(sessions, "user-1", now=_NOW + timedelta(minutes=minute))
+        open_session(
+            sessions, "user-1", StoredColumns(now=_NOW + timedelta(minutes=minute))
+        )
         for minute in range(3)
     ]
 
@@ -260,7 +271,9 @@ def test_an_admitted_session_is_renewed_to_the_cap_when_the_window_reaches_it(
     database: Engine,
     sessions: PostgresSessions,
 ) -> None:
-    session = open_session(sessions, "user-1", expires_at=_NOW + timedelta(hours=1))
+    session = open_session(
+        sessions, "user-1", StoredColumns(expires_at=_NOW + timedelta(hours=1))
+    )
     at = _NOW + timedelta(minutes=30)
 
     admitted = admit_session(session.id, sessions=sessions, config=a_config_reading(at))
@@ -289,7 +302,9 @@ def test_a_refused_session_is_not_renewed(
     idle_expiry: timedelta,
     refused_at: timedelta,
 ) -> None:
-    session = open_session(sessions, "user-1", expires_at=_NOW + idle_expiry)
+    session = open_session(
+        sessions, "user-1", StoredColumns(expires_at=_NOW + idle_expiry)
+    )
     expiry_before = stored_expiry(database, session.id)
 
     refused = admit_session(
@@ -350,7 +365,9 @@ def test_a_sweep_deletes_a_session_only_when_it_ended_before_the_sweep(
 ) -> None:
     """SI-5: a sweep deletes a session only when it ended before the sweep."""
     session = open_session(
-        sessions, "user-1", now=_NOW - SESSION_LIFETIME, expires_at=expires_at
+        sessions,
+        "user-1",
+        StoredColumns(now=_NOW - SESSION_LIFETIME, expires_at=expires_at),
     )
 
     deleted = sessions.delete_expired(_NOW)
@@ -369,8 +386,10 @@ def test_the_sweep_keeps_exactly_the_sessions_the_admission_admits(
     after_expiry: timedelta,
 ) -> None:
     expires_at = _NOW + timedelta(hours=1)
-    admitted_one = open_session(sessions, "user-1", expires_at=expires_at)
-    swept_one = open_session(sessions, "user-2", expires_at=expires_at)
+    admitted_one = open_session(
+        sessions, "user-1", StoredColumns(expires_at=expires_at)
+    )
+    swept_one = open_session(sessions, "user-2", StoredColumns(expires_at=expires_at))
     at = expires_at + after_expiry
 
     admitted = admit_session(
@@ -398,7 +417,7 @@ def test_a_sweep_leaves_the_accounts_and_every_other_table_as_they_were(
     sessions: PostgresSessions,
 ) -> None:
     ended = _NOW - SESSION_LIFETIME
-    open_session(sessions, "user-1", now=ended, expires_at=ended)
+    open_session(sessions, "user-1", StoredColumns(now=ended, expires_at=ended))
     before = dump_without_sessions(database)
 
     deleted = sessions.delete_expired(_NOW)
@@ -426,7 +445,7 @@ def test_a_refresh_token_is_stored_in_the_row_and_read_back_as_a_secret(
     database: Engine, sessions: PostgresSessions
 ) -> None:
     """SI-6: a refresh token is stored in the row and read back as a secret."""
-    created = open_session(sessions, "user-1", refresh_token=a_token())
+    created = open_session(sessions, "user-1", StoredColumns(refresh_token=a_token()))
 
     loaded = sessions.load(created.id)
 
@@ -440,7 +459,7 @@ def test_a_refresh_token_is_stored_in_the_row_and_read_back_as_a_secret(
 def test_a_session_reads_back_the_account_language_it_was_created_with(
     sessions: PostgresSessions, language: str | None
 ) -> None:
-    created = open_session(sessions, "user-1", account_language=language)
+    created = open_session(sessions, "user-1", StoredColumns(account_language=language))
 
     loaded = sessions.load(created.id)
 
@@ -464,9 +483,11 @@ def test_a_session_without_a_refresh_token_reads_back_none(
 def test_a_replaced_refresh_token_is_read_back_and_the_answer_is_true(
     sessions: PostgresSessions,
 ) -> None:
-    created = open_session(sessions, "user-1", refresh_token=a_token())
+    created = open_session(sessions, "user-1", StoredColumns(refresh_token=a_token()))
 
-    other = open_session(sessions, "user-1", refresh_token=a_token("rt-other"))
+    other = open_session(
+        sessions, "user-1", StoredColumns(refresh_token=a_token("rt-other"))
+    )
 
     answer = sessions.replace_refresh_token(created.id, refresh_token=a_token("rt-2"))
 
@@ -482,7 +503,7 @@ def test_a_replaced_refresh_token_is_read_back_and_the_answer_is_true(
 def test_a_logout_on_another_store_before_a_replacement_leaves_the_row_gone(
     database: Engine, sessions: PostgresSessions
 ) -> None:
-    created = open_session(sessions, "user-1", refresh_token=a_token())
+    created = open_session(sessions, "user-1", StoredColumns(refresh_token=a_token()))
     PostgresSessions(database).delete(created.id)
 
     answer = sessions.replace_refresh_token(created.id, refresh_token=a_token("rt-2"))
@@ -540,7 +561,7 @@ def test_every_way_of_ending_a_session_removes_its_token_with_the_row(
     sessions: PostgresSessions,
     remove: Callable[[PostgresSessions, str], None],
 ) -> None:
-    created = open_session(sessions, "user-1", refresh_token=a_token())
+    created = open_session(sessions, "user-1", StoredColumns(refresh_token=a_token()))
     assert occurrences_in_the_database(database, "rt-MARKER") == 1
     assert occurrences_in_the_database(database, _ID_MARKER) == 1
 

@@ -1,6 +1,7 @@
 """A refused configuration ends the start in one JSON line naming the setting."""
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
@@ -131,87 +132,132 @@ def _unparsable_object_store_key(
     return str(key_file)
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Refusal:
+    arguments: list[str]
+    arrange: Arrangement
+    setting: str
+
+
 @pytest.mark.parametrize(
-    ("arguments", "arrange", "setting"),
+    "refusal",
     [
-        ([], _http_public_origin, "PRESENTATOR_PUBLIC_ORIGIN"),
-        ([], _talk_on_the_lobby_hostname, "PRESENTATOR_TALK_ORIGIN"),
-        ([], _unreadable_password_file, "PRESENTATOR_DATABASE_PASSWORD_FILE"),
-        ([], _no_key_file, "PRESENTATOR_SECRET_KEY_FILE"),
-        ([], _an_unknown_agent_setting, "PRESENTATOR_AGENT__BACKENDS"),
-        ([], _a_port_no_socket_binds("1000000"), "PRESENTATOR_PORT"),
-        ([], _a_port_no_socket_binds("-5"), "PRESENTATOR_PORT"),
-        ([], _a_log_level_logline_does_not_name, "LOG_LEVEL"),
-        (["migrate"], _a_log_level_logline_does_not_name, "LOG_LEVEL"),
-        (
-            [],
-            _an_issuer_the_sign_in_client_refuses,
-            (
-                "PRESENTATOR_OIDC_ISSUER,REALM_CLIENT_ID,"
-                "PRESENTATOR_OIDC_CLIENT_SECRET_FILE,REALM_SPEECH_SCOPE,"
-                "PRESENTATOR_PUBLIC_ORIGIN,PRESENTATOR_TALK_ORIGIN"
-            ),
+        _Refusal(
+            arguments=[],
+            arrange=_http_public_origin,
+            setting="PRESENTATOR_PUBLIC_ORIGIN",
         ),
-        (
-            [],
-            _no_database,
-            "PRESENTATOR_DATABASE_URL,PRESENTATOR_DATABASE_PASSWORD_FILE",
+        _Refusal(
+            arguments=[],
+            arrange=_talk_on_the_lobby_hostname,
+            setting="PRESENTATOR_TALK_ORIGIN",
         ),
-        ([], _no_bucket, "PRESENTATOR_S3_BUCKET"),
-        ([], _a_login_group_without_a_slash, "REALM_LOGIN_GROUP"),
-        ([], _an_admin_group_outside_the_login_group, "REALM_ADMIN_GROUP"),
-        (
-            [],
-            _a_malformed_login_group_and_no_bucket,
-            "PRESENTATOR_S3_BUCKET,REALM_LOGIN_GROUP",
+        _Refusal(
+            arguments=[],
+            arrange=_unreadable_password_file,
+            setting="PRESENTATOR_DATABASE_PASSWORD_FILE",
+        ),
+        _Refusal(
+            arguments=[], arrange=_no_key_file, setting="PRESENTATOR_SECRET_KEY_FILE"
+        ),
+        _Refusal(
+            arguments=[],
+            arrange=_an_unknown_agent_setting,
+            setting="PRESENTATOR_AGENT__BACKENDS",
+        ),
+        _Refusal(
+            arguments=[],
+            arrange=_a_port_no_socket_binds("1000000"),
+            setting="PRESENTATOR_PORT",
+        ),
+        _Refusal(
+            arguments=[],
+            arrange=_a_port_no_socket_binds("-5"),
+            setting="PRESENTATOR_PORT",
+        ),
+        _Refusal(
+            arguments=[],
+            arrange=_a_log_level_logline_does_not_name,
+            setting="LOG_LEVEL",
+        ),
+        _Refusal(
+            arguments=["migrate"],
+            arrange=_a_log_level_logline_does_not_name,
+            setting="LOG_LEVEL",
+        ),
+        _Refusal(
+            arguments=[],
+            arrange=_an_issuer_the_sign_in_client_refuses,
+            setting="PRESENTATOR_OIDC_ISSUER,REALM_CLIENT_ID,"
+            "PRESENTATOR_OIDC_CLIENT_SECRET_FILE,REALM_SPEECH_SCOPE,"
+            "PRESENTATOR_PUBLIC_ORIGIN,PRESENTATOR_TALK_ORIGIN",
+        ),
+        _Refusal(
+            arguments=[],
+            arrange=_no_database,
+            setting="PRESENTATOR_DATABASE_URL,PRESENTATOR_DATABASE_PASSWORD_FILE",
+        ),
+        _Refusal(arguments=[], arrange=_no_bucket, setting="PRESENTATOR_S3_BUCKET"),
+        _Refusal(
+            arguments=[],
+            arrange=_a_login_group_without_a_slash,
+            setting="REALM_LOGIN_GROUP",
+        ),
+        _Refusal(
+            arguments=[],
+            arrange=_an_admin_group_outside_the_login_group,
+            setting="REALM_ADMIN_GROUP",
+        ),
+        _Refusal(
+            arguments=[],
+            arrange=_a_malformed_login_group_and_no_bucket,
+            setting="PRESENTATOR_S3_BUCKET,REALM_LOGIN_GROUP",
         ),
         # Postgres reads zero as no bound at all; written so that the log's own
         # digits never spell it.
-        (
-            [],
-            _a_statement_timeout_of("0e0"),
-            "PRESENTATOR_DATABASE_STATEMENT_TIMEOUT_SECONDS",
+        _Refusal(
+            arguments=[],
+            arrange=_a_statement_timeout_of("0e0"),
+            setting="PRESENTATOR_DATABASE_STATEMENT_TIMEOUT_SECONDS",
         ),
         # Postgres holds no timeout past 2**31 - 1 milliseconds, the wait for
         # the refresh's default build bound added.
         *(
-            (
-                [],
-                _a_statement_timeout_of(past_range),
-                "PRESENTATOR_DATABASE_STATEMENT_TIMEOUT_SECONDS",
+            _Refusal(
+                arguments=[],
+                arrange=_a_statement_timeout_of(past_range),
+                setting="PRESENTATOR_DATABASE_STATEMENT_TIMEOUT_SECONDS",
             )
             for past_range in ("2147483", "3000000", "1e9")
         ),
-        (
-            [],
-            _unparsable_object_store_key,
-            "AWS_SHARED_CREDENTIALS_FILE,AWS_CONFIG_FILE",
+        _Refusal(
+            arguments=[],
+            arrange=_unparsable_object_store_key,
+            setting="AWS_SHARED_CREDENTIALS_FILE,AWS_CONFIG_FILE",
         ),
-        (
-            ["migrate"],
-            _no_database,
-            "PRESENTATOR_DATABASE_URL,PRESENTATOR_DATABASE_PASSWORD_FILE",
+        _Refusal(
+            arguments=["migrate"],
+            arrange=_no_database,
+            setting="PRESENTATOR_DATABASE_URL,PRESENTATOR_DATABASE_PASSWORD_FILE",
         ),
     ],
 )
 @pytest.mark.usefixtures("served_database")
-def test_a_refused_configuration_ends_in_one_failed_line_naming_the_setting(  # noqa: PLR0913, PLR0917 - the fixtures and the case
+def test_a_refused_configuration_ends_in_one_failed_line_naming_the_setting(
     environment: pytest.MonkeyPatch,
     tmp_path: Path,
     logged: LoggedText,
     capsys: pytest.CaptureFixture[str],
-    arguments: list[str],
-    arrange: Arrangement,
-    setting: str,
+    refusal: _Refusal,
 ) -> None:
-    never_logged = arrange(environment, tmp_path)
+    never_logged = refusal.arrange(environment, tmp_path)
 
     with pytest.raises(SystemExit) as ended:
-        main.main(arguments)
+        main.main(refusal.arguments)
 
     assert ended.value.code == 1
     (failed,) = events_of(logged, ServerEvent.PROCESS_FAILED)
     assert (failed["level"], failed["reason"]) == ("error", "configuration_refused")
-    assert failed["setting"] == setting
+    assert failed["setting"] == refusal.setting
     assert never_logged not in logged.text
     assert not capsys.readouterr().err

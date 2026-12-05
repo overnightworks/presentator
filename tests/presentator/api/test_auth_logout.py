@@ -2,10 +2,10 @@
 
 import re
 from dataclasses import dataclass, replace
-from datetime import datetime
 from html import unescape
 from http import HTTPStatus
 from http.cookies import SimpleCookie
+from typing import override
 from urllib.parse import urlsplit
 
 import pytest
@@ -13,7 +13,6 @@ from pydantic import SecretStr
 from sqlalchemy import Engine
 from sqlalchemy.exc import OperationalError
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
-from webauth.ports import SessionRecord, SessionRecordStore, SessionSummary
 
 from presentator.api.auth import LOGIN_PATH, LOGOUT_PATH
 from presentator.application.identity import SESSION_LIFETIME
@@ -27,7 +26,13 @@ from tests.support.lobby import (
     hand_over_session_cookies,
 )
 from tests.support.people import a_session_id
-from tests.support.sign_in_support import Scene, TransactionDouble, a_scene
+from tests.support.sign_in_support import (
+    Scene,
+    SceneWiring,
+    SessionsAround,
+    TransactionDouble,
+    a_scene,
+)
 
 _A_FORM = {"content-type": "application/x-www-form-urlencoded"}
 _END_SESSION = oidc_client_config(
@@ -44,58 +49,17 @@ class Breakdown:
 
 
 @dataclass(frozen=True)
-class SessionsThatBreakOnDelete:
+class SessionsThatBreakOnDelete(SessionsAround):
     """The real session store, whose delete raises once the breakdown has begun."""
 
-    real: SessionRecordStore
     breakdown: Breakdown
 
-    def create(  # noqa: PLR0913 - the webauth port fixes this signature
-        self,
-        user_id: str,
-        *,
-        session_id: str,
-        now: datetime,
-        expires_at: datetime,
-        refresh_token: SecretStr | None,
-        id_token: SecretStr | None,
-        account_language: str | None,
-    ) -> SessionRecord:
-        return self.real.create(
-            user_id,
-            session_id=session_id,
-            now=now,
-            expires_at=expires_at,
-            refresh_token=refresh_token,
-            id_token=id_token,
-            account_language=account_language,
-        )
-
-    def load(self, session_id: str) -> SessionRecord | None:
-        return self.real.load(session_id)
-
-    def touch(self, session_id: str, *, expires_at: datetime) -> bool:
-        return self.real.touch(session_id, expires_at=expires_at)
-
-    def replace_refresh_token(
-        self, session_id: str, *, refresh_token: SecretStr
-    ) -> bool:
-        return self.real.replace_refresh_token(session_id, refresh_token=refresh_token)
-
+    @override
     def delete(self, session_id: str) -> None:
         if self.breakdown.now:
             message = "disk I/O error"
             raise OperationalError(None, None, Exception(message))
-        self.real.delete(session_id)
-
-    def delete_for_user(self, user_id: str) -> int:
-        return self.real.delete_for_user(user_id)
-
-    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
-        return self.real.summaries_for_user(user_id)
-
-    def prune_overflow(self, user_id: str, keep_newest: int) -> None:
-        self.real.prune_overflow(user_id, keep_newest)
+        super().delete(session_id)
 
 
 @pytest.fixture
@@ -213,7 +177,7 @@ def test_the_fallback_button_is_worded_in_the_catalog_source_without_other_hints
 def test_the_logout_page_carries_the_browsers_language_as_its_lang_and_its_button(
     engine: Engine,
 ) -> None:
-    scene = a_scene(engine, preferences=a_preferences())
+    scene = a_scene(engine, SceneWiring(preferences=a_preferences()))
     scene.sign_in()
 
     answer = scene.lobby.client.post(
@@ -232,7 +196,7 @@ def test_the_logout_page_carries_the_browsers_language_as_its_lang_and_its_butto
 def test_the_logout_page_follows_the_account_language_where_a_catalog_has_it(
     engine: Engine, account: str, spoken: Language
 ) -> None:
-    scene = a_scene(engine, preferences=a_preferences())
+    scene = a_scene(engine, SceneWiring(preferences=a_preferences()))
     scene.sign_in()
     scene.sessions.delete_for_user("subject-1")
     session = scene.sessions.create(
@@ -350,7 +314,7 @@ def test_a_logout_enters_the_transaction_once_on_a_worker_thread(
     engine: Engine,
 ) -> None:
     double = TransactionDouble()
-    scene = a_scene(engine, transaction=double.around)
+    scene = a_scene(engine, SceneWiring(transaction=double.around))
     scene.sign_in()
     double.log.clear()
 
@@ -369,7 +333,7 @@ def test_a_store_failure_in_the_logout_answers_503_clears_no_cookie_and_keeps_th
             stores, sessions=SessionsThatBreakOnDelete(stores.sessions, breakdown)
         )
     )
-    scene = a_scene(engine, transaction=double.around)
+    scene = a_scene(engine, SceneWiring(transaction=double.around))
     browser = scene.browser(raise_server_exceptions=False)
     scene.sign_in(browser)
     breakdown.now = True

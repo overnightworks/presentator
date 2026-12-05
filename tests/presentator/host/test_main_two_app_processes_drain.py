@@ -10,10 +10,6 @@ import httpx2
 import pytest
 from sqlalchemy import Engine
 
-from tests.presentator.adapters.support.build_support import (
-    A_TOOLCHAIN_THAT_BUILDS,
-    with_the_toolchain,
-)
 from tests.presentator.host.support.app_processes import (
     TALK_HOST,
     App,
@@ -21,7 +17,6 @@ from tests.presentator.host.support.app_processes import (
     serving_apps,
 )
 from tests.presentator.host.support.app_requests import (
-    AT,
     added,
     admin_of,
     fetched,
@@ -79,17 +74,14 @@ def _ask(app: App, person: Browser) -> httpx2.Response:
     )
 
 
-def test_a_stopping_app_drains_and_the_other_app_hears_on(  # noqa: PLR0913 - the store is one more part of the scene
-    environment: pytest.MonkeyPatch,
+@pytest.mark.usefixtures("built")
+def test_a_stopping_app_drains_and_the_other_app_hears_on(
     database_url: str,
     tmp_path: Path,
     engine: Engine,
     remote: GitRemote,
-    *,
     object_store: ObjectStore,
 ) -> None:
-    with_the_toolchain(environment, tmp_path, A_TOOLCHAIN_THAT_BUILDS)
-    remote.commit_example_deck(at=AT)
     gateway = HeldGateway()
     with (
         a_gateway_and_a_speech_service(gateway) as services,
@@ -136,17 +128,14 @@ def test_a_stopping_app_drains_and_the_other_app_hears_on(  # noqa: PLR0913 - th
             assert again.hear_after_saying() != ""
 
 
-def test_a_stopping_app_lets_a_decision_on_the_talk_socket_end_before_it_closes_1012(  # noqa: PLR0913 - the store is one more part of the scene
-    environment: pytest.MonkeyPatch,
+@pytest.mark.usefixtures("built")
+def test_a_stopping_app_lets_a_decision_on_the_talk_socket_end_before_it_closes_1012(
     database_url: str,
     tmp_path: Path,
     engine: Engine,
     remote: GitRemote,
-    *,
     object_store: ObjectStore,
 ) -> None:
-    with_the_toolchain(environment, tmp_path, A_TOOLCHAIN_THAT_BUILDS)
-    remote.commit_example_deck(at=AT)
     gateway = HeldGateway()
     with (
         a_gateway_and_a_speech_service(gateway) as services,
