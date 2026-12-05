@@ -9,11 +9,24 @@ from presentator.contracts.decks import ToolchainIdentity
 
 # What a build never reads, at any depth.
 _DEPENDENCIES: Final = "node_modules"
-# What a build never reads, at the top of the project only. It is a deny list:
-# a file this list does not name moves the identity, so a new file costs one
-# extra build and never a stale deck.
-_UNREAD_DIRECTORIES: Final = frozenset({"tests"})
-_UNREAD_FILES: Final = frozenset({"eslint.config.js", "vitest.config.ts"})
+# What a build never reads, at the top of the project only: the overlay's tests
+# and their harness, the word catalogs the generated words come from, and the
+# Python project beside them. It is a deny list: a file this list does not name
+# moves the identity, so a new file costs one extra build and never a stale
+# deck. The image's build context leaves out the same entries (`.dockerignore`
+# names them under the project's path, and a test holds the two lists equal).
+UNREAD_TOP_ENTRIES: Final = frozenset(
+    {
+        "catalogs",
+        "e2e",
+        "scripts",
+        "eslint.config.js",
+        "pyproject.toml",
+        "vitest.config.ts",
+    }
+)
+# What a build never reads, at any depth.
+UNREAD_SUFFIXES: Final = frozenset({".test.ts"})
 _LENGTH_BYTES: Final = 8
 
 
@@ -60,8 +73,8 @@ def _files_under(project: Path) -> list[PurePosixPath]:
 
 def _is_unread(relative: PurePosixPath, *, directory: bool) -> bool:
     """Whether a build never reads this entry, by its path in the project."""
-    if directory:
-        return (
-            relative.name == _DEPENDENCIES or relative.as_posix() in _UNREAD_DIRECTORIES
-        )
-    return relative.as_posix() in _UNREAD_FILES
+    if directory and relative.name == _DEPENDENCIES:
+        return True
+    return relative.as_posix() in UNREAD_TOP_ENTRIES or (
+        not directory and relative.name.endswith(tuple(UNREAD_SUFFIXES))
+    )

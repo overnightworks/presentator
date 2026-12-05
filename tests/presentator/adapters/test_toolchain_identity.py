@@ -2,6 +2,7 @@
 
 import os
 import re
+import shutil
 import stat
 from collections.abc import Iterator
 from pathlib import Path
@@ -10,8 +11,15 @@ from typing import Self
 import pytest
 
 from presentator.adapters import toolchain_identity
-from presentator.adapters.toolchain_identity import toolchain_identity_of
+from presentator.adapters.toolchain_identity import (
+    UNREAD_SUFFIXES,
+    UNREAD_TOP_ENTRIES,
+    toolchain_identity_of,
+)
 from presentator.contracts.decks import ToolchainIdentity
+
+_REPOSITORY = Path(__file__).resolve().parents[3]
+_TOOLCHAIN = _REPOSITORY / "packages" / "slidev"
 
 _A_PROJECT = {
     "package.json": '{"name": "toolchain"}',
@@ -20,7 +28,6 @@ _A_PROJECT = {
     "components/CoPresenter.vue": "<template />",
     "eslint.config.js": "export default []",
     "vitest.config.ts": "export default {}",
-    "tests/overlay.test.ts": "test('overlay')",
 }
 
 
@@ -50,8 +57,6 @@ def a_project(root: Path, files: dict[str, str]) -> Path:
         pytest.param(
             {"nested/eslint.config.js": "a"}, True, id="a nested lint configuration"
         ),
-        pytest.param({"tests/overlay.test.ts": "test('changed')"}, False, id="a test"),
-        pytest.param({"tests/deeper/new.test.ts": "a"}, False, id="a new test"),
         pytest.param(
             {"eslint.config.js": "export default [1]"},
             False,
@@ -200,3 +205,79 @@ def test_the_identity_does_not_depend_on_the_order_the_directory_lists_its_files
     monkeypatch.setattr(toolchain_identity.os, "scandir", ListsBackwards)
 
     assert toolchain_identity_of(project) == listed_in_the_usual_order
+
+
+@pytest.fixture
+def the_real_toolchain(tmp_path: Path) -> Path:
+    copy = tmp_path / "slidev"
+    shutil.copytree(_TOOLCHAIN, copy, ignore=shutil.ignore_patterns("node_modules"))
+    return copy
+
+
+def _the_first_file_under(directory: Path, pattern: str) -> Path:
+    return min(path for path in directory.rglob(pattern) if path.is_file())
+
+
+@pytest.mark.parametrize(
+    "unread",
+    [
+        pytest.param("e2e/*.ts", id="an end-to-end test"),
+        pytest.param("scripts/*.ts", id="a script"),
+        pytest.param("catalogs/*.po", id="a catalog"),
+        pytest.param("*.test.ts", id="a unit test"),
+        pytest.param("pyproject.toml", id="the Python project"),
+        pytest.param("eslint.config.js", id="the lint configuration"),
+        pytest.param("vitest.config.ts", id="the test configuration"),
+    ],
+)
+def test_an_edit_to_what_a_deck_build_never_reads_keeps_the_real_toolchains_identity(
+    the_real_toolchain: Path, unread: str
+) -> None:
+    before = toolchain_identity_of(the_real_toolchain)
+
+    edited = _the_first_file_under(the_real_toolchain, unread)
+    edited.write_text(edited.read_text(encoding="utf-8") + "\n// edited\n")
+
+    assert toolchain_identity_of(the_real_toolchain) == before
+
+
+def test_a_unit_test_added_beside_a_component_keeps_the_real_toolchains_identity(
+    the_real_toolchain: Path,
+) -> None:
+    before = toolchain_identity_of(the_real_toolchain)
+
+    (the_real_toolchain / "components" / "Panel.test.ts").write_text("// new\n")
+
+    assert toolchain_identity_of(the_real_toolchain) == before
+
+
+@pytest.mark.parametrize(
+    "read",
+    [
+        pytest.param("components/*.vue", id="a component"),
+        pytest.param("words/*", id="the words"),
+        pytest.param("setup/*.ts", id="the setup"),
+        pytest.param("package.json", id="the package"),
+        pytest.param("tsconfig.json", id="the compiler configuration"),
+    ],
+)
+def test_an_edit_to_what_a_deck_build_reads_moves_the_real_toolchains_identity(
+    the_real_toolchain: Path, read: str
+) -> None:
+    before = toolchain_identity_of(the_real_toolchain)
+
+    edited = _the_first_file_under(the_real_toolchain, read)
+    edited.write_text(edited.read_text(encoding="utf-8") + "\n")
+
+    assert toolchain_identity_of(the_real_toolchain) != before
+
+
+def test_the_images_build_context_leaves_out_what_the_identity_leaves_out() -> None:
+    prefix = "packages/slidev/"
+    ignored = {
+        line.removeprefix(prefix)
+        for line in (_REPOSITORY / ".dockerignore").read_text("utf-8").splitlines()
+        if line.startswith(prefix)
+    }
+
+    assert ignored == UNREAD_TOP_ENTRIES | {f"**/*{s}" for s in UNREAD_SUFFIXES}
