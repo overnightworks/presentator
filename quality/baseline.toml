@@ -9,7 +9,7 @@
 
 [file_lines]
 "tests/presentator/adapters/test_builds.py" = 1043
-"tests/presentator/adapters/test_decks.py" = 1211
+"tests/presentator/adapters/test_decks.py" = 1161
 "tests/presentator/application/test_decks.py" = 1776
 
 [function_lines."packages/slidev/e2e/presenter-overlay-harness.ts"]
