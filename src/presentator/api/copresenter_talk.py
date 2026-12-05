@@ -35,6 +35,7 @@ from presentator.api.copresenter import (
     serve_hearing,
 )
 from presentator.api.session_api import language_of
+from presentator.application.copresenter import TalkStart
 from presentator.contracts.copresenter import (
     AnswerStopReason,
     DecisionBegan,
@@ -50,6 +51,7 @@ from presentator.contracts.copresenter import (
     UnreadableTalkMessageError,
 )
 from presentator.contracts.words import Language
+from presentator.ports.copresenter import Hearing
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -403,8 +405,8 @@ def _talk_route(
             await socket.close(code=POLICY_VIOLATION)
             return
         await _talk_lease(
-            socket,
             _Talk(
+                socket=socket,
                 asked=asked,
                 connection=connection,
                 language=language,
@@ -419,8 +421,9 @@ def _talk_route(
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _Talk:
-    """A talk that passed admission: its deck, its person and its languages."""
+    """A talk that passed admission: its socket, deck, person and languages."""
 
+    socket: WebSocket
     asked: AskedDeck
     connection: SignedIn
     language: str
@@ -428,7 +431,6 @@ class _Talk:
 
 
 async def _talk_lease(
-    socket: WebSocket,
     talk: _Talk,
     *,
     surface: CoPresenterSurface,
@@ -438,7 +440,6 @@ async def _talk_lease(
         tokens: SpeechTokenSource, session_watch: asyncio.Task[None]
     ) -> None:
         await _talking(
-            socket,
             talk,
             tokens,
             surface=surface,
@@ -447,7 +448,7 @@ async def _talk_lease(
         )
 
     await serve_hearing(
-        socket,
+        talk.socket,
         session_id=talk.connection.session_id,
         use=surface.use,
         guard=guard,
@@ -483,21 +484,22 @@ def _talk_task(
     """Start the loop that decides each answer of `talk`."""
     return asyncio.create_task(
         surface.use.talk(
-            talk.asked,
-            session_id=talk.connection.session_id,
-            subject=talk.connection.user_id,
-            role=talk.connection.person.role,
-            controls_language=talk.controls_language,
-            limiter=surface.limiter,
-            browser=browser,
-            hearing=hearing,
-            report=decisions,
+            TalkStart(
+                asked=talk.asked,
+                session_id=talk.connection.session_id,
+                subject=talk.connection.user_id,
+                role=talk.connection.person.role,
+                controls_language=talk.controls_language,
+                limiter=surface.limiter,
+                browser=browser,
+                hearing=hearing,
+                report=decisions,
+            )
         )
     )
 
 
-async def _talking(  # noqa: PLR0913 - the parts of one talk
-    socket: WebSocket,
+async def _talking(
     talk: _Talk,
     tokens: SpeechTokenSource,
     *,
@@ -509,6 +511,7 @@ async def _talking(  # noqa: PLR0913 - the parts of one talk
 
     A stopping pod lets the running decision end, then closes the talk 1012.
     """
+    socket = talk.socket
     down = _DownFrames(socket)
     hearing = _TalkHearing()
     decisions = _Decisions(down)
@@ -518,12 +521,14 @@ async def _talking(  # noqa: PLR0913 - the parts of one talk
     sender = asyncio.create_task(down.send_all())
     relay = asyncio.create_task(
         use.relay_hearing(
-            socket,
-            talk.language,
-            tokens,
-            ended=ended,
-            heard=_heard_by(down, hearing),
-            text=_handler_of(browser, hearing),
+            Hearing(
+                browser=socket,
+                language=talk.language,
+                tokens=tokens,
+                ended=ended,
+                heard=_heard_by(down, hearing),
+                text=_handler_of(browser, hearing),
+            )
         )
     )
     talking = _talk_task(talk, surface, browser, hearing, decisions)
@@ -536,7 +541,12 @@ async def _talking(  # noqa: PLR0913 - the parts of one talk
             )
             if session_watch.done():
                 await _session_ended(
-                    session_watch, talking, relay, decisions, down=down, ended=ended
+                    _TalkTasks(
+                        session_watch=session_watch, talking=talking, relay=relay
+                    ),
+                    decisions,
+                    down=down,
+                    ended=ended,
                 )
             elif relay.done():
                 await _relay_ended(socket, relay, talking, hearing, decisions)
@@ -569,22 +579,29 @@ async def _drained(
         await finish_tasks((limit, idle))
 
 
-async def _session_ended(  # noqa: PLR0913 - the parts of one talk
-    session_watch: asyncio.Task[None],
-    talking: asyncio.Task[None],
-    relay: asyncio.Task[None],
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _TalkTasks:
+    """The tasks of one talk: the session watch, the model's loop and the hearing."""
+
+    session_watch: asyncio.Task[None]
+    talking: asyncio.Task[None]
+    relay: asyncio.Task[None]
+
+
+async def _session_ended(
+    tasks: _TalkTasks,
     decisions: _Decisions,
     *,
     down: _DownFrames,
     ended: asyncio.Event,
 ) -> None:
     """The session ended: stop the model, tell the browser, let the hop close."""
-    observe_session_end(session_watch)
-    await _cut_talk(talking, decisions, _Cut.SESSION_ENDED)
+    observe_session_end(tasks.session_watch)
+    await _cut_talk(tasks.talking, decisions, _Cut.SESSION_ENDED)
     down.send(_error_frame(AnswerStopReason.SESSION_ENDED))
     await down.drained()
     ended.set()
-    await relay
+    await tasks.relay
 
 
 async def _limit_passed(surface: CoPresenterSurface) -> None:

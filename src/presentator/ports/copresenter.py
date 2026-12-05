@@ -57,6 +57,18 @@ class AgentAnswers(Protocol):
         ...
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Hearing:
+    """One hearing the speech service relays for the person whose tokens it reads."""
+
+    browser: HearingSocket
+    language: str
+    tokens: SpeechTokenSource
+    ended: asyncio.Event
+    heard: Callable[[HearingTranscript], Awaitable[None]]
+    text: Callable[[str], None] | None = None
+
+
 class SpeechHearing(Protocol):
     """The hearing the shared speech service offers Presentator."""
 
@@ -64,20 +76,11 @@ class SpeechHearing(Protocol):
         """Read the readiness facts the browser consumes."""
         ...
 
-    async def relay(  # noqa: PLR0913 - one parameter per input of the hearing
-        self,
-        browser: HearingSocket,
-        language: str,
-        tokens: SpeechTokenSource,
-        *,
-        ended: asyncio.Event,
-        heard: Callable[[HearingTranscript], Awaitable[None]],
-        text: Callable[[str], None] | None = None,
-    ) -> None:
-        """Hear for the person whose tokens `tokens` reads until the hearing ends.
+    async def relay(self, hearing: Hearing) -> None:
+        """Hear for the person whose tokens the hearing reads until it ends.
 
         Relays the browser's audio to the service and hands each transcript to
-        `heard`. The service is reopened after a drain or a cut and `tokens` is
+        `heard`. The service is reopened after a drain or a cut and the tokens are
         read again for each opening. Closes the browser socket with the code of
         how the hearing ended, and ends it at once when `ended` is set; tokens
         that cannot be read end it as a service failure. A browser that left,

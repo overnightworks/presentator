@@ -33,7 +33,6 @@ from presentator.contracts.copresenter import (
     ShowSlide,
     SlideText,
     SpeechTokens,
-    SpeechTokenSource,
 )
 from presentator.contracts.decks import Source
 from presentator.ports.copresenter import AskLimiter
@@ -86,6 +85,7 @@ if TYPE_CHECKING:
     from presentator.ports.copresenter import (
         AgentAnswers,
         DeckTexts,
+        Hearing,
         HearingSocket,
         PersonAccess,
         Talk,
@@ -158,23 +158,16 @@ class RecordingSpeech:
             local_hearing_ready=self.local_hearing_ready,
         )
 
-    async def relay(  # noqa: PLR0913 - the port's signature
-        self,
-        browser: HearingSocket,
-        language: str,
-        tokens: SpeechTokenSource,
-        *,
-        ended: asyncio.Event,
-        heard: Callable[[HearingTranscript], Awaitable[None]],
-        text: Callable[[str], None] | None = None,
-    ) -> None:
+    async def relay(self, hearing: Hearing) -> None:
         """Take frames, answer each with the next event, and end as the relay does."""
-        assert language == "de"
-        self.heard_with.append(await tokens())
+        assert hearing.language == "de"
+        self.heard_with.append(await hearing.tokens())
         self.hearing_opens += 1
         self.relaying.set()
         try:
-            while await self._answered_one_frame(browser, ended, heard):
+            while await self._answered_one_frame(
+                hearing.browser, hearing.ended, hearing.heard
+            ):
                 pass
         finally:
             self.hearing.closed += 1

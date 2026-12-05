@@ -55,6 +55,7 @@ from presentator.contracts.copresenter import (
 )
 from presentator.contracts.decks import MAXIMUM_NAME_BYTES
 from presentator.contracts.words import SOURCE_LANGUAGE, Language
+from presentator.ports.copresenter import Hearing
 
 if TYPE_CHECKING:
     from webauth.ports import SessionRecordStore
@@ -686,7 +687,15 @@ async def _relay(
         )
 
     hearing = asyncio.create_task(
-        use.relay_hearing(socket, language, tokens, ended=ended, heard=heard)
+        use.relay_hearing(
+            Hearing(
+                browser=socket,
+                language=language,
+                tokens=tokens,
+                ended=ended,
+                heard=heard,
+            )
+        )
     )
     try:
         await asyncio.wait(

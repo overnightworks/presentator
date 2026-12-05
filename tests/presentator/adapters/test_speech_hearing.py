@@ -17,6 +17,7 @@ from presentator.contracts.copresenter import (
     SpeechTokens,
 )
 from presentator.contracts.words import LANGUAGES, Language
+from presentator.ports.copresenter import Hearing
 from tests.support.lobby import the_speech_voices
 from tests.support.log_lines import events_of, json_logged
 from tests.support.speech_service import (
@@ -101,7 +102,13 @@ async def _heard_through(
 
     async with a_loopback_server(fake.app()) as origin:
         await SpeechHearing(origin, voices=the_speech_voices()).relay(
-            browser, "de", tokens or MintedTokens(), ended=asyncio.Event(), heard=heard
+            Hearing(
+                browser=browser,
+                language="de",
+                tokens=tokens or MintedTokens(),
+                ended=asyncio.Event(),
+                heard=heard,
+            )
         )
     return transcripts, browser
 
@@ -238,11 +245,13 @@ def test_a_fault_of_the_caller_passes_through_and_closes_the_service_side() -> N
         async with a_loopback_server(fake.app()) as origin:
             hearing = SpeechHearing(origin, voices=the_speech_voices())
             relaying = hearing.relay(
-                ASilentBrowser(),
-                "de",
-                MintedTokens(),
-                ended=asyncio.Event(),
-                heard=heard,
+                Hearing(
+                    browser=ASilentBrowser(),
+                    language="de",
+                    tokens=MintedTokens(),
+                    ended=asyncio.Event(),
+                    heard=heard,
+                )
             )
             with pytest.raises(_CallerFaultError):
                 await relaying

@@ -30,9 +30,7 @@ from presentator.api.copresenter import CoPresenterSurface
 from presentator.api.health import Stopping
 from presentator.application.copresenter import CoPresenterUse
 from presentator.contracts.copresenter import (
-    HearingTranscript,
     SpeechTokens,
-    SpeechTokenSource,
 )
 from tests.presentator.application.support.fakes import FakeSourceStore
 from tests.support.copresenter_support import (
@@ -83,7 +81,6 @@ from tests.support.talk_support import A, Hosts, two_hosts
 
 if TYPE_CHECKING:
     from collections.abc import (
-        Awaitable,
         Callable,
         Generator,
         Mapping,
@@ -101,7 +98,7 @@ if TYPE_CHECKING:
         CoPresenterReadiness,
         CoPresenterUnavailableError,
     )
-    from presentator.ports.copresenter import HearingSocket, Speaking
+    from presentator.ports.copresenter import Hearing, HearingSocket, Speaking
     from presentator.ports.copresenter import SpeechHearing as SpeechHearingPort
     from tests.presentator.application.support.fakes import FakeDeckStore
 
@@ -215,20 +212,9 @@ class WitnessedSpeech:
             self._errors.append(error)
             raise
 
-    async def relay(  # noqa: PLR0913 - the port's signature
-        self,
-        browser: HearingSocket,
-        language: str,
-        tokens: SpeechTokenSource,
-        *,
-        ended: asyncio.Event,
-        heard: Callable[[HearingTranscript], Awaitable[None]],
-        text: Callable[[str], None] | None = None,
-    ) -> None:
+    async def relay(self, hearing: Hearing) -> None:
         try:
-            await self._speech.relay(
-                browser, language, tokens, ended=ended, heard=heard, text=text
-            )
+            await self._speech.relay(hearing)
         except BaseException as error:
             self._errors.append(error)
             raise
