@@ -91,6 +91,7 @@ exclude_also = ["case _:\\n\\s+assert_never\\("]
 include = ["src", "tests", "scripts"]
 typeCheckingMode = "strict"
 pythonVersion = "3.14"
+stubPath = "src/presentator/host/stubs"
 
 # The generator's defaults put the catalogs and the page's modules where the
 # fleet standard names them; only the server's Python module needs a path.
