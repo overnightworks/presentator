@@ -18,7 +18,6 @@ from presentator.contracts.copresenter import (
     CoPresenterReadiness,
     CoPresenterUnavailableError,
     HeardInTalk,
-    HearingTranscript,
     Question,
     SessionEndedError,
     SpeechTokens,
@@ -33,6 +32,7 @@ from presentator.ports.copresenter import (
     AskTicket,
     CoPresenterTalks,
     DeckTexts,
+    Hearing,
     HearingSocket,
     PersonAccess,
     SentenceBoundaries,
@@ -43,8 +43,9 @@ from presentator.ports.copresenter import (
 )
 from presentator.ports.decks import DeckStore, SourceStore
 
-# The routes name the ask lease through this module, never a port.
-__all__ = ["AskLimiter", "AskTicket", "CoPresenterUse", "PreparedAsk"]
+# The routes name the ask lease and the hearing record through this module,
+# never a port.
+__all__ = ["AskLimiter", "AskTicket", "CoPresenterUse", "Hearing", "PreparedAsk"]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -54,6 +55,21 @@ class PreparedAsk:
     asked: AskedDeck
     person: AskingPerson
     speech: SpeechTokens
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class TalkStart:
+    """What a talk is given: its deck, its person and where it hears and speaks."""
+
+    asked: AskedDeck
+    session_id: str
+    subject: str
+    role: Role
+    controls_language: Language
+    limiter: AskLimiter
+    browser: TalkBrowser
+    hearing: AsyncIterator[HeardInTalk]
+    report: Callable[[TalkEvent], None]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -148,61 +164,38 @@ class CoPresenterUse:
             raise CoPresenterUnavailableError
         return tokens
 
-    async def relay_hearing(  # noqa: PLR0913 - one parameter per input of the hearing
-        self,
-        browser: HearingSocket,
-        language: str,
-        tokens: SpeechTokenSource,
-        *,
-        ended: asyncio.Event,
-        heard: Callable[[HearingTranscript], Awaitable[None]],
-        text: Callable[[str], None] | None = None,
-    ) -> None:
+    async def relay_hearing(self, hearing: Hearing) -> None:
         """Hear for the person whose tokens these are until the hearing ends."""
-        await self.speech.relay(
-            browser, language, tokens, ended=ended, heard=heard, text=text
-        )
+        await self.speech.relay(hearing)
 
-    async def talk(  # noqa: PLR0913 - one keyword per thing a talk is given
-        self,
-        asked: AskedDeck,
-        *,
-        session_id: str,
-        subject: str,
-        role: Role,
-        controls_language: Language,
-        limiter: AskLimiter,
-        browser: TalkBrowser,
-        hearing: AsyncIterator[HeardInTalk],
-        report: Callable[[TalkEvent], None],
-    ) -> None:
+    async def talk(self, start: TalkStart) -> None:
         """Let the model hear the talk about the asked deck until its hearing ends.
 
         Raises CoPresenterUnavailableError when the deck's words cannot be read.
         """
         deck_text = await asyncio.to_thread(
-            self.texts.text_of, asked.deck, asked.source
+            self.texts.text_of, start.asked.deck, start.asked.source
         )
         if deck_text is None:
             raise CoPresenterUnavailableError
 
         async def speak(sentence: str, language: str) -> bytes:
-            tokens = await self._read_tokens(session_id)
+            tokens = await self._read_tokens(start.session_id)
             return await self.speaking.speak(sentence, language, tokens)
 
         await self.talks.run(
             Talk(
-                session_id=session_id,
-                subject=subject,
-                role=role,
-                groups=partial(self.person_access.groups_of, session_id),
+                session_id=start.session_id,
+                subject=start.subject,
+                role=start.role,
+                groups=partial(self.person_access.groups_of, start.session_id),
                 context=deck_context(deck_text),
                 speak=speak,
-                controls_language=controls_language,
-                limiter=limiter,
-                browser=browser,
-                hearing=hearing,
-                report=report,
+                controls_language=start.controls_language,
+                limiter=start.limiter,
+                browser=start.browser,
+                hearing=start.hearing,
+                report=start.report,
             )
         )
 

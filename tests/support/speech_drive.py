@@ -30,9 +30,7 @@ from presentator.api.copresenter import CoPresenterSurface
 from presentator.api.health import Stopping
 from presentator.application.copresenter import CoPresenterUse
 from presentator.contracts.copresenter import (
-    HearingTranscript,
     SpeechTokens,
-    SpeechTokenSource,
 )
 from tests.presentator.application.support.fakes import FakeSourceStore
 from tests.support.copresenter_support import (
@@ -83,7 +81,6 @@ from tests.support.talk_support import A, Hosts, two_hosts
 
 if TYPE_CHECKING:
     from collections.abc import (
-        Awaitable,
         Callable,
         Generator,
         Mapping,
@@ -101,7 +98,7 @@ if TYPE_CHECKING:
         CoPresenterReadiness,
         CoPresenterUnavailableError,
     )
-    from presentator.ports.copresenter import HearingSocket, Speaking
+    from presentator.ports.copresenter import Hearing, HearingSocket, Speaking
     from presentator.ports.copresenter import SpeechHearing as SpeechHearingPort
     from tests.presentator.application.support.fakes import FakeDeckStore
 
@@ -215,20 +212,9 @@ class WitnessedSpeech:
             self._errors.append(error)
             raise
 
-    async def relay(  # noqa: PLR0913 - the port's signature
-        self,
-        browser: HearingSocket,
-        language: str,
-        tokens: SpeechTokenSource,
-        *,
-        ended: asyncio.Event,
-        heard: Callable[[HearingTranscript], Awaitable[None]],
-        text: Callable[[str], None] | None = None,
-    ) -> None:
+    async def relay(self, hearing: Hearing) -> None:
         try:
-            await self._speech.relay(
-                browser, language, tokens, ended=ended, heard=heard, text=text
-            )
+            await self._speech.relay(hearing)
         except BaseException as error:
             self._errors.append(error)
             raise
@@ -272,20 +258,26 @@ def _real_speech_adapters(
     )
 
 
-def a_surface_over(  # noqa: PLR0913 - each part is one thing the instance varies or keeps
+@dataclass(frozen=True, slots=True, kw_only=True)
+class _Witnesses:
+    """What an instance's surface lets a test see or hold back."""
+
+    gateway: Gateway
+    limiter: RecordingLimiter
+    deadline: ManualDeadline
+    errors: list[BaseException]
+    stopping: Stopping
+
+
+def a_surface_over(
     adapters: tuple[SpeechHearingPort, SpeechSpeaking],
-    *,
-    gateway: Gateway,
-    limiter: RecordingLimiter,
-    deadline: ManualDeadline,
-    errors: list[BaseException],
-    speech_scope: str,
-    texts: FakeDeckTexts,
-    stopping: Stopping,
-    drain_seconds: float,
+    scenario: SpeechScenario,
+    witnesses: _Witnesses,
 ) -> Callable[[FakeDeckStore, PostgresSessions, WebAuth], CoPresenterSurface]:
     """The talk host's surface over the real speech adapters and session access."""
     hearing, speaking = adapters
+    gateway = witnesses.gateway
+    errors = witnesses.errors
 
     def surface(
         store: FakeDeckStore, sessions: PostgresSessions, auth: WebAuth
@@ -301,7 +293,7 @@ def a_surface_over(  # noqa: PLR0913 - each part is one thing the instance varie
                 speech=WitnessedSpeech(hearing, errors),
                 decks=store,
                 sources=FakeSourceStore(sources=[A_SOURCE]),
-                texts=texts,
+                texts=scenario.texts,
                 boundaries=split_sentences,
                 speaking=WitnessedSpeaking(speaking, errors),
                 talks=VoiceLoopTalks(
@@ -313,17 +305,17 @@ def a_surface_over(  # noqa: PLR0913 - each part is one thing the instance varie
                         auth.relying_party,
                         sessions,
                         auth.config,
-                        speech_scope=speech_scope,
+                        speech_scope=scenario.speech_scope,
                     ),
                     errors,
                 ),
             ),
-            limiter=limiter,
+            limiter=witnesses.limiter,
             browser_origin=A_TALK_ADDRESS,
             deadline_seconds=AN_ANSWER_DEADLINE_SECONDS,
-            delay=deadline.wait,
-            stopping=stopping,
-            drain_seconds=drain_seconds,
+            delay=witnesses.deadline.wait,
+            stopping=witnesses.stopping,
+            drain_seconds=scenario.drain_seconds,
         )
 
     return surface
@@ -350,14 +342,14 @@ def a_speech_instance(
                     hearing_failing_on(hearing, scenario.hearing_fails_on_line),
                     speaking,
                 ),
-                gateway=gateway,
-                limiter=limiter,
-                deadline=deadline,
-                errors=errors,
-                speech_scope=scenario.speech_scope,
-                texts=scenario.texts,
-                stopping=stopping,
-                drain_seconds=scenario.drain_seconds,
+                scenario,
+                _Witnesses(
+                    gateway=gateway,
+                    limiter=limiter,
+                    deadline=deadline,
+                    errors=errors,
+                    stopping=stopping,
+                ),
             ),
             speech_scope=scenario.speech_scope,
         )

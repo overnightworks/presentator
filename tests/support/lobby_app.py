@@ -7,14 +7,18 @@ from webauth.config import installed_web_auth_config
 from webauth.proxies import TrustedProxies
 from webauth.web_auth import web_auth_front
 
-from presentator.api.auth import AgentFront, LobbyPrivate, PeopleAccess, create_lobby
+from presentator.api.auth import (
+    AgentFront,
+    LobbyParts,
+    LobbyPrivate,
+    PeopleAccess,
+    create_lobby,
+)
 from presentator.api.copresenter import CoPresenterSurface
-from presentator.api.lobby_shell import LobbyShell
-from presentator.api.talk import create_talk
+from presentator.api.talk import TalkParts, create_talk
 from presentator.application.own_decks import OwnDecks
 from presentator.application.preferences import Preferences
 from presentator.host.main import agent_front
-from presentator.ports.copresenter import DeckTexts
 from presentator.ports.preferences import PersonPreferencesStore
 from tests.presentator.application.support.fakes import (
     FakePeople,
@@ -28,7 +32,6 @@ from tests.support.lobby import (
     A_REALM,
     A_TALK_ADDRESS,
     AN_ISSUER,
-    LOBBY_SHELL,
     NO_DECKS,
     GivenDecks,
     Lobby,
@@ -62,16 +65,13 @@ def behind_the_front(app: FastAPI, *, trusted_proxies: str = "") -> ASGIApp:
     return web_auth_front(app, trusted_proxies=TrustedProxies.parse(trusted_proxies))
 
 
-def a_lobby_app(  # noqa: PLR0913 - each part is the seam one test replaces
+def a_lobby_app(
     *,
     people: FakePeople | None = None,
     preferences: Preferences | None = None,
     given: GivenDecks = NO_DECKS,
     signing_in: SigningIn | None = None,
     admin_people: PeopleAccess | None = None,
-    agent: AgentFront | None = None,
-    texts: DeckTexts | None = None,
-    shell: LobbyShell = LOBBY_SHELL,
 ) -> tuple[FastAPI, FrozenClock]:
     """The whole lobby wiring, so a test that needs two clients shares one app.
 
@@ -80,41 +80,29 @@ def a_lobby_app(  # noqa: PLR0913 - each part is the seam one test replaces
     """
     crowd = a_crowd() if people is None else people
     clock = crowd.clock
-    decks = (
-        a_decks(given, clock)
-        if signing_in is None or signing_in.decks is None
-        else signing_in.decks
+    signing = signing_in or SigningIn(
+        sessions=crowd.sessions, transaction=SessionsOnly(crowd.sessions)
     )
-    sessions = crowd.sessions if signing_in is None else signing_in.sessions
+    decks = a_decks(given, clock) if signing.decks is None else signing.decks
     kept = a_preferences() if preferences is None else preferences
-    web_auth = a_lobby_auth(
-        clock,
-        sessions=sessions,
-        preferences=kept,
-        transaction=SessionsOnly(crowd.sessions)
-        if signing_in is None
-        else signing_in.transaction,
-        issuer_calls=None if signing_in is None else signing_in.issuer_calls,
-        client=None if signing_in is None else signing_in.client,
-        config=None if signing_in is None else signing_in.config,
-        shell=shell,
-    )
     lobby = create_lobby(
-        sessions=sessions,
-        decks=decks,
-        preferences=kept,
-        web_auth=web_auth,
-        talk_origin=A_TALK_ADDRESS,
-        private=LobbyPrivate(
-            admin_people=admin_people,
-        ),
-        agent=an_agent_front() if agent is None else agent,
-        own_decks=OwnDecks(
-            decks=decks.store,
-            sources=decks.sources,
-            texts=FakeDeckTexts(text=None) if texts is None else texts,
-        ),
-        shell=shell,
+        LobbyParts(
+            sessions=signing.sessions,
+            decks=decks,
+            preferences=kept,
+            web_auth=a_lobby_auth(clock, signing, preferences=kept),
+            talk_origin=A_TALK_ADDRESS,
+            private=LobbyPrivate(admin_people=admin_people),
+            agent=an_agent_front(),
+            own_decks=OwnDecks(
+                decks=decks.store,
+                sources=decks.sources,
+                texts=FakeDeckTexts(text=None)
+                if signing.texts is None
+                else signing.texts,
+            ),
+            shell=signing.shell,
+        )
     )
     return lobby, clock
 
@@ -132,11 +120,13 @@ def a_talk_app(
         transaction=SessionsOnly(people.sessions),
     )
     return create_talk(
-        sessions=people.sessions,
-        decks=a_decks(NO_DECKS, clock),
-        web_auth=web_auth,
-        lobby_origin=A_BROWSERS_ADDRESS,
-        copresenter=copresenter,
+        TalkParts(
+            sessions=people.sessions,
+            decks=a_decks(NO_DECKS, clock),
+            web_auth=web_auth,
+            lobby_origin=A_BROWSERS_ADDRESS,
+            copresenter=copresenter,
+        )
     )
 
 

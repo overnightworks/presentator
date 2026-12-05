@@ -51,6 +51,7 @@ from presentator.agent.mcp import MCP_ENDPOINT_PATH
 from presentator.agent.settings import AgentSettings
 from presentator.api.auth import (
     PeopleAccess,
+    SignInParts,
     content_security_policy,
     lobby_web_auth,
 )
@@ -77,6 +78,7 @@ from presentator.host.config import RealmSettings, Settings, WhereBuildsRun
 from presentator.host.environment import REALM_PREFIX, variable_of
 from presentator.host.main import web_auth_config_for
 from presentator.host.oidc import admission_of, oidc_client_config
+from presentator.ports.copresenter import DeckTexts
 from presentator.ports.decks import BuildRunner
 from presentator.ports.preferences import PersonPreferencesStore
 from tests.presentator.application.support.build_runner_fake import (
@@ -386,21 +388,20 @@ def an_issuer_calls(
     )
 
 
-def a_relying_party(  # noqa: PLR0913 - each part is the seam one test replaces
+def a_relying_party(
     clock: FrozenClock,
     *,
     post_token_request: TokenRequestPost = _no_token_endpoint,
     fetch_key_set: KeySetFetch = _no_key_set,
     origin: str = A_BROWSERS_ADDRESS,
     issuer: str = AN_ISSUER,
-    speech_scope: str = A_SPEECH_SCOPE,
 ) -> OidcRelyingParty:
     """A relying party on its own, for a test that proves what only it decides."""
     calls = an_issuer_calls(
         post_token_request=post_token_request, fetch_key_set=fetch_key_set
     )
     return OidcRelyingParty(
-        a_client(origin=origin, issuer=issuer, speech_scope=speech_scope),
+        a_client(origin=origin, issuer=issuer),
         post_token_request=calls.post_token_request,
         fetch_key_set=calls.fetch_key_set,
         wall_clock=lambda: clock.now().timestamp(),
@@ -455,32 +456,29 @@ def _admission_of(client: OidcClientConfig) -> AdmissionConfig:
     return admission_of(a_settings().model_copy(update={"oidc_issuer": client.issuer}))
 
 
-def a_lobby_auth(  # noqa: PLR0913 - each part is the seam one test replaces
-    clock: FrozenClock,
-    *,
-    sessions: SessionRecordStore,
-    preferences: Preferences,
-    transaction: SignInTransaction | None = None,
-    issuer_calls: IssuerCalls | None = None,
-    client: OidcClientConfig | None = None,
-    config: WebAuthConfig | None = None,
-    shell: LobbyShell = LOBBY_SHELL,
+def a_lobby_auth(
+    clock: FrozenClock, signing_in: SigningIn, *, preferences: Preferences
 ) -> WebAuth:
     """The host's lobby auth, each part replaceable by the test that proves it.
 
     A handle installs on one app, so each lobby app gets its own.
     """
-    the_client = a_client() if client is None else client
+    client = a_client() if signing_in.client is None else signing_in.client
+    config = a_web_auth(clock) if signing_in.config is None else signing_in.config
     return lobby_web_auth(
-        config=a_web_auth(clock) if config is None else config,
-        client=the_client,
-        admission=_admission_of(the_client),
-        sign_in=NoSignInTransaction() if transaction is None else transaction,
-        sessions=sessions,
+        SignInParts(
+            config=config,
+            client=client,
+            admission=_admission_of(client),
+            sign_in=signing_in.transaction,
+            sessions=signing_in.sessions,
+            issuer_calls=an_issuer_calls()
+            if signing_in.issuer_calls is None
+            else signing_in.issuer_calls,
+        ),
         preferences=preferences,
-        shell=shell,
+        shell=signing_in.shell,
         own_body_readers=frozenset({MCP_ENDPOINT_PATH}),
-        issuer_calls=an_issuer_calls() if issuer_calls is None else issuer_calls,
     )
 
 
@@ -495,13 +493,15 @@ def a_talk_auth(
     """The host's talk host auth, signing under its own derived key."""
     the_client = a_client(origin=A_TALK_ADDRESS) if client is None else client
     return talk_web_auth(
-        config=a_talk_web_auth(clock),
-        client=the_client,
-        admission=_admission_of(the_client),
-        sign_in=NoSignInTransaction() if transaction is None else transaction,
-        sessions=sessions,
+        SignInParts(
+            config=a_talk_web_auth(clock),
+            client=the_client,
+            admission=_admission_of(the_client),
+            sign_in=NoSignInTransaction() if transaction is None else transaction,
+            sessions=sessions,
+            issuer_calls=an_issuer_calls() if issuer_calls is None else issuer_calls,
+        ),
         lobby_origin=A_BROWSERS_ADDRESS,
-        issuer_calls=an_issuer_calls() if issuer_calls is None else issuer_calls,
     )
 
 
@@ -573,6 +573,8 @@ class SigningIn:
     client: OidcClientConfig | None = None
     config: WebAuthConfig | None = None
     decks: Decks | None = None
+    texts: DeckTexts | None = None
+    shell: LobbyShell = LOBBY_SHELL
 
 
 def _carried_by(given: GivenDecks) -> dict[str, tuple[DeckFolder, ...] | None]:

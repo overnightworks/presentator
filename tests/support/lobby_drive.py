@@ -288,8 +288,8 @@ def _driven_lobby(build: Path, origin: str) -> FastAPI:
             sessions=people.sessions,
             transaction=SessionsOnly(people.sessions),
             config=config,
+            shell=shell,
         ),
-        shell=shell,
     )
     newcomers = _Newcomers(
         people=people,

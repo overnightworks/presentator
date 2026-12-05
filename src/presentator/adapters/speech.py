@@ -45,7 +45,6 @@ from presentator.contracts.copresenter import (
     HearingTranscript,
     SessionEndedError,
     SpeechTokens,
-    SpeechTokenSource,
     UnreadableTalkMessageError,
 )
 from presentator.contracts.words import LANGUAGES, Language
@@ -56,7 +55,7 @@ if TYPE_CHECKING:
     from speech_client.health import HealthOutcome
     from speech_client.hearing import Reconnected
 
-    from presentator.ports.copresenter import HearingSocket
+    from presentator.ports.copresenter import Hearing, HearingSocket
 
 _LOGGER = logging.getLogger(__name__)
 _HEARING_SESSION_EVENT: Final = "hearing_session.ended"
@@ -216,37 +215,20 @@ class SpeechHearing:
             local_hearing_ready=health.hearing.ready,
         )
 
-    async def relay(  # noqa: PLR0913 - one parameter per input of the hearing
-        self,
-        browser: HearingSocket,
-        language: str,
-        tokens: SpeechTokenSource,
-        *,
-        ended: asyncio.Event,
-        heard: Callable[[HearingTranscript], Awaitable[None]],
-        text: Callable[[str], None] | None = None,
-    ) -> None:
+    async def relay(self, hearing: Hearing) -> None:
         """Relay the browser's audio to the service and its transcripts back."""
         unreadable: UnreadableTalkMessageError | None = None
         with StepTimer(_HEARING_SESSION_EVENT, _LOGGER) as session:
             try:
-                hears = wire.Language(language)
+                hears = wire.Language(hearing.language)
             except ValueError:
                 session.refuse(HearingFailure.UNKNOWN_LANGUAGE)
-                await browser.close(HopClose.SERVICE_FAILED)
+                await hearing.browser.close(HopClose.SERVICE_FAILED)
                 return
             session.add(language=hears.value)
             openings = _Openings()
             try:
-                outcome = await self._hear(
-                    browser,
-                    hears,
-                    tokens,
-                    ended=ended,
-                    heard=heard,
-                    text=text,
-                    openings=openings,
-                )
+                outcome = await self._hear(hearing, hears, openings)
             # The caller's text handler broke a rule of the browser's messages; the
             # line is an info line like the hop's own rule breaks, and the caller
             # gets the error after the line is written.
@@ -259,7 +241,9 @@ class SpeechHearing:
             # The client leaves the browser socket to the app when the token source
             # raises, so the hearing ends here. The token read wrote its own line.
             except CoPresenterUnavailableError as unavailable:
-                await _end_on_token_read(browser, unavailable, openings, session)
+                await _end_on_token_read(
+                    hearing.browser, unavailable, openings, session
+                )
                 return
             except Exception as error:
                 openings.end_raised(error)
@@ -273,31 +257,23 @@ class SpeechHearing:
         if unreadable is not None:
             raise unreadable
 
-    async def _hear(  # noqa: PLR0913 - one parameter per input of the hearing
-        self,
-        browser: HearingSocket,
-        hears: wire.Language,
-        tokens: SpeechTokenSource,
-        *,
-        ended: asyncio.Event,
-        heard: Callable[[HearingTranscript], Awaitable[None]],
-        text: Callable[[str], None] | None,
-        openings: _Openings,
+    async def _hear(
+        self, hearing: Hearing, hears: wire.Language, openings: _Openings
     ) -> UtteranceOutcome:
         async def opening_tokens() -> SessionTokens:
             openings.begin()
-            read = await tokens()
+            read = await hearing.tokens()
             return SessionTokens(workload_token=read.workload, person_token=read.person)
 
         return await hear_utterances(
-            browser,
+            hearing.browser,
             self._origin,
             token_source=opening_tokens,
             languages=_hearing_languages(hears),
             deadline_seconds=self._hearing_deadline_seconds,
             held_limit_bytes=_HELD_LIMIT_BYTES,
-            ended=ended,
-            callbacks=_hearing_callbacks(openings, heard, text),
+            ended=hearing.ended,
+            callbacks=_hearing_callbacks(openings, hearing.heard, hearing.text),
             opening_seconds=self._opening_seconds,
         )
 

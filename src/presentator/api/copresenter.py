@@ -32,6 +32,7 @@ from starlette.responses import Response
 from presentator.api.failure_frames import failure_frames
 from presentator.api.health import never_stopping
 from presentator.api.session_api import language_of
+from presentator.application.copresenter import Hearing
 from presentator.application.spoken_answer import spoken_language
 from presentator.contracts.copresenter import (
     TALK_DRAIN_SECONDS,
@@ -690,7 +691,15 @@ async def _relay(
         )
 
     hearing = asyncio.create_task(
-        use.relay_hearing(socket, language, tokens, ended=ended, heard=heard)
+        use.relay_hearing(
+            Hearing(
+                browser=socket,
+                language=language,
+                tokens=tokens,
+                ended=ended,
+                heard=heard,
+            )
+        )
     )
     try:
         await asyncio.wait(
