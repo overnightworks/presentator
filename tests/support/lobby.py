@@ -76,8 +76,7 @@ from presentator.contracts.models import Role, User
 from presentator.contracts.words import Language
 from presentator.host.config import RealmSettings, Settings, WhereBuildsRun
 from presentator.host.environment import REALM_PREFIX, variable_of
-from presentator.host.main import web_auth_config_for
-from presentator.host.oidc import admission_of, oidc_client_config
+from presentator.host.oidc import admission_of, oidc_client_config, web_auth_config_for
 from presentator.ports.copresenter import DeckTexts
 from presentator.ports.decks import BuildRunner
 from presentator.ports.preferences import PersonPreferencesStore

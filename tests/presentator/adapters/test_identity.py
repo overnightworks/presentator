@@ -28,7 +28,7 @@ from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.adapters.postgres.sign_in import PostgresIdentityWrites
 from presentator.application.identity import SESSION_LIFETIME
 from presentator.contracts.models import Role, User
-from presentator.host.main import web_auth_config_for
+from presentator.host.oidc import web_auth_config_for
 from tests.support.people import (
     a_session_id,
     seed_user,

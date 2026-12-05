@@ -14,7 +14,13 @@ from presentator.adapters.shared_redis import SharedRedis
 from presentator.host import main
 from presentator.host.config import load_settings, read_secret_file
 from presentator.host.environment import ConfigurationError
-from presentator.host.oidc import admission_of, client_configs_of, oidc_client_config
+from presentator.host.oidc import (
+    AuthOwners,
+    admission_of,
+    built_auths,
+    client_configs_of,
+    oidc_client_config,
+)
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_CLIENT_CREDENTIAL,
@@ -300,9 +306,9 @@ def test_each_host_signs_its_cookies_under_its_own_key_and_begins_a_login_at_the
 
     settings = load_settings()
 
-    lobby, talk = main.built_auths(
+    lobby, talk = built_auths(
         settings,
-        main.AuthOwners(
+        AuthOwners(
             sign_in=PostgresIdentityWrites(engine, LoggingAuditSink()),
             sessions=PostgresSessions(engine),
             preferences=a_preferences(),

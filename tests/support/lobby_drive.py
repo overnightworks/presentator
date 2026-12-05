@@ -43,7 +43,7 @@ from presentator.contracts.decks import (
     DeckState,
 )
 from presentator.contracts.models import Role, User
-from presentator.host.main import web_auth_config_for
+from presentator.host.oidc import web_auth_config_for
 from tests.presentator.application.support.build_runner_fake import FakeBuildRunner
 from tests.presentator.application.support.fakes import (
     FakeDeckStore,
