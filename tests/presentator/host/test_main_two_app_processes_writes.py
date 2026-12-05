@@ -471,14 +471,14 @@ def test_fetches_of_trees_missing_each_others_decks_mark_what_one_fetch_would(
     assert all(each in (set(decks_of[0]), set(decks_of[1])) for each in visible_after)
 
 
+@pytest.mark.usefixtures("built")
 def test_a_deck_rebuilt_at_both_processes_at_once_is_delivered_from_one_build(
     database_url: str,
     tmp_path: Path,
     engine: Engine,
-    remote_with_a_deck_that_builds: GitRemote,
+    remote: GitRemote,
     object_store: ObjectStore,
 ) -> None:
-    remote = remote_with_a_deck_that_builds
     pushed = {remote.head}
     with serving_apps(database_url, tmp_path, object_store.environment) as apps:
         admin = admin_of(apps[0])

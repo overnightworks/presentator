@@ -74,14 +74,14 @@ def _ask(app: App, person: Browser) -> httpx2.Response:
     )
 
 
+@pytest.mark.usefixtures("built")
 def test_a_stopping_app_drains_and_the_other_app_hears_on(
     database_url: str,
     tmp_path: Path,
     engine: Engine,
-    remote_with_a_deck_that_builds: GitRemote,
+    remote: GitRemote,
     object_store: ObjectStore,
 ) -> None:
-    remote = remote_with_a_deck_that_builds
     gateway = HeldGateway()
     with (
         a_gateway_and_a_speech_service(gateway) as services,
@@ -128,14 +128,14 @@ def test_a_stopping_app_drains_and_the_other_app_hears_on(
             assert again.hear_after_saying() != ""
 
 
+@pytest.mark.usefixtures("built")
 def test_a_stopping_app_lets_a_decision_on_the_talk_socket_end_before_it_closes_1012(
     database_url: str,
     tmp_path: Path,
     engine: Engine,
-    remote_with_a_deck_that_builds: GitRemote,
+    remote: GitRemote,
     object_store: ObjectStore,
 ) -> None:
-    remote = remote_with_a_deck_that_builds
     gateway = HeldGateway()
     with (
         a_gateway_and_a_speech_service(gateway) as services,

@@ -21,13 +21,9 @@ def sealed_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 @pytest.fixture
-def remote_with_a_deck_that_builds(
-    environment: pytest.MonkeyPatch, tmp_path: Path, remote: GitRemote
-) -> GitRemote:
-    """The remote with the example deck committed, on a machine whose build succeeds."""
+def built(environment: pytest.MonkeyPatch, tmp_path: Path, remote: GitRemote) -> None:
     with_the_toolchain(environment, tmp_path, A_TOOLCHAIN_THAT_BUILDS)
     remote.commit_example_deck(at=AT)
-    return remote
 
 
 @pytest.fixture(autouse=True)
