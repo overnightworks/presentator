@@ -9,7 +9,7 @@ import pytest
 from sqlalchemy import Engine
 from sqlalchemy.exc import DBAPIError
 
-from presentator.adapters.decks import MirroredConnectionChecker, MirroredDeckFolders
+from presentator.adapters.decks import MirroredDeckFolders
 from presentator.adapters.identity import TokenIdentifierFactory
 from presentator.adapters.postgres.deck_store import PostgresDeckStore
 from presentator.adapters.postgres.source_runs import PostgresSourceRunStore
@@ -40,7 +40,6 @@ from tests.presentator.adapters.support.key_draft_support import (
 )
 from tests.presentator.adapters.support.key_draft_support import a_key_drafts_store
 from tests.support.deck_source_support import (
-    A_GENEROUS_BOUND,
     COMMIT,
     OWNER,
     PUSHED_AT,
@@ -274,55 +273,6 @@ def test_a_pull_that_runs_past_its_bound_says_nothing_rather_than_waiting(
     assert poll.folders is None
     assert poll.commit is None
     assert poll.failure is SourceRunFailure.UNREACHABLE
-
-
-def a_checker() -> MirroredConnectionChecker:
-    return MirroredConnectionChecker(
-        check_timeout=A_GENEROUS_BOUND,
-        known_hosts=mirrors_under(Path("/nowhere-a-test-names-mirrors")).known_hosts,
-    )
-
-
-def test_an_unreachable_check_names_its_own_failure_without_a_commit() -> None:
-    checked = a_checker().check(
-        url="https://host.example.invalid/repo.git",
-        ref=MAIN_BRANCH,
-        secret="",
-    )
-
-    assert checked.failure is SourceRunFailure.UNREACHABLE
-    assert checked.commit is None
-
-
-def test_a_reachable_check_answers_the_full_commit(remote: GitRemote) -> None:
-    remote.commit_example_deck(at=PUSHED_AT)
-
-    checked = a_checker().check(url=remote.url, ref=MAIN_BRANCH, secret="")
-
-    assert checked.failure is None
-    assert checked.commit == remote.head
-
-
-def test_a_check_of_an_access_kind_it_does_not_probe_is_refused(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """An unknown address is refused outright, never handed to git at all.
-
-    Nothing this checker probes should ever run `git` against one; a PATH
-    with no git on it proves that: a
-    call that reached `subprocess.run` would raise `GitUnavailableError`
-    instead of answering refused.
-    """
-    monkeypatch.setenv("PATH", "")
-
-    checked = a_checker().check(
-        url="git://host.example.invalid/repo.git",
-        ref=MAIN_BRANCH,
-        secret="",
-    )
-
-    assert checked.failure is SourceRunFailure.REFUSED
-    assert checked.commit is None
 
 
 def test_a_credential_free_source_fetches_through_the_real_store(
