@@ -1,4 +1,4 @@
-"""The ask limits of the co-presenter: size, language, rate, one answer."""
+"""The co-presenter ask over the real answerer: disconnect, deadline, leave."""
 
 from __future__ import annotations
 
