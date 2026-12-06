@@ -13,11 +13,11 @@ updates:
       exclude:
         - "overnightworks/quality*"
     groups:
-      actions:
-        update-types: [minor, patch]
       quality:
         patterns:
           - "overnightworks/quality*"
+      actions:
+        update-types: [minor, patch]
   - package-ecosystem: uv
     directory: /
     schedule:
