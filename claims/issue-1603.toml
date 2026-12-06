@@ -1,0 +1,7 @@
+claim_id = "c5f3262b0a6948b199fc04e607abd72a"
+agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
+role = "builder"
+base = "027e8f50b1ec211cba9de9bb7c8f0141c60015d2"
+branch = "claude/issue-1603-export-form"
+scope = ["src/presentator/api/person_holdings.py", "src/presentator/contracts/people.py"]
+opened_commit = "d619ce654c025b093145a031a6bd15d69f45425f"
