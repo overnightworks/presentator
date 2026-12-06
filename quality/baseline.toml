@@ -73,7 +73,6 @@ test_the_upload_wait_is_what_remains_of_the_budget_taken_at_the_accepted_exit = 
 "tests/presentator/api/test_talk_host.py" = { helpers = 1 }
 "tests/presentator/api/test_talk_routing.py" = { helpers = 1 }
 "tests/presentator/application/support/ask_leases.py" = { helpers = 1 }
-"tests/presentator/application/test_decks_toolchain_unavailable.py" = { helpers = 2 }
 "tests/presentator/host/support/worker_life.py" = { helpers = 1 }
 "tests/presentator/host/test_config_realm.py" = { twins = 2 }
 "tests/presentator/host/test_copresenter_surface.py" = { helpers = 1 }

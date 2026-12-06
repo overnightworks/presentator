@@ -8,7 +8,6 @@ from presentator.contracts.decks import (
     Build,
     BuildFailure,
     BuildFailureReason,
-    DeckPage,
     DeckState,
     ToolchainIdentity,
 )
@@ -24,6 +23,8 @@ from tests.presentator.application.support.decks_support import (
     carrying,
     decks_over,
     having,
+    listed_states,
+    page_of,
 )
 from tests.presentator.application.support.fakes import FakeDeckFolders, FakeDeckStore
 from tests.presentator.application.support.refresh_ownership_fake import (
@@ -37,16 +38,6 @@ _WHAT_THE_TOOLCHAIN_SAID = "slides.md:41:3 Unexpected token in frontmatter"
 _BEFORE = ToolchainIdentity("a" * 64)
 _AFTER = ToolchainIdentity("b" * 64)
 _SLUG = "kundenfeedback"
-
-
-def page_of(decks: DeckOwners, slug: str) -> DeckPage:
-    page = decks.catalog.page(slug, viewer=OWNER)
-    assert page is not None
-    return page
-
-
-def listed_states(decks: DeckOwners) -> list[DeckState]:
-    return [deck.state for deck in decks.catalog.listed(viewer=OWNER)]
 
 
 def both_decks_moved_on(mirror: FakeDeckFolders) -> None:
