@@ -3,6 +3,7 @@
 from http import HTTPStatus
 from urllib.parse import parse_qs, urlsplit
 
+from presentator.api.auth import START_SIGN_IN_PATH
 from tests.support.lobby import A_CLIENT_ID, AN_ISSUER, Lobby, a_client
 
 _AUTHORIZATION_ENDPOINT = f"{AN_ISSUER}/protocol/openid-connect/auth"
@@ -11,7 +12,7 @@ _AUTHORIZATION_ENDPOINT = f"{AN_ISSUER}/protocol/openid-connect/auth"
 def _started(lobby: Lobby, next_path: str | None) -> tuple[str, str]:
     """The authorization URL and the one pending-login cookie the start answers."""
     query = "" if next_path is None else f"?next={next_path}"
-    answer = lobby.client.get(f"/login/oidc{query}")
+    answer = lobby.client.get(f"{START_SIGN_IN_PATH}{query}")
     assert answer.status_code == HTTPStatus.SEE_OTHER
     (cookie,) = answer.headers.get_list("set-cookie")
     return answer.headers["location"], cookie

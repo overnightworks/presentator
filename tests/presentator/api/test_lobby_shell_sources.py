@@ -5,6 +5,7 @@ from http import HTTPStatus
 import pytest
 from fastapi.testclient import TestClient
 
+from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.application.source_onboarding import RESERVED_SOURCE_NAME
 from presentator.contracts.models import Role
 from tests.presentator.api.support import source_api_support
@@ -137,7 +138,7 @@ def test_a_visitor_who_is_not_signed_in_is_sent_to_sign_in_from_a_sources_addres
 
     assert answer.status_code == HTTPStatus.FOUND
     assert answer.headers["location"] == (
-        f"/login/oidc?next={page.replace('/', '%2F')}"
+        f"{START_SIGN_IN_PATH}?next={page.replace('/', '%2F')}"
     )
 
 

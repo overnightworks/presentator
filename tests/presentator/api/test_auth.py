@@ -19,6 +19,7 @@ from webauth.middleware.security_headers import (
     STRICT_TRANSPORT_SECURITY,
 )
 
+from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.api.hooks import hook_address
 from presentator.application.identity import (
     SESSION_LIFETIME,
@@ -57,25 +58,25 @@ _EVERY_SECURITY_HEADER = {
 @pytest.mark.parametrize(
     ("path", "login"),
     [
-        pytest.param("/", "/login/oidc?next=%2F", id="the front page"),
+        pytest.param("/", f"{START_SIGN_IN_PATH}?next=%2F", id="the front page"),
         pytest.param(
             "/settings/sources?tab=recent",
-            "/login/oidc?next=%2Fsettings%2Fsources%3Ftab%3Drecent",
+            f"{START_SIGN_IN_PATH}?next=%2Fsettings%2Fsources%3Ftab%3Drecent",
             id="a path and query it keeps",
         ),
         pytest.param(
             "/deck/knowledge-fabric",
-            "/login/oidc?next=%2Fdeck%2Fknowledge-fabric",
+            f"{START_SIGN_IN_PATH}?next=%2Fdeck%2Fknowledge-fabric",
             id="an address the lobby does not know",
         ),
         pytest.param(
             hook_address("talks"),
-            "/login/oidc?next=%2Fsources%2Ftalks%2Ffetch",
+            f"{START_SIGN_IN_PATH}?next=%2Fsources%2Ftalks%2Ffetch",
             id="the hook address read",
         ),
         pytest.param(
             "/_app/%2e%2e/deck/a-deck/",
-            "/login/oidc?next=%2F",
+            f"{START_SIGN_IN_PATH}?next=%2F",
             id="a dot segment beside the app assets",
         ),
     ],
@@ -210,7 +211,7 @@ def test_a_cookie_the_library_cannot_read_leads_to_the_login_without_a_store_rea
     answer = signed_in_lobby.client.get("/", headers={"cookie": cookie})
 
     assert answer.status_code == HTTPStatus.FOUND
-    assert answer.headers["location"] == "/login/oidc?next=%2F"
+    assert answer.headers["location"] == f"{START_SIGN_IN_PATH}?next=%2F"
     assert signed_in_lobby.people.sessions.loads == 0
 
 

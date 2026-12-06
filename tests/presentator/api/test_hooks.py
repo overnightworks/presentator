@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 
+from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.api.hooks import hook_address
 from presentator.application.source_onboarding import hash_webhook_secret
 from presentator.contracts.decks import MANIFEST_FILE, SLIDES_FILE, DeckFolder, Source
@@ -254,7 +255,10 @@ def test_reading_the_hook_address_leads_to_the_login_like_any_other(
     )
 
     assert asked.status_code == HTTPStatus.FOUND
-    assert asked.headers["location"] == "/login/oidc?next=%2Fsources%2Falpha%2Ffetch"
+    assert (
+        asked.headers["location"]
+        == f"{START_SIGN_IN_PATH}?next=%2Fsources%2Falpha%2Ffetch"
+    )
 
 
 def test_a_source_without_a_webhook_hash_is_refused_alike_not_sent_to_login() -> None:

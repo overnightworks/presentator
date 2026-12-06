@@ -12,10 +12,8 @@ from agents.tools import ToolEffect, agent_tool
 from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict
 from starlette.requests import HTTPConnection
-from webauth.config import web_auth_config
-from webauth.dependencies import account_language_of_session
-from webauth.languages import AppLanguages, resolve_language
-from webauth.ports import SessionRecordStore
+from webauth.dependencies import request_language
+from webauth.languages import AppLanguages
 
 from presentator.api.admission import signed_in_person
 from presentator.application.preferences import Preferences, offered_language
@@ -24,6 +22,7 @@ from presentator.contracts.preferences import Appearance, ThemeChoice
 from presentator.contracts.words import LANGUAGES, SOURCE_LANGUAGE, Language
 
 SESSION_PATH: Final = "/api/session"
+APP_LANGUAGES: Final = AppLanguages(offered=LANGUAGES, default=SOURCE_LANGUAGE)
 
 
 class SessionAddresses(BaseModel):
@@ -55,37 +54,27 @@ class SessionView(BaseModel):
     sign_in: SessionAddresses
 
 
-def language_of(request: HTTPConnection, sessions: SessionRecordStore) -> Language:
+def language_of(request: HTTPConnection) -> Language:
     """The offered language the person behind this request reads in.
 
     The account's language where a catalog speaks it, else the browser's, else the
     catalog source's.
     """
-    language_tag = resolve_language(
-        AppLanguages(offered=LANGUAGES, default=SOURCE_LANGUAGE),
-        account_tag=account_language_of_session(
-            request, sessions=sessions, config=web_auth_config(request)
-        ),
-        accept_language=request.headers.get("accept-language"),
-    )
-    return offered_language(language_tag)
+    return offered_language(request_language(request))
 
 
-def appearance_of(
-    request: Request, preferences: Preferences, sessions: SessionRecordStore
-) -> Appearance:
+def appearance_of(request: Request, preferences: Preferences) -> Appearance:
     """The language and the look the person behind this request reads in."""
     person = signed_in_person(request)
     return preferences.appearance_for(
         None if person is None else person.id,
-        language=language_of(request, sessions),
+        language=language_of(request),
     )
 
 
 def session_routes(
     *,
     preferences: Preferences,
-    sessions: SessionRecordStore,
     addresses: SessionAddresses,
 ) -> APIRouter:
     """The router that answers the session view."""
@@ -101,7 +90,7 @@ def session_routes(
         The answer carries the language as a tag and no sentence.
         """
         person = signed_in_person(request)
-        appearance = appearance_of(request, preferences, sessions)
+        appearance = appearance_of(request, preferences)
         return SessionView(
             person=None
             if person is None

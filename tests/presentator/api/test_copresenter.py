@@ -33,7 +33,6 @@ from tests.presentator.application.support.ask_leases import (
 )
 from tests.presentator.application.support.fakes import (
     FakeDeckStore,
-    FakeSessionRecordStore,
     FakeUserStore,
 )
 from tests.support.copresenter_support import (
@@ -104,7 +103,6 @@ def test_copresenter_routes_refuse_unauthenticated_http_before_private_use() -> 
             deadline_seconds=AN_ANSWER_DEADLINE_SECONDS,
         ),
         admission=no_session,
-        sessions=FakeSessionRecordStore(users=FakeUserStore()),
     )
     client = TestClient(app)
 

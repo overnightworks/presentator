@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from sqlalchemy import Engine
 
+from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.contracts.decks import (
     Build,
     BuildAttempt,
@@ -227,21 +228,27 @@ def test_a_deck_whose_build_directory_was_removed_answers_nothing(
 @pytest.mark.parametrize(
     ("address", "login_redirect"),
     [
-        pytest.param(_PAGE, "/login/oidc?next=%2Fdeck%2Fhello-deck", id="page"),
         pytest.param(
-            _PROJECTOR, "/login/oidc?next=%2Fdeck%2Fhello-deck%2F", id="projector"
+            _PAGE, f"{START_SIGN_IN_PATH}?next=%2Fdeck%2Fhello-deck", id="page"
+        ),
+        pytest.param(
+            _PROJECTOR,
+            f"{START_SIGN_IN_PATH}?next=%2Fdeck%2Fhello-deck%2F",
+            id="projector",
         ),
         pytest.param(
             _PRESENTER,
-            "/login/oidc?next=%2Fdeck%2Fhello-deck%2Fpresenter%2F",
+            f"{START_SIGN_IN_PATH}?next=%2Fdeck%2Fhello-deck%2Fpresenter%2F",
             id="presenter",
         ),
         pytest.param(
             f"{_PROJECTOR}index.html",
-            "/login/oidc?next=%2Fdeck%2Fhello-deck%2Findex.html",
+            f"{START_SIGN_IN_PATH}?next=%2Fdeck%2Fhello-deck%2Findex.html",
             id="an asset",
         ),
-        pytest.param(_PDF, "/login/oidc?next=%2Fdeck%2Fhello-deck%2Fpdf", id="the pdf"),
+        pytest.param(
+            _PDF, f"{START_SIGN_IN_PATH}?next=%2Fdeck%2Fhello-deck%2Fpdf", id="the pdf"
+        ),
     ],
 )
 def test_a_deck_address_answers_the_login_to_anyone_who_is_not_signed_in(

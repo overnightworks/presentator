@@ -12,6 +12,7 @@ from sqlalchemy import Engine
 from starlette.websockets import WebSocketDisconnect
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
+from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.contracts.models import Role, User
 from tests.presentator.application.support.fakes import FakeDeckStore
 from tests.support.copresenter_hosts import two_hosts_with_a_copresenter
@@ -321,4 +322,4 @@ def test_a_signed_out_request_for_a_talk_is_sent_to_sign_in_or_refused(
 
     assert answer.status_code == status
     if status == HTTPStatus.FOUND:
-        assert answer.headers["location"].startswith("/login/oidc?next=")
+        assert answer.headers["location"].startswith(f"{START_SIGN_IN_PATH}?next=")

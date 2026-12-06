@@ -17,7 +17,7 @@ from webauth_testing import FakeIssuer
 from presentator.adapters.postgres.accounts import PostgresSubjectUserStore
 from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.adapters.postgres.sign_in import PostgresIdentityWrites
-from presentator.api.auth import PeopleAccess
+from presentator.api.auth import START_SIGN_IN_PATH, PeopleAccess
 from presentator.application.preferences import Preferences
 from tests.presentator.application.support.fakes import (
     FakePeople,
@@ -84,7 +84,7 @@ class Scene:
     def begin(self, browser: TestClient, next_path: str | None = None) -> str:
         """Start the sign-in and return the issuer's authorization address."""
         params = {} if next_path is None else {"next": next_path}
-        return browser.get("/login/oidc", params=params).headers["location"]
+        return browser.get(START_SIGN_IN_PATH, params=params).headers["location"]
 
     def sign_in(
         self,

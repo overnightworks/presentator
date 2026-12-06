@@ -13,11 +13,13 @@ is a success and the session survives.
 The talk journey, in the same run, takes the test person's first ready deck and
 each round opens it on the lobby host (`/deck/<slug>` and `GET /api/decks/<slug>`)
 and on the talk host (`/deck/<slug>/`), loading every file, and reads
-`GET /copresenter/who?deck=<slug>`. It holds one hearing open on
-`/copresenter/hear`, sending no audio, and reopens it when a rollout closes it
-with 1012 ([CP-16](../co-presenter.md)). It never asks or talks. Without a ready
-deck of the test person it ends with exit 3. Both journeys are `live`-marked
-tests under `tests/e2e/live`; CI collects them and never runs them.
+`GET /auth/session` on the talk host, which must be signed in, and
+`GET /copresenter/who?deck=<slug>`, the co-presenter route the journey proves.
+It holds one hearing open on `/copresenter/hear`, sending no audio, and reopens
+it when a rollout closes it with 1012 ([CP-16](../co-presenter.md)). It never
+asks or talks. Without a ready deck of the test person it ends with exit 3.
+Both journeys are `live`-marked tests under `tests/e2e/live`; CI collects them
+and never runs them.
 
 ## Check
 

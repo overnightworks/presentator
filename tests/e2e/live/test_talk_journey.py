@@ -1,5 +1,7 @@
 """The talk journey: the test person's talk on both hosts and its open hearing.
 
+The talk host's session probe must answer the signed-in test person.
+
 The hearing is a socket the talk host's page opens with that host as `Origin`,
 sending no audio. The journey never asks or talks, so it reaches no agent.
 """
@@ -58,6 +60,7 @@ def _round(context: BrowserContext, talk: Talk, hearing: _Hearing) -> Counter[st
     failures = load_page(context, "deck-lobby", talk.lobby_page)
     failures.update(read(context, "deck", talk.lobby_view))
     failures.update(load_page(context, "deck-talk", talk.page))
+    failures.update(read(context, "session", talk.session))
     failures.update(read(context, "who", talk.who))
     failures.update(hearing.hold("hear"))
     return failures

@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 from webauth.ports import AccountKind
 
+from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.api.deck_list_api import DECK_LIST_PATH, DeckListView
 from presentator.contracts.decks import (
     Build,
@@ -125,7 +126,7 @@ def test_a_signed_out_browser_is_sent_to_sign_in() -> None:
     answer = lobby.client.get(DECK_LIST_PATH, headers={"accept": "text/html"})
 
     assert answer.status_code == HTTPStatus.FOUND
-    assert answer.headers["location"].startswith("/login")
+    assert answer.headers["location"].startswith(f"{START_SIGN_IN_PATH}?next=")
 
 
 def test_a_reader_without_decks_or_source_gets_an_empty_list_and_no_address() -> None:

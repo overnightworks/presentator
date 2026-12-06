@@ -24,6 +24,7 @@ from speech_client import wire
 from sqlalchemy import Engine
 from starlette.websockets import WebSocketDisconnect
 
+from presentator.api.auth import START_SIGN_IN_PATH
 from tests.support.copresenter_hosts import (
     ACCESS,
     ROTATED,
@@ -424,7 +425,8 @@ def test_both_hosts_sign_in_naming_exactly_the_configured_speech_scope(
         lobby = instance.hosts.browser(A_BROWSERS_ADDRESS)
         talk = instance.hosts.browser(A_TALK_ADDRESS, headers=A_BROWSERS_HEADERS)
         locations = [
-            browser.get("/login/oidc").headers["location"] for browser in (lobby, talk)
+            browser.get(START_SIGN_IN_PATH).headers["location"]
+            for browser in (lobby, talk)
         ]
 
     for location in locations:
