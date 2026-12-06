@@ -1,8 +1,0 @@
-claim_id = "85c13d182fab4d24bfb5352b1e4eddcf"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "629dc6bc140d3c773b9cf43854e22cbab350baf2"
-branch = "claude/issue-1612-host-routing-in-api"
-scope = ["docs/ARCHITECTURE.md", "quality/baseline.toml", "src/presentator/api/host_routing.py", "src/presentator/host/main.py", "tests/presentator/api", "tests/presentator/host", "tests/support/copresenter_hosts.py", "tests/support/scene_stores.py", "tests/support/sign_in_scene.py", "tests/support/speech_drive.py", "tests/support/talk_drive.py", "tests/support/talk_support.py"]
-opened_commit = "1e3abdb1d2bf445d1ebbf19fd09c158514cd2b1b"
-whole_reason = "The router move and the in-memory two_hosts are one slice of #1585: the router move alone frees no module, and every two-host caller changes with two_hosts."
