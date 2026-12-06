@@ -10,7 +10,6 @@ import pytest
 from agents.mcp_wire import MCP_ENDPOINT_PATH
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
-from webauth.web_auth import IssuerCalls
 from webauth_testing import FakeIssuer
 
 from presentator.contracts.models import Role, User
@@ -19,7 +18,7 @@ from presentator.host.config import load_settings
 from presentator.host.environment import ConfigurationError
 from tests.presentator.host.support.config_refusals import assert_refusal_names
 from tests.support.instance_settings import A_GATEWAY_ORIGIN
-from tests.support.lobby import A_BROWSERS_ADDRESS, A_BROWSERS_HEADERS
+from tests.support.lobby import A_BROWSERS_ADDRESS, A_BROWSERS_HEADERS, an_issuer_calls
 from tests.support.people import seed_user
 from tests.support.sign_in_support import MEMBER, AccessTokenClaims, an_access_token
 
@@ -160,7 +159,7 @@ def test_the_front_answers_a_body_the_lobby_would_refuse_on_its_own_path(
     issuer = FakeIssuer(issuer=settings.oidc_issuer, client_id=settings.realm.client_id)
     instance = main.build_instance(
         settings,
-        IssuerCalls(
+        an_issuer_calls(
             post_token_request=issuer.post_token_request,
             fetch_key_set=issuer.fetch_key_set,
         ),
