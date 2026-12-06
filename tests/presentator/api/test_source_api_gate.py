@@ -63,12 +63,14 @@ class SourceRoute:
     `own_origin_write` runs the scenario of an admin's same-site write with the
     own origin and asserts that the route takes it; a read has none.
     `one_segment_name` is False where the name case stays beside its route.
+    `writes` marks the routes the origin check guards.
     """
 
     id: str
     send: Send
     one_segment_name: bool = False
     own_origin_write: Callable[[], None] | None = None
+    writes: bool = False
 
 
 def _taken_by_a_world(
@@ -142,21 +144,25 @@ _ROUTES = (
             LIST, json=_create_body(), headers=headers
         ),
         own_origin_write=_create_taken,
+        writes=True,
     ),
     SourceRoute(
         "key-draft",
         lambda client, _name, headers: draft(client, headers),
         own_origin_write=_taken_by_a_world(draft),
+        writes=True,
     ),
     SourceRoute(
         "check",
         lambda client, _name, headers: check(client, headers),
         own_origin_write=_taken_by_a_world(check),
+        writes=True,
     ),
     SourceRoute(
         "kind",
         lambda client, _name, headers: kind(client, headers),
         own_origin_write=_taken_by_a_world(kind),
+        writes=True,
     ),
     SourceRoute(
         "access",
@@ -165,10 +171,12 @@ _ROUTES = (
         ),
         one_segment_name=True,
         own_origin_write=_access_taken,
+        writes=True,
     ),
     SourceRoute(
         "webhook-secret",
         renew_webhook,
+        writes=True,
     ),
     SourceRoute(
         "removal-preview",
@@ -181,6 +189,7 @@ _ROUTES = (
             client, name, deck_count=1, run_count=1, headers=headers
         ),
         one_segment_name=True,
+        writes=True,
     ),
 )
 
@@ -194,6 +203,21 @@ def _over(routes: tuple[SourceRoute, ...]) -> pytest.MarkDecorator:
 _EVERY_ROUTE = _over(_ROUTES)
 _ROUTES_WITH_A_NAME = _over(tuple(r for r in _ROUTES if r.one_segment_name))
 _ROUTES_TAKING_A_WRITE = _over(tuple(r for r in _ROUTES if r.own_origin_write))
+_ROUTES_THAT_WRITE = _over(tuple(r for r in _ROUTES if r.writes))
+_NOT_SENT_BY_THE_SAME_ORIGIN = pytest.mark.parametrize(
+    "headers",
+    [
+        pytest.param(
+            {"sec-fetch-site": "cross-site", "origin": "https://testserver"},
+            id="cross-site",
+        ),
+        pytest.param(
+            {"sec-fetch-site": "same-site", "origin": "https://elsewhere.invalid"},
+            id="same-site-with-a-foreign-origin",
+        ),
+        pytest.param({}, id="no-claim-at-all"),
+    ],
+)
 
 
 @pytest.fixture
@@ -261,6 +285,21 @@ def test_an_invalid_bearer_beside_an_admin_cookie_is_refused(
 
     assert answer.status_code == HTTPStatus.UNAUTHORIZED
     assert 'error="invalid_token"' in answer.headers["www-authenticate"]
+    assert_no_store(answer)
+    assert_nothing_returned(answer, SENT)
+
+
+# 6, 7
+@_ROUTES_THAT_WRITE
+@_NOT_SENT_BY_THE_SAME_ORIGIN
+def test_the_origin_check_refuses_every_write_before_any_port_is_touched(
+    route: SourceRoute, headers: dict[str, str]
+) -> None:
+    lobby = an_admin_over(decks_that_must_not_run(), headers=_A_PAGE)
+
+    answer = route.send(lobby.client, _NAME, headers)
+
+    assert answer.status_code == HTTPStatus.FORBIDDEN
     assert_no_store(answer)
     assert_nothing_returned(answer, SENT)
 

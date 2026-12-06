@@ -112,36 +112,6 @@ def create(
     return client.post(LIST, json=body, headers=headers)
 
 
-_NOT_SENT_BY_THE_SAME_ORIGIN = pytest.mark.parametrize(
-    "headers",
-    [
-        pytest.param(
-            {"sec-fetch-site": "cross-site", "origin": "https://testserver"},
-            id="cross-site",
-        ),
-        pytest.param(
-            {"sec-fetch-site": "same-site", "origin": "https://elsewhere.invalid"},
-            id="same-site-with-a-foreign-origin",
-        ),
-        pytest.param({}, id="no-claim-at-all"),
-    ],
-)
-
-
-# 6
-@_NOT_SENT_BY_THE_SAME_ORIGIN
-def test_the_origin_check_refuses_the_create_before_any_port_is_touched(
-    headers: dict[str, str],
-) -> None:
-    lobby = an_admin_over(decks_that_must_not_run(), headers={"accept": "text/html"})
-
-    answer = create(lobby.client, headers, fingerprint=_NO_PROOF)
-
-    assert answer.status_code == HTTPStatus.FORBIDDEN
-    assert_no_store(answer)
-    assert_nothing_returned(answer, SENT)
-
-
 # 8, 9
 @AN_ADMIN_BY_COOKIE_AND_BEARER
 def test_an_admin_creates_a_source_and_is_its_owner(
