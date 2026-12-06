@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
+from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.api.health import Stopping, add_health_route, always_ready
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
@@ -61,7 +62,7 @@ def test_an_address_below_health_is_still_gated(engine: Engine, address: str) ->
     answer = two_hosts(engine).browser(address).get("/health/more")
 
     assert answer.status_code == HTTPStatus.FOUND
-    assert answer.headers["location"].startswith("/login/oidc?next=")
+    assert answer.headers["location"].startswith(f"{START_SIGN_IN_PATH}?next=")
 
 
 def test_an_unknown_host_gets_not_found(engine: Engine) -> None:

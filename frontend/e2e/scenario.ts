@@ -13,7 +13,7 @@ export const minutesAgo = (minutes: number): string =>
 	new Date(Date.parse(NOW) - minutes * 60_000).toISOString();
 
 export type { Words };
-export const SIGN_IN_START = '/login/oidc';
+export const SIGN_IN_START = '/auth/start';
 export const MENU = '#account-menu';
 
 // The page's browser names its language; a request made outside the page carries none.

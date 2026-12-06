@@ -11,7 +11,7 @@ from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass
 from http import HTTPMethod, HTTPStatus
-from typing import Final
+from typing import Final, cast
 from urllib.parse import urlsplit
 
 from agents.tools import not_an_agent_tool
@@ -34,7 +34,7 @@ from webauth.middleware.bearer_gate import (
 )
 from webauth.middleware.session_gate import SessionGate
 from webauth.oidc import OidcClientConfig
-from webauth.people import PEOPLE_PATH_PREFIX, install_people_routes
+from webauth.people import PEOPLE_PATH_PREFIX
 from webauth.policies import (
     AuthorizedParties,
     BodySizePolicy,
@@ -83,6 +83,7 @@ from presentator.api.lobby_shell import LobbyShell
 from presentator.api.preference_api import preference_api_routes
 from presentator.api.problems import install_error_answers
 from presentator.api.session_api import (
+    APP_LANGUAGES,
     SESSION_PATH,
     SessionAddresses,
     appearance_of,
@@ -104,20 +105,15 @@ _INSIDE_APP_ASSETS: Final = f"{_APP_ASSETS}/"
 _HTML: Final = "text/html"
 _PAGE_LOADS: Final = frozenset({HTTPMethod.GET, HTTPMethod.HEAD})
 LOGIN_PATH: Final = "/login"
-START_SIGN_IN_PATH: Final = "/login/oidc"
 _INSIDE_AUTH: Final = "/auth/"
-SIGN_IN_CALLBACK_PATH: Final = f"{_INSIDE_AUTH}callback"
-BACKCHANNEL_LOGOUT_PATH: Final = f"{_INSIDE_AUTH}backchannel-logout"
-LOGOUT_PATH: Final = "/logout"
-LOBBY_SIGN_IN: Final = SignInPaths(
-    start=START_SIGN_IN_PATH,
-    callback=SIGN_IN_CALLBACK_PATH,
-    logout=LOGOUT_PATH,
-    backchannel_logout=BACKCHANNEL_LOGOUT_PATH,
-)
-TALK_SIGN_IN: Final = SignInPaths(
-    start=START_SIGN_IN_PATH, callback=SIGN_IN_CALLBACK_PATH
-)
+# The lobby serves every sign-in route webauth names by default; the talk host
+# serves no logout and no back-channel logout, its sessions end through the lobby.
+LOBBY_SIGN_IN: Final = SignInPaths()
+TALK_SIGN_IN: Final = SignInPaths(logout=None, backchannel_logout=None)
+START_SIGN_IN_PATH: Final = LOBBY_SIGN_IN.start
+SIGN_IN_CALLBACK_PATH: Final = LOBBY_SIGN_IN.callback
+LOGOUT_PATH: Final = cast("str", LOBBY_SIGN_IN.logout)
+BACKCHANNEL_LOGOUT_PATH: Final = cast("str", LOBBY_SIGN_IN.backchannel_logout)
 _SETUP: Final = "/setup"
 _PROTOCOL_PATH: Final = "protocol/openid-connect"
 _PERSON_SCOPES: Final = ("openid", "profile", "groups")
@@ -170,7 +166,7 @@ _PUBLIC_RULES: Final = (
 # claims, but never on these: a missing asset, API or server route stays the
 # framework's 404 instead of becoming the app.
 _NEVER_THE_SHELL: Final = PathRules(
-    exact=frozenset({START_SIGN_IN_PATH, LOGOUT_PATH, HEALTH_PATH, _SETUP}),
+    exact=frozenset({LOGOUT_PATH, HEALTH_PATH, _SETUP}),
     prefixes=(
         _PERSON_API,
         _INSIDE_APP_ASSETS,
@@ -276,7 +272,6 @@ class _Surfaces:
     """The lobby's HTML answers, each one asking the use cases what is true."""
 
     preferences: Preferences
-    sessions: SessionRecordStore
     shell: LobbyShell
 
     def lobby_app(
@@ -284,7 +279,7 @@ class _Surfaces:
     ) -> Response:
         """The lobby app's shell, in the reader's language and theme."""
         return HTMLResponse(
-            self.shell.filled(appearance_of(request, self.preferences, self.sessions)),
+            self.shell.filled(appearance_of(request, self.preferences)),
             status_code=status,
         )
 
@@ -342,26 +337,20 @@ def _install_lobby_app(lobby: FastAPI, surfaces: _Surfaces) -> None:
     lobby.router.default = lobby_app_or_not_found
 
 
-def _logout_page_text(
-    request: Request, preferences: Preferences, sessions: SessionRecordStore
-) -> LogoutPageText:
-    language = appearance_of(request, preferences, sessions).language
+def _logout_page_text(request: Request, preferences: Preferences) -> LogoutPageText:
+    language = appearance_of(request, preferences).language
     return LogoutPageText(
         language=language, button_label=text(language, "logout.button")
     )
 
 
-def _sign_in_pages(
-    preferences: Preferences, sessions: SessionRecordStore
-) -> SignInPages:
+def _sign_in_pages(preferences: Preferences) -> SignInPages:
     return SignInPages(
         refused=lambda _request, refusal: RedirectResponse(
             sign_in_refusal_path(refusal.page), status_code=HTTPStatus.SEE_OTHER
         ),
-        logout_page_text=lambda request: _logout_page_text(
-            request, preferences, sessions
-        ),
-        ui_language=lambda request: language_of(request, sessions),
+        logout_page_text=lambda request: _logout_page_text(request, preferences),
+        ui_language=language_of,
     )
 
 
@@ -458,6 +447,7 @@ def lobby_web_auth(
         WebAuthSettings(
             config=parts.config,
             max_sessions=None,
+            languages=APP_LANGUAGES,
             security_headers=SecurityHeadersPolicy(
                 content_security_policy=content_security_policy(shell),
                 permissions_policy=PERMISSIONS_POLICY,
@@ -477,7 +467,7 @@ def lobby_web_auth(
             sign_in_paths=LOBBY_SIGN_IN,
             keeps_id_token=True,
             groups=parts.admission,
-            pages=_sign_in_pages(preferences, parts.sessions),
+            pages=_sign_in_pages(preferences),
             issuer_calls=parts.issuer_calls,
         ),
         front=ServedBehind.SHARED_FRONT,
@@ -523,13 +513,11 @@ def _bearer_gate(admin: PeopleAccess | None, resource: ProtectedResource) -> Bea
 
 def _session_routes(
     preferences: Preferences,
-    sessions: SessionRecordStore,
     web_auth: WebAuth,
     talk_origin: str,
 ) -> APIRouter:
     return session_routes(
         preferences=preferences,
-        sessions=sessions,
         addresses=SessionAddresses(
             start=START_SIGN_IN_PATH,
             logout=LOGOUT_PATH,
@@ -543,7 +531,6 @@ def _session_routes(
 class LobbyParts:
     """What the composition root hands the lobby: each owner it is built around."""
 
-    sessions: SessionRecordStore
     catalog: DeckCatalog
     refresh: SourceRefresh
     onboarding: SourceOnboarding
@@ -566,18 +553,17 @@ def create_lobby(parts: LobbyParts) -> FastAPI:
     addresses under 403. The talk host signs in through its own auth; the
     lobby sends a refused talk sign-in's retry there.
     """
-    sessions = parts.sessions
     catalog = parts.catalog
     preferences = parts.preferences
     web_auth = parts.web_auth
     talk_origin = parts.talk_origin
     private = parts.private
-    surfaces = _Surfaces(preferences=preferences, sessions=sessions, shell=parts.shell)
+    surfaces = _Surfaces(preferences=preferences, shell=parts.shell)
     lobby = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     install_error_answers(lobby)
     _add_refusal_pages(lobby, surfaces)
     add_health_route(lobby, parts.readiness)
-    lobby.include_router(_session_routes(preferences, sessions, web_auth, talk_origin))
+    lobby.include_router(_session_routes(preferences, web_auth, talk_origin))
     lobby.include_router(deck_list_routes(catalog=catalog))
     lobby.include_router(deck_text_routes(own_decks=parts.own_decks))
     lobby.include_router(preference_api_routes(preferences=preferences))
@@ -595,7 +581,10 @@ def create_lobby(parts: LobbyParts) -> FastAPI:
     lobby.include_router(fetch_hook(onboarding=parts.onboarding))
     _install_lobby_app(lobby, surfaces)
     resource = parts.agent.install_resource(lobby)
-    web_auth.install(lobby, bearer=_bearer_gate(private.admin_people, resource))
-    if private.admin_people is not None:
-        install_people_routes(lobby, holdings=private.admin_people.holdings)
+    admin = private.admin_people
+    web_auth.install(
+        lobby,
+        bearer=_bearer_gate(admin, resource),
+        people=None if admin is None else admin.holdings,
+    )
     return lobby

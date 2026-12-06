@@ -52,6 +52,8 @@ from tests.support.mirror_support import (
     a_mirror,
 )
 
+pytestmark = pytest.mark.integration
+
 _PUSHED_AT = datetime(2026, 1, 15, 9, tzinfo=UTC)
 _PUSHED_LATER = datetime(2026, 1, 16, 9, tzinfo=UTC)
 _NO_BUDGET_AT_ALL = timedelta(0)

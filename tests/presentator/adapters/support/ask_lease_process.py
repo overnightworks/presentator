@@ -23,10 +23,6 @@ from presentator.api.admission import SignedInConnection
 from presentator.api.copresenter import CoPresenterSurface, add_copresenter_routes
 from presentator.contracts.copresenter import AskingPerson
 from presentator.contracts.models import Role, User
-from tests.presentator.application.support.fakes import (
-    FakeSessionRecordStore,
-    FakeUserStore,
-)
 from tests.support.copresenter_support import (
     AN_ANSWER_DEADLINE_SECONDS,
     TALK_ORIGIN,
@@ -78,7 +74,6 @@ def _app(redis: SharedRedis, *, lasts: timedelta) -> FastAPI:
             person=User(id=ADMIN, username="admin", role=Role.ADMIN),
             session_id=SESSION,
         ),
-        sessions=FakeSessionRecordStore(users=FakeUserStore()),
     )
 
     app.add_api_route(HEALTH_PATH, lambda: None, methods=["GET"])
