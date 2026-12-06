@@ -1,7 +1,7 @@
 """Keycloak's back-channel logout ends every session of the person it names.
 
 The issuer is the fake one, so every Logout Token is signed by a key the test
-generated; the accounts and the sessions are the real Postgres stores.
+generated; the accounts and the sessions are webauth's single-process stores.
 """
 
 from collections.abc import Callable
