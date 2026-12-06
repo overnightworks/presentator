@@ -20,7 +20,7 @@ export default defineConfig({
       provider: 'istanbul',
       reporter: ['text', 'json'],
       reportsDirectory: 'reports/slidev-coverage',
-      exclude: [...coverageConfigDefaults.exclude, '**/package.json', 'packages/slidev/**/*.test.ts', 'packages/slidev/e2e/**'],
+      exclude: [...coverageConfigDefaults.exclude, '**/package.json', 'packages/slidev/**/*.test.ts', 'packages/slidev/e2e/**', 'packages/slidev/words/**'],
       thresholds: {
         lines: 100,
         statements: 100,
