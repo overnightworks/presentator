@@ -23,6 +23,10 @@ from presentator.api.auth import LOGOUT_PATH
 from presentator.application.identity import SESSION_LIFETIME
 from tests.support.lobby import AN_ISSUER
 from tests.support.lobby_reads import signed_in_username
+from tests.support.refusal_assertions import (
+    assert_redirects_to_the_page_that_names_the_refusal,
+    assert_sets_no_session_cookie_and_keeps_only_what_the_library_cleared,
+)
 from tests.support.scene_stores import StoresBuild, in_memory_stores
 from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
 from tests.support.sign_in_support import (
@@ -273,11 +277,7 @@ def test_every_refusal_redirects_to_the_page_that_names_it(
     scene: Scene, drive: Callable[[Scene], BrowserAnswer], location: str
 ) -> None:
     """SI-1, SI-12: each refusal lands on its own page, the no access ids prove SI-1."""
-    answer = drive(scene)
-
-    assert answer.status_code == HTTPStatus.SEE_OTHER
-    assert answer.headers["location"] == location
-    assert answer.content == b""
+    assert_redirects_to_the_page_that_names_the_refusal(drive(scene), location)
 
 
 def test_log_out_on_the_no_access_page_asks_the_issuer_without_a_hint(
@@ -319,11 +319,7 @@ def test_a_member_who_left_the_group_is_refused_and_returns_to_the_same_account(
 def test_a_refusal_sets_no_session_cookie_and_keeps_only_what_the_library_cleared(
     scene: Scene, drive: Callable[[Scene], BrowserAnswer]
 ) -> None:
-    page = drive(scene)
-
-    (cleared,) = page.headers.get_list("set-cookie")
-    assert cleared.startswith("__Host-")
-    assert "Max-Age=0" in cleared
+    assert_sets_no_session_cookie_and_keeps_only_what_the_library_cleared(drive(scene))
 
 
 @pytest.mark.parametrize("drive", _ALL_REFUSALS)

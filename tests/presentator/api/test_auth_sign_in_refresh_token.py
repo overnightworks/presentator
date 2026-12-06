@@ -11,7 +11,6 @@ from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
 from tests.support.sign_in_support import cookie_names, hands_out_the_refresh_token
 from tests.support.token_leak_support import (
     A_MARKER,
-    logging_everything,
     recording_the_id_tokens,
     the_id_tokens_and_their_claims,
 )
@@ -88,11 +87,6 @@ def test_logging_out_deletes_the_session_row_with_its_token(scene: Scene) -> Non
     scene.lobby.client.post(LOGOUT_PATH)
 
     assert scene.stored_tokens() == []
-
-
-@pytest.fixture
-def log(caplog: pytest.LogCaptureFixture) -> pytest.LogCaptureFixture:
-    return logging_everything(caplog)
 
 
 def test_a_sign_in_that_stores_the_token_leaks_it_to_neither_page_nor_log(

@@ -44,6 +44,7 @@ from tests.support.postgres import (
     point_at,
 )
 from tests.support.redis import NOTHING_LISTENS_HERE, emptied_database_url
+from tests.support.token_leak_support import logging_everything
 from tests.support.worker_support import (
     KEY,
     WAIT_SECONDS,
@@ -213,6 +214,11 @@ def postgres_template() -> Iterator[str]:
     """The name of a migrated database, created by the first test that asks."""
     with migrated_template() as name:
         yield name
+
+
+@pytest.fixture
+def log(caplog: pytest.LogCaptureFixture) -> pytest.LogCaptureFixture:
+    return logging_everything(caplog)
 
 
 @pytest.fixture

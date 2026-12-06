@@ -8,16 +8,10 @@ from sqlalchemy import Engine
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
 from presentator.api.auth import LOGIN_PATH, LOGOUT_PATH
-from tests.presentator.adapters.support.postgres_scene import a_postgres_scene
 from tests.support.logout_page import A_FORM, END_SESSION, posted_fields
 from tests.support.sign_in_scene import Scene
 
 pytestmark = pytest.mark.integration
-
-
-@pytest.fixture
-def scene(engine: Engine) -> Scene:
-    return a_postgres_scene(engine)
 
 
 def _arrange_no_hint(scene: Scene, engine: Engine, arrangement: str) -> None:
