@@ -1,33 +1,34 @@
-"""Both hosts of one instance over one database, as a browser reaches them."""
+"""Both hosts of one instance over one set of stores, as a browser reaches them."""
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
-from datetime import timedelta
 from typing import Final
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import Engine, text
+from starlette.routing import Router
 from starlette.types import ASGIApp, Scope
 from webauth.config import WebAuthConfig, installed_web_auth_config
+from webauth.ports import AccountKind, SessionRecordStore
 from webauth.proxies import TrustedProxies
 from webauth.web_auth import WebAuth
 from webauth_testing import FakeIssuer
 
-from presentator.adapters.audit import LoggingAuditSink
-from presentator.adapters.postgres.sessions import PostgresSessions
-from presentator.adapters.postgres.sign_in import PostgresIdentityWrites
 from presentator.api.auth import START_SIGN_IN_PATH
-from presentator.api.copresenter import CoPresenterSurface, OpenTalks
+from presentator.api.copresenter import CoPresenterSurface
+from presentator.api.host_routing import HostedApp, routed_by_host
 from presentator.api.talk import TalkParts, create_talk
 from presentator.contracts.models import Role, User
-from presentator.host.main import Instance, served_by_host
-from presentator.host.polling import ChoreCode, Schedule
-from tests.presentator.application.support.fakes import FakeDeckStore, FrozenClock
+from tests.presentator.application.support.fakes import (
+    FakeDeckStore,
+    FrozenClock,
+    RecordingAudit,
+)
 from tests.support.deck_owners import DeckOwners
-from tests.support.instance_settings import a_settings
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_SPEECH_SCOPE,
@@ -47,7 +48,7 @@ from tests.support.lobby import (
     put_a_built_deck,
 )
 from tests.support.lobby_app import Answer, a_lobby_app, answer
-from tests.support.people import seed_user
+from tests.support.scene_stores import InMemoryRows, SceneStores, held_in_memory
 from tests.support.sign_in_support import (
     WorkloadRefusals,
     an_issuer,
@@ -72,7 +73,7 @@ def cookie_header(client: TestClient) -> str:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Hosts:
-    """The lobby and the talk host behind the router, over one database."""
+    """The lobby and the talk host behind the router, over one set of stores."""
 
     router: ASGIApp
     lobby: FastAPI
@@ -81,7 +82,8 @@ class Hosts:
     talk_config: WebAuthConfig
     issuer: FakeIssuer
     workload_refusals: WorkloadRefusals
-    database: Engine
+    stores: SceneStores
+    held: InMemoryRows
     clock: FrozenClock
     store: FakeDeckStore
 
@@ -105,9 +107,11 @@ class Hosts:
     ) -> TestClient:
         """A browser holding a live session of this person at that host."""
         client = self.browser(address, headers=headers)
-        seed_user(self.database, person)
+        self.stores.users.create_for_subject(
+            person.id, person.username, person.role.value, AccountKind.PERSON
+        )
         session = a_signed_in_session(
-            PostgresSessions(self.database),
+            self.stores.sessions,
             self.talk_config if address == A_TALK_ADDRESS else self.lobby_config,
             person.id,
         )
@@ -148,41 +152,35 @@ class Hosts:
 
     def give_a_deck_to(self, username: str) -> None:
         """Hand `a-deck` to the person the account store knows by this name."""
-        with self.database.connect() as connection:
-            person = connection.execute(
-                text("SELECT id FROM users WHERE username = :username"),
-                {"username": username},
-            ).scalar_one()
+        (person,) = (
+            account.id
+            for account in self.held.held_accounts()
+            if account.username == username
+        )
         put_a_built_deck(self.store, slug=A_DECK, owner_id=person)
 
     def session_count(self) -> int:
-        """How many session rows the one table holds."""
-        with self.database.connect() as connection:
-            return int(
-                connection.execute(text("SELECT count(*) FROM sessions")).scalar_one()
-            )
+        """How many sessions the stores hold."""
+        return self.held.count("sessions")
 
 
 type SurfaceFactory = Callable[
-    [FakeDeckStore, PostgresSessions, WebAuth], CoPresenterSurface
+    [FakeDeckStore, SessionRecordStore, WebAuth], CoPresenterSurface
 ]
 
 
 def _talk_over(
-    sessions: PostgresSessions,
+    sessions: SessionRecordStore,
     decks: DeckOwners,
     decks_store: FakeDeckStore,
     web_auth: WebAuth,
     copresenter: SurfaceFactory | None,
-) -> tuple[FastAPI, OpenTalks]:
-    """The talk host, its co-presenter surface made over this instance's store.
-
-    The registry is the one the surface's talks register in.
-    """
+) -> FastAPI:
+    """The talk host, its co-presenter surface made over this instance's store."""
     surface = (
         None if copresenter is None else copresenter(decks_store, sessions, web_auth)
     )
-    talk = create_talk(
+    return create_talk(
         TalkParts(
             sessions=sessions,
             catalog=decks.catalog,
@@ -191,7 +189,6 @@ def _talk_over(
             copresenter=surface,
         )
     )
-    return talk, OpenTalks() if surface is None else surface.open_talks
 
 
 def _decks_over_a_store(
@@ -207,14 +204,13 @@ def _decks_over_a_store(
 
 
 def two_hosts(
-    database: Engine,
     *,
     realm: str = AN_ISSUER,
     given: GivenDecks | None = None,
     copresenter: SurfaceFactory | None = None,
     speech_scope: str = A_SPEECH_SCOPE,
 ) -> Hosts:
-    """Both hosts over real identity tables, a fake issuer and one set of decks.
+    """Both hosts over one set of in-memory stores, a fake issuer and one set of decks.
 
     Without `given`, `a-deck` is A's and `b-deck` is B's; `no-deck` belongs to
     nobody. A given deck side is used instead, its store included. The
@@ -224,10 +220,10 @@ def two_hosts(
     people = a_crowd()
     clock = people.clock
     decks, decks_store = _decks_over_a_store(given, clock)
-    sessions = PostgresSessions(database)
+    held = held_in_memory(RecordingAudit())
+    stores = held.stores
     issuer = an_issuer(clock)
     workload_refusals = WorkloadRefusals(issuer)
-    transaction = PostgresIdentityWrites(database, LoggingAuditSink())
     issuer_calls = an_issuer_calls(
         post_token_request=workload_refusals.post_token_request,
         fetch_key_set=issuer.fetch_key_set,
@@ -235,8 +231,8 @@ def two_hosts(
     lobby, _ = a_lobby_app(
         people=people,
         signing_in=SigningIn(
-            sessions=sessions,
-            transaction=transaction,
+            sessions=stores.sessions,
+            transaction=stores.transaction,
             issuer_calls=issuer_calls,
             client=a_client(issuer=realm, speech_scope=speech_scope),
             decks=decks,
@@ -244,47 +240,40 @@ def two_hosts(
     )
     talk_auth = a_talk_auth(
         clock,
-        sessions=sessions,
-        transaction=transaction,
+        sessions=stores.sessions,
+        transaction=stores.transaction,
         issuer_calls=issuer_calls,
         client=a_client(origin=A_TALK_ADDRESS, issuer=realm, speech_scope=speech_scope),
     )
-    talk, open_talks = _talk_over(
-        PostgresSessions(database), decks, decks_store, talk_auth, copresenter
-    )
+    talk = _talk_over(stores.sessions, decks, decks_store, talk_auth, copresenter)
     return Hosts(
-        router=_served_by_host(lobby, talk, open_talks),
+        router=_served_by_host(lobby, talk),
         lobby=lobby,
         talk=talk,
         lobby_config=installed_web_auth_config(lobby),
         talk_config=talk_auth.config,
         issuer=issuer,
         workload_refusals=workload_refusals,
-        database=database,
+        stores=stores,
+        held=held.rows,
         clock=clock,
         store=decks_store,
     )
 
 
-def _served_by_host(lobby: FastAPI, talk: FastAPI, open_talks: OpenTalks) -> ASGIApp:
-    """The host's router over both apps, with chores that never run."""
-    return served_by_host(
-        Instance(
-            lobby=lobby,
-            talk=talk,
-            trusted_proxies=TrustedProxies.parse(""),
-            poller=_never(ChoreCode.SOURCE_POLL),
-            session_sweep=_never(ChoreCode.SESSION_SWEEP),
-            open_talks=open_talks,
-        ),
-        a_settings(),
-    )
+def _served_by_host(lobby: FastAPI, talk: FastAPI) -> ASGIApp:
+    """The api's router over both apps, the lobby's own lifespan entered."""
 
+    @asynccontextmanager
+    async def lifespan(_: Router) -> AsyncGenerator[None]:
+        async with lobby.router.lifespan_context(lobby):
+            yield
 
-def _never(chore_code: ChoreCode) -> Schedule:
-    """A schedule of that chore that no test lives long enough to see run."""
-    return Schedule(
-        chore=lambda: None, chore_code=chore_code, interval=timedelta(days=1)
+    return routed_by_host(
+        lobby=HostedApp(str(urlsplit(A_BROWSERS_ADDRESS).hostname), lobby),
+        talk=HostedApp(str(urlsplit(A_TALK_ADDRESS).hostname), talk),
+        trusted_proxies=TrustedProxies.parse(""),
+        lifespan=lifespan,
     )
 
 
@@ -332,6 +321,6 @@ def cookies_without_values(response: Response) -> list[str]:
     ]
 
 
-def a_talk_host(engine: Engine, given: GivenDecks) -> TestClient:
+def a_talk_host(given: GivenDecks) -> TestClient:
     """A browser signed in at the talk host of an instance with these decks."""
-    return two_hosts(engine, given=given).signed_in_at(A_TALK_ADDRESS)
+    return two_hosts(given=given).signed_in_at(A_TALK_ADDRESS)

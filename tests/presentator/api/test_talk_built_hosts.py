@@ -6,15 +6,12 @@ from http import HTTPStatus
 from typing import Final
 
 import pytest
-from sqlalchemy import Engine
 
 from presentator.api.talk import talk_content_security_policy
 from presentator.contracts.decks import DECK_PATH, talk_address
 from tests.support.lobby import A_TALK_ADDRESS, a_content_security_policy
 from tests.support.log_lines import request_lines
 from tests.support.talk_support import A_DECK, A, two_hosts
-
-pytestmark = pytest.mark.imports_adapter
 
 # Outside `form-action`, a source names no host when it is 'self', 'none',
 # 'unsafe-inline', 'unsafe-hashes', a hash or nonce, or the data: or blob:
@@ -75,10 +72,8 @@ def test_the_talk_hosts_policy_admits_no_host_at_all() -> None:
 
 
 @pytest.mark.parametrize("page_name", ["", "404.html"])
-def test_a_built_talk_page_points_only_at_its_own_origin(
-    page_name: str, engine: Engine
-) -> None:
-    talk_host = two_hosts(engine).signed_in_at(A_TALK_ADDRESS)
+def test_a_built_talk_page_points_only_at_its_own_origin(page_name: str) -> None:
+    talk_host = two_hosts().signed_in_at(A_TALK_ADDRESS)
 
     page = talk_host.get(talk_address(A_DECK) + page_name)
 
@@ -92,11 +87,11 @@ def test_a_built_talk_page_points_only_at_its_own_origin(
 
 
 def test_a_built_talks_request_line_names_the_deck_address_never_the_file(
-    engine: Engine, json_logging: None, caplog: pytest.LogCaptureFixture
+    json_logging: None, caplog: pytest.LogCaptureFixture
 ) -> None:
     del json_logging
     caplog.set_level(logging.INFO)
-    talk_host = two_hosts(engine).signed_in_at(A_TALK_ADDRESS)
+    talk_host = two_hosts().signed_in_at(A_TALK_ADDRESS)
 
     talk_host.get(talk_address(A_DECK) + "404.html")
     (line,) = request_lines(caplog)
@@ -106,11 +101,11 @@ def test_a_built_talks_request_line_names_the_deck_address_never_the_file(
 
 
 def test_a_refused_talk_request_writes_its_request_line_with_the_client_and_no_person(
-    engine: Engine, json_logging: None, caplog: pytest.LogCaptureFixture
+    json_logging: None, caplog: pytest.LogCaptureFixture
 ) -> None:
     del json_logging
     caplog.set_level(logging.INFO)
-    signed_out = two_hosts(engine).browser(A_TALK_ADDRESS)
+    signed_out = two_hosts().browser(A_TALK_ADDRESS)
 
     answer = signed_out.get(talk_address(A_DECK))
     (line,) = request_lines(caplog)

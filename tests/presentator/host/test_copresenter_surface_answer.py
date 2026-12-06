@@ -24,7 +24,6 @@ from agents.backend.fake_gateway import (
     tool_call,
     tool_round,
 )
-from sqlalchemy import Engine, text
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
 from presentator.adapters.build_cache import BuildCache
@@ -68,7 +67,7 @@ from tests.support.instance_settings import A_GATEWAY_KEY
 from tests.support.lobby import NOW
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
 from tests.support.sign_in_support import grant_types
-from tests.support.speech_drive import without_the_lines_sub
+from tests.support.speech_drive import stored_session_rows, without_the_lines_sub
 from tests.support.talk_support import B_DECK, A, Hosts
 
 if TYPE_CHECKING:
@@ -108,7 +107,7 @@ def write_two_runs(builds: Path, *, asked: str) -> None:
     )
 
 
-def the_asked_decks_words_at_its_built_commit(engine: Engine, tmp_path: Path) -> Run:
+def the_asked_decks_words_at_its_built_commit(tmp_path: Path) -> Run:
     """An ask about a deck whose build left its run beside another run."""
     built_at = "a-built-commit"
     write_two_runs(tmp_path / "builds", asked=built_at)
@@ -151,17 +150,16 @@ def the_asked_decks_words_at_its_built_commit(engine: Engine, tmp_path: Path) ->
         arrange=own_the_built_deck,
         body={**SPOKEN_QUESTION, "deck": THE_ASKED},
     )
-    return drive(engine, scenario)
+    return drive(scenario)
 
 
 def test_a_signed_in_admins_ask_reaches_the_gateway_with_only_that_decks_words(
-    engine: Engine,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """CP-1: the deck's words at its built commit, the key as bearer, one text."""
     with json_logged(capsys) as logged:
-        run = the_asked_decks_words_at_its_built_commit(engine, tmp_path)
+        run = the_asked_decks_words_at_its_built_commit(tmp_path)
 
     (request,) = run.gateway.requests
     sent = json.dumps(json.loads(request.content)["messages"])
@@ -226,10 +224,10 @@ def the_ticket_was_released(run: Run) -> bool:
     ],
 )
 def test_an_access_refusal_is_answered_before_the_gateway_is_called(
-    engine: Engine, setup: Scenario, status: HTTPStatus, detail: str
+    setup: Scenario, status: HTTPStatus, detail: str
 ) -> None:
     """CP-6: the ruled 401 and 503 come before the stream, and the ticket is freed."""
-    run = drive(engine, setup)
+    run = drive(setup)
 
     assert run.response.status_code == status
     assert run.response.json() == {"detail": detail}
@@ -238,16 +236,14 @@ def test_an_access_refusal_is_answered_before_the_gateway_is_called(
     assert the_ticket_was_released(run)
 
 
-def test_a_session_that_ended_during_the_grant_asked_the_issuer_exactly_once(
-    engine: Engine,
-) -> None:
+def test_a_session_that_ended_during_the_grant_asked_the_issuer_exactly_once() -> None:
     """The grant ran, and nothing was spent after it."""
-    run = drive(engine, Scenario(before_ask=the_session_ends_during_the_grant))
+    run = drive(Scenario(before_ask=the_session_ends_during_the_grant))
 
     assert run.grants_since_sign_in == ["refresh_token"]
 
 
-def test_a_doubled_session_cookie_is_refused_before_any_grant(engine: Engine) -> None:
+def test_a_doubled_session_cookie_is_refused_before_any_grant() -> None:
     """Webauth reads a doubled cookie as no session, so its gate refuses.
 
     The refusal is the library's 401 before the route runs, as it answers the
@@ -255,7 +251,7 @@ def test_a_doubled_session_cookie_is_refused_before_any_grant(engine: Engine) ->
     sign in); the route's own 401 "Not authenticated" for a missing admission
     is pinned in test_copresenter.py.
     """
-    run = drive(engine)
+    run = drive()
     grants = len(grant_types(run.hosts.issuer))
     session = run.talk.cookies[DEFAULT_SESSION_COOKIE_NAME]
     named = f"{DEFAULT_SESSION_COOKIE_NAME}={session}"
@@ -272,11 +268,9 @@ def test_a_doubled_session_cookie_is_refused_before_any_grant(engine: Engine) ->
     assert len(grant_types(run.hosts.issuer)) == grants
 
 
-def test_a_person_outside_the_api_group_is_not_enabled_and_no_call_is_made(
-    engine: Engine,
-) -> None:
+def test_a_person_outside_the_api_group_is_not_enabled_and_no_call_is_made() -> None:
     """CP-3, CP-6: the overlay reads the literal `not-enabled`, so it is spelled out."""
-    run = drive(engine, Scenario(groups=ADMIN_GROUPS))
+    run = drive(Scenario(groups=ADMIN_GROUPS))
 
     assert run.events == ["error"]
     assert run.error_payload() == {
@@ -287,11 +281,11 @@ def test_a_person_outside_the_api_group_is_not_enabled_and_no_call_is_made(
     assert the_ticket_was_released(run)
 
 
-def test_a_group_removed_at_the_issuer_between_two_questions_refuses_the_second(
-    engine: Engine,
-) -> None:
+def test_a_group_removed_at_the_issuer_between_two_questions_refuses_the_second() -> (
+    None
+):
     """CP-3: the groups are read anew for every question."""
-    run = drive(engine)
+    run = drive()
     run.hosts.issuer.subject_claims[A.id]["groups"] = ADMIN_GROUPS
 
     second = ask_as_asked(run.talk)
@@ -301,17 +295,11 @@ def test_a_group_removed_at_the_issuer_between_two_questions_refuses_the_second(
     assert len(run.gateway.requests) == 1
 
 
-def test_a_talk_session_that_keeps_no_id_token_asks_and_is_answered(
-    engine: Engine,
-) -> None:
+def test_a_talk_session_that_keeps_no_id_token_asks_and_is_answered() -> None:
     """The talk host stores no ID token, and the answer comes anyway."""
-    run = drive(engine)
+    run = drive()
 
-    with run.hosts.database.connect() as connection:
-        stored = list(
-            connection.execute(text("SELECT id_token FROM sessions")).scalars()
-        )
-    assert stored == [None]
+    assert [row["id_token"] for row in stored_session_rows(run.hosts)] == [None]
     assert run.events[-1] == "done"
 
 
@@ -327,10 +315,10 @@ def test_a_talk_session_that_keeps_no_id_token_asks_and_is_answered(
     ],
 )
 def test_a_gateway_that_does_not_answer_ends_in_a_plain_error_and_never_in_done(
-    engine: Engine, reply: Reply
+    reply: Reply,
 ) -> None:
     """No reason reaches the overlay, and no word was spoken."""
-    run = drive(engine, Scenario(gateway=lambda: FakeGateway(reply)))
+    run = drive(Scenario(gateway=lambda: FakeGateway(reply)))
 
     assert run.events == ["error"]
     assert "reason" not in run.error_payload()
@@ -355,10 +343,10 @@ def test_a_gateway_that_does_not_answer_ends_in_a_plain_error_and_never_in_done(
     ],
 )
 def test_a_busy_gateway_or_a_spent_budget_ends_in_its_own_error_reason(
-    engine: Engine, reply: Reply, stop: dict[str, object]
+    reply: Reply, stop: dict[str, object]
 ) -> None:
     """CP-6: the overlay reads these literals, so they are spelled out."""
-    run = drive(engine, Scenario(gateway=lambda: FakeGateway(reply)))
+    run = drive(Scenario(gateway=lambda: FakeGateway(reply)))
 
     assert run.events == ["error"]
     assert run.error_payload() == {"message": "the answer could not be spoken", **stop}
@@ -366,40 +354,36 @@ def test_a_busy_gateway_or_a_spent_budget_ends_in_its_own_error_reason(
     assert the_ticket_was_released(run)
 
 
-def test_a_refused_connection_ends_in_a_plain_error(engine: Engine) -> None:
+def test_a_refused_connection_ends_in_a_plain_error() -> None:
     """The refusing transport."""
-    run = drive(engine, Scenario(gateway=RefusingTransport))
+    run = drive(Scenario(gateway=RefusingTransport))
 
     assert run.events == ["error"]
     assert "reason" not in run.error_payload()
     assert len(run.gateway.requests) == 1
 
 
-def test_speech_failing_on_the_second_sentence_ends_after_the_first_in_error(
-    engine: Engine,
-) -> None:
+def test_speech_failing_on_the_second_sentence_ends_after_the_first_in_error() -> None:
     """The first sentence was spoken before the failure."""
     scenario = Scenario(
         gateway=lambda: FakeGateway(completion(f"{TWO_SENTENCES} Dritter.")),
         speaking_fails_at=1,
     )
 
-    run = drive(engine, scenario)
+    run = drive(scenario)
 
     assert run.events == ["text", "sentence", "audio", "sentence", "error"]
     assert "reason" not in run.error_payload()
     assert the_ticket_was_released(run)
 
 
-def test_the_first_sentence_is_spoken_before_the_last_piece_is_read(
-    engine: Engine,
-) -> None:
+def test_the_first_sentence_is_spoken_before_the_last_piece_is_read() -> None:
     """An answer streamed in pieces has its first sentence out before its last piece."""
     scenario = Scenario(
         gateway=lambda: FakeGateway(completion("Erster Satz. ", "Zweiter ", "Satz."))
     )
 
-    events = drive(engine, scenario).events
+    events = drive(scenario).events
 
     last_piece = max(at for at, name in enumerate(events) if name == "text")
     assert events.index("sentence") < last_piece
@@ -419,14 +403,12 @@ class ChangeOnceTheAnswerHangs:
         self.change(hosts)
 
 
-def test_an_answer_ends_within_one_recheck_when_the_session_goes(
-    engine: Engine,
-) -> None:
+def test_an_answer_ends_within_one_recheck_when_the_session_goes() -> None:
     """CP-14: the stream ends on its session-end reason; the held call is cancelled."""
     recheck = ChangeOnceTheAnswerHangs(delete_the_sessions)
     scenario = Scenario(gateway=HeldTransport, delay=recheck)
 
-    run = drive(engine, scenario)
+    run = drive(scenario)
 
     assert isinstance(run.gateway, HeldTransport)
     assert run.response.status_code == HTTPStatus.OK
@@ -445,22 +427,20 @@ def test_an_answer_ends_within_one_recheck_when_the_session_goes(
     ],
 )
 def test_a_deck_without_readable_words_ends_in_error_and_never_calls_the_gateway(
-    engine: Engine, texts: FakeDeckTexts
+    texts: FakeDeckTexts,
 ) -> None:
     """CP-1: a deck with no words has nothing to ask about."""
-    run = drive(engine, Scenario(texts=texts))
+    run = drive(Scenario(texts=texts))
 
     assert run.events == ["error"]
     assert run.gateway.requests == []
     assert the_ticket_was_released(run)
 
 
-def test_another_admins_deck_gets_the_ghosts_refusal_and_spends_no_grant(
-    engine: Engine,
-) -> None:
+def test_another_admins_deck_gets_the_ghosts_refusal_and_spends_no_grant() -> None:
     """CP-2: the ownership refusal comes before any grant is made."""
-    ghost = drive(engine, Scenario(body={**SPOKEN_QUESTION, "deck": "ghost"}))
-    foreign = drive(engine, Scenario(body={**SPOKEN_QUESTION, "deck": B_DECK}))
+    ghost = drive(Scenario(body={**SPOKEN_QUESTION, "deck": "ghost"}))
+    foreign = drive(Scenario(body={**SPOKEN_QUESTION, "deck": B_DECK}))
 
     assert foreign.response.status_code == HTTPStatus.NOT_FOUND
     assert foreign.response.content == ghost.response.content
@@ -532,16 +512,15 @@ def what_the_ask_must_not_show(run: Run) -> tuple[str, ...]:
 
 
 def accounts_of(hosts: Hosts) -> list[str]:
-    with hosts.database.connect() as connection:
-        return list(connection.execute(text("SELECT id FROM users")).scalars())
+    return [account.id for account in hosts.held.held_accounts()]
 
 
 @pytest.mark.parametrize("scenario", LEAK_SCENARIOS.values(), ids=LEAK_SCENARIOS)
 def test_no_secret_or_word_of_the_person_reaches_a_log_record_or_the_browser(
-    engine: Engine, scenario: Scenario
+    scenario: Scenario,
 ) -> None:
     """Every log record and error of the ask, and all the browser got."""
-    run = drive(engine, scenario)
+    run = drive(scenario)
 
     logged = everything_shown(without_the_lines_sub(run.logged), run.errors)
     browser = f"{run.response.headers}\n{run.response.text}"
@@ -551,14 +530,10 @@ def test_no_secret_or_word_of_the_person_reaches_a_log_record_or_the_browser(
     assert run.logged
 
 
-def test_every_generated_answer_event_says_ai_generated_and_error_does_not(
-    engine: Engine,
-) -> None:
+def test_every_generated_answer_event_says_ai_generated_and_error_does_not() -> None:
     """CP-12: text, sentence, audio and done say ai_generated; error does not."""
-    answered = _payloads_by_event(drive(engine).response.text)
-    refused = _payloads_by_event(
-        drive(engine, Scenario(groups=ADMIN_GROUPS)).response.text
-    )
+    answered = _payloads_by_event(drive().response.text)
+    refused = _payloads_by_event(drive(Scenario(groups=ADMIN_GROUPS)).response.text)
 
     assert {"text", "sentence", "audio", "done"} <= answered.keys()
     assert all(
@@ -570,9 +545,7 @@ def test_every_generated_answer_event_says_ai_generated_and_error_does_not(
     assert "ai_generated" not in refused["error"][0]
 
 
-def test_a_slide_event_carries_the_number_without_the_ai_mark(
-    engine: Engine,
-) -> None:
+def test_a_slide_event_carries_the_number_without_the_ai_mark() -> None:
     """CP-12: the slide event is a control event like error, so it is not marked."""
     scenario = Scenario(
         gateway=lambda: FakeGateway(
@@ -581,7 +554,7 @@ def test_a_slide_event_carries_the_number_without_the_ai_mark(
         )
     )
 
-    answered = _payloads_by_event(drive(engine, scenario).response.text)
+    answered = _payloads_by_event(drive(scenario).response.text)
 
     assert answered["slide"] == [{"number": 3}]
     assert answered["done"][0]["ai_generated"] is True

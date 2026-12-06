@@ -45,7 +45,6 @@ from tests.support.talk_support import A_DECK
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
 
-    from sqlalchemy import Engine
     from starlette.testclient import WebSocketTestSession
 
     from tests.support.speech_drive import SpeechInstance
@@ -253,7 +252,6 @@ class Talking:
 
 @contextmanager
 def a_talk(
-    engine: Engine,
     *replies: Reply,
     deck: str = A_DECK,
     limiter: Callable[[], RecordingLimiter] = SignalledLimiter,
@@ -275,7 +273,7 @@ def a_talk(
         hearing_fails_on_line=hearing_fails_on_line,
     )
     with (
-        a_speech_instance(engine, scenario) as instance,
+        a_speech_instance(scenario) as instance,
         instance.talk.websocket_connect(
             f"{TALK}?deck={deck}&language=de", headers=ORIGIN
         ) as socket,
@@ -312,9 +310,7 @@ def lines_in(body: dict[str, Any]) -> list[dict[str, Any]]:
     return [json.loads(line) for line in body["messages"][-1]["content"].splitlines()]
 
 
-def closed_at_open(
-    engine: Engine, url: str, *, texts: FakeDeckTexts | None = None
-) -> tuple[int, int]:
+def closed_at_open(url: str, *, texts: FakeDeckTexts | None = None) -> tuple[int, int]:
     """The close code of a talk refused at open, and the gateway's request count.
 
     The hearing stays open, so only the route's own refusal can end the talk.
@@ -325,7 +321,7 @@ def closed_at_open(
         texts=texts or FakeDeckTexts(),
     )
     with (
-        a_speech_instance(engine, scenario) as instance,
+        a_speech_instance(scenario) as instance,
         pytest.raises(WebSocketDisconnect) as closed,
         instance.talk.websocket_connect(url, headers=ORIGIN) as socket,
     ):

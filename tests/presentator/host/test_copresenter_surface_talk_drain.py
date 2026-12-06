@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Final
+from typing import Final
 
 import pytest
 
@@ -13,8 +13,6 @@ from tests.support.talk_drive import A_LINE, SENTENCES, a_talk, requests_of
 
 pytestmark = pytest.mark.integration
 
-if TYPE_CHECKING:
-    from sqlalchemy import Engine
 
 _NORMAL_CLOSURE: Final = 1000
 _SERVICE_RESTART: Final = 1012
@@ -27,10 +25,10 @@ def _kinds(frames: list[dict[str, object]]) -> list[object]:
 
 
 def test_a_stop_that_begins_while_a_sound_plays_lets_the_decision_end(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """CP-16: a stopping pod lets a running answer finish."""
-    with json_logged(capsys) as logged, a_talk(engine) as talk:
+    with json_logged(capsys) as logged, a_talk() as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         first = talk.next_sound()
         talk.stop()
@@ -48,9 +46,9 @@ def test_a_stop_that_begins_while_a_sound_plays_lets_the_decision_end(
 
 
 def test_a_line_heard_after_the_stop_wakes_no_decision_and_sends_no_error(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    with json_logged(capsys) as logged, a_talk(engine) as talk:
+    with json_logged(capsys) as logged, a_talk() as talk:
         talk.say(A_LINE)
         first = talk.next_sound()
         talk.stop()
@@ -69,11 +67,9 @@ def test_a_line_heard_after_the_stop_wakes_no_decision_and_sends_no_error(
     assert len(events_of(logged, "answer.ended")) == 1
 
 
-def test_the_talk_closes_1012_as_soon_as_the_drained_decision_ends(
-    engine: Engine,
-) -> None:
+def test_the_talk_closes_1012_as_soon_as_the_drained_decision_ends() -> None:
     """CP-16: a stopping pod closes the hearing with 1012."""
-    with a_talk(engine) as talk:
+    with a_talk() as talk:
         talk.say(A_LINE)
         first = talk.next_sound()
         talk.stop()
@@ -87,10 +83,8 @@ def test_the_talk_closes_1012_as_soon_as_the_drained_decision_ends(
     assert talk.instance.limiter.freed == [talk.session_id]
 
 
-def test_a_decision_that_ends_on_a_pod_that_is_not_stopping_closes_nothing(
-    engine: Engine,
-) -> None:
-    with a_talk(engine) as talk:
+def test_a_decision_that_ends_on_a_pod_that_is_not_stopping_closes_nothing() -> None:
+    with a_talk() as talk:
         talk.say(A_LINE)
         talk.play_through()
         talk.play_through()
@@ -99,10 +93,8 @@ def test_a_decision_that_ends_on_a_pod_that_is_not_stopping_closes_nothing(
         assert talk.next_sound()["text"] == SENTENCES[0]
 
 
-def test_a_stopping_pod_closes_a_talk_with_no_decision_1012_within_one_poll(
-    engine: Engine,
-) -> None:
-    with a_talk(engine) as talk:
+def test_a_stopping_pod_closes_a_talk_with_no_decision_1012_within_one_poll() -> None:
+    with a_talk() as talk:
         talk.stop()
 
         frames, closed_with = talk.frames_until_closed()
@@ -112,9 +104,9 @@ def test_a_stopping_pod_closes_a_talk_with_no_decision_1012_within_one_poll(
 
 
 def test_a_decision_the_browser_never_reports_played_is_cut_at_the_limit(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    with json_logged(capsys) as logged, a_talk(engine) as talk:
+    with json_logged(capsys) as logged, a_talk() as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         sound = talk.next_sound()
         talk.stop()
@@ -129,10 +121,10 @@ def test_a_decision_the_browser_never_reports_played_is_cut_at_the_limit(
     assert (answer["outcome"], answer["trace_id"]) == ("cancelled", _A_TRACE)
 
 
-def test_a_session_that_ends_during_the_drain_ends_the_talk_as_it_would_at_any_time(
-    engine: Engine,
-) -> None:
-    with a_talk(engine) as talk:
+def test_a_session_ending_during_the_drain_ends_the_talk_as_it_would_at_any_time() -> (
+    None
+):
+    with a_talk() as talk:
         talk.say(A_LINE)
         talk.next_sound()
         talk.stop()

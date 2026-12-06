@@ -12,7 +12,6 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Final
 
 from agents.backend.fake_gateway import FakeGateway, completion
-from sqlalchemy import text
 
 from presentator.adapters.sentences import split_sentences
 from presentator.adapters.session_access import SessionAccess
@@ -71,11 +70,10 @@ if TYPE_CHECKING:
 
     from fastapi.testclient import TestClient
     from httpx2 import Response
-    from sqlalchemy import Engine
     from webauth.oidc import TokenRequest
+    from webauth.ports import SessionRecordStore
     from webauth.web_auth import WebAuth
 
-    from presentator.adapters.postgres.sessions import PostgresSessions
     from presentator.ports.copresenter import (
         AgentAnswers,
         DeckTexts,
@@ -84,7 +82,7 @@ if TYPE_CHECKING:
 
 
 def two_hosts_with_a_copresenter(
-    engine: Engine, delay: Callable[[float], Awaitable[None]] = asyncio.sleep
+    delay: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> tuple[Hosts, PrivateFakes]:
     """Both hosts, the talk host serving the co-presenter over private fakes."""
     private = PrivateFakes()
@@ -95,7 +93,7 @@ def two_hosts_with_a_copresenter(
         deadline_seconds=AN_ANSWER_DEADLINE_SECONDS,
         delay=delay,
     )
-    hosts = two_hosts(engine, copresenter=lambda _store, _sessions, _auth: surface)
+    hosts = two_hosts(copresenter=lambda _store, _sessions, _auth: surface)
     return hosts, private
 
 
@@ -244,8 +242,8 @@ def a_gateway_error(error_type: str) -> bytes:
 
 
 def delete_the_sessions(hosts: Hosts) -> None:
-    with hosts.database.begin() as connection:
-        connection.execute(text("DELETE FROM sessions"))
+    for session in hosts.held.held_sessions():
+        hosts.stores.sessions.delete(session.id)
 
 
 def the_session_ends_during_the_grant(hosts: Hosts) -> None:
@@ -306,7 +304,7 @@ class Scenario:
     headers: Mapping[str, str] = field(default_factory=dict[str, str])
 
 
-def _access_over(auth: WebAuth, sessions: PostgresSessions) -> SessionAccess:
+def _access_over(auth: WebAuth, sessions: SessionRecordStore) -> SessionAccess:
     return SessionAccess(
         auth.relying_party,
         sessions,
@@ -328,7 +326,7 @@ def arrange_the_issuer(hosts: Hosts, scenario: Scenario) -> None:
     scenario.arrange(hosts)
 
 
-def drive(engine: Engine, scenario: Scenario = Scenario()) -> Run:
+def drive(scenario: Scenario = Scenario()) -> Run:
     """Sign an admin in at the talk host, then ask once."""
     gateway = scenario.gateway()
     limiter = RecordingLimiter()
@@ -343,7 +341,7 @@ def drive(engine: Engine, scenario: Scenario = Scenario()) -> Run:
             await scenario.delay(gateway, hosts_made[0], seconds)
 
     def surface(
-        store: FakeDeckStore, sessions: PostgresSessions, auth: WebAuth
+        store: FakeDeckStore, sessions: SessionRecordStore, auth: WebAuth
     ) -> CoPresenterSurface:
         return CoPresenterSurface(
             use=CoPresenterUse(
@@ -369,7 +367,7 @@ def drive(engine: Engine, scenario: Scenario = Scenario()) -> Run:
             delay=wait,
         )
 
-    hosts = two_hosts(engine, copresenter=surface)
+    hosts = two_hosts(copresenter=surface)
     hosts_made.append(hosts)
     talk, grants_before, response, logged = sign_in_and_ask(hosts, scenario)
     return Run(

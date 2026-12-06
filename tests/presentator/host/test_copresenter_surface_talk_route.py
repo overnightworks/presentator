@@ -9,7 +9,6 @@ import anyio
 import pytest
 from agents.backend.fake_gateway import Reply, completion
 from speech_client import wire
-from sqlalchemy import text
 from starlette.websockets import WebSocketDisconnect
 
 from presentator.api.copresenter import GENERIC_ANSWER_FAILURE
@@ -47,8 +46,6 @@ pytestmark = pytest.mark.integration
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from sqlalchemy import Engine
-
     from tests.support.talk_support import Hosts
 
 _POLICY_VIOLATION: Final = 1008
@@ -60,10 +57,10 @@ _A_TRACE: Final = "1" * 32
 _A_TURN: Final = f"00-{_A_TRACE}-{'2' * 16}-01"
 
 
-def test_a_heard_final_wakes_one_decision_and_each_sentence_waits_for_the_one_before(
-    engine: Engine,
-) -> None:
-    with a_talk(engine) as talk:
+def test_a_heard_final_wakes_one_decision_and_each_sentence_waits_for_the_last() -> (
+    None
+):
+    with a_talk() as talk:
         talk.say(A_LINE)
         heard, first = talk.until("audio")
 
@@ -82,10 +79,10 @@ def test_a_heard_final_wakes_one_decision_and_each_sentence_waits_for_the_one_be
         assert second["text"] == SENTENCES[1]
 
 
-def test_a_silent_reply_sends_no_sound_and_the_next_line_still_wakes_a_decision(
-    engine: Engine,
-) -> None:
-    with a_talk(engine, completion("[silent]"), completion(TWO_SENTENCES)) as talk:
+def test_a_silent_reply_sends_no_sound_and_the_next_line_still_wakes_a_decision() -> (
+    None
+):
+    with a_talk(completion("[silent]"), completion(TWO_SENTENCES)) as talk:
         talk.say(A_LINE)
         talk.say("Noch eine Zeile.")
 
@@ -94,10 +91,8 @@ def test_a_silent_reply_sends_no_sound_and_the_next_line_still_wakes_a_decision(
         assert [frame["kind"] for frame in frames] == ["heard", "heard", "audio"]
 
 
-def test_the_model_gets_only_the_opened_decks_words_and_one_tool(
-    engine: Engine,
-) -> None:
-    with a_talk(engine) as talk:
+def test_the_model_gets_only_the_opened_decks_words_and_one_tool() -> None:
+    with a_talk() as talk:
         talk.say(A_LINE)
         talk.next_sound()
         (request,) = requests_of(talk)
@@ -107,10 +102,8 @@ def test_the_model_gets_only_the_opened_decks_words_and_one_tool(
 
 
 @pytest.mark.parametrize("deck", ["no-such-deck", B_DECK])
-def test_a_deck_the_person_does_not_own_closes_1008_and_asks_nothing(
-    engine: Engine, deck: str
-) -> None:
-    code, requests = closed_at_open(engine, f"{TALK}?deck={deck}&language=de")
+def test_a_deck_the_person_does_not_own_closes_1008_and_asks_nothing(deck: str) -> None:
+    code, requests = closed_at_open(f"{TALK}?deck={deck}&language=de")
 
     assert (code, requests) == (_POLICY_VIOLATION, 0)
 
@@ -127,9 +120,9 @@ def test_a_deck_the_person_does_not_own_closes_1008_and_asks_nothing(
     ],
 )
 def test_a_query_without_the_deck_and_the_language_once_each_closes_1008(
-    engine: Engine, query: str
+    query: str,
 ) -> None:
-    code, _requests = closed_at_open(engine, f"{TALK}?{query}")
+    code, _requests = closed_at_open(f"{TALK}?{query}")
 
     assert code == _POLICY_VIOLATION
 
@@ -138,10 +131,10 @@ def _outside_the_api_group(hosts: Hosts) -> None:
     hosts.issuer.subject_claims[A.id]["groups"] = _API_LESS_GROUPS
 
 
-def test_a_person_outside_the_api_group_gets_not_enabled_and_the_gateway_no_request(
-    engine: Engine,
-) -> None:
-    with a_talk(engine, arrange=_outside_the_api_group) as talk:
+def test_a_person_outside_the_api_group_gets_not_enabled_and_no_gateway_request() -> (
+    None
+):
+    with a_talk(arrange=_outside_the_api_group) as talk:
         talk.say(A_LINE)
 
         (error,) = talk.until("error")[-1:]
@@ -150,10 +143,10 @@ def test_a_person_outside_the_api_group_gets_not_enabled_and_the_gateway_no_requ
         assert requests_of(talk) == []
 
 
-def test_a_person_who_leaves_the_api_group_mid_talk_is_refused_at_the_next_decision(
-    engine: Engine,
-) -> None:
-    with a_talk(engine) as talk:
+def test_a_person_leaving_the_api_group_mid_talk_is_refused_at_the_next_decision() -> (
+    None
+):
+    with a_talk() as talk:
         talk.say(A_LINE)
         talk.play_through()
         talk.play_through()
@@ -166,21 +159,16 @@ def test_a_person_who_leaves_the_api_group_mid_talk_is_refused_at_the_next_decis
         assert len(requests_of(talk)) == 1
 
 
-def test_an_admin_demoted_mid_talk_is_still_answered(engine: Engine) -> None:
-    with a_talk(engine) as talk:
-        with talk.instance.hosts.database.begin() as connection:
-            connection.execute(
-                text("UPDATE users SET role = 'user' WHERE id = :id"), {"id": A.id}
-            )
+def test_an_admin_demoted_mid_talk_is_still_answered() -> None:
+    with a_talk() as talk:
+        talk.instance.hosts.stores.users.set_role(A.id, Role.USER.value)
         talk.say(A_LINE)
 
         assert talk.next_sound()["ai_generated"] is True
 
 
-def test_the_model_sees_the_lines_fixed_label_and_neither_the_name_nor_the_subject(
-    engine: Engine,
-) -> None:
-    with a_talk(engine) as talk:
+def test_the_model_sees_the_lines_fixed_label_and_not_the_name_or_the_subject() -> None:
+    with a_talk() as talk:
         talk.say(A_LINE)
         talk.next_sound()
         (request,) = requests_of(talk)
@@ -216,16 +204,14 @@ _REASONS: Final = {
 
 
 @pytest.mark.parametrize("case", _REFUSALS)
-def test_a_stopped_decision_sends_one_error_frame_with_its_reason(
-    engine: Engine, case: str
-) -> None:
+def test_a_stopped_decision_sends_one_error_frame_with_its_reason(case: str) -> None:
     replies, limiter, arrange = _REFUSALS[case]
     options: dict[str, Any] = {}
     if limiter is not None:
         options["limiter"] = limiter
     if arrange is not None:
         options["arrange"] = arrange
-    with a_talk(engine, *replies, **options) as talk:
+    with a_talk(*replies, **options) as talk:
         talk.say(A_LINE)
 
         error = talk.until("error")[-1]
@@ -237,8 +223,8 @@ def test_a_stopped_decision_sends_one_error_frame_with_its_reason(
         }
 
 
-def test_a_line_heard_in_english_is_spoken_in_english(engine: Engine) -> None:
-    with a_talk(engine) as talk:
+def test_a_line_heard_in_english_is_spoken_in_english() -> None:
+    with a_talk() as talk:
         talk.say("Hello everyone.", language=wire.Language.EN)
         talk.next_sound()
 
@@ -248,9 +234,9 @@ def test_a_line_heard_in_english_is_spoken_in_english(engine: Engine) -> None:
 
 
 def test_a_session_that_ends_while_a_sound_plays_stops_it_and_closes_in_order(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    with json_logged(capsys) as logged, a_talk(engine) as talk:
+    with json_logged(capsys) as logged, a_talk() as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         sound = talk.next_sound()
         delete_the_sessions(talk.instance.hosts)
@@ -276,9 +262,9 @@ def test_a_session_that_ends_while_a_sound_plays_stops_it_and_closes_in_order(
 
 
 def test_a_loop_that_raises_ends_the_hearing_and_closes_the_socket_1011(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    with json_logged(capsys) as logged, a_talk(engine, limiter=BrokenLimiter) as talk:
+    with json_logged(capsys) as logged, a_talk(limiter=BrokenLimiter) as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
 
         closed_with = talk.until_closed()
@@ -302,19 +288,15 @@ def test_a_loop_that_raises_ends_the_hearing_and_closes_the_socket_1011(
     ],
 )
 def test_a_deck_without_readable_words_closes_1011_and_asks_nothing(
-    engine: Engine, texts: FakeDeckTexts
+    texts: FakeDeckTexts,
 ) -> None:
-    code, requests = closed_at_open(
-        engine, f"{TALK}?deck={A_DECK}&language=de", texts=texts
-    )
+    code, requests = closed_at_open(f"{TALK}?deck={A_DECK}&language=de", texts=texts)
 
     assert (code, requests) == (_INTERNAL_ERROR, 0)
 
 
-def test_a_talk_whose_hearing_ends_with_nothing_heard_closes_in_order(
-    engine: Engine,
-) -> None:
-    with a_talk(engine) as talk:
+def test_a_talk_whose_hearing_ends_with_nothing_heard_closes_in_order() -> None:
+    with a_talk() as talk:
         talk.cues.close()
 
         closed_with = talk.until_closed()
@@ -329,9 +311,9 @@ def test_a_talk_whose_hearing_ends_with_nothing_heard_closes_in_order(
     ids=["session-gone", "store-fails"],
 )
 def test_a_person_whose_groups_cannot_be_read_mid_talk_is_stopped_before_the_gateway(
-    engine: Engine, arrange: Callable[[Hosts], None]
+    arrange: Callable[[Hosts], None],
 ) -> None:
-    with a_talk(engine) as talk:
+    with a_talk() as talk:
         talk.say(A_LINE)
         talk.play_through()
         talk.play_through()
@@ -344,10 +326,10 @@ def test_a_person_whose_groups_cannot_be_read_mid_talk_is_stopped_before_the_gat
         assert len(requests_of(talk)) == 1
 
 
-def test_a_speech_outage_ends_the_answer_and_the_next_line_still_wakes_a_decision(
-    engine: Engine,
-) -> None:
-    with a_talk(engine) as talk:
+def test_a_speech_outage_ends_the_answer_and_the_next_line_still_wakes_a_decision() -> (
+    None
+):
+    with a_talk() as talk:
         talk.instance.service.speak_answers.append(
             a_refusal(wire.RefusalCode.UNAVAILABLE)
         )
@@ -379,9 +361,9 @@ def test_a_stopping_pod_closes_a_talk_with_1012_at_open() -> None:
 
 
 def test_a_decision_writes_one_answer_line_in_the_trace_of_the_line_that_woke_it(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    with json_logged(capsys) as logged, a_talk(engine) as talk:
+    with json_logged(capsys) as logged, a_talk() as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         talk.play_through()
         talk.play_through()
@@ -396,11 +378,11 @@ def test_a_decision_writes_one_answer_line_in_the_trace_of_the_line_that_woke_it
 
 
 def test_a_refused_decision_names_the_reason_in_its_line_and_reaches_no_gateway(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     with (
         json_logged(capsys) as logged,
-        a_talk(engine, limiter=HeldByAnotherPod) as talk,
+        a_talk(limiter=HeldByAnotherPod) as talk,
     ):
         talk.say(A_LINE, traceparent=_A_TURN)
         talk.until("error")
@@ -418,9 +400,9 @@ def test_a_refused_decision_names_the_reason_in_its_line_and_reaches_no_gateway(
 
 
 def test_a_gateway_stop_writes_one_stop_line_and_ends_the_decision_unavailable(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    with json_logged(capsys) as logged, a_talk(engine, Reply(500)) as talk:
+    with json_logged(capsys) as logged, a_talk(Reply(500)) as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         talk.until("error")
         talk.leave()
@@ -435,9 +417,9 @@ def test_a_gateway_stop_writes_one_stop_line_and_ends_the_decision_unavailable(
 
 
 def test_a_decision_cut_by_the_browser_leaving_ends_cancelled_in_its_trace(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    with json_logged(capsys) as logged, a_talk(engine) as talk:
+    with json_logged(capsys) as logged, a_talk() as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         talk.next_sound()
         talk.leave()
@@ -446,8 +428,8 @@ def test_a_decision_cut_by_the_browser_leaving_ends_cancelled_in_its_trace(
     assert (answer["outcome"], answer["trace_id"]) == ("cancelled", _A_TRACE)
 
 
-def _a_talk_whose_hearing_fails(engine: Engine) -> None:
-    with a_talk(engine, hearing_fails_on_line=2) as talk:
+def _a_talk_whose_hearing_fails() -> None:
+    with a_talk(hearing_fails_on_line=2) as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         talk.next_sound()
         talk.say(A_LINE)
@@ -457,19 +439,19 @@ def _a_talk_whose_hearing_fails(engine: Engine) -> None:
 
 
 def test_a_decision_cut_by_a_hearing_that_fails_ends_cancelled_in_its_trace(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     with json_logged(capsys) as logged, pytest.raises(HearingFaultError):
-        _a_talk_whose_hearing_fails(engine)
+        _a_talk_whose_hearing_fails()
 
     (answer,) = events_of(logged, "answer.ended")
     assert (answer["outcome"], answer["trace_id"]) == ("cancelled", _A_TRACE)
 
 
 def test_a_line_that_repeats_the_answer_wakes_nothing_and_is_logged_without_its_text(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    with json_logged(capsys) as logged, a_talk(engine) as talk:
+    with json_logged(capsys) as logged, a_talk() as talk:
         talk.say(A_LINE)
         talk.play_through()
         talk.play_through()

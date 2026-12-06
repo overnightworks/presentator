@@ -15,7 +15,6 @@ from urllib.parse import urlsplit
 
 from logline.testing import configured
 from speech_client.outcomes import PastDeadline
-from sqlalchemy import text
 from starlette.websockets import WebSocketDisconnect
 
 from presentator.adapters.sentences import split_sentences
@@ -63,6 +62,7 @@ from tests.support.failing_hearing import hearing_failing_on
 from tests.support.instance_settings import an_agent_config, the_speech_voices
 from tests.support.leak_support import everything_shown
 from tests.support.lobby import A_BROWSERS_HEADERS, A_SPEECH_SCOPE, A_TALK_ADDRESS
+from tests.support.scene_stores import revealed
 from tests.support.sign_in_support import (
     grant_types,
     hands_out_the_refresh_token,
@@ -87,11 +87,10 @@ if TYPE_CHECKING:
 
     from fastapi.testclient import TestClient
     from httpx2 import Response
-    from sqlalchemy import Engine
     from starlette.types import Message, Scope
+    from webauth.ports import SessionRecordStore
     from webauth.web_auth import WebAuth
 
-    from presentator.adapters.postgres.sessions import PostgresSessions
     from presentator.contracts.copresenter import (
         CoPresenterReadiness,
         CoPresenterUnavailableError,
@@ -271,14 +270,14 @@ def a_surface_over(
     adapters: tuple[SpeechHearingPort, SpeechSpeaking],
     scenario: SpeechScenario,
     witnesses: _Witnesses,
-) -> Callable[[FakeDeckStore, PostgresSessions, WebAuth], CoPresenterSurface]:
+) -> Callable[[FakeDeckStore, SessionRecordStore, WebAuth], CoPresenterSurface]:
     """The talk host's surface over the real speech adapters and session access."""
     hearing, speaking = adapters
     gateway = witnesses.gateway
     errors = witnesses.errors
 
     def surface(
-        store: FakeDeckStore, sessions: PostgresSessions, auth: WebAuth
+        store: FakeDeckStore, sessions: SessionRecordStore, auth: WebAuth
     ) -> CoPresenterSurface:
         return CoPresenterSurface(
             use=CoPresenterUse(
@@ -322,7 +321,7 @@ def a_surface_over(
 
 @contextmanager
 def a_speech_instance(
-    engine: Engine, scenario: SpeechScenario | None = None
+    scenario: SpeechScenario | None = None,
 ) -> Generator[SpeechInstance]:
     """Sign an admin in at the talk host, over the fake service, for the block."""
     scenario = scenario or SpeechScenario()
@@ -335,7 +334,6 @@ def a_speech_instance(
     with a_served_origin(serving) as origin:
         hearing, speaking = _real_speech_adapters(origin, scenario)
         hosts = two_hosts(
-            engine,
             copresenter=a_surface_over(
                 (
                     hearing_failing_on(hearing, scenario.hearing_fails_on_line),
@@ -514,11 +512,18 @@ def _assert_the_body_keeps_the_answer_to_its_events(
 
 def stored_session_rows(hosts: Hosts) -> list[dict[str, object]]:
     """Every stored session row, by column name."""
-    with hosts.database.connect() as connection:
-        return [
-            dict(row)
-            for row in connection.execute(text("SELECT * FROM sessions")).mappings()
-        ]
+    return [
+        {
+            "id": session.id,
+            "account_id": session.user.id,
+            "created_at": session.created_at,
+            "expires_at": session.expires_at,
+            "refresh_token": revealed(session.refresh_token),
+            "id_token": revealed(session.id_token),
+            "account_language": session.account_language,
+        }
+        for session in hosts.held.held_sessions()
+    ]
 
 
 def _assert_rows_keep_only_their_own_values(
