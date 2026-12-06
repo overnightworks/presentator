@@ -48,7 +48,7 @@ from presentator.host.command_line import (
 from presentator.host.config import Settings, load_settings
 from presentator.host.copresenter_surface import SurfaceOwners, copresenter_surface
 from presentator.host.deck_toolchain import identity_of_the_toolchain
-from presentator.host.deck_uses import built_deck_uses
+from presentator.host.deck_uses import DeckUses, built_deck_uses
 from presentator.host.environment import ConfigurationError
 from presentator.host.lifecycle import (
     ServerReason,
@@ -165,6 +165,12 @@ def _instance_over(
         ),
     )
     trusted_proxies = TrustedProxies.parse(settings.trusted_proxies)
+    owners = _LobbyBase(
+        web_auth=lobby_auth,
+        preferences=preferences,
+        shell=shell,
+        trusted_proxies=trusted_proxies,
+    )
     built_copresenter = copresenter_surface(
         settings,
         SurfaceOwners(
@@ -186,20 +192,7 @@ def _instance_over(
             await redis.aclose()
 
     return Instance(
-        lobby=built_lobby(
-            settings,
-            stores,
-            LobbyOwners(
-                catalog=catalog,
-                refresh=deck_uses.refresh,
-                onboarding=deck_uses.onboarding,
-                web_auth=lobby_auth,
-                preferences=preferences,
-                own_decks=deck_uses.own_decks,
-                shell=shell,
-                trusted_proxies=trusted_proxies,
-            ),
-        ),
+        lobby=_lobby(settings, stores, deck_uses, owners),
         talk=_talk(settings, stores, catalog, talk_auth, copresenter=copresenter),
         trusted_proxies=trusted_proxies,
         poller=deck_uses.poller,
@@ -208,6 +201,35 @@ def _instance_over(
         aclose=aclose,
         stopping=stopping,
         open_talks=copresenter.open_talks,
+    )
+
+
+@dataclass(frozen=True)
+class _LobbyBase:
+    """The lobby's owners that the deck uses do not supply."""
+
+    web_auth: WebAuth
+    preferences: Preferences
+    shell: LobbyShell
+    trusted_proxies: TrustedProxies
+
+
+def _lobby(
+    settings: Settings, stores: Stores, deck_uses: DeckUses, base: _LobbyBase
+) -> FastAPI:
+    return built_lobby(
+        settings,
+        stores,
+        LobbyOwners(
+            catalog=deck_uses.catalog,
+            refresh=deck_uses.refresh,
+            onboarding=deck_uses.onboarding,
+            web_auth=base.web_auth,
+            preferences=base.preferences,
+            own_decks=deck_uses.own_decks,
+            shell=base.shell,
+            trusted_proxies=base.trusted_proxies,
+        ),
     )
 
 
