@@ -98,7 +98,7 @@ def test_a_real_run_removes_every_kind_of_row_and_reports_what_went() -> None:
     outcome = erased(instance.people, THE_PERSON.id)
 
     assert counts(outcome) == _EVERY_KIND_OF_THE_PERSON
-    assert THE_PERSON.id not in instance.users.users
+    assert THE_PERSON.id not in instance.users.held()
     assert instance.preferences.read(THE_PERSON.id) is None
     assert instance.fakes.key_drafts.count_for_owner(THE_PERSON.id) == 0
     assert [source.owner_id for source in instance.decks.refresh.sources.all()] == [
@@ -121,7 +121,7 @@ def test_a_real_run_leaves_a_second_persons_rows_alone() -> None:
     """PE-1: the erasure takes only the named person's rows."""
     instance = an_instance()
     anothers_before = (
-        instance.users.users[ANOTHER.id],
+        instance.users.held()[ANOTHER.id],
         instance.preferences.read(ANOTHER.id),
         instance.fakes.key_drafts.count_for_owner(ANOTHER.id),
     )
@@ -129,7 +129,7 @@ def test_a_real_run_leaves_a_second_persons_rows_alone() -> None:
     erased(instance.people, THE_PERSON.id)
 
     assert anothers_before == (
-        instance.users.users[ANOTHER.id],
+        instance.users.held()[ANOTHER.id],
         instance.preferences.read(ANOTHER.id),
         instance.fakes.key_drafts.count_for_owner(ANOTHER.id),
     )
@@ -176,7 +176,7 @@ def test_a_person_owning_no_source_is_erased_without_waiting_for_a_refresh() -> 
     """PE-1: a person without a source has no lock to take."""
     instance = an_instance()
     sourceless = User(id="sourceless", username="sam", role=Role.USER)
-    instance.users.users[sourceless.id] = sourceless
+    instance.users.add(sourceless)
 
     with another_thread_holding(instance.decks.refresh.one_at_a_time):
         dry = instance.people.census(sourceless.id)
@@ -184,7 +184,7 @@ def test_a_person_owning_no_source_is_erased_without_waiting_for_a_refresh() -> 
 
     assert counts(dry) == {**_NOTHING, PersonKind.ACCOUNT: 1}
     assert real == dry
-    assert sourceless.id not in instance.users.users
+    assert sourceless.id not in instance.users.held()
 
 
 def test_a_refresh_under_way_makes_stop_work_answer_running_and_hold_nothing() -> None:
@@ -288,7 +288,7 @@ def test_every_directory_one_source_left_is_listed_once_by_its_kind() -> None:
             for run in builder.stuck
         ),
     }
-    assert THE_PERSON.id in instance.users.users
+    assert THE_PERSON.id in instance.users.held()
     assert _owned_source_ids(instance) == {"talks-id"}
     assert len(instance.fakes.store.for_source("talks-id")) == len(talk_decks)
 
@@ -322,10 +322,10 @@ def test_a_stuck_source_does_not_keep_the_others_and_a_repeat_finishes() -> None
     assert instance.fakes.store.for_source("decks-id") == ()
     assert "decks-id" not in stuck.carried
     assert instance.fakes.store.for_source("talks-id")
-    assert THE_PERSON.id in instance.users.users
+    assert THE_PERSON.id in instance.users.held()
     stuck.stuck = frozenset()
     assert not isinstance(erased(instance.people, THE_PERSON.id), PersonRemains)
-    assert THE_PERSON.id not in instance.users.users
+    assert THE_PERSON.id not in instance.users.held()
     assert counts(instance.people.census(THE_PERSON.id)) == _NOTHING
 
 
@@ -368,7 +368,7 @@ def test_a_build_no_run_owns_fails_loud_after_the_other_sources_went() -> None:
     assert decks_runs <= instance.fakes.builder.on_disk
     assert talks_runs
     assert not talks_runs & instance.fakes.builder.on_disk
-    assert THE_PERSON.id in instance.users.users
+    assert THE_PERSON.id in instance.users.held()
 
 
 @dataclass
@@ -388,7 +388,7 @@ def test_files_go_before_the_rows_that_name_them() -> None:
     folders = _FoldersThatWatchTheRows()
     instance = an_instance(folders=folders)
     folders.watch = lambda: (
-        THE_PERSON.id in instance.users.users,
+        THE_PERSON.id in instance.users.held(),
         len(instance.fakes.store.for_source("decks-id")),
         len(instance.decks.refresh.sources.all()),
     )
@@ -416,7 +416,7 @@ def test_a_count_that_moves_under_the_hold_fails_loud_instead_of_skipping() -> N
     with pytest.raises(RuntimeError, match="changed under the refresh lock"):
         erased(instance.people, THE_PERSON.id)
 
-    assert THE_PERSON.id in instance.users.users
+    assert THE_PERSON.id in instance.users.held()
 
 
 @dataclass

@@ -17,9 +17,9 @@ from tests.presentator.application.support.decks_support import (
     having,
 )
 from tests.presentator.application.support.fakes import (
+    CountedSessions,
     FakeDeckFolders,
     FakePersonPreferencesStore,
-    FakeSessionRecordStore,
     FakeSourceStore,
     FakeUserStore,
     FrozenClock,
@@ -45,14 +45,17 @@ class Instance:
     decks: DeckOwners
     fakes: DecksFakes
     users: FakeUserStore
-    sessions: FakeSessionRecordStore
+    sessions: CountedSessions
     preferences: FakePersonPreferencesStore
     folders: FakeDeckFolders
 
     def state(self) -> tuple[object, ...]:
         return (
-            dict(self.users.users),
-            dict(self.sessions.rows),
+            self.users.held(),
+            tuple(
+                self.sessions.summaries_for_user(person.id)
+                for person in (THE_PERSON, ANOTHER)
+            ),
             dict(self.preferences.chosen),
             dict(self.fakes.key_drafts.drafts),
             tuple(self.decks.refresh.sources.all()),
@@ -91,12 +94,11 @@ def an_instance(
         fakes=resolved,
     )
     decks.refresh.refresh()
-    users = FakeUserStore(
-        users={person.id: person for person in (THE_PERSON, ANOTHER)},
-    )
-    sessions = FakeSessionRecordStore(users=users)
+    users = FakeUserStore()
+    sessions = CountedSessions(users.accounts)
     clock = FrozenClock(instant=_NOW)
     for person in (THE_PERSON, ANOTHER):
+        users.add(person)
         sessions.create(
             person.id,
             session_id=a_session_id(),

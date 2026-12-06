@@ -2,10 +2,11 @@
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import replace
 from datetime import datetime
 from http import HTTPStatus
 from pathlib import PurePosixPath
+from typing import override
 
 import httpx2
 import pytest
@@ -17,23 +18,25 @@ from webauth.middleware.security_headers import (
     REFERRER_POLICY,
     STRICT_TRANSPORT_SECURITY,
 )
+from webauth.single_process_stores import StoredSession
 
 from presentator.api.admission import gated_person
 from presentator.api.auth import PERMISSIONS_POLICY, START_SIGN_IN_PATH
 from presentator.api.hooks import hook_address
 from presentator.contracts.words import SOURCE_LANGUAGE, text
 from tests.presentator.application.support.fakes import (
-    FakeSession,
-    FakeSessionRecordStore,
-    FakeUserStore,
+    CountedSessions,
+    FakeAccounts,
 )
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,
     A_LOBBY_ASSET,
+    USERNAME,
     Lobby,
     a_content_security_policy,
     a_crowd,
+    account_id_of,
 )
 from tests.support.lobby_app import a_browser_at, a_lobby_app, answer
 
@@ -43,12 +46,15 @@ _PUBLIC_PROBE = "/setup"
 _SESSION_ROUTE = "/api/session"
 
 
-@dataclass
-class LoopNotingSessionStore(FakeSessionRecordStore):
+class LoopNotingSessionStore(CountedSessions):
     """A session store that notes whether an event loop ran during each `touch`."""
 
-    touched_with_a_running_loop: list[bool] = field(default_factory=list[bool])
+    def __init__(self, accounts: FakeAccounts) -> None:
+        """Start with no touch noted."""
+        super().__init__(accounts)
+        self.touched_with_a_running_loop: list[bool] = []
 
+    @override
     def touch(self, session_id: str, *, expires_at: datetime) -> bool:
         try:
             asyncio.get_running_loop()
@@ -59,23 +65,22 @@ class LoopNotingSessionStore(FakeSessionRecordStore):
         return super().touch(session_id, expires_at=expires_at)
 
 
-@dataclass
-class UnreadableSessionStore(FakeSessionRecordStore):
+class UnreadableSessionStore(CountedSessions):
     """A session store whose read always fails."""
 
-    def load(self, session_id: str) -> FakeSession | None:
+    @override
+    def load(self, session_id: str) -> StoredSession | None:
         message = f"session store unavailable for {session_id}"
         raise RuntimeError(message)
 
 
 def a_lobby_over(
-    store: Callable[[FakeUserStore], FakeSessionRecordStore],
+    store: Callable[[FakeAccounts], CountedSessions],
     *,
     raise_server_exceptions: bool = True,
 ) -> Lobby:
     """A lobby whose session store is the one the test hands in."""
-    users = FakeUserStore()
-    people = replace(a_crowd(users), sessions=store(users))
+    people = a_crowd(sessions=store)
     app, _clock = a_lobby_app(people=people)
     browser = a_browser_at(
         app,
@@ -118,7 +123,7 @@ def test_a_json_call_without_a_live_session_is_refused_without_a_redirect(
 ) -> None:
     client = signed_in_lobby.client
     if cookie == "ended":
-        signed_in_lobby.people.sessions.rows.clear()
+        signed_in_lobby.people.sessions.delete_for_user(account_id_of(USERNAME))
     elif cookie == "forged":
         client.cookies.set(DEFAULT_SESSION_COOKIE_NAME, "forged")
     else:
@@ -246,7 +251,7 @@ def test_a_signed_in_page_costs_one_load_and_one_touch(
 
 
 def test_the_renewal_runs_on_a_thread_with_no_event_loop() -> None:
-    lobby = a_lobby_over(lambda users: LoopNotingSessionStore(users=users))
+    lobby = a_lobby_over(LoopNotingSessionStore)
     lobby.sign_in()
 
     lobby.client.get("/")
@@ -257,10 +262,7 @@ def test_the_renewal_runs_on_a_thread_with_no_event_loop() -> None:
 
 
 def test_an_unreadable_session_store_runs_no_route_and_keeps_the_headers() -> None:
-    lobby = a_lobby_over(
-        lambda users: UnreadableSessionStore(users=users),
-        raise_server_exceptions=False,
-    )
+    lobby = a_lobby_over(UnreadableSessionStore, raise_server_exceptions=False)
     lobby.sign_in()
     reached: list[str] = []
     lobby.app.add_api_route(
@@ -307,10 +309,7 @@ def test_the_gates_refusals_carry_the_security_headers(
 
 
 def test_an_unreadable_session_store_answers_the_session_route_with_an_error() -> None:
-    lobby = a_lobby_over(
-        lambda users: UnreadableSessionStore(users=users),
-        raise_server_exceptions=False,
-    )
+    lobby = a_lobby_over(UnreadableSessionStore, raise_server_exceptions=False)
     lobby.sign_in()
 
     answer = lobby.client.get(_SESSION_ROUTE)

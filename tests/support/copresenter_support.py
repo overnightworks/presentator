@@ -30,6 +30,8 @@ from tests.presentator.application.support.ask_leases import (
     FakeAskLimiter,
 )
 from tests.presentator.application.support.fakes import (
+    CountedSessions,
+    FakeAccounts,
     FakeDeckStore,
     FakeSourceStore,
     FakeUserStore,
@@ -339,11 +341,12 @@ class _SurfaceKnobs(TypedDict, total=False):
 def a_copresenter_talk_host(
     *,
     users: FakeUserStore | None = None,
+    sessions: Callable[[FakeAccounts], CountedSessions] = CountedSessions,
     decks: FakeDeckStore | None = None,
     **knobs: Unpack[_SurfaceKnobs],
 ) -> tuple[Lobby, PrivateFakes, FrozenClock]:
     private = PrivateFakes()
-    people = a_crowd(users)
+    people = a_crowd(users, sessions=sessions)
     app = a_talk_app(
         people=people,
         copresenter=CoPresenterSurface(

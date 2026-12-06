@@ -4,7 +4,7 @@ Every route test arranges the same instance, so the wiring the host does
 stands here once, with the doubles and the accounts a test hands in.
 """
 
-from collections.abc import Generator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -75,6 +75,8 @@ from tests.presentator.application.support.build_runner_fake import (
 )
 from tests.presentator.application.support.fakes import (
     A_REACHABLE_CHECK,
+    CountedSessions,
+    FakeAccounts,
     FakeConnectionChecker,
     FakeDeckFolders,
     FakeDeckStore,
@@ -83,7 +85,6 @@ from tests.presentator.application.support.fakes import (
     FakePeople,
     FakePersonDirectory,
     FakePersonPreferencesStore,
-    FakeSessionRecordStore,
     FakeSourceRunStore,
     FakeSourceStore,
     FakeUserStore,
@@ -193,7 +194,7 @@ class Lobby:
             username=username,
             role=role or (Role.ADMIN if username == USERNAME else Role.USER),
         )
-        self.people.users.users[person.id] = person
+        self.people.users.add(person)
         session = a_signed_in_session(
             self.people.sessions,
             self.config,
@@ -484,12 +485,16 @@ def an_admin_people(people: People, *, clients: frozenset[str]) -> PeopleAccess:
     )
 
 
-def a_crowd(users: FakeUserStore | None = None) -> FakePeople:
+def a_crowd(
+    users: FakeUserStore | None = None,
+    *,
+    sessions: Callable[[FakeAccounts], CountedSessions] = CountedSessions,
+) -> FakePeople:
     """Nobody signed in yet, on a clock only the test moves."""
     accounts = FakeUserStore() if users is None else users
     return FakePeople(
         users=accounts,
-        sessions=FakeSessionRecordStore(users=accounts),
+        sessions=sessions(accounts.accounts),
         clock=FrozenClock(instant=NOW),
     )
 

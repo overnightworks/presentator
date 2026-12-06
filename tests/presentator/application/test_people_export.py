@@ -76,7 +76,7 @@ def test_a_second_persons_rows_are_absent() -> None:
 def test_an_unknown_subject_answers_empty_and_creates_nothing() -> None:
     """PE-23: an unknown subject answers empty and is never created."""
     instance = an_instance()
-    accounts_before = dict(instance.users.users)
+    accounts_before = dict(instance.users.held())
 
     export = instance.people.export("nobody-at-all")
 
@@ -85,14 +85,14 @@ def test_an_unknown_subject_answers_empty_and_creates_nothing() -> None:
     assert export.data.preferences is None
     assert export.data.key_draft is None
     assert export.data.sources == ()
-    assert instance.users.users == accounts_before
+    assert instance.users.held() == accounts_before
 
 
 def test_an_account_alone_is_exported_as_the_account_alone() -> None:
     """PE-19: an in-flight exchange left an empty account; only it is shown."""
     instance = an_instance()
     sourceless = User(id="sourceless", username="sam", role=Role.USER)
-    instance.users.users[sourceless.id] = sourceless
+    instance.users.add(sourceless)
 
     export = instance.people.export(sourceless.id)
 

@@ -7,7 +7,7 @@ import re
 from dataclasses import replace
 from datetime import timedelta
 from http import HTTPStatus
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 import pytest
 from fastapi import FastAPI
@@ -15,6 +15,7 @@ from fastapi.testclient import TestClient
 from speech_client.relay import HopClose
 from starlette.websockets import WebSocketDisconnect
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
+from webauth.single_process_stores import StoredSession
 
 from presentator.api.copresenter import (
     CoPresenterSurface,
@@ -26,12 +27,13 @@ from presentator.contracts.copresenter import (
     CoPresenterUnavailableError,
     HearingTranscript,
 )
-from presentator.contracts.models import Role, User
+from presentator.contracts.models import Role
 from presentator.contracts.words import SOURCE_LANGUAGE
 from tests.presentator.application.support.ask_leases import (
     FakeAskLimiter,
 )
 from tests.presentator.application.support.fakes import (
+    CountedSessions,
     FakeDeckStore,
     FakeUserStore,
 )
@@ -51,7 +53,7 @@ from tests.support.copresenter_support import (
     receive_then_wait_forever,
     who,
 )
-from tests.support.lobby import USERNAME, account_id_of
+from tests.support.lobby import USERNAME, Lobby, account_id_of
 from tests.support.log_lines import events_of, json_logged
 
 if TYPE_CHECKING:
@@ -156,9 +158,8 @@ def test_a_signed_in_user_is_answered_on_every_copresenter_route() -> None:
 
 def test_a_running_hearing_keeps_going_when_its_person_changes_role() -> None:
     """CP-4: a role change does not end a running hearing."""
-    users = RefusingUserStore()
     deadline = ManualDeadline()
-    lobby, private, _clock = a_copresenter_talk_host(users=users, delay=deadline.wait)
+    lobby, private, _clock = a_copresenter_talk_host(delay=deadline.wait)
     lobby.sign_in(role=Role.ADMIN)
 
     with lobby.client.websocket_connect(
@@ -166,7 +167,7 @@ def test_a_running_hearing_keeps_going_when_its_person_changes_role() -> None:
         headers={"origin": TALK_ORIGIN},
     ) as socket:
         assert deadline.started.wait(timeout=1)
-        _demote(users)
+        _demote(lobby.people.users)
         deadline.release_first()
         socket.send_bytes(b"after the role change")
         assert socket.receive_json() == {
@@ -180,23 +181,22 @@ def test_a_running_hearing_keeps_going_when_its_person_changes_role() -> None:
 
 
 def _demote(users: FakeUserStore) -> None:
-    (admin,) = users.users.values()
-    users.users[admin.id] = replace(admin, role=Role.USER)
+    (admin,) = users.held().values()
+    users.add(replace(admin, role=Role.USER))
 
 
 def test_an_answer_in_flight_finishes_when_its_person_changes_role() -> None:
     """CP-4: a role change does not end an answer in flight."""
-    users = RefusingUserStore()
     deadline = ManualDeadline()
     event_count = 40
     change_after = 2
 
     def demote_mid_answer(index: int) -> None:
         if index == change_after:
-            _demote(users)
+            _demote(lobby.people.users)
             deadline.release_first()
 
-    lobby, private, _clock = a_copresenter_talk_host(users=users, delay=deadline.wait)
+    lobby, private, _clock = a_copresenter_talk_host(delay=deadline.wait)
     private.answers.busy_events = event_count
     private.answers.event_hook = demote_mid_answer
     lobby.sign_in(role=Role.ADMIN)
@@ -625,30 +625,36 @@ def test_expired_and_logged_out_sessions_are_refused_before_private_use() -> Non
     assert logged_out_private.speech.readiness_calls == 0
 
 
-class RefusingUserStore(FakeUserStore):
-    """A user store that can lose an account or fail its read boundary."""
+class FailingSessions(CountedSessions):
+    """A session store that can fail its read boundary."""
 
-    refuse_reads: bool = False
     fail_reads: bool = False
 
-    def get(self, user_id: str) -> User | None:
+    @override
+    def load(self, session_id: str) -> StoredSession | None:
         if self.fail_reads:
             message = "session store unavailable"
             raise RuntimeError(message)
-        found = super().get(user_id)
-        return None if self.refuse_reads else found
+        return super().load(session_id)
+
+
+def _failing(lobby: Lobby) -> FailingSessions:
+    sessions = lobby.people.sessions
+    assert isinstance(sessions, FailingSessions)
+    return sessions
 
 
 @pytest.mark.parametrize("failure", ["account-gone", "store-error"])
 def test_identity_loss_fails_closed_before_private_use(failure: str) -> None:
-    users = RefusingUserStore()
-    lobby, private, _clock = a_copresenter_talk_host(users=users)
+    lobby, private, _clock = a_copresenter_talk_host(sessions=FailingSessions)
     client = lobby.client
     lobby.sign_in(role=Role.ADMIN)
 
-    users.refuse_reads = failure == "account-gone"
-    users.fail_reads = failure == "store-error"
-    if users.fail_reads:
+    if failure == "account-gone":
+        lobby.people.users.delete_account(account_id_of(USERNAME))
+    else:
+        _failing(lobby).fail_reads = True
+    if failure == "store-error":
         with pytest.raises(RuntimeError, match="session store unavailable"):
             client.get("/copresenter/who")
     else:
@@ -658,11 +664,10 @@ def test_identity_loss_fails_closed_before_private_use(failure: str) -> None:
 
 
 def test_session_store_failure_refuses_websocket_admission_before_private_use() -> None:
-    users = RefusingUserStore()
-    lobby, private, _clock = a_copresenter_talk_host(users=users)
+    lobby, private, _clock = a_copresenter_talk_host(sessions=FailingSessions)
     client = lobby.client
     lobby.sign_in()
-    users.fail_reads = True
+    _failing(lobby).fail_reads = True
 
     with (
         pytest.raises(RuntimeError, match="session store unavailable"),
@@ -677,14 +682,14 @@ def test_session_store_failure_refuses_websocket_admission_before_private_use() 
 
 
 def test_session_store_loss_cancels_an_accepted_answer_at_its_deadline() -> None:
-    users = RefusingUserStore()
-
     async def lose_store(_seconds: float) -> None:
         for _turn in range(5):
             await asyncio.sleep(0)
-        users.fail_reads = True
+        _failing(lobby).fail_reads = True
 
-    lobby, private, _clock = a_copresenter_talk_host(users=users, delay=lose_store)
+    lobby, private, _clock = a_copresenter_talk_host(
+        sessions=FailingSessions, delay=lose_store
+    )
     client = lobby.client
     private.answers.hold = True
     lobby.sign_in()
@@ -702,17 +707,16 @@ def test_session_store_loss_cancels_an_accepted_answer_at_its_deadline() -> None
 
 def test_busy_answer_stops_at_its_persistent_authorization_deadline() -> None:
     """CP-14."""
-    users = RefusingUserStore()
     deadline = ManualDeadline()
     event_count = 40
     refuse_after = 2
 
     def end_session(index: int) -> None:
         if index == refuse_after:
-            users.refuse_reads = True
+            lobby.people.users.delete_account(account_id_of(USERNAME))
             deadline.release_first()
 
-    lobby, private, _clock = a_copresenter_talk_host(users=users, delay=deadline.wait)
+    lobby, private, _clock = a_copresenter_talk_host(delay=deadline.wait)
     client = lobby.client
     private.answers.busy_events = event_count
     private.answers.event_hook = end_session
@@ -731,9 +735,10 @@ def test_busy_local_hearing_stops_before_more_pcm_after_authoritative_loss(
     loss: str,
 ) -> None:
     """CP-14."""
-    users = RefusingUserStore()
     deadline = ManualDeadline()
-    lobby, private, _clock = a_copresenter_talk_host(users=users, delay=deadline.wait)
+    lobby, private, _clock = a_copresenter_talk_host(
+        sessions=FailingSessions, delay=deadline.wait
+    )
     client = lobby.client
     private.speech.hearing.events = [
         HearingTranscript(text="eins", final=True, language="de"),
@@ -749,8 +754,10 @@ def test_busy_local_hearing_stops_before_more_pcm_after_authoritative_loss(
         socket.send_bytes(b"before loss")
         assert socket.receive_json()["text"] == "eins"
         frames_before_loss = list(private.speech.hearing.frames)
-        users.refuse_reads = loss == "account-gone"
-        users.fail_reads = loss == "store-error"
+        if loss == "account-gone":
+            lobby.people.users.delete_account(account_id_of(USERNAME))
+        else:
+            _failing(lobby).fail_reads = True
         deadline.release_first()
         socket.send_bytes(b"after loss")
         with pytest.raises(WebSocketDisconnect) as ended:

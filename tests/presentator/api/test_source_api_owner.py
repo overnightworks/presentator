@@ -5,6 +5,8 @@ from http import HTTPStatus
 from typing import Final
 
 import pytest
+from webauth.ports import AccountKind
+from webauth.single_process_stores import StoredAccount
 
 from presentator.application.source_onboarding import SourceRefusal
 from tests.presentator.api.support.source_api_support import (
@@ -22,7 +24,6 @@ from tests.presentator.api.support.source_api_support import (
 )
 from tests.presentator.application.support.decks_support import a_folder
 from tests.presentator.application.support.fakes import (
-    FakeAccount,
     FakeDeckFolders,
     FakePersonDirectory,
 )
@@ -34,7 +35,11 @@ _SSH: Final = "git@git.example.invalid:talks.git"
 _THE_ONLY_DECK: Final = "A talk"
 _FIRST_ADDED_SOURCE: Final = "added-1"
 _DIRECTORY: Final = FakePersonDirectory(
-    accounts=(FakeAccount(id=_MEMBER_ID, username=NEIGHBOUR, role="user"),)
+    accounts=(
+        StoredAccount(
+            id=_MEMBER_ID, username=NEIGHBOUR, role="user", kind=AccountKind.PERSON
+        ),
+    )
 )
 
 

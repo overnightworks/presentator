@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 import pytest
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
-from presentator.api.auth import LOGOUT_PATH
+from presentator.api.auth import LOGIN_PATH, LOGOUT_PATH
 from presentator.contracts.words import SOURCE_LANGUAGE, Language, text
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
@@ -58,6 +58,23 @@ def test_logging_out_answers_the_page_that_posts_the_stored_hint_to_the_issuer(
     assert _cleared_paths(answer.headers.get_list("set-cookie")) == {
         DEFAULT_SESSION_COOKIE_NAME: "/",
     }
+
+
+def test_a_logout_without_a_session_cookie_posts_only_the_client_and_the_return_address(
+    scene: Scene,
+) -> None:
+    """With no stored hint the page has no `id_token_hint`."""
+    scene.sign_in()
+    del scene.lobby.client.cookies[DEFAULT_SESSION_COOKIE_NAME]
+
+    answer = scene.lobby.client.post(LOGOUT_PATH, headers=A_FORM)
+
+    assert answer.status_code == HTTPStatus.OK
+    assert posted_fields(answer.text) == {
+        "client_id": END_SESSION.client_id,
+        "post_logout_redirect_uri": END_SESSION.post_logout_redirect_uri,
+    }
+    assert urlsplit(END_SESSION.post_logout_redirect_uri).path == LOGIN_PATH
 
 
 def test_the_logout_page_brings_its_own_policy_naming_the_issuer(
