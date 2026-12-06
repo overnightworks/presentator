@@ -24,7 +24,7 @@ from presentator.adapters.speech import (
     SpeechHearing,
     SpeechSpeaking,
 )
-from presentator.agent.backend import copresenter_gateway, gateway_answerer
+from presentator.agent.backend import GatewayAnswerer, copresenter_gateway
 from presentator.agent.voice_loop import VoiceLoopTalks
 from presentator.api.copresenter import CoPresenterSurface
 from presentator.api.health import Stopping
@@ -280,8 +280,9 @@ def a_surface_over(
         return CoPresenterSurface(
             use=CoPresenterUse(
                 answers=WitnessedAnswers(
-                    gateway_answerer(
-                        an_agent_config(), auth.relying_party, transport=gateway
+                    GatewayAnswerer(
+                        copresenter_gateway(an_agent_config(), transport=gateway),
+                        auth.relying_party,
                     ),
                     errors,
                 ),

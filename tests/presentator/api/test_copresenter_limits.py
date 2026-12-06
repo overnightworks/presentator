@@ -13,7 +13,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from presentator.agent.backend import gateway_answerer
+from presentator.agent.backend import GatewayAnswerer, copresenter_gateway
 from presentator.api.copresenter import (
     MAX_SAID_LENGTH,
     CoPresenterSurface,
@@ -269,10 +269,9 @@ def _a_hanging_app(
         surface=CoPresenterSurface(
             use=replace(
                 a_use(fakes or PrivateFakes(), decks or the_admins_decks()),
-                answers=gateway_answerer(
-                    an_agent_config(),
+                answers=GatewayAnswerer(
+                    copresenter_gateway(an_agent_config(), transport=gateway),
                     a_relying_party(FrozenClock(instant=NOW)),
-                    transport=gateway,
                 ),
             ),
             limiter=limiter,

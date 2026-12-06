@@ -6,10 +6,16 @@ updates:
       - /
       - /.github/actions/*
     schedule:
-      interval: weekly
+      interval: cron
+      cronjob: "0 5 * * *"
     cooldown:
       default-days: 7
+      exclude:
+        - "overnightworks/quality*"
     groups:
+      quality:
+        patterns:
+          - "overnightworks/quality*"
       actions:
         update-types: [minor, patch]
   - package-ecosystem: uv

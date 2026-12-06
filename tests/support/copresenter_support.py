@@ -17,7 +17,7 @@ from sqlalchemy import text
 
 from presentator.adapters.sentences import split_sentences
 from presentator.adapters.session_access import SessionAccess
-from presentator.agent.backend import gateway_answerer
+from presentator.agent.backend import GatewayAnswerer, copresenter_gateway
 from presentator.api.copresenter import CHECK_INTERVAL_SECONDS, CoPresenterSurface
 from presentator.api.health import never_stopping
 from presentator.application.copresenter import CoPresenterUse
@@ -705,8 +705,9 @@ def drive(engine: Engine, scenario: Scenario = Scenario()) -> Run:
         return CoPresenterSurface(
             use=CoPresenterUse(
                 answers=WitnessedAnswers(
-                    gateway_answerer(
-                        an_agent_config(), auth.relying_party, transport=gateway
+                    GatewayAnswerer(
+                        copresenter_gateway(an_agent_config(), transport=gateway),
+                        auth.relying_party,
                     ),
                     errors,
                 ),
@@ -727,12 +728,7 @@ def drive(engine: Engine, scenario: Scenario = Scenario()) -> Run:
 
     hosts = two_hosts(engine, copresenter=surface)
     hosts_made.append(hosts)
-    arrange_the_issuer(hosts, scenario)
-    talk = hosts.browser(A_TALK_ADDRESS, headers=A_BROWSERS_HEADERS)
-    hosts.sign_in(talk, A_TALK_ADDRESS, subject=A.id, groups=scenario.groups)
-    grants_before = grant_types(hosts.issuer)
-    scenario.before_ask(hosts)
-    response, logged = ask_recording_logs(talk, scenario)
+    talk, grants_before, response, logged = sign_in_and_ask(hosts, scenario)
     return Run(
         response,
         hosts,
@@ -744,6 +740,19 @@ def drive(engine: Engine, scenario: Scenario = Scenario()) -> Run:
         grants_before,
         errors,
     )
+
+
+def sign_in_and_ask(
+    hosts: Hosts, scenario: Scenario
+) -> tuple[TestClient, list[str], Response, list[logging.LogRecord]]:
+    """Arrange the issuer, sign the admin in at the talk host and ask once."""
+    arrange_the_issuer(hosts, scenario)
+    talk = hosts.browser(A_TALK_ADDRESS, headers=A_BROWSERS_HEADERS)
+    hosts.sign_in(talk, A_TALK_ADDRESS, subject=A.id, groups=scenario.groups)
+    grants_before = grant_types(hosts.issuer)
+    scenario.before_ask(hosts)
+    response, logged = ask_recording_logs(talk, scenario)
+    return talk, grants_before, response, logged
 
 
 def ask_recording_logs(
