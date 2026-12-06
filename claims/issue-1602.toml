@@ -3,6 +3,6 @@ agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
 role = "builder"
 base = "027e8f50b1ec211cba9de9bb7c8f0141c60015d2"
 branch = "claude/issue-1602-copresenter-flow-to-host"
-scope = ["quality", "tests/presentator/api/test_copresenter_answer.py", "tests/presentator/api/test_copresenter_hearing.py", "tests/presentator/api/test_copresenter_limits.py", "tests/presentator/api/test_copresenter_speech.py", "tests/presentator/api/test_copresenter_talk_drain.py", "tests/presentator/api/test_copresenter_talk_end.py", "tests/presentator/api/test_copresenter_talk_frames.py", "tests/presentator/api/test_copresenter_talk_lease.py", "tests/presentator/api/test_copresenter_talk_route.py", "tests/presentator/host"]
+scope = ["quality", "tests/presentator/api/test_copresenter_answer.py", "tests/presentator/api/test_copresenter_hearing.py", "tests/presentator/api/test_copresenter_limits.py", "tests/presentator/api/test_copresenter_speech.py", "tests/presentator/api/test_copresenter_talk_drain.py", "tests/presentator/api/test_copresenter_talk_end.py", "tests/presentator/api/test_copresenter_talk_frames.py", "tests/presentator/api/test_copresenter_talk_lease.py", "tests/presentator/api/test_copresenter_talk_route.py", "tests/presentator/host", "tests/support/speech_drive.py"]
 opened_commit = "3d4ad7454e21791b4e3ac61b3e505bc7c9fc8990"
 whole_reason = "Nine whole-module renames of one family into one target subject, with the one baseline line they lower."
