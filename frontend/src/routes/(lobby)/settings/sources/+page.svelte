@@ -210,7 +210,7 @@
 		.sources tbody {
 			display: block;
 		}
-		.sources tr {
+		.sources tbody tr {
 			display: grid;
 			grid-template-columns: 1fr auto auto;
 			align-items: center;

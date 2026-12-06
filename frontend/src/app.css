@@ -397,7 +397,7 @@ main {
 	.decks tbody {
 		display: block;
 	}
-	.decks tr {
+	.decks tbody tr {
 		display: grid;
 		grid-template-columns: 1fr auto;
 		gap: 4px 12px;
