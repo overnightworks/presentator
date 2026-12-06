@@ -58,6 +58,8 @@ from tests.support.log_lines import json_logged
 from tests.support.people import seed_user
 from tests.support.postgres import NO_FENCE
 
+pytestmark = pytest.mark.integration
+
 _NOTICED_GONE_AT = datetime(2026, 1, 20, 9, tzinfo=UTC)
 _ANOTHER_SOURCE_ID = "a-second-source"
 _ANOTHER_SOURCE_NAME = "talks"
@@ -532,9 +534,7 @@ def test_renewing_an_ssh_deploy_key_replaces_only_that_sources_encrypted_pair(
 ) -> None:
     database = a_source_database(engine)
     sources = a_source_store(database)
-    target = sources.add(
-        a_write(name="target", url=_ADDRESS, public_key=_A_PUBLIC_KEY),
-    )
+    target = sources.add(a_write(name="target", url=_ADDRESS, public_key=_A_PUBLIC_KEY))
     neighbour = sources.add(
         a_write(
             name="neighbour",

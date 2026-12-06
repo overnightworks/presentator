@@ -20,6 +20,8 @@ from tests.support.log_lines import (
 )
 from tests.support.redis import NOTHING_LISTENS_HERE
 
+pytestmark = pytest.mark.integration
+
 _LIFECYCLE = {
     "process.started",
     "store_connection.ended",

@@ -58,6 +58,8 @@ from tests.support.deck_text_support import FakeDeckTexts
 from tests.support.git_remote import GitRemote
 from tests.support.postgres import NO_FENCE
 
+pytestmark = pytest.mark.integration
+
 _PUSHED_AT = datetime(2026, 1, 15, 9, tzinfo=UTC)
 _LATER = _PUSHED_AT + timedelta(hours=1)
 

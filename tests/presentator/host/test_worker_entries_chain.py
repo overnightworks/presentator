@@ -40,6 +40,8 @@ from tests.support.worker_support import (
     file_header,
 )
 
+pytestmark = pytest.mark.integration
+
 CONTROLLER_UMASK = 0o077
 DIRECTORY_MODE = 0o755
 FILE_MODE = 0o644

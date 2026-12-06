@@ -38,6 +38,8 @@ from tests.support.worker_support import (
     file_header,
 )
 
+pytestmark = pytest.mark.integration
+
 WIRE_ID = worker_self_check.WIRE_IDENTITY[0]
 BUILD_ID = worker_self_check.BUILD_IDENTITY[0]
 GATED_FIELDS = {

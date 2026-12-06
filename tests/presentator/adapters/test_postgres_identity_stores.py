@@ -27,6 +27,8 @@ from presentator.contracts.models import Role, User
 from tests.presentator.application.support.fakes import RecordingAudit
 from tests.support.postgres import engine_on
 
+pytestmark = pytest.mark.integration
+
 _NOON = datetime(2026, 11, 14, 12, 0, 0, 123456, tzinfo=UTC)
 _AN_EVENT = AccountEvent(
     kind=AccountEventKind.BACKCHANNEL_LOGOUT, actor_id=None, subject_id="subject-1"

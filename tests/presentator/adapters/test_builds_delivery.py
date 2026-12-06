@@ -25,6 +25,8 @@ from tests.support.git_remote import EXAMPLE_SLUG, GitRemote
 from tests.support.log_lines import json_logged
 from tests.support.run_objects import DirectoryRunObjects
 
+pytestmark = pytest.mark.integration
+
 _PUSHED_AT = datetime(2026, 1, 15, 9, tzinfo=UTC)
 
 

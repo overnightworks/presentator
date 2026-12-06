@@ -20,6 +20,8 @@ from tests.presentator.host.support.revision_history import a_longer_history
 from tests.support.log_lines import json_lines, json_lines_among
 from tests.support.postgres import engine_on
 
+pytestmark = pytest.mark.integration
+
 _A_REVISION_ONLY_A_NEWER_RELEASE_KNOWS = "9999"
 _PEOPLE = 6
 

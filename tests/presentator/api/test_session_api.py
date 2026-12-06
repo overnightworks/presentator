@@ -35,6 +35,8 @@ from tests.support.lobby_app import (
 from tests.support.sign_in_scene import Scene, a_bearer
 from tests.support.sign_in_support import ADMIN, MEMBER
 
+pytestmark = pytest.mark.imports_adapter
+
 _SESSION = "/api/session"
 _JSON = {"accept": "application/json"}
 _HAL = "hal-client"

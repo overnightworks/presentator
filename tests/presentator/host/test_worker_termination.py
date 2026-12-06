@@ -25,6 +25,8 @@ from tests.support.worker_support import (
     open_descriptor_targets,
 )
 
+pytestmark = pytest.mark.integration
+
 DEADLINE = 4.0
 LEFTOVER = "4711"
 STDERR_DESCRIPTOR = 2

@@ -8,6 +8,8 @@ from sqlalchemy import Engine, inspect, text
 from presentator.adapters.postgres.migrate import migrate
 from tests.support.postgres import database_at
 
+pytestmark = pytest.mark.integration
+
 _THE_OLD_COLUMNS = {"active_build", "pdf_export"}
 _A_DECK = (
     "INSERT INTO decks (slug, title, changed_at, owner_id, source_id, commit_sha,"

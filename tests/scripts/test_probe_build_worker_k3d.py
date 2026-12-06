@@ -33,6 +33,8 @@ from tests.scripts.support.k3d_world import (
     kubelet_config,
 )
 
+pytestmark = pytest.mark.integration
+
 
 def test_drive_refuses_a_checkout_that_is_not_the_pin_before_any_command(
     make_fixture: Callable[..., Fixture],

@@ -28,6 +28,8 @@ from tests.support import step_support
 from tests.support import worker_support as support
 from tests.support.worker_chain import WAIT_SECONDS, ChainSpawn
 
+pytestmark = pytest.mark.integration
+
 BUILD_BOUND_SECONDS = 3.0
 INJECTION_DEADLINE_SECONDS = 2.0
 STEP_ERROR_CHARACTERS = 3000

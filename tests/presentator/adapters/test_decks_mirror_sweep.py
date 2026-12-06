@@ -3,7 +3,11 @@
 import fcntl
 from pathlib import Path
 
+import pytest
+
 from tests.support.deck_source_support import mirrors_under
+
+pytestmark = pytest.mark.integration
 
 # The name an ssh run gives the known_hosts file it is handed, before the
 # random part `tempfile` adds.

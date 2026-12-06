@@ -4,6 +4,8 @@ import math
 from pathlib import Path
 from time import monotonic
 
+import pytest
+
 from presentator.contracts.decks import ToolchainUnavailable
 from tests.presentator.adapters.support.build_worker_support import (
     a_step,
@@ -12,6 +14,8 @@ from tests.presentator.adapters.support.build_worker_support import (
     hanging_up,
     toolchain,
 )
+
+pytestmark = pytest.mark.integration
 
 
 def test_a_client_built_without_a_time_waits_its_retries_out_on_the_process_clock(

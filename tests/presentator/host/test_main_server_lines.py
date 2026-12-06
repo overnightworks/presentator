@@ -22,6 +22,8 @@ from presentator.host.lifecycle import StopLine
 from presentator.host.stopping_server import StoppingServer, served_config
 from tests.support.log_lines import LoggedText, LogLine, events_of, json_logged
 
+pytestmark = pytest.mark.integration
+
 _LOOPBACK = "127.0.0.1"
 _END_SECONDS = 10
 # An address of the documentation range, which no host of the tests holds.

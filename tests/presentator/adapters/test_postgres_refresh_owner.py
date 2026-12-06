@@ -48,6 +48,8 @@ from tests.support.postgres import (
     engine_on,
 )
 
+pytestmark = pytest.mark.integration
+
 _BOUND = timedelta(milliseconds=300)
 # Shorter than the bound of a wait, which must still end as the wait it is.
 _STATEMENT_BOUND = timedelta(milliseconds=200)

@@ -3,9 +3,13 @@
 import os
 import subprocess
 
+import pytest
+
 from presentator.host import worker
 from tests.support.log_lines import json_lines
 from tests.support.two_processes import WORKER_CONSOLE_ENTRY_POINT
+
+pytestmark = pytest.mark.integration
 
 
 def test_a_refused_start_writes_one_json_line_of_the_workers_service() -> None:

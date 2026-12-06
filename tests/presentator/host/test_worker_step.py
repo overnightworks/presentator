@@ -21,6 +21,8 @@ from tests.support.worker_support import (
     open_descriptor_targets,
 )
 
+pytestmark = pytest.mark.integration
+
 CONTROLLER_UMASK = 0o077
 OPEN_DIRECTORY_MODE = 0o1777
 STEP_ERROR_MODE = 0o644

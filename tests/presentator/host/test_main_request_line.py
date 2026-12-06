@@ -17,6 +17,8 @@ from tests.presentator.host.support.app_processes import (
 )
 from tests.support.log_lines import LogLine
 
+pytestmark = pytest.mark.integration
+
 _THE_CLIENT = "203.0.113.7"
 _THE_PROXY = "127.0.0.1"
 _A_NETWORK_NOT_THE_PEERS = "10.0.0.0/8"

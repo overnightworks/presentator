@@ -47,6 +47,8 @@ from tests.support.sign_in_support import (
     the_query_of_signing_in,
 )
 
+pytestmark = pytest.mark.imports_adapter
+
 _TOO_LONG_FOR_A_COOKIE = 4000
 _COOKIES_OF_A_SIGN_IN = 2
 

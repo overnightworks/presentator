@@ -76,6 +76,8 @@ from tests.support.speech_service import (
 )
 from tests.support.talk_support import A, Hosts
 
+pytestmark = pytest.mark.imports_adapter
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 

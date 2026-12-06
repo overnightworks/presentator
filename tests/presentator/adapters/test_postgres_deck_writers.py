@@ -27,6 +27,8 @@ from tests.presentator.adapters.support.source_stores_support import (
 )
 from tests.support.postgres import NO_FENCE, ChildModule, engine_on
 
+pytestmark = pytest.mark.integration
+
 _CHILD = ChildModule("tests.presentator.adapters.support.deck_writer_process")
 
 

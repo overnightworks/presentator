@@ -24,6 +24,8 @@ from tests.support.run_objects import DirectoryRunObjects
 from tests.support.swapped_build import a_swapped_build, real_builds_under
 from tests.support.talk_support import ONLY_THIS_TEST_WROTE_IT, a_talk_host, two_hosts
 
+pytestmark = pytest.mark.imports_adapter
+
 _SLUG: Final = "hello-deck"
 _PROJECTOR: Final = f"/deck/{_SLUG}/"
 _PRESENTER: Final = f"/deck/{_SLUG}/presenter/"

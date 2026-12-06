@@ -64,6 +64,8 @@ from tests.presentator.host.support.worker_boundary import (
 from tests.presentator.host.support.worker_lines import refusal_reasons
 from tests.support.log_lines import LoggedText
 
+pytestmark = pytest.mark.integration
+
 MOUNTS = Predicate.MOUNTS
 MEMORY_MOUNTS = (WORK_MOUNT, TEMPORARY_MOUNT, SHARED_MEMORY_MOUNT)
 BORN_TERMINATION_LOG_MODE = 0o666

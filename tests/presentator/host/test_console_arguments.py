@@ -18,6 +18,8 @@ from tests.support.two_processes import (
     measured,
 )
 
+pytestmark = pytest.mark.integration
+
 # A word that stands where a secret could: the refusal never repeats it.
 _A_MISPLACED_WORD = "a-word-that-must-not-leak"
 

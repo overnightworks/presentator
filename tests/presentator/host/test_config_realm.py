@@ -9,6 +9,8 @@ from presentator.host.config import load_settings
 from presentator.host.environment import ConfigurationError
 from tests.support.instance_settings import A_REALM
 
+pytestmark = pytest.mark.integration
+
 # The keys are the platform's contract, so they are written out here.
 _REALM_KEYS = (
     "REALM_CLIENT_ID",

@@ -38,6 +38,8 @@ from tests.support.lobby import (
 from tests.support.lobby_app import a_browser_at, a_lobby_app
 from tests.support.talk_support import answer as asgi_answer
 
+pytestmark = pytest.mark.imports_adapter
+
 _JSON = {"accept": "application/json"}
 _HTML = {"accept": "text/html"}
 _START_SIGN_IN = "/login/oidc"

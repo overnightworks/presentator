@@ -21,6 +21,8 @@ from presentator.adapters.secrets import (
     talk_session_secret,
 )
 
+pytestmark = pytest.mark.integration
+
 # Exactly the thirty-two characters an instance key is at least, so the bytes
 # below are a usable Fernet key without any padding of their own.
 _INSTANCE_KEY = "an instance key of thirty-two ch"

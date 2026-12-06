@@ -1,10 +1,9 @@
 """Building a deck with a toolchain on PATH, against a real bare repository.
 
-The toolchain here is a script this test wrote, not Slidev: what belongs to
-this adapter is which command it runs, in which environment, under which bound,
-and where the result is allowed to stand. That Slidev itself builds a deck, and
-that the worker really denies it this machine, is proven by driving the real
-interface.
+The toolchain here is a script this test wrote, not Slidev: what belongs to this adapter
+is which command it runs, in which environment, under which bound, and where the result
+is allowed to stand. That Slidev itself builds a deck, and that the worker really denies
+it this machine, is proven by driving the real interface.
 """
 
 import os
@@ -62,6 +61,8 @@ from tests.support.git_remote import (
     with_the_program,
 )
 from tests.support.log_lines import json_logged
+
+pytestmark = pytest.mark.integration
 
 _PUSHED_AT = datetime(2026, 1, 15, 9, tzinfo=UTC)
 _ONE_MEGABYTE_LEFT = 1
@@ -479,12 +480,7 @@ def test_a_build_carries_nothing_of_the_environment_this_server_runs_in(
             _WHAT_A_FAILING_TOOLCHAIN_SAID,
             "toolchain_failed",
         ),
-        (
-            _A_TOOLCHAIN_THAT_FAILS_SILENTLY,
-            _A_GENEROUS_BOUND,
-            None,
-            "toolchain_failed",
-        ),
+        (_A_TOOLCHAIN_THAT_FAILS_SILENTLY, _A_GENEROUS_BOUND, None, "toolchain_failed"),
         (_A_TOOLCHAIN_THAT_NEVER_ENDS, _NO_BUDGET_AT_ALL, None, "timed_out"),
     ],
     ids=[

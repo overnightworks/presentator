@@ -28,6 +28,8 @@ from presentator.contracts.copresenter import (
 from presentator.contracts.copresenter import DecisionEnded as ContractDecisionEnded
 from tests.presentator.agent.support.driving import on_an_event_loop
 
+pytestmark = pytest.mark.integration
+
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
 

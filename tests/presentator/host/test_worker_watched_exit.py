@@ -24,6 +24,8 @@ from tests.support.worker_support import (
     role_of,
 )
 
+pytestmark = pytest.mark.integration
+
 BOTH_PHASES = (WireRole.UPLOAD, WireRole.SEND)
 FLOOD = 10_000
 QUEUED_WAKES = 2

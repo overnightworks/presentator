@@ -19,6 +19,8 @@ from presentator.adapters.postgres.sign_in import PostgresIdentityWrites
 from presentator.contracts.models import Role
 from tests.presentator.application.support.fakes import RecordingAudit
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.fixture
 def database(engine: Engine) -> Engine:

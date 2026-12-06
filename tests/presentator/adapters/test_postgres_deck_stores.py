@@ -32,6 +32,8 @@ from tests.presentator.adapters.support.source_stores_support import (
     postgres_adapters,
 )
 
+pytestmark = pytest.mark.integration
+
 _NOON = datetime(2026, 11, 14, 12, 0, 0, 123456, tzinfo=UTC)
 _HOUR = timedelta(hours=1)
 _TWO_HOURS_EAST = timezone(timedelta(hours=2))

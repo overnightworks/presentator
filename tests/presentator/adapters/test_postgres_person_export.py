@@ -18,6 +18,8 @@ from tests.presentator.adapters.support.person_postgres_support import (
     tables_reaching_accounts,
 )
 
+pytestmark = pytest.mark.integration
+
 _NOW = datetime(2026, 1, 15, 9, tzinfo=UTC)
 
 # webauth reads, exports and ends these through its own store.

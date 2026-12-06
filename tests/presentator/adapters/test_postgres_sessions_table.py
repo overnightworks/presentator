@@ -19,6 +19,8 @@ from tests.support.people import a_session_id, seed_user
 from tests.support.postgres import database_at
 from tests.support.sign_in_scene import a_scene
 
+pytestmark = pytest.mark.integration
+
 _NOW = datetime(2026, 1, 15, 9, tzinfo=UTC)
 _THE_PERSON = User(id="the-person", username="pia", role=Role.USER)
 _ANOTHER = User(id="another-person", username="ben", role=Role.USER)

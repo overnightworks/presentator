@@ -44,7 +44,7 @@ from tests.support.talk_support import (
     cookie_header,
 )
 
-pytestmark = pytest.mark.usefixtures("redis_environment")
+pytestmark = [pytest.mark.imports_adapter, pytest.mark.usefixtures("redis_environment")]
 
 _LOBBY_HOST = str(urlsplit(A_BROWSERS_ADDRESS).hostname)
 _TALK_HOST = str(urlsplit(A_TALK_ADDRESS).hostname)

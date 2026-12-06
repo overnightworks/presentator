@@ -34,6 +34,8 @@ from tests.support.postgres import engine_on
 from tests.support.sign_in_support import ADMIN
 from tests.support.two_processes import HOST_PROCESS_SECONDS
 
+pytestmark = pytest.mark.integration
+
 _SERVICE_RESTART = 1012
 _SECONDS = 60
 # Far longer than uvicorn takes to start closing its sockets after its signal.

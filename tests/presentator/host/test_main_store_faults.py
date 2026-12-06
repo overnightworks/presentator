@@ -18,6 +18,8 @@ from presentator.host.lifecycle import ServerEvent
 from tests.support.log_lines import json_lines, json_logged
 from tests.support.postgres import NO_DATABASE_HERE, engine_on, point_at
 
+pytestmark = pytest.mark.integration
+
 _START: tuple[str, ...] = ()
 _MIGRATE = ("migrate",)
 _UNPIN_HOST = ("unpin-host", "git.example")

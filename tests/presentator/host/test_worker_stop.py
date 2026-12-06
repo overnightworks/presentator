@@ -14,6 +14,8 @@ from tests.presentator.host.support.worker_process import Phase
 from tests.support.log_lines import json_lines
 from tests.support.two_processes import HOST_PROCESS_SECONDS
 
+pytestmark = pytest.mark.integration
+
 _CHILD = "tests.presentator.host.support.worker_process"
 # A module started with `-m` imports `tests` from here.
 _REPOSITORY_ROOT = Path(__file__).resolve().parents[3]

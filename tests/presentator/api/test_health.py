@@ -17,6 +17,8 @@ from tests.support.lobby import (
 from tests.support.lobby_app import a_browser_at, a_lobby_app
 from tests.support.talk_support import two_hosts
 
+pytestmark = pytest.mark.imports_adapter
+
 _HOSTS = [A_BROWSERS_ADDRESS, A_TALK_ADDRESS]
 
 

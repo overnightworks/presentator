@@ -39,6 +39,8 @@ from tests.support.talk_support import (
     two_hosts,
 )
 
+pytestmark = pytest.mark.imports_adapter
+
 
 @pytest.fixture(params=["signed out", "signed in"])
 def either_visitor(request: pytest.FixtureRequest, lobby: Lobby) -> Lobby:

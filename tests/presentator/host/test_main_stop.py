@@ -40,6 +40,8 @@ from tests.support.log_lines import (
 from tests.support.postgres import engine_on
 from tests.support.two_processes import CONSOLE_ENTRY_POINT, HOST_PROCESS_SECONDS
 
+pytestmark = pytest.mark.integration
+
 _STATEMENT_TIMEOUT_SECONDS = 1
 _STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM)
 # A shell's and a container runtime's exit status of a process a signal ended.

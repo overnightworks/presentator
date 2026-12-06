@@ -29,6 +29,8 @@ from tests.support.speech_service import (
     a_loopback_server,
 )
 
+pytestmark = pytest.mark.integration
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 

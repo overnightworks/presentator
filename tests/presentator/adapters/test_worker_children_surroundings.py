@@ -4,6 +4,8 @@ import os
 import sys
 from pathlib import Path
 
+import pytest
+
 from presentator.adapters.worker_children import ChildSurroundings, spawn_gated
 from tests.presentator.adapters.support.worker_children_support import (
     PATH,
@@ -12,6 +14,8 @@ from tests.presentator.adapters.support.worker_children_support import (
     release_and_close,
 )
 from tests.support.step_support import OWN_IDENTITY
+
+pytestmark = pytest.mark.integration
 
 PRINTING_ITS_DIRECTORY = "import os, sys; print(os.getcwd(), file=sys.stderr); print(1)"
 

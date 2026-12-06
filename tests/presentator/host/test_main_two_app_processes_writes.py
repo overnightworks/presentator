@@ -46,6 +46,8 @@ from tests.support.git_remote import EXAMPLE_SLUG, GitRemote, with_the_program
 from tests.support.object_store import ObjectStore
 from tests.support.postgres import engine_on
 
+pytestmark = pytest.mark.integration
+
 _SETTINGS = "/api/settings"
 _ACCOUNT = "/api/account"
 _ROUNDS = RECENT_SOURCE_RUNS + 1

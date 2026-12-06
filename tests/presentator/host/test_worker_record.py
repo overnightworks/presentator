@@ -19,6 +19,8 @@ from presentator.contracts.decks import StepKind
 from presentator.host import worker
 from presentator.host.worker import create_request_record
 
+pytestmark = pytest.mark.integration
+
 # SEAL, SHRINK, GROW and WRITE as linux/fcntl.h defines them.
 KERNEL_ALL_FOUR_SEALS = 0b1111
 # F_GET_SEALS as linux/fcntl.h defines it.

@@ -23,6 +23,8 @@ from tests.support.sign_in_support import (
     an_access_token,
 )
 
+pytestmark = pytest.mark.imports_adapter
+
 THE_SUBJECT = "keycloak-subject-of-a-member"
 _UNSERVED = "/api/nothing"
 _OTHER_CLIENT = "another-client"

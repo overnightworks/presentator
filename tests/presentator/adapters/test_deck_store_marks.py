@@ -39,6 +39,8 @@ from tests.support.deck_source_support import (
 from tests.support.deck_text_support import FakeDeckTexts
 from tests.support.postgres import NO_FENCE
 
+pytestmark = pytest.mark.integration
+
 _MICROSECOND = timedelta(microseconds=1)
 _DAY = timedelta(days=1)
 _NOTHING = timedelta()

@@ -54,7 +54,7 @@ from tests.support.lobby_app import (
 from tests.support.log_lines import json_lines
 from tests.support.sign_in_support import AccessTokenClaims, an_access_token, an_issuer
 
-pytestmark = pytest.mark.usefixtures("redis_environment")
+pytestmark = [pytest.mark.imports_adapter, pytest.mark.usefixtures("redis_environment")]
 
 HAL = "hal-client"
 A_SECOND_CLIENT = "hal-second-client"

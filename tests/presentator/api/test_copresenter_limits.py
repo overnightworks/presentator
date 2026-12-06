@@ -52,6 +52,8 @@ from tests.support.copresenter_support import (
 from tests.support.instance_settings import an_agent_config
 from tests.support.lobby import A_TALK_ADDRESS, ADMIN, NOW, a_relying_party
 
+pytestmark = pytest.mark.imports_adapter
+
 if TYPE_CHECKING:
     from collections.abc import Callable
 

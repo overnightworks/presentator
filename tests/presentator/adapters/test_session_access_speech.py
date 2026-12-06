@@ -20,6 +20,8 @@ from tests.support.sign_in_support import (
     workload_scopes,
 )
 
+pytestmark = pytest.mark.integration
+
 REFRESH = "refresh-MARKER"
 ROTATED = "rotated-MARKER"
 ACCESS = "access-MARKER"

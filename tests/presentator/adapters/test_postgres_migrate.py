@@ -19,6 +19,8 @@ from presentator.adapters.postgres.migrate import (
 from tests.support.log_lines import json_logged
 from tests.support.postgres import engine_on
 
+pytestmark = pytest.mark.integration
+
 _A_REVISION_ONLY_A_NEWER_RELEASE_KNOWS = "9999"
 
 

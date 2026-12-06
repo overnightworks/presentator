@@ -21,6 +21,8 @@ from tests.presentator.adapters.support.source_writer_process import (
 )
 from tests.support.postgres import ChildModule, engine_on
 
+pytestmark = pytest.mark.integration
+
 _NOW = datetime(2026, 11, 14, 12, tzinfo=UTC)
 _CHILD = ChildModule("tests.presentator.adapters.support.source_writer_process")
 

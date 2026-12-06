@@ -8,6 +8,8 @@ from presentator.contracts.decks import SourceRun, SourceRunFailure, SourceRunOu
 from tests.support.deck_source_support import PUSHED_AT, SOURCE_ID, seed_source_rows
 from tests.support.postgres import NO_FENCE
 
+pytestmark = pytest.mark.integration
+
 
 def a_failed_run(reason: SourceRunFailure) -> SourceRun:
     return SourceRun(

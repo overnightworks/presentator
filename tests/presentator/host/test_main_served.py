@@ -15,7 +15,10 @@ from presentator.host import main
 from presentator.host.lifecycle import StopLine
 from tests.support.lobby import A_BROWSERS_ADDRESS, A_BROWSERS_HEADERS
 
-pytestmark = pytest.mark.usefixtures("redis_environment", "served_database")
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.usefixtures("redis_environment", "served_database"),
+]
 
 # One backend answers questions, one runs talks.
 _BACKENDS_BUILT = 2

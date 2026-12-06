@@ -8,6 +8,8 @@ from sqlalchemy.exc import IntegrityError
 
 from tests.support.postgres import engine_on
 
+pytestmark = pytest.mark.integration
+
 _A_USER = "INSERT INTO users (id, username, role) VALUES ('u1', 'ada', 'admin')"
 
 

@@ -30,6 +30,8 @@ from tests.support.redis import (
     stored_keys,
 )
 
+pytestmark = pytest.mark.integration
+
 _A_SESSION = "session"
 _ANOTHER_SESSION = "another-session"
 _LASTS = timedelta(seconds=120)

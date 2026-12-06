@@ -7,6 +7,8 @@ import pytest
 from presentator.adapters import builds as builds_module
 from presentator.adapters.builds import PackageJsonThemes
 
+pytestmark = pytest.mark.integration
+
 
 def test_theme_packages_are_named_by_what_follows_the_slidev_theme_prefix() -> None:
     manifest = """

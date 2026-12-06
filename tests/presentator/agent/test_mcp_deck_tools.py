@@ -35,6 +35,8 @@ from tests.support.instance_settings import A_REALM
 from tests.support.lobby import NOW
 from tests.support.sign_in_support import MEMBER
 
+pytestmark = pytest.mark.integration
+
 _JSON = World.JSON
 _NOT_FOUND = HTTPStatus.NOT_FOUND
 _REFUSED = {HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN}

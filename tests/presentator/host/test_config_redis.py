@@ -14,6 +14,8 @@ from tests.presentator.host.support.config_refusals import (
 )
 from tests.support.two_processes import CONSOLE_ENTRY_POINT, HOST_PROCESS_SECONDS
 
+pytestmark = pytest.mark.integration
+
 _URL = "PRESENTATOR_REDIS_URL"
 _PASSWORD_FILE = "PRESENTATOR_REDIS_PASSWORD_FILE"  # noqa: S105 - a variable name
 _A_PASSWORD = "the-password-only-this-test-has"  # noqa: S105 - a marker the refusals must not quote

@@ -33,6 +33,8 @@ from tests.support.mirror_support import (
     known_hosts_under,
 )
 
+pytestmark = pytest.mark.integration
+
 _PUSHED_AT = datetime(2026, 1, 15, 9, tzinfo=UTC)
 _TOKEN_REFERENCE = CredentialReference(name="A_DEPLOY_KEY")
 _THE_HOST_KEY = HostKey(host="ssh-stub-host", key="ssh-ed25519 AAAAthe-stub-host")

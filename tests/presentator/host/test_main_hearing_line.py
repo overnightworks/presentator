@@ -23,6 +23,8 @@ from tests.support.lobby import A_TALK_ADDRESS, AN_API_GROUP
 from tests.support.log_lines import LogLine
 from tests.support.sign_in_support import ADMIN
 
+pytestmark = pytest.mark.integration
+
 _THE_CLIENT = "203.0.113.7"
 _THE_PROXY = "127.0.0.1"
 _A_NETWORK_NOT_THE_PEERS = "10.0.0.0/8"

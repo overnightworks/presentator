@@ -26,6 +26,8 @@ from presentator.adapters.build_wire import (
 from presentator.contracts.decks import StepKind
 from tests.support import worker_support as support
 
+pytestmark = pytest.mark.integration
+
 BUILT = support.OUTCOME_BUILT
 MEGABYTES = 1
 type OpenablePath = str | bytes | os.PathLike[str] | os.PathLike[bytes]

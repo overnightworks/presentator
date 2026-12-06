@@ -18,6 +18,8 @@ from tests.presentator.host.support.worker_lines import refusal_reasons
 from tests.support.log_lines import json_logged
 from tests.support.worker_support import KEY, OWN_UID, ScriptedLife, free_port
 
+pytestmark = pytest.mark.integration
+
 PORT = 7100
 USAGE_EXIT_STATUS = 2
 TABLE_HEADER = "  sl  local_address rem_address   st tx_queue rx_queue\n"

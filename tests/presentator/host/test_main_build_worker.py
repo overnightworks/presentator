@@ -27,6 +27,8 @@ from tests.support.polled_source_support import (
 from tests.support.postgres import NO_FENCE, other_connections
 from tests.support.worker_support import KEY
 
+pytestmark = pytest.mark.integration
+
 BUILD_TIMEOUT_SECONDS = 123.0
 OUTPUT_MEGABYTES = 77
 WORKER_ADDRESS = "build-worker:7100"

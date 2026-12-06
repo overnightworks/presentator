@@ -25,6 +25,8 @@ from tests.support.two_processes import (
     WORKER_CONSOLE_ENTRY_POINT,
 )
 
+pytestmark = pytest.mark.integration
+
 _HELD_START = Path(__file__).resolve().parent / "support" / "held_start"
 
 

@@ -27,6 +27,8 @@ from presentator.adapters.build_wire import (
 )
 from presentator.contracts.decks import StepKind
 
+pytestmark = pytest.mark.integration
+
 MEGABYTES = 1
 
 

@@ -80,6 +80,8 @@ from tests.support.leak_support import everything_shown
 from tests.support.log_lines import json_logged
 from tests.support.run_objects import A_CACHE_BOUND, DirectoryRunObjects
 
+pytestmark = pytest.mark.imports_adapter
+
 ASKED_MARKER: Final = "asked-deck-MARKER"
 OTHER_MARKER: Final = "other-deck-MARKER"
 LATER_MARKER: Final = "later-commit-MARKER"

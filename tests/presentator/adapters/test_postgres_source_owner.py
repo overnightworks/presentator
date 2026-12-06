@@ -1,5 +1,6 @@
 """A source created for a member through the real Postgres stores."""
 
+import pytest
 from sqlalchemy import Engine
 
 from presentator.application.source_onboarding import AddedSource, NewSourceDraft
@@ -15,6 +16,8 @@ from tests.support.deck_source_support import (
     a_source_store,
 )
 from tests.support.people import seed_user
+
+pytestmark = pytest.mark.integration
 
 _MEMBER = User(id="the-member", username="anna", role=Role.USER)
 _ADDRESS = "git@example.invalid:decks.git"

@@ -11,6 +11,8 @@ from presentator.host.lifecycle import ServerEvent
 from tests.support.lobby import A_BROWSERS_ADDRESS
 from tests.support.log_lines import LoggedText, events_of
 
+pytestmark = pytest.mark.integration
+
 type Arrangement = Callable[[pytest.MonkeyPatch, Path], str]
 
 _AN_HTTP_ORIGIN = "http://presentator.test"

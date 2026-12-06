@@ -18,6 +18,8 @@ from tests.support.deck_source_support import (
 )
 from tests.support.git_remote import GitRemote
 
+pytestmark = pytest.mark.integration
+
 _PUSHED_AT = datetime(2026, 1, 15, 9, tzinfo=UTC)
 _LATER = datetime(2026, 1, 16, 9, tzinfo=UTC)
 

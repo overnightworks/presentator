@@ -32,6 +32,8 @@ from tests.support.log_lines import json_logged
 from tests.support.object_store import ObjectStore
 from tests.support.run_objects import A_CACHE_BOUND, DirectoryRunObjects
 
+pytestmark = pytest.mark.integration
+
 _PAGE = "index.html"
 _A_RUNS_BYTES = 4096
 

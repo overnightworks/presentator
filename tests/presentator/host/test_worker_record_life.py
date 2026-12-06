@@ -18,6 +18,8 @@ from presentator.host.worker_serving import (
 from presentator.host.worker_wire import WireExit
 from tests.support.worker_support import ACCEPT_TIME, RecordingCreation, ScriptedLife
 
+pytestmark = pytest.mark.integration
+
 ACCEPTED_ARM = "arm 447.0"
 
 

@@ -21,6 +21,8 @@ from tests.support.log_lines import json_logged
 from tests.support.sign_in_scene import Scene, a_scene
 from tests.support.sign_in_support import grant_types, hands_out_the_refresh_token
 
+pytestmark = pytest.mark.integration
+
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Coroutine
 

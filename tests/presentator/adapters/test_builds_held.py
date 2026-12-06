@@ -15,6 +15,8 @@ from tests.presentator.adapters.support.build_support import (
 from tests.support.deck_source_support import a_build
 from tests.support.log_lines import json_logged
 
+pytestmark = pytest.mark.integration
+
 _TALK = "talk"
 _PDF_FILE = "deck.pdf"
 _A_DATABASE_FILE = "kept-by-the-server"

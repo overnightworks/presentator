@@ -13,6 +13,8 @@ from tests.support.deck_source_support import (
 )
 from tests.support.git_remote import MAIN_BRANCH, GitRemote
 
+pytestmark = pytest.mark.integration
+
 
 def a_checker(
     directory: Path = Path("/nowhere-a-test-names-mirrors"),

@@ -20,6 +20,8 @@ from presentator.adapters.build_wire import (
 )
 from tests.support.worker_support import KEY
 
+pytestmark = pytest.mark.integration
+
 SECONDS = 0.5
 OTHER_KEY = b"x" * len(KEY)
 WEB_NONCE = b"w" * NONCE_BYTES

@@ -26,6 +26,8 @@ from tests.scripts.support.k3d_world import (
 )
 from tests.scripts.support.web_client_output import client_output, delivered_outcome
 
+pytestmark = pytest.mark.integration
+
 if TYPE_CHECKING:
     from collections.abc import Callable
     from types import ModuleType

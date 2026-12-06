@@ -24,6 +24,8 @@ from tests.support.worker_support import (
     VALID_STEP,
 )
 
+pytestmark = pytest.mark.integration
+
 SENDING_AFTER_THE_SIDE_CLIENT = f"""
 import os, sys, time
 connection = int(sys.argv[1])

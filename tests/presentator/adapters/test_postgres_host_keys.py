@@ -1,9 +1,12 @@
 """The ssh host keys every process trusts, pinned in Postgres."""
 
+import pytest
 from sqlalchemy import Engine
 
 from presentator.adapters.postgres.host_keys import PostgresHostKeyPins
 from presentator_gitmirror.model import HostKey
+
+pytestmark = pytest.mark.integration
 
 _THE_KEY = HostKey(host="git.example", key="ssh-ed25519 AAAAthe-first-key")
 _A_CHANGED_KEY = HostKey(host="git.example", key="ssh-ed25519 AAAAa-changed-key")

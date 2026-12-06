@@ -3,6 +3,7 @@
 import time
 from pathlib import Path
 
+import pytest
 from sqlalchemy import Engine, text
 from webauth.ports import AccountEventKind, AccountKind
 
@@ -16,6 +17,8 @@ from tests.support.postgres import (
     waiting_advisory_locks,
 )
 from tests.support.two_processes import release_together, two_modules
+
+pytestmark = pytest.mark.integration
 
 _CHILD = "tests.presentator.adapters.support.sign_in_process"
 _DELETING_CHILD = "tests.presentator.adapters.support.account_deletion_process"
