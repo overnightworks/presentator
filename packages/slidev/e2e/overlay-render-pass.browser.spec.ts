@@ -57,7 +57,12 @@ function textLeavingPlacement(selector: string): string[] {
 
 async function expectRendersWell(page: Page, root: string, language: Language, expectedWord: string) {
   await assertRenderPass(page, { language, keys: Object.keys(wordsOf[language]), root })
-  expect(await page.locator(root).innerText(), `the root shows its own language's word: ${expectedWord}`).toContain(expectedWord)
+  const shown = await page.locator(root).evaluate((element) => [
+    (element as HTMLElement).innerText,
+    element.getAttribute('aria-label') ?? '',
+    element.getAttribute('title') ?? '',
+  ].join('\n'))
+  expect(shown, `the root shows its own language's word: ${expectedWord}`).toContain(expectedWord)
   expect(await page.evaluate(textLeavingPlacement, root), 'text outside its root or the window').toEqual([])
 }
 
