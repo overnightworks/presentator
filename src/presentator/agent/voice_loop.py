@@ -214,7 +214,7 @@ async def lines_of(heard: AsyncIterator[HeardInTalk]) -> AsyncGenerator[PlaceEnt
                 assert_never(item)
 
 
-class TalkVoice:
+class TalkVoice(agents_voice.VoiceOut[Audio]):
     """The model's voice: the speech service speaks, the browser plays."""
 
     def __init__(
