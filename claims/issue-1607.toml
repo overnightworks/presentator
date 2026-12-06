@@ -1,8 +1,0 @@
-claim_id = "9c2abeb476114ed4a0a76bfbf7cc5c8e"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "9eaead702fde6b105d717fed0fdf529d5e1ff145"
-branch = "claude/issue-1607-webauth-0-57-0"
-scope = ["pyproject.toml", "src/presentator/api/auth.py", "src/presentator/api/talk.py", "tests/presentator/api/test_talk_host.py", "tests/support/live_talk.py", "tests/support/lobby.py", "tests/support/lobby_drive.py", "uv.lock"]
-opened_commit = "5816bdcdac95b3e64eba3891067aa8b2ff8dbfce"
-whole_reason = "One pin move: the pins, the lock, the talk host's switches and the test users of the changed webauth_testing shapes change together, or the suite does not import."
