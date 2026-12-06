@@ -5,6 +5,7 @@ from datetime import timedelta
 from threading import RLock
 
 from presentator.application.deck_catalog import DeckCatalog
+from presentator.application.own_decks import OwnDecks
 from presentator.application.source_onboarding import SourceOnboarding
 from presentator.application.source_refresh import SourceRefresh
 from presentator.ports.clock import Clock
@@ -21,6 +22,7 @@ from presentator.ports.decks import (
     WebhookSecrets,
 )
 from presentator.ports.identity import PersonDirectory
+from tests.support.deck_text_support import FakeDeckTexts
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -79,6 +81,9 @@ def deck_owners_over(ports: DeckPorts) -> DeckOwners:
             store=ports.store,
             builder=ports.builder,
             source_runs=ports.source_runs,
+            own_decks=OwnDecks(
+                decks=ports.store, sources=ports.sources, texts=FakeDeckTexts()
+            ),
             toolchain_themes=ports.toolchain_themes,
         ),
         onboarding=SourceOnboarding(

@@ -187,7 +187,7 @@ def _instance_over(
                 onboarding=deck_uses.onboarding,
                 web_auth=lobby_auth,
                 preferences=preferences,
-                texts=texts,
+                own_decks=deck_uses.own_decks,
                 shell=shell,
                 trusted_proxies=trusted_proxies,
             ),
