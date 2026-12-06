@@ -1,8 +1,0 @@
-claim_id = "d8f42708a4d74602bbf55f1472219047"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "3e3a744be151abb5e2ae478ecc3cfc012eff86b1"
-branch = "claude/issue-1581-api-test-copies-fold-into-builders"
-scope = ["quality/baseline.toml", "tests/presentator/api/conftest.py", "tests/presentator/api/test_auth_logout.py", "tests/presentator/api/test_auth_rate_limit.py", "tests/presentator/api/test_auth_session_gate.py", "tests/presentator/api/test_auth_sign_in_callback.py", "tests/presentator/api/test_copresenter.py", "tests/presentator/api/test_copresenter_limits.py", "tests/presentator/api/test_deck_api.py", "tests/presentator/api/test_preference_api.py", "tests/presentator/api/test_problems_validation.py", "tests/presentator/api/test_session_api.py", "tests/presentator/api/test_talk_host.py", "tests/presentator/api/test_talk_routing.py", "tests/support/copresenter_support.py", "tests/support/lobby_app.py", "tests/support/speech_drive.py", "tests/support/talk_support.py"]
-opened_commit = "342e47d0dc32fd633fb83868f55437dc0a5dc31b"
-whole_reason = "One fold of nineteen counted copies across the api tests and their support modules; each copy and the builder it folds into move together, and the baseline entries fall in the same change."
