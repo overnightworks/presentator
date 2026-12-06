@@ -1,8 +1,0 @@
-claim_id = "3f7c3d8f2c11494091b2480e2ce8d777"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "0a2b4c5b573a3e52bd4b877ebe28d60bf7b88881"
-branch = "claude/issue-1558-decks-splits-into-owners"
-scope = ["quality/baseline.toml", "src/presentator/api", "src/presentator/application", "src/presentator/contracts/decks.py", "src/presentator/host", "tests/presentator/adapters", "tests/presentator/agent/support/mcp_world.py", "tests/presentator/api", "tests/presentator/application", "tests/presentator/host/test_main_two_app_processes_writes.py", "tests/support"]
-opened_commit = "6ea909989a7fe39f764263cd13faa881ea46ef6a"
-whole_reason = "One god object split into its three use-case owners: its callers in api, host and People, the tests that construct or import it, and the baseline entries that fall; splitting further would leave callers holding a half-split Decks."
