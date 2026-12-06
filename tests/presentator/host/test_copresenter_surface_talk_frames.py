@@ -30,7 +30,7 @@ from tests.support.talk_drive import (
     requests_of,
 )
 
-pytestmark = pytest.mark.imports_adapter
+pytestmark = pytest.mark.integration
 
 if TYPE_CHECKING:
     from sqlalchemy import Engine

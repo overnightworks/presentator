@@ -42,7 +42,7 @@ from tests.support.talk_drive import (
 )
 from tests.support.talk_support import A_DECK, B_DECK, A
 
-pytestmark = pytest.mark.imports_adapter
+pytestmark = pytest.mark.integration
 
 if TYPE_CHECKING:
     from collections.abc import Callable

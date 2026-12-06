@@ -11,7 +11,7 @@ from tests.support.copresenter_hosts import delete_the_sessions
 from tests.support.log_lines import events_of, json_logged
 from tests.support.talk_drive import A_LINE, SENTENCES, a_talk, requests_of
 
-pytestmark = pytest.mark.imports_adapter
+pytestmark = pytest.mark.integration
 
 if TYPE_CHECKING:
     from sqlalchemy import Engine
