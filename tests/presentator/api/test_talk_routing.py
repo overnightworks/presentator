@@ -16,7 +16,6 @@ from presentator.api.auth import (
     START_SIGN_IN_PATH,
 )
 from presentator.api.talk import TALK_PERMISSIONS_POLICY
-from presentator.contracts.models import Role, User
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_TALK_ADDRESS,
@@ -38,8 +37,6 @@ _LOBBY_HOST = str(urlsplit(A_BROWSERS_ADDRESS).hostname)
 _TALK_HOST = str(urlsplit(A_TALK_ADDRESS).hostname)
 _SOMEONE_ELSES = "elsewhere.example.test"
 _NOT_FOUND = HTTPStatus.NOT_FOUND
-_JSON = {"accept": "application/json"}
-_ADMIN = User(id="id-of-felix", username="felix", role=Role.ADMIN)
 
 
 def _is_the_talk_host(permissions_policy: str | None) -> bool:

@@ -3,19 +3,16 @@
 from http import HTTPStatus
 
 import pytest
-from fastapi.testclient import TestClient
 from sqlalchemy import Engine, text
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
-from webauth.web_auth import IssuerCalls
-from webauth_testing import FakeIssuer
 
-from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.contracts.models import Role, User
-from presentator.host import main
 from presentator.host.config import load_settings
-from tests.support.lobby import A_BROWSERS_HEADERS
+from tests.presentator.host.support.talk_sign_in import (
+    an_instance_with_a_fake_issuer,
+    signed_in_at,
+)
 from tests.support.people import seed_user
-from tests.support.sign_in_support import the_query_of_signing_in
 
 pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("redis_environment")]
 
@@ -27,34 +24,10 @@ def test_a_taken_username_sends_the_talk_sign_in_to_the_refusal_route_with_no_se
     engine: Engine,
 ) -> None:
     settings = load_settings()
-    issuer = FakeIssuer(issuer=settings.oidc_issuer, client_id=settings.realm.client_id)
-    router = main.served_by_host(
-        main.build_instance(
-            settings,
-            IssuerCalls(
-                post_token_request=issuer.post_token_request,
-                fetch_key_set=issuer.fetch_key_set,
-            ),
-        ),
-        settings,
-    )
+    router, issuer = an_instance_with_a_fake_issuer(settings)
     seed_user(engine, _HOLDER)
-    browser = TestClient(
-        router,
-        base_url=settings.talk_origin,
-        follow_redirects=False,
-        headers=A_BROWSERS_HEADERS,
-    )
-    started = browser.get(START_SIGN_IN_PATH).headers["location"]
-    query = the_query_of_signing_in(
-        issuer,
-        started,
-        subject="subject-1",
-        groups=["/apps/presentator"],
-        username=_HOLDER.username,
-    )
 
-    answer = browser.get(f"/auth/callback?{query}")
+    answer = signed_in_at(router, issuer, settings.talk_origin, _HOLDER.username)
 
     cookies = answer.headers.get_list("set-cookie")
     pending = [c for c in cookies if "oidc_pending" in c]

@@ -8,23 +8,23 @@ from sqlalchemy import Engine, text
 from starlette.testclient import TestClient, WebSocketDenialResponse
 from starlette.websockets import WebSocketDisconnect
 from webauth.config import installed_web_auth_config
-from webauth.web_auth import IssuerCalls
-from webauth_testing import FakeIssuer, session_cookies
+from webauth_testing import session_cookies
 
 from presentator.adapters.postgres.sessions import PostgresSessions
-from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.api.talk import TALK_PERMISSIONS_POLICY, talk_content_security_policy
 from presentator.contracts.models import Role, User
 from presentator.host import main
 from presentator.host.config import load_settings
+from tests.presentator.host.support.talk_sign_in import (
+    an_instance_with_a_fake_issuer,
+    signed_in_at,
+)
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
-    A_BROWSERS_HEADERS,
     a_signed_in_session,
     hand_cookies_to,
 )
 from tests.support.people import seed_user
-from tests.support.sign_in_support import the_query_of_signing_in
 from tests.support.talk_support import A_DECK
 
 pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("redis_environment")]
@@ -106,18 +106,7 @@ def test_the_talk_hosts_sign_in_stores_no_id_token_while_the_lobbys_does(
 ) -> None:
     """The lobby row keeps the ID token, talk row none."""
     settings = load_settings()
-    issuer = FakeIssuer(issuer=settings.oidc_issuer, client_id=settings.realm.client_id)
-
-    router = main.served_by_host(
-        main.build_instance(
-            settings,
-            IssuerCalls(
-                post_token_request=issuer.post_token_request,
-                fetch_key_set=issuer.fetch_key_set,
-            ),
-        ),
-        settings,
-    )
+    router, issuer = an_instance_with_a_fake_issuer(settings)
 
     def stored_id_tokens() -> list[str | None]:
         with engine.connect() as connection:
@@ -126,23 +115,8 @@ def test_the_talk_hosts_sign_in_stores_no_id_token_while_the_lobbys_does(
             )
 
     def sign_in_at(origin: str) -> None:
-        browser = TestClient(
-            router,
-            base_url=origin,
-            follow_redirects=False,
-            headers=A_BROWSERS_HEADERS,
-        )
-        started = browser.get(START_SIGN_IN_PATH).headers["location"]
-        query = the_query_of_signing_in(
-            issuer,
-            started,
-            subject="subject-1",
-            groups=["/apps/presentator"],
-            username="felix",
-        )
-        assert (
-            browser.get(f"/auth/callback?{query}").status_code == HTTPStatus.SEE_OTHER
-        )
+        answer = signed_in_at(router, issuer, origin, "felix")
+        assert answer.status_code == HTTPStatus.SEE_OTHER
 
     sign_in_at(settings.talk_origin)
     assert stored_id_tokens() == [None]
