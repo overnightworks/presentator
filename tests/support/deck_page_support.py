@@ -4,21 +4,15 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Final
 
-from fastapi.testclient import TestClient
-from sqlalchemy import Engine
-
 from presentator.contracts.decks import Artefacts, Build, BuildAttempt, Deck
 from tests.presentator.application.support.build_runner_fake import FakeBuildRunner
 from tests.presentator.application.support.fakes import FakeDeckStore
 from tests.support.lobby import (
-    A_TALK_ADDRESS,
     ADMIN,
     NOW,
     SOURCE_ID,
     THE_EXAMPLE_RUN,
-    GivenDecks,
 )
-from tests.support.talk_support import two_hosts
 
 SLUG: Final = "hello-deck"
 TITLE: Final = "Hello Co-Presenter"
@@ -66,8 +60,3 @@ def a_deck_store(
     if attempt is not None:
         store.put_attempt(slug, attempt)
     return store
-
-
-def a_talk_host(engine: Engine, given: GivenDecks) -> TestClient:
-    """A browser signed in at the talk host of an instance with these decks."""
-    return two_hosts(engine, given=given).signed_in_at(A_TALK_ADDRESS)

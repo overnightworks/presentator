@@ -10,6 +10,12 @@ from httpx2 import Response
 from sqlalchemy import Engine
 
 from presentator.api.problems import PROBLEM_MEDIA_TYPE
+from tests.presentator.api.support.source_api_scene import (
+    a_client_with_no_header_of_its_own,
+    a_members_bearer,
+    a_members_bearer_beside_an_admin_cookie,
+    a_scene_that_must_not_run,
+)
 from tests.presentator.api.support.source_api_support import (
     A_SOURCE_NAME,
     ASKING_FOR_JSON,
@@ -20,13 +26,9 @@ from tests.presentator.api.support.source_api_support import (
     PAGE,
     SAME_ORIGIN,
     SENT,
-    a_client_with_no_header_of_its_own,
     a_lobby_over,
     a_member_over,
-    a_members_bearer,
-    a_members_bearer_beside_an_admin_cookie,
     a_passed_check,
-    a_scene_that_must_not_run,
     a_source_store,
     a_world,
     an_admin_over,
@@ -45,8 +47,8 @@ from tests.presentator.api.support.source_api_support import (
     renew_webhook,
 )
 from tests.support.lobby import a_configured_source
+from tests.support.sign_in_scene import Scene
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import Scene
 
 _NAME = A_SOURCE_NAME
 _A_PAGE = {"accept": "text/html"}

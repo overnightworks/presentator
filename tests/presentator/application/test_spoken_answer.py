@@ -1,7 +1,6 @@
 """A spoken answer releases only whole sentences."""
 
 import asyncio
-import re
 from collections.abc import AsyncIterator
 
 import pytest
@@ -22,12 +21,9 @@ from presentator.contracts.copresenter import (
     SpeechTokens,
 )
 from presentator.contracts.words import SOURCE_LANGUAGE, Language
+from tests.presentator.application.support.fakes import split_after_terminators
 
 TOKENS = SpeechTokens(person="a-person", workload="a-workload")
-
-
-def split_after_terminators(text: str) -> tuple[str, ...]:
-    return tuple(part for part in re.split(r"(?<=[.!?])\s+", text) if part)
 
 
 def spoken(*deltas: str) -> list[str]:

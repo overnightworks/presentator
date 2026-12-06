@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Final
 
 from presentator.api.copresenter import CHECK_INTERVAL_SECONDS
-from tests.support.copresenter_support import delete_the_sessions
+from tests.support.copresenter_hosts import delete_the_sessions
 from tests.support.log_lines import events_of, json_logged
 from tests.support.talk_drive import A_LINE, SENTENCES, a_talk, requests_of
 

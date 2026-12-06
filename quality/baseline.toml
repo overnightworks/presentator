@@ -63,7 +63,6 @@ test_the_upload_wait_is_what_remains_of_the_budget_taken_at_the_accepted_exit = 
 "tests/presentator/api/test_auth_sign_in_callback.py" = { twins = 1, helpers = 1 }
 "tests/presentator/api/test_copresenter.py" = { helpers = 1 }
 "tests/presentator/api/test_copresenter_limits.py" = { helpers = 2 }
-"tests/presentator/api/test_copresenter_speech.py" = { helpers = 1 }
 "tests/presentator/api/test_deck_api.py" = { helpers = 1 }
 "tests/presentator/api/test_preference_api.py" = { helpers = 3 }
 "tests/presentator/api/test_problems_validation.py" = { helpers = 2 }
@@ -92,7 +91,6 @@ test_the_upload_wait_is_what_remains_of_the_budget_taken_at_the_accepted_exit = 
 "tests/presentator_gitmirror/test_mirror.py" = { helpers = 1 }
 "tests/presentator_gitmirror/test_mirror_connection_states.py" = { helpers = 1 }
 "tests/scripts/test_probe_build_worker_k3d_web.py" = { twins = 1 }
-"tests/support/copresenter_support.py" = { helpers = 1 }
 "tests/support/mirror_support.py" = { helpers = 1 }
 "tests/support/speech_drive.py" = { helpers = 2 }
 "tests/support/swapped_build.py" = { helpers = 1 }

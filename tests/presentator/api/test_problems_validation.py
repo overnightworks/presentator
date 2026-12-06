@@ -18,7 +18,8 @@ from webauth.people import PEOPLE_PATH_PREFIX
 from presentator.api.json_bodies import UNSTORABLE_STRING
 from presentator.contracts.decks import AccessKind
 from presentator.contracts.preferences import ThemeChoice
-from tests.support.copresenter_support import ASK, two_hosts_with_a_copresenter
+from tests.support.copresenter_hosts import two_hosts_with_a_copresenter
+from tests.support.copresenter_support import ASK
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,
@@ -28,14 +29,8 @@ from tests.support.lobby import (
 )
 from tests.support.lobby_app import a_lobby
 from tests.support.log_lines import request_lines
-from tests.support.sign_in_support import (
-    ADMIN,
-    AccessTokenClaims,
-    Scene,
-    SceneWiring,
-    a_scene,
-    an_access_token,
-)
+from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
+from tests.support.sign_in_support import ADMIN, AccessTokenClaims, an_access_token
 
 _HAL = "hal-client"
 _MARKER = "zq-marker-7431"

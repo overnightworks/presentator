@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Final
 from agents.backend.fake_gateway import FakeGateway, completion
 from speech_client.relay import HopClose
 
-from tests.support.copresenter_support import (
+from tests.support.copresenter_hosts import (
     Gateway,
     the_refresh_token_is_revoked,
     the_session_ends_at_the_reopening,

@@ -33,20 +33,14 @@ from presentator.contracts.copresenter import (
     SpeechTokens,
 )
 from tests.presentator.application.support.fakes import FakeSourceStore
-from tests.support.copresenter_support import (
+from tests.support.copresenter_hosts import (
     A_DECK_WORDS,
-    A_SOURCE,
     ACCESS,
-    AN_ANSWER_DEADLINE_SECONDS,
     API_MEMBER_GROUPS,
-    HEARING,
     REFRESH,
     ROTATED,
-    SPOKEN_QUESTION,
     THE_ASKED_DECK,
     Gateway,
-    ManualDeadline,
-    PrivateFakes,
     RecordingLimiter,
     RecordingLogs,
     Run,
@@ -54,6 +48,14 @@ from tests.support.copresenter_support import (
     WitnessedAnswers,
     a_good_gateway,
     nothing_happens,
+)
+from tests.support.copresenter_support import (
+    A_SOURCE,
+    AN_ANSWER_DEADLINE_SECONDS,
+    HEARING,
+    SPOKEN_QUESTION,
+    ManualDeadline,
+    PrivateFakes,
 )
 from tests.support.deck_text_support import FakeDeckTexts
 from tests.support.failing_hearing import hearing_failing_on

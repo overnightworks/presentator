@@ -32,14 +32,8 @@ from presentator.api.auth import (
 )
 from tests.presentator.application.support.fakes import RecordingAudit
 from tests.support.lobby import A_BROWSERS_ADDRESS, a_content_security_policy
-from tests.support.sign_in_support import (
-    Scene,
-    SceneWiring,
-    TransactionDouble,
-    a_logout_token,
-    a_scene,
-    an_issuer,
-)
+from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
+from tests.support.sign_in_support import TransactionDouble, a_logout_token, an_issuer
 
 _FORM = "application/x-www-form-urlencoded"
 _KEYCLOAK_BY_NAME = "http://presentator-lobby:8000"

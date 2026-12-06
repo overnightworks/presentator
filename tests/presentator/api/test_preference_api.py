@@ -16,14 +16,8 @@ from presentator.contracts.preferences import InstanceSettings, ThemeChoice
 from tests.presentator.application.support.fakes import FakePersonPreferencesStore
 from tests.support.lobby import NEIGHBOUR, Lobby
 from tests.support.lobby_app import a_lobby, a_lobby_that_claims_no_origin_of_its_own
-from tests.support.sign_in_support import (
-    ADMIN,
-    MEMBER,
-    Scene,
-    SceneWiring,
-    a_bearer,
-    a_scene,
-)
+from tests.support.sign_in_scene import Scene, SceneWiring, a_bearer, a_scene
+from tests.support.sign_in_support import ADMIN, MEMBER
 
 _ACCOUNT = "/api/account"
 _SETTINGS = "/api/settings"

@@ -41,14 +41,8 @@ from tests.support.lobby import (
     a_decks,
     put_a_built_deck,
 )
-from tests.support.sign_in_support import (
-    MEMBER,
-    AccessTokenClaims,
-    Scene,
-    SceneWiring,
-    a_scene,
-    an_access_token,
-)
+from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
+from tests.support.sign_in_support import MEMBER, AccessTokenClaims, an_access_token
 
 
 class World:

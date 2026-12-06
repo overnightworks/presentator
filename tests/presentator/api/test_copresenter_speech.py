@@ -24,14 +24,14 @@ from speech_client import wire
 from sqlalchemy import Engine
 from starlette.websockets import WebSocketDisconnect
 
-from tests.support.copresenter_support import (
+from tests.support.copresenter_hosts import (
     ACCESS,
-    HEARING,
     ROTATED,
     at_the_second_refresh,
     delete_the_sessions,
     the_refresh_token_is_revoked,
 )
+from tests.support.copresenter_support import HEARING
 from tests.support.leak_support import everything_shown
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,

@@ -30,7 +30,8 @@ from tests.support.lobby import (
     a_decks,
 )
 from tests.support.lobby_app import a_lobby
-from tests.support.sign_in_support import MEMBER, Scene, SceneWiring, a_bearer, a_scene
+from tests.support.sign_in_scene import Scene, SceneWiring, a_bearer, a_scene
+from tests.support.sign_in_support import MEMBER
 
 _ADDRESS = "git@heimserver:decks.git"
 _JSON = {"accept": "application/json"}

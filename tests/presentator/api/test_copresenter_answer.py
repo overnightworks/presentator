@@ -32,27 +32,20 @@ from presentator.adapters.deck_texts import BuiltDeckTexts
 from presentator.contracts.copresenter import RetryAfter
 from presentator.contracts.decks import Build, BuildRun, Deck
 from tests.presentator.agent.support.transports import HeldTransport, RefusingTransport
-from tests.support.copresenter_support import (
+from tests.support.copresenter_hosts import (
     A_DECK_WORDS,
-    A_SOURCE,
     ACCESS,
-    ADMIN_GROUPS,
     API_MEMBER_GROUPS,
-    ASK,
     REFRESH,
     REPLY_BODY,
     ROTATED,
-    SPOKEN_QUESTION,
     THE_ASKED_DECK,
     TWO_SENTENCES,
     Gateway,
     RecordingLimiter,
     Run,
     Scenario,
-    a_copresenter_talk_host,
-    a_deck_text_over_the_clients_bound,
     a_gateway_error,
-    ask,
     ask_as_asked,
     delete_the_sessions,
     drive,
@@ -61,10 +54,19 @@ from tests.support.copresenter_support import (
     the_token_endpoint_goes_down,
     the_token_thread_fails,
 )
+from tests.support.copresenter_support import (
+    A_SOURCE,
+    ASK,
+    SPOKEN_QUESTION,
+    a_copresenter_talk_host,
+    a_deck_text_over_the_clients_bound,
+    ask,
+)
 from tests.support.deck_source_support import a_source
 from tests.support.deck_text_support import FakeDeckTexts
 from tests.support.instance_settings import A_GATEWAY_KEY
 from tests.support.lobby import NOW
+from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
 from tests.support.sign_in_support import grant_types
 from tests.support.talk_support import B_DECK, A, Hosts
 

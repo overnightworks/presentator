@@ -37,14 +37,12 @@ from tests.support.instance_settings import a_settings
 from tests.support.lobby import AN_ISSUER
 from tests.support.lobby_reads import signed_in_username
 from tests.support.log_lines import json_lines, json_logged
+from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
 from tests.support.sign_in_support import (
     ADMIN,
     MEMBER,
-    Scene,
-    SceneWiring,
     SessionsAround,
     TransactionDouble,
-    a_scene,
     cookie_names,
     the_query_of_signing_in,
 )

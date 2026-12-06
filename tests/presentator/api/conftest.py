@@ -6,7 +6,7 @@ from sqlalchemy import Engine
 from tests.presentator.api.support.source_api_support import HAL
 from tests.support.lobby import Lobby
 from tests.support.lobby_app import a_lobby
-from tests.support.sign_in_support import Scene, SceneWiring, a_scene
+from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
 
 
 @pytest.fixture

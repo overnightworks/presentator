@@ -33,6 +33,7 @@ from tests.presentator.application.support.fakes import (
     FakeUserStore,
     FrozenClock,
 )
+from tests.support.copresenter_hosts import RecordingLimiter
 from tests.support.copresenter_support import (
     A_DECK,
     AN_ANSWER_DEADLINE_SECONDS,
@@ -41,7 +42,6 @@ from tests.support.copresenter_support import (
     SPOKEN_QUESTION,
     TALK_ORIGIN,
     PrivateFakes,
-    RecordingLimiter,
     a_copresenter_talk_host,
     a_use,
     ask,

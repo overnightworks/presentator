@@ -1,14 +1,11 @@
 """A lobby over a chosen `DeckOwners`, for the Sources writes and their denials."""
 
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from typing import Final, cast
 
-import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import Engine
 
 from presentator.api.hooks import hook_address
 from presentator.application.source_onboarding import RESERVED_SOURCE_NAME
@@ -46,14 +43,6 @@ from tests.support.lobby import (
     ADMIN as ADMIN_PERSON,
 )
 from tests.support.lobby_app import a_browser_at, a_lobby_app
-from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-from tests.support.sign_in_support import (
-    MEMBER,
-    Scene,
-    SceneWiring,
-    a_bearer,
-    a_scene,
-)
 
 ACCESS = "/api/sources/{name}/access"
 WEBHOOK_RENEWAL = "/api/sources/{name}/webhook-secret"
@@ -145,27 +134,6 @@ def an_admin_cookie_instance(decks: DeckOwners, store: FakeSourceStore) -> Insta
     return Instance(an_admin_over(decks).client, store, {}, ADMIN_PERSON)
 
 
-def an_admin_bearer_instance(
-    decks: DeckOwners, store: FakeSourceStore, engine: Engine
-) -> Instance:
-    """An admin reaching the lobby by a bearer alone, with no cookie."""
-    scene = a_scene(engine, SceneWiring(token_clients=frozenset({HAL}), decks=decks))
-    return Instance(
-        a_client_with_no_header_of_its_own(scene),
-        store,
-        an_admins_bearer(scene),
-        BEARER_PERSON,
-    )
-
-
-def a_scene_that_must_not_run(engine: Engine) -> Scene:
-    """A lobby with a bearer client whose every deck port fails the test."""
-    return a_scene(
-        engine,
-        SceneWiring(token_clients=frozenset({HAL}), decks=decks_that_must_not_run()),
-    )
-
-
 def whole_answers_of(instance: Instance, name: str) -> str:
     """Everything the Sources data says about the instance's sources."""
     headers = {**instance.headers, **ASKING_FOR_JSON}
@@ -251,34 +219,6 @@ def remove(
     return answer
 
 
-def a_client_with_no_header_of_its_own(scene: Scene) -> TestClient:
-    """Reaches the scene's lobby with nothing but what the test adds per request."""
-    return TestClient(
-        scene.lobby.served, base_url=A_BROWSERS_ADDRESS, follow_redirects=False
-    )
-
-
-def an_admins_bearer(scene: Scene) -> dict[str, str]:
-    """The headers of an admin's access token for the hal token client."""
-    return a_bearer(
-        scene, subject=BEARER_PERSON, groups=ADMIN_GROUPS, authorized_party=HAL
-    )
-
-
-def a_members_bearer(scene: Scene) -> dict[str, str]:
-    """The headers of a plain member's access token for the hal token client."""
-    return a_bearer(scene, subject=BEARER_PERSON, groups=MEMBER, authorized_party=HAL)
-
-
-def a_members_bearer_beside_an_admin_cookie(
-    scene: Scene,
-) -> tuple[TestClient, dict[str, str]]:
-    """An admin's cookie session and the headers of a member's bearer beside it."""
-    browser = scene.browser()
-    scene.sign_in(browser, groups=ADMIN_GROUPS)
-    return browser, {**a_members_bearer(scene), **SAME_ORIGIN}
-
-
 def assert_no_store(answer: Response) -> None:
     assert answer.headers["cache-control"] == "no-store"
 
@@ -356,21 +296,6 @@ def a_world(checker: RecordingChecker | None = None) -> World:
         webhook_secrets=webhook_secrets,
     )
     return World(decks, clock, recording, store, drafts, webhook_secrets)
-
-
-def _cookie(world: World, _engine: Engine) -> Instance:
-    return an_admin_cookie_instance(world.decks, world.store)
-
-
-def _bearer(world: World, engine: Engine) -> Instance:
-    return an_admin_bearer_instance(world.decks, world.store, engine)
-
-
-type AdminReach = Callable[[World, Engine], Instance]
-
-AN_ADMIN_BY_COOKIE_AND_BEARER: Final = pytest.mark.parametrize(
-    "reach", [_cookie, _bearer], ids=["cookie", "bearer"]
-)
 
 
 def checked_body(**changes: object) -> dict[str, object]:

@@ -24,13 +24,8 @@ from tests.support.lobby import (
     hand_over_session_cookies,
 )
 from tests.support.people import a_session_id
-from tests.support.sign_in_support import (
-    Scene,
-    SceneWiring,
-    SessionsAround,
-    TransactionDouble,
-    a_scene,
-)
+from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
+from tests.support.sign_in_support import SessionsAround, TransactionDouble
 
 _A_FORM = {"content-type": "application/x-www-form-urlencoded"}
 _END_SESSION = a_client()
