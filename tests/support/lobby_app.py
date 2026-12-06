@@ -26,6 +26,7 @@ from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,
     A_TALK_ADDRESS,
+    NEIGHBOUR,
     NO_DECKS,
     GivenDecks,
     Lobby,
@@ -182,3 +183,17 @@ def a_signed_in_lobby(given: GivenDecks = NO_DECKS) -> TestClient:
     lobby = a_lobby(given=given)
     lobby.sign_in()
     return lobby.client
+
+
+def an_admins_lobby() -> Lobby:
+    """The lobby with its admin signed in."""
+    lobby = a_lobby()
+    lobby.sign_in()
+    return lobby
+
+
+def a_members_lobby() -> Lobby:
+    """The lobby with an ordinary member signed in."""
+    lobby = a_lobby()
+    lobby.sign_in(username=NEIGHBOUR)
+    return lobby

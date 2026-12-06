@@ -323,11 +323,6 @@ def test_a_store_that_fails_is_the_plain_server_error_never_a_problem() -> None:
     assert SLUG.encode() not in answer.content
 
 
-@pytest.fixture
-def scene(engine: Engine) -> Scene:
-    return a_scene(engine, SceneWiring(token_clients=frozenset({_HAL})))
-
-
 def test_a_persons_bearer_reaches_the_route_and_gets_the_problem(scene: Scene) -> None:
     bearer = a_bearer(scene, subject="a-member", groups=MEMBER, authorized_party=_HAL)
 

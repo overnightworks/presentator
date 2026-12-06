@@ -56,6 +56,7 @@ from tests.support.copresenter_support import (
     SPOKEN_QUESTION,
     ManualDeadline,
     PrivateFakes,
+    drop_every_message,
 )
 from tests.support.deck_text_support import FakeDeckTexts
 from tests.support.failing_hearing import hearing_failing_on
@@ -615,11 +616,8 @@ async def ask_and_leave_at_the_first_speak(
         await asyncio.to_thread(arrived.wait, THREAD_WAIT_SECONDS)
         return {"type": "http.disconnect"}
 
-    async def send(message: Message) -> None:
-        del message
-
     await asyncio.wait_for(
-        instance.hosts.router(_asked_scope(instance), receive, send),
+        instance.hosts.router(_asked_scope(instance), receive, drop_every_message),
         timeout=THREAD_WAIT_SECONDS,
     )
     release.set()

@@ -51,11 +51,6 @@ _TOO_LONG_FOR_A_COOKIE = 4000
 _COOKIES_OF_A_SIGN_IN = 2
 
 
-@pytest.fixture
-def scene(engine: Engine) -> Scene:
-    return a_scene(engine)
-
-
 def _cookie(answer: BrowserAnswer, name_part: str) -> str:
     (cookie,) = (
         cookie
@@ -272,42 +267,31 @@ def _a_username_another_subject_holds(scene: Scene) -> BrowserAnswer:
     return scene.sign_in(subject="subject-1", username="felix")
 
 
+_LOGIN_FAILED = "/login/login-failed"
+_NO_ACCESS = "/login/no-access"
 _REFUSALS = [
-    pytest.param(_state_mismatch, id="state mismatch"),
-    pytest.param(_expired_pending_login, id="expired pending login"),
-    pytest.param(_token_endpoint_down, id="token endpoint down"),
-    pytest.param(_key_set_down, id="key set down"),
-    pytest.param(_the_person_declined, id="the person declined"),
-    pytest.param(_a_username_another_subject_holds, id="username taken"),
+    pytest.param(_state_mismatch, _LOGIN_FAILED, id="state mismatch"),
+    pytest.param(_expired_pending_login, _LOGIN_FAILED, id="expired pending login"),
+    pytest.param(_token_endpoint_down, _LOGIN_FAILED, id="token endpoint down"),
+    pytest.param(_key_set_down, _LOGIN_FAILED, id="key set down"),
+    pytest.param(_the_person_declined, _LOGIN_FAILED, id="the person declined"),
+    pytest.param(_a_username_another_subject_holds, _LOGIN_FAILED, id="username taken"),
+    pytest.param(_in_another_group, _NO_ACCESS, id="another group"),
+    pytest.param(_in_no_group, _NO_ACCESS, id="no group"),
+    pytest.param(_in_groups_named_without_a_path, _NO_ACCESS, id="bare group names"),
 ]
-_NO_ACCESS = [
-    pytest.param(_in_another_group, id="another group"),
-    pytest.param(_in_no_group, id="no group"),
-    pytest.param(_in_groups_named_without_a_path, id="bare group names"),
-]
-_ALL_REFUSALS = [*_REFUSALS, *_NO_ACCESS]
+_ALL_REFUSALS = [pytest.param(*case.values[:1], id=case.id) for case in _REFUSALS]
 
 
-@pytest.mark.parametrize("drive", _REFUSALS)
-def test_every_refusal_redirects_to_the_login_failed_page(
-    scene: Scene, drive: Callable[[Scene], BrowserAnswer]
-) -> None:
-    answer = drive(scene)
-
-    assert answer.status_code == HTTPStatus.SEE_OTHER
-    assert answer.headers["location"] == "/login/login-failed"
-    assert answer.content == b""
-
-
-@pytest.mark.parametrize("drive", _NO_ACCESS)
-def test_a_person_outside_the_group_is_redirected_to_the_no_access_page(
-    scene: Scene, drive: Callable[[Scene], BrowserAnswer]
+@pytest.mark.parametrize(("drive", "location"), _REFUSALS)
+def test_every_refusal_redirects_to_the_page_that_names_it(
+    scene: Scene, drive: Callable[[Scene], BrowserAnswer], location: str
 ) -> None:
     """SI-1: a person outside the group is redirected to the no access page."""
     answer = drive(scene)
 
     assert answer.status_code == HTTPStatus.SEE_OTHER
-    assert answer.headers["location"] == "/login/no-access"
+    assert answer.headers["location"] == location
     assert answer.content == b""
 
 
@@ -378,7 +362,7 @@ def test_an_issuer_that_differs_in_case_from_the_bound_one_is_a_foreign_issuer(
 
     page = scene.sign_in()
 
-    assert page.headers["location"] == "/login/login-failed"
+    assert page.headers["location"] == _LOGIN_FAILED
     assert (scene.count("users"), scene.count("sessions")) == (0, 0)
 
 
@@ -466,7 +450,7 @@ def test_a_username_another_account_holds_writes_nothing_and_closes_the_transact
 ) -> None:
     refused = _a_username_another_subject_holds(scene)
 
-    assert refused.headers["location"] == "/login/login-failed"
+    assert refused.headers["location"] == _LOGIN_FAILED
     assert (scene.count("users"), scene.count("sessions")) == (1, 0)
     assert scene.audit.events == []
     scene.users.create_for_subject("subject-2", "anna", "user", AccountKind.PERSON)

@@ -24,10 +24,8 @@ from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,
     A_TALK_ADDRESS,
-    NEIGHBOUR,
-    Lobby,
 )
-from tests.support.lobby_app import a_lobby
+from tests.support.lobby_app import a_lobby, a_members_lobby, an_admins_lobby
 from tests.support.log_lines import request_lines
 from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
 from tests.support.sign_in_support import ADMIN, AccessTokenClaims, an_access_token
@@ -40,18 +38,6 @@ _SETTINGS = "/api/settings"
 _KIND = "/api/sources/new/kind"
 _JSON = {"accept": "application/json"}
 _NO_STORE = "no-store"
-
-
-def a_member_lobby() -> Lobby:
-    lobby = a_lobby()
-    lobby.sign_in(username=NEIGHBOUR)
-    return lobby
-
-
-def an_admin_lobby() -> Lobby:
-    lobby = a_lobby()
-    lobby.sign_in()
-    return lobby
 
 
 def the_error_keys() -> tuple[set[str], set[str]]:
@@ -79,7 +65,7 @@ def is_the_frameworks_validation_answer(answer: Response, *, marker: object) -> 
 def test_a_theme_outside_the_set_is_answered_without_the_value_and_stores_nothing() -> (
     None
 ):
-    lobby = a_member_lobby()
+    lobby = a_members_lobby()
 
     answer = lobby.client.put(_ACCOUNT, json={"theme": _MARKER}, headers=_JSON)
 
@@ -90,7 +76,7 @@ def test_a_theme_outside_the_set_is_answered_without_the_value_and_stores_nothin
 
 
 def test_a_name_of_the_wrong_json_type_is_answered_without_the_value() -> None:
-    lobby = an_admin_lobby()
+    lobby = an_admins_lobby()
 
     answer = lobby.client.put(
         _SETTINGS,
@@ -102,7 +88,7 @@ def test_a_name_of_the_wrong_json_type_is_answered_without_the_value() -> None:
 
 
 def test_a_body_that_is_not_json_is_answered_without_a_word_of_it() -> None:
-    lobby = a_member_lobby()
+    lobby = a_members_lobby()
 
     answer = lobby.client.put(
         _ACCOUNT,

@@ -95,11 +95,6 @@ _LOBBY_ONLY_POSTS = [
 _TALK_ORIGIN_CLAIMS = {"origin": A_TALK_ADDRESS, "sec-fetch-site": "same-origin"}
 
 
-@pytest.fixture
-def hosts(engine: Engine) -> Hosts:
-    return two_hosts(engine)
-
-
 def _is_the_talk_host(answer: Response) -> bool:
     return answer.headers.get("permissions-policy") == TALK_PERMISSIONS_POLICY
 

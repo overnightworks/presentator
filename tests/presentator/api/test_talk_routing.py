@@ -42,7 +42,6 @@ from tests.support.talk_support import (
     Hosts,
     ask_at_the_door,
     cookie_header,
-    two_hosts,
 )
 
 pytestmark = pytest.mark.usefixtures("redis_environment")
@@ -53,11 +52,6 @@ _SOMEONE_ELSES = "elsewhere.example.test"
 _NOT_FOUND = HTTPStatus.NOT_FOUND
 _JSON = {"accept": "application/json"}
 _ADMIN = User(id="id-of-felix", username="felix", role=Role.ADMIN)
-
-
-@pytest.fixture
-def hosts(engine: Engine) -> Hosts:
-    return two_hosts(engine)
 
 
 def _is_the_talk_host(permissions_policy: str | None) -> bool:

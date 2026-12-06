@@ -61,6 +61,7 @@ if TYPE_CHECKING:
 
     from fastapi.testclient import TestClient
     from httpx2 import Response
+    from starlette.types import Message, Receive
 
     from presentator.ports.copresenter import (
         Hearing,
@@ -429,3 +430,19 @@ class ManualDeadline:
 def _complete(check: asyncio.Future[None]) -> None:
     if not check.done():
         check.set_result(None)
+
+
+def receive_then_wait_forever(messages: list[Message]) -> Receive:
+    """An ASGI `receive` that hands out `messages` in order, then never answers."""
+
+    async def receive() -> Message:
+        if messages:
+            return messages.pop(0)
+        return await asyncio.Future()
+
+    return receive
+
+
+async def drop_every_message(message: Message) -> None:
+    """An ASGI `send` that takes every message and keeps none."""
+    del message

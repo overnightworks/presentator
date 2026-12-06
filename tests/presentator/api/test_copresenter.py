@@ -49,6 +49,7 @@ from tests.support.copresenter_support import (
     a_copresenter_talk_host,
     a_use,
     ask,
+    receive_then_wait_forever,
     who,
 )
 from tests.support.log_lines import events_of, json_logged
@@ -418,10 +419,7 @@ async def _send_hearing_event_to_a_disconnected_browser(client: TestClient) -> N
     ]
     browser_send_attempted = False
 
-    async def receive() -> Message:
-        if messages:
-            return messages.pop(0)
-        return await asyncio.Future()
+    receive = receive_then_wait_forever(messages)
 
     async def send(message: Message) -> None:
         nonlocal browser_send_attempted

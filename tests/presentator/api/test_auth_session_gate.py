@@ -11,7 +11,7 @@ import httpx2
 import pytest
 from fastapi import Request, Response
 from fastapi.testclient import TestClient
-from starlette.types import Message, Scope
+from starlette.types import Scope
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 from webauth.middleware.security_headers import (
     REFERRER_POLICY,
@@ -36,6 +36,7 @@ from tests.support.lobby import (
     a_crowd,
 )
 from tests.support.lobby_app import a_browser_at, a_lobby_app
+from tests.support.talk_support import answer
 
 _JSON = {"accept": "application/json"}
 _HTML = {"accept": "text/html"}
@@ -340,14 +341,6 @@ def test_an_address_beside_the_session_route_is_gated(
 def test_a_dot_segment_reaching_the_route_unnormalised_is_gated(
     lobby: Lobby, accept: bytes, status: HTTPStatus
 ) -> None:
-    sent: list[Message] = []
-
-    async def receive() -> Message:
-        return {"type": "http.request", "body": b"", "more_body": False}
-
-    async def send(message: Message) -> None:
-        sent.append(message)
-
     scope: Scope = {
         "type": "http",
         "asgi": {"version": "3.0"},
@@ -364,9 +357,7 @@ def test_a_dot_segment_reaching_the_route_unnormalised_is_gated(
         ],
     }
 
-    asyncio.run(lobby.served(scope, receive, send))
-
-    assert sent[0]["status"] == status
+    assert asyncio.run(answer(lobby.served, scope)).status == status
 
 
 def test_a_signed_in_person_finds_nothing_beside_the_session_route(
