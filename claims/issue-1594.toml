@@ -1,8 +1,0 @@
-claim_id = "c0096464707b460eadb034cc4377ced1"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "b2907e152d41970f64c1b78eb90b173581655230"
-branch = "claude/issue-1594-core-contract-lists-host-and-mirror"
-scope = ["pyproject.toml", "tests/presentator/host/test_polling.py", "tests/presentator_gitmirror"]
-opened_commit = "f6060fb56ed7a207b9b1f25196dd3170ffd0f2a5"
-whole_reason = "One contract edit and the six marks its new lists require, which only pass together."
