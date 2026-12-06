@@ -16,7 +16,7 @@ from agents.tools import not_an_agent_tool
 from fastapi import APIRouter, Header, Request, Response
 from webauth.proxies import request_is_https
 
-from presentator.application.decks import Decks
+from presentator.application.source_onboarding import SourceOnboarding
 
 HOOKS_PATH: Final = "/sources"
 # What a source's host may address. The exemption is this prefix, never one
@@ -34,7 +34,7 @@ _BEARER: Final = "Bearer "
 class _FetchHook:
     """Refreshes the one source whose name and webhook secret the call carries."""
 
-    decks: Decks
+    onboarding: SourceOnboarding
 
     def called(
         self,
@@ -43,7 +43,7 @@ class _FetchHook:
         x_gitlab_token: Annotated[str | None, Header()] = None,
     ) -> Response:
         """Fetch now when the call names a stored source and carries its secret."""
-        if not self.decks.accept_hook(
+        if not self.onboarding.accept_hook(
             _named_source(rest),
             _offered_secret(authorization, x_gitlab_token),
         ):
@@ -83,9 +83,9 @@ def _offered_secret(authorization: str | None, gitlab_token: str | None) -> str:
     return ""
 
 
-def fetch_hook(*, decks: Decks) -> APIRouter:
+def fetch_hook(*, onboarding: SourceOnboarding) -> APIRouter:
     """The fetch-now route for every stored source, answering other calls alike."""
-    hook = _FetchHook(decks=decks)
+    hook = _FetchHook(onboarding=onboarding)
     router = APIRouter()
     router.add_api_route(
         _ANY_CALL,

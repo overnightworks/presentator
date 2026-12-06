@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from presentator.application.decks import Decks
 from presentator.contracts.decks import (
     BuildRun,
     Source,
@@ -20,6 +19,7 @@ from presentator.contracts.decks import (
 from presentator_gitmirror.model import CredentialReference
 from tests.presentator.application.support.decks_support import DecksFakes, decks_over
 from tests.presentator.application.support.fakes import FakeSourceStore
+from tests.support.deck_owners import DeckOwners
 from tests.support.deck_source_support import a_source, folders_under, mirrors_under
 from tests.support.git_remote import GitRemote, recording_every_git_launch
 from tests.support.log_lines import json_logged
@@ -53,7 +53,7 @@ class _Credentials:
 class _Instance:
     """Two sources of one instance, the first of which a test spoils."""
 
-    decks: Decks
+    decks: DeckOwners
     fakes: DecksFakes
     spoiled: Source
     healthy: Source
@@ -81,14 +81,14 @@ class _Instance:
     def board_state_of_the_spoiled(self) -> SourceState:
         return next(
             listed.state
-            for listed in self.decks.listed_sources()
+            for listed in self.decks.catalog.listed_sources()
             if listed.name == self.spoiled.name
         )
 
     def refresh_after_the_healthy_source_pushed(self) -> None:
         self.healthy_remote.commit(_ANOTHER_SOURCES_NEW_TALK, at=_NEXT_PUSH)
         self.fakes.builder.on_disk.add(BuildRun("nobody-names-me"))
-        self.decks.refresh()
+        self.decks.refresh.refresh()
 
 
 @pytest.fixture
@@ -112,7 +112,7 @@ def instance(
         {"first/deck.toml": 'title = "First"\n', "first/slides.md": "# First\n"},
         at=_FIRST_PUSH,
     )
-    decks.refresh()
+    decks.refresh.refresh()
     assert fakes.store.get("talk") is not None
     return _Instance(
         decks=decks,

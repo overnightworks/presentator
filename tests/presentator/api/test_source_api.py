@@ -287,7 +287,7 @@ def test_fetch_now_while_another_refresh_runs_answers_no_run() -> None:
     holding, release = Event(), Event()
 
     def hold_the_lock() -> None:
-        with decks.one_at_a_time:
+        with decks.refresh.one_at_a_time:
             holding.set()
             release.wait(10)
 

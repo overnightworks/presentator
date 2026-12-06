@@ -34,7 +34,7 @@ from presentator.api.copresenter import CoPresenterSurface, OpenTalks
 from presentator.api.health import Stopping
 from presentator.api.lobby_shell import LobbyShell
 from presentator.api.talk import TalkParts, create_talk
-from presentator.application.decks import Decks
+from presentator.application.deck_catalog import DeckCatalog
 from presentator.application.identity import SESSION_SWEEP_INTERVAL
 from presentator.application.preferences import Preferences
 from presentator.contracts.decks import ToolchainIdentity
@@ -150,7 +150,7 @@ def _instance_over(
     shell = inputs.shell
     stopping = inputs.stopping
     deck_uses = built_deck_uses(settings, stores, toolchain=inputs.toolchain)
-    decks = deck_uses.decks
+    catalog = deck_uses.catalog
     texts = deck_uses.texts
     preferences = _preferences(stores)
     lobby_auth, talk_auth = built_auths(
@@ -169,7 +169,8 @@ def _instance_over(
         settings,
         SurfaceOwners(
             sessions=stores.sessions,
-            decks=decks,
+            decks=stores.deck_store,
+            sources=stores.sources,
             web_auth=talk_auth,
             texts=texts,
             redis=redis,
@@ -181,7 +182,9 @@ def _instance_over(
             settings,
             stores,
             LobbyOwners(
-                decks=decks,
+                catalog=catalog,
+                refresh=deck_uses.refresh,
+                onboarding=deck_uses.onboarding,
                 web_auth=lobby_auth,
                 preferences=preferences,
                 texts=texts,
@@ -189,7 +192,7 @@ def _instance_over(
                 trusted_proxies=trusted_proxies,
             ),
         ),
-        talk=_talk(settings, stores, decks, talk_auth, copresenter=copresenter),
+        talk=_talk(settings, stores, catalog, talk_auth, copresenter=copresenter),
         trusted_proxies=trusted_proxies,
         poller=deck_uses.poller,
         session_sweep=_session_sweep(stores.sessions, SystemClock()),
@@ -203,7 +206,7 @@ def _instance_over(
 def _talk(
     settings: Settings,
     stores: Stores,
-    decks: Decks,
+    catalog: DeckCatalog,
     web_auth: WebAuth,
     *,
     copresenter: CoPresenterSurface,
@@ -212,7 +215,7 @@ def _talk(
     return create_talk(
         TalkParts(
             sessions=stores.sessions,
-            decks=decks,
+            catalog=catalog,
             web_auth=web_auth,
             lobby_origin=settings.public_origin,
             copresenter=copresenter,

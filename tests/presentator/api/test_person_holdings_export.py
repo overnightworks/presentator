@@ -110,7 +110,10 @@ def a_scene() -> Scene:
         ),
         admin_people=an_admin_people(
             People(
-                decks=instance.decks,
+                refresh=instance.decks.refresh,
+                sources=instance.decks.ports.sources,
+                store=instance.decks.ports.store,
+                source_runs=instance.decks.ports.source_runs,
                 accounts=instance.users,
                 preferences=instance.preferences,
                 key_drafts=instance.fakes.key_drafts,

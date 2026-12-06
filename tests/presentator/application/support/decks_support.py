@@ -1,9 +1,12 @@
-"""The deck scenario builders: a source, its folders and Decks over fakes."""
+"""The deck scenario builders: a source, its folders and the deck owners over fakes."""
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from presentator.application.decks import Decks
+from presentator.application.source_removal import (
+    SourceRemovalRefused,
+    SourceRemovalStale,
+)
 from presentator.contracts.decks import (
     MANIFEST_FILE,
     SLIDES_FILE,
@@ -12,7 +15,11 @@ from presentator.contracts.decks import (
     ConnectionCheckResult,
     Deck,
     DeckFolder,
+    DeckPage,
+    DeckState,
+    ListedDeck,
     Source,
+    SourceRemoval,
 )
 from presentator.ports.decks import DeckFolders
 from tests.presentator.application.support.build_runner_fake import (
@@ -34,6 +41,7 @@ from tests.presentator.application.support.fakes import (
 from tests.presentator.application.support.refresh_ownership_fake import (
     FakeRefreshOwnership,
 )
+from tests.support.deck_owners import DeckOwners, DeckPorts, deck_owners_over
 
 NOW = datetime(2026, 1, 15, 9, tzinfo=UTC)
 OWNER = "the account that set the instance up"
@@ -114,36 +122,38 @@ def decks_over(
     sources: FakeSourceStore | None = None,
     mirror: DeckFolders | None = None,
     fakes: DecksFakes | None = None,
-) -> Decks:
+) -> DeckOwners:
     resolved = DecksFakes() if fakes is None else fakes
     source_store = having(SOURCE) if sources is None else sources
     source_store.key_drafts = resolved.key_drafts
-    return Decks(
-        sources=source_store,
-        key_drafts=resolved.key_drafts,
-        members=resolved.members,
-        folders=carrying(*folders) if mirror is None else mirror,
-        store=resolved.store,
-        builder=resolved.builder,
-        source_runs=resolved.source_runs,
-        checker=resolved.checker,
-        toolchain_themes=resolved.toolchain_themes,
-        ownership=resolved.ownership,
-        poll_interval=resolved.poll_interval,
-        fingerprint_key=FINGERPRINT_KEY,
-        clock=resolved.clock,
-        webhook_secrets=resolved.webhook_secrets,
+    return deck_owners_over(
+        DeckPorts(
+            sources=source_store,
+            key_drafts=resolved.key_drafts,
+            members=resolved.members,
+            folders=carrying(*folders) if mirror is None else mirror,
+            store=resolved.store,
+            builder=resolved.builder,
+            source_runs=resolved.source_runs,
+            checker=resolved.checker,
+            toolchain_themes=resolved.toolchain_themes,
+            ownership=resolved.ownership,
+            poll_interval=resolved.poll_interval,
+            fingerprint_key=FINGERPRINT_KEY,
+            clock=resolved.clock,
+            webhook_secrets=resolved.webhook_secrets,
+        )
     )
 
 
 def probed(
-    decks: Decks,
+    decks: DeckOwners,
     *,
     url: str = HTTPS_URL,
     secret: str = READ_ONLY,
     key_draft_id: str = "",
 ) -> ConnectionCheckResult:
-    found = decks.check_connection(
+    found = decks.onboarding.check_connection(
         url=url,
         secret=secret,
         prover_id=OWNER,
@@ -184,3 +194,50 @@ def a_store_that_was_left_building(
         ),
     )
     return store
+
+
+ANOTHER_SOURCE = a_source("talks", identifier="a-second-source")
+
+
+HTTPS_SOURCE = Source(
+    id="the-token-source",
+    name="tokens",
+    url="https://git.example.invalid/tokens.git",
+    ref="main",
+    owner_id=OWNER,
+)
+
+
+def refreshed(decks: DeckOwners) -> tuple[ListedDeck, ...]:
+    """What the list shows once the source has been taken in."""
+    decks.refresh.refresh()
+    return decks.catalog.listed(viewer=OWNER)
+
+
+def page_of(decks: DeckOwners, slug: str) -> DeckPage:
+    """That deck's page, for a test that already knows the deck is there."""
+    page = decks.catalog.page(slug, viewer=OWNER)
+    assert page is not None
+    return page
+
+
+def listed_states(decks: DeckOwners) -> list[DeckState]:
+    return [deck.state for deck in decks.catalog.listed(viewer=OWNER)]
+
+
+def confirmed(
+    decks: DeckOwners,
+    name: str,
+) -> SourceRemoval | SourceRemovalRefused | SourceRemovalStale | None:
+    """Confirm a removal the way a person who just saw the ask step would.
+
+    The ask step's own counts travel back exactly as the form carries them;
+    a name this instance does not have is unaffected by what is passed.
+    """
+    preview = decks.refresh.removal(name)
+    expected = preview or SourceRemoval(name=name, deck_count=0, run_count=0)
+    return decks.refresh.remove_source(
+        name,
+        expected_deck_count=expected.deck_count,
+        expected_run_count=expected.run_count,
+    )

@@ -88,15 +88,17 @@ def a_lobby_app(
     lobby = create_lobby(
         LobbyParts(
             sessions=signing.sessions,
-            decks=decks,
+            catalog=decks.catalog,
+            refresh=decks.refresh,
+            onboarding=decks.onboarding,
             preferences=kept,
             web_auth=a_lobby_auth(clock, signing, preferences=kept),
             talk_origin=A_TALK_ADDRESS,
             private=LobbyPrivate(admin_people=admin_people),
             agent=an_agent_front(),
             own_decks=OwnDecks(
-                decks=decks.store,
-                sources=decks.sources,
+                decks=decks.ports.store,
+                sources=decks.ports.sources,
                 texts=FakeDeckTexts(text=None)
                 if signing.texts is None
                 else signing.texts,
@@ -122,7 +124,7 @@ def a_talk_app(
     return create_talk(
         TalkParts(
             sessions=people.sessions,
-            decks=a_decks(NO_DECKS, clock),
+            catalog=a_decks(NO_DECKS, clock).catalog,
             web_auth=web_auth,
             lobby_origin=A_BROWSERS_ADDRESS,
             copresenter=copresenter,

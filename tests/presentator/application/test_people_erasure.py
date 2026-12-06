@@ -46,7 +46,7 @@ def lock_is_free(instance: Instance) -> bool:
     taken: list[bool] = []
 
     def try_the_lock() -> None:
-        lock = instance.decks.one_at_a_time
+        lock = instance.decks.refresh.one_at_a_time
         taken.append(lock.acquire(blocking=False))
         if taken[-1]:
             lock.release()
@@ -101,7 +101,7 @@ def test_a_real_run_removes_every_kind_of_row_and_reports_what_went() -> None:
     assert THE_PERSON.id not in instance.users.users
     assert instance.preferences.read(THE_PERSON.id) is None
     assert instance.fakes.key_drafts.count_for_owner(THE_PERSON.id) == 0
-    assert [source.owner_id for source in instance.decks.sources.all()] == [
+    assert [source.owner_id for source in instance.decks.refresh.sources.all()] == [
         ANOTHER.id,
     ]
     assert [deck.owner_id for deck in instance.fakes.store.kept.values()] == [
@@ -178,7 +178,7 @@ def test_a_person_owning_no_source_is_erased_without_waiting_for_a_refresh() -> 
     sourceless = User(id="sourceless", username="sam", role=Role.USER)
     instance.users.users[sourceless.id] = sourceless
 
-    with another_thread_holding(instance.decks.one_at_a_time):
+    with another_thread_holding(instance.decks.refresh.one_at_a_time):
         dry = instance.people.census(sourceless.id)
         real = erased(instance.people, sourceless.id)
 
@@ -193,7 +193,7 @@ def test_a_refresh_under_way_makes_stop_work_answer_running_and_hold_nothing() -
     before = instance.state()
 
     with (
-        another_thread_holding(instance.decks.one_at_a_time),
+        another_thread_holding(instance.decks.refresh.one_at_a_time),
         instance.people.stop_work(THE_PERSON.id) as running,
     ):
         assert running == {PersonKind.RUNNING_WORK: 1}
@@ -231,7 +231,7 @@ def test_a_dry_run_lists_a_refresh_under_way_as_running_work() -> None:
     """PE-6: a dry run never waits and lists a running refresh as running work."""
     instance = an_instance()
 
-    with another_thread_holding(instance.decks.one_at_a_time):
+    with another_thread_holding(instance.decks.refresh.one_at_a_time):
         outcome = instance.people.census(THE_PERSON.id)
 
     assert counts(outcome) == {
@@ -244,7 +244,7 @@ def test_an_unknown_subjects_dry_run_does_not_list_running_work() -> None:
     """PE-6: an unknown subject owns nothing, so no running work is listed."""
     instance = an_instance()
 
-    with another_thread_holding(instance.decks.one_at_a_time):
+    with another_thread_holding(instance.decks.refresh.one_at_a_time):
         outcome = instance.people.census("nobody-at-all")
 
     assert counts(outcome) == _NOTHING
@@ -261,7 +261,7 @@ def _runs_of(instance: Instance, source_id: str) -> frozenset[BuildRun]:
 def _owned_source_ids(instance: Instance) -> set[str]:
     return {
         source.id
-        for source in instance.decks.sources.all()
+        for source in instance.decks.refresh.sources.all()
         if source.owner_id == THE_PERSON.id
     }
 
@@ -272,7 +272,7 @@ def test_every_directory_one_source_left_is_listed_once_by_its_kind() -> None:
     instance = an_instance(folders=stuck)
     talk_decks = (a_folder("talks-deck"), a_folder("talks-more"))
     stuck.carried["talks-id"] = talk_decks
-    instance.decks.refresh()
+    instance.decks.refresh.refresh()
     builder = instance.fakes.builder
     builder.stuck = _runs_of(instance, "talks-id")
     assert len(builder.stuck) == len(talk_decks)
@@ -390,7 +390,7 @@ def test_files_go_before_the_rows_that_name_them() -> None:
     folders.watch = lambda: (
         THE_PERSON.id in instance.users.users,
         len(instance.fakes.store.for_source("decks-id")),
-        len(instance.decks.sources.all()),
+        len(instance.decks.refresh.sources.all()),
     )
 
     erased(instance.people, THE_PERSON.id)

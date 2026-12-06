@@ -2,7 +2,6 @@
 
 import logging
 from collections.abc import Callable, Iterator
-from dataclasses import replace
 from http import HTTPStatus
 
 import pytest
@@ -11,7 +10,7 @@ from httpx2 import Response
 from sqlalchemy import Engine
 
 from presentator.api.problems import PROBLEM_MEDIA_TYPE
-from presentator.application.decks import RESERVED_SOURCE_NAME
+from presentator.application.source_onboarding import RESERVED_SOURCE_NAME
 from presentator.contracts.decks import AccessKind
 from tests.presentator.api.support.source_api_support import (
     A_SOURCE_NAME,
@@ -287,7 +286,7 @@ def test_a_source_gone_when_the_owner_writes_is_a_problem_with_no_secret(
     world: World,
 ) -> None:
     store = _RemovedWhileRenewing(key_drafts=world.drafts)
-    client = an_admin_over(replace(world.decks, sources=store)).client
+    client = an_admin_over(world.decks.with_ports(sources=store)).client
     a_created_source(client)
 
     answer = renew_webhook(client, _NAME)
@@ -335,7 +334,7 @@ def test_a_failed_hash_write_keeps_the_old_secret_and_renewing_again_recovers(
     world: World,
 ) -> None:
     store = _FailsOnTheFirstHashWrite()
-    lobby = an_admin_over(replace(world.decks, sources=store))
+    lobby = an_admin_over(world.decks.with_ports(sources=store))
     created = a_created_source(lobby.client)
     quiet = without_raising(lobby)
 

@@ -57,7 +57,7 @@ from presentator.api.health import (
 from presentator.api.json_bodies import StorableJsonBodies
 from presentator.api.problems import install_error_answers
 from presentator.api.session_api import language_of
-from presentator.application.decks import Decks
+from presentator.application.deck_catalog import DeckCatalog
 
 TALK_PERMISSIONS_POLICY: Final = "camera=(), microphone=(self), geolocation=()"
 _ROOT: Final = "/"
@@ -143,7 +143,7 @@ class TalkParts:
     """What the composition root hands the talk host: each owner it is built around."""
 
     sessions: SessionRecordStore
-    decks: Decks
+    catalog: DeckCatalog
     web_auth: WebAuth
     lobby_origin: str
     copresenter: CoPresenterSurface | None = None
@@ -164,7 +164,7 @@ def create_talk(parts: TalkParts) -> FastAPI:
     install_error_answers(talk)
     add_health_route(talk, parts.readiness)
     talk.add_api_route(_ROOT, to_the_lobby, methods=["GET"])
-    add_talk_mount(talk, decks=parts.decks)
+    add_talk_mount(talk, catalog=parts.catalog)
     if copresenter is not None:
         add_copresenter_routes(
             talk,

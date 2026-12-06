@@ -11,7 +11,6 @@ from presentator.adapters.postgres.source_runs import PostgresSourceRunStore
 from presentator.adapters.postgres.sources import PostgresSourceStore
 from presentator.adapters.secrets import secret_box
 from presentator.application.build_retention import REMOVED_DECK_KEPT
-from presentator.application.decks import Decks
 from presentator.contracts.decks import SourceWrite
 from tests.presentator.adapters.support.key_draft_support import a_key_drafts_store
 from tests.presentator.application.support.build_runner_fake import (
@@ -29,6 +28,7 @@ from tests.presentator.application.support.fakes import (
 from tests.presentator.application.support.refresh_ownership_fake import (
     FakeRefreshOwnership,
 )
+from tests.support.deck_owners import DeckPorts, deck_owners_over
 from tests.support.deck_source_support import (
     OWNER,
     SOURCE_ID,
@@ -180,32 +180,34 @@ def test_a_refresh_over_the_tables_deletes_a_deck_missed_for_the_kept_period(
     folders = FakeDeckFolders(carried={source.id: (a_folder("kundenfeedback"),)})
     builder = FakeBuildRunner()
     clock = FrozenClock(instant=missed_at)
-    decks = Decks(
-        sources=sources,
-        key_drafts=a_key_drafts_store(database),
-        members=FakePersonDirectory(),
-        folders=folders,
-        store=store,
-        builder=builder,
-        source_runs=PostgresSourceRunStore(engine=database, fence=NO_FENCE),
-        checker=FakeConnectionChecker(),
-        toolchain_themes=FakeToolchainThemes(),
-        ownership=FakeRefreshOwnership(),
-        poll_interval=timedelta(0),
-        fingerprint_key=b"what only this test's instance signs a fingerprint with",
-        clock=clock,
-        webhook_secrets=FakeWebhookSecrets(),
+    decks = deck_owners_over(
+        DeckPorts(
+            sources=sources,
+            key_drafts=a_key_drafts_store(database),
+            members=FakePersonDirectory(),
+            folders=folders,
+            store=store,
+            builder=builder,
+            source_runs=PostgresSourceRunStore(engine=database, fence=NO_FENCE),
+            checker=FakeConnectionChecker(),
+            toolchain_themes=FakeToolchainThemes(),
+            ownership=FakeRefreshOwnership(),
+            poll_interval=timedelta(0),
+            fingerprint_key=b"what only this test's instance signs a fingerprint with",
+            clock=clock,
+            webhook_secrets=FakeWebhookSecrets(),
+        )
     )
-    decks.refresh()
+    decks.refresh.refresh()
     folders.carried[source.id] = ()
-    decks.refresh()
+    decks.refresh.refresh()
 
     clock.instant = missed_at + REMOVED_DECK_KEPT - _MICROSECOND
-    decks.refresh()
+    decks.refresh.refresh()
     assert slugs_of(store, source.id) == {"kundenfeedback"}
     assert builder.on_disk
 
     clock.instant = missed_at + REMOVED_DECK_KEPT
-    decks.refresh()
+    decks.refresh.refresh()
     assert slugs_of(store, source.id) == set()
     assert not builder.on_disk

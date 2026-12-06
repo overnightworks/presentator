@@ -5,7 +5,6 @@ from datetime import UTC, datetime, timedelta
 
 from pydantic import SecretStr
 
-from presentator.application.decks import Decks
 from presentator.application.people import People
 from presentator.contracts.decks import Source
 from presentator.contracts.models import Role, User
@@ -25,6 +24,7 @@ from tests.presentator.application.support.fakes import (
     FakeUserStore,
     FrozenClock,
 )
+from tests.support.deck_owners import DeckOwners
 from tests.support.people import a_session_id
 
 THE_PERSON = User(id="the-person", username="pia", role=Role.ADMIN)
@@ -42,7 +42,7 @@ class Instance:
     """An instance holding two people, each with every kind of row."""
 
     people: People
-    decks: Decks
+    decks: DeckOwners
     fakes: DecksFakes
     users: FakeUserStore
     sessions: FakeSessionRecordStore
@@ -55,7 +55,7 @@ class Instance:
             dict(self.sessions.rows),
             dict(self.preferences.chosen),
             dict(self.fakes.key_drafts.drafts),
-            tuple(self.decks.sources.all()),
+            tuple(self.decks.refresh.sources.all()),
             dict(self.fakes.store.kept),
             tuple(self.fakes.source_runs.recorded),
             list(self.fakes.builder.removed),
@@ -90,7 +90,7 @@ def an_instance(
         sources=_stocked(source_store, (*persons_sources, anothers_source)),
         fakes=resolved,
     )
-    decks.refresh()
+    decks.refresh.refresh()
     users = FakeUserStore(
         users={person.id: person for person in (THE_PERSON, ANOTHER)},
     )
@@ -115,7 +115,10 @@ def an_instance(
     )
     return Instance(
         people=People(
-            decks=decks,
+            refresh=decks.refresh,
+            sources=decks.ports.sources,
+            store=decks.ports.store,
+            source_runs=decks.ports.source_runs,
             accounts=users,
             preferences=preferences,
             key_drafts=resolved.key_drafts,

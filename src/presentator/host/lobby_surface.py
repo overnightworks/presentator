@@ -20,10 +20,12 @@ from presentator.api.auth import (
 )
 from presentator.api.lobby_shell import LobbyBuildError, LobbyShell
 from presentator.api.person_holdings import PresentatorHoldings
-from presentator.application.decks import Decks
+from presentator.application.deck_catalog import DeckCatalog
 from presentator.application.own_decks import OwnDecks
 from presentator.application.people import People
 from presentator.application.preferences import Preferences
+from presentator.application.source_onboarding import SourceOnboarding
+from presentator.application.source_refresh import SourceRefresh
 from presentator.host.config import RealmSettings, Settings
 from presentator.host.environment import cannot_start, variable_of
 from presentator.host.stores import Stores
@@ -34,7 +36,9 @@ from presentator.ports.copresenter import DeckTexts
 class LobbyOwners:
     """The owners the lobby is built beside the settings and the opened stores."""
 
-    decks: Decks
+    catalog: DeckCatalog
+    refresh: SourceRefresh
+    onboarding: SourceOnboarding
     web_auth: WebAuth
     preferences: Preferences
     texts: DeckTexts
@@ -44,15 +48,16 @@ class LobbyOwners:
 
 def built_lobby(settings: Settings, stores: Stores, owners: LobbyOwners) -> FastAPI:
     """The lobby over the use cases, the sign-in wiring and the agent's front."""
-    decks = owners.decks
     return create_lobby(
         LobbyParts(
             sessions=stores.sessions,
-            decks=decks,
+            catalog=owners.catalog,
+            refresh=owners.refresh,
+            onboarding=owners.onboarding,
             preferences=owners.preferences,
             web_auth=owners.web_auth,
             talk_origin=settings.talk_origin,
-            private=_lobby_private(settings, stores, decks),
+            private=_lobby_private(settings, stores, owners.refresh),
             agent=agent_front(
                 origin=settings.public_origin,
                 issuer=settings.oidc_issuer,
@@ -60,8 +65,8 @@ def built_lobby(settings: Settings, stores: Stores, owners: LobbyOwners) -> Fast
                 realm=settings.realm,
             ),
             own_decks=OwnDecks(
-                decks=decks.store,
-                sources=decks.sources,
+                decks=stores.deck_store,
+                sources=stores.sources,
                 texts=owners.texts,
             ),
             shell=owners.shell,
@@ -100,7 +105,9 @@ def lobby_shell(settings: Settings) -> LobbyShell:
         ) from None
 
 
-def _lobby_private(settings: Settings, stores: Stores, decks: Decks) -> LobbyPrivate:
+def _lobby_private(
+    settings: Settings, stores: Stores, refresh: SourceRefresh
+) -> LobbyPrivate:
     """What only an admin of the lobby may reach: the people routes.
 
     The people routes exist only while a client is named to call them. Its
@@ -111,7 +118,10 @@ def _lobby_private(settings: Settings, stores: Stores, decks: Decks) -> LobbyPri
         admin_people=PeopleAccess(
             holdings=PresentatorHoldings(
                 people=People(
-                    decks=decks,
+                    refresh=refresh,
+                    sources=stores.sources,
+                    store=stores.deck_store,
+                    source_runs=stores.source_runs,
                     accounts=stores.identity_writes,
                     preferences=stores.person_preferences,
                     key_drafts=stores.key_drafts,

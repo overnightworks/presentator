@@ -18,10 +18,7 @@ from presentator.api.source_api import (
     SourceRemovalRefusedProblem,
     SourceRemovalStaleProblem,
 )
-from presentator.application.decks import (
-    RESERVED_SOURCE_NAME,
-    Decks,
-)
+from presentator.application.source_onboarding import RESERVED_SOURCE_NAME
 from presentator.application.source_removal import SourceRemovalRefusal
 from presentator.contracts.decks import Build, BuildRun, Deck, DeckFolder, Source
 from tests.presentator.api.support.source_api_support import (
@@ -53,6 +50,7 @@ from tests.presentator.application.support.fakes import (
     FrozenClock,
     HeldDeckFolders,
 )
+from tests.support.deck_owners import DeckOwners
 from tests.support.lobby import ADMIN, NOW, GivenDecks, a_decks
 from tests.support.sign_in_support import ContentionSignalingLock
 
@@ -78,7 +76,7 @@ _NOT_SENT_BY_THE_SAME_ORIGIN = pytest.mark.parametrize(
 class Stocked:
     """Two sources with decks, built talks and runs, over fakes the test reads."""
 
-    decks: Decks
+    decks: DeckOwners
     sources: FakeSourceStore
     folders: FakeDeckFolders
     store: FakeDeckStore
@@ -114,10 +112,10 @@ class Stocked:
         )
 
     def refresh(self) -> None:
-        assert self.decks.refresh_named(self.name)
+        assert self.decks.refresh.refresh_named(self.name)
 
     def preview(self) -> tuple[int, int]:
-        preview = self.decks.removal(self.name)
+        preview = self.decks.refresh.removal(self.name)
         assert preview is not None
         return preview.deck_count, preview.run_count
 
@@ -137,17 +135,13 @@ def stocked() -> Stocked:
     folders = FakeDeckFolders(carried={staying.id: (a_folder("kept"),)})
     store = FakeDeckStore()
     builder = FakeBuildRunner()
-    decks = replace(
-        a_decks(
-            GivenDecks(sources=(going, staying), store=store, builder=builder),
-            FrozenClock(instant=NOW),
-        ),
-        sources=sources,
-        folders=folders,
-    )
+    decks = a_decks(
+        GivenDecks(sources=(going, staying), store=store, builder=builder),
+        FrozenClock(instant=NOW),
+    ).with_ports(sources=sources, folders=folders)
     for carried in rounds:
         folders.carried[going.id] = carried
-        decks.refresh()
+        decks.refresh.refresh()
     store.kept["second"] = replace(store.kept["second"], owner_id="another-owner")
     return Stocked(
         decks, sources, folders, store, builder, going, staying, credential, rounds
@@ -156,14 +150,14 @@ def stocked() -> Stocked:
 
 def assert_rows_stand(shelf: Stocked) -> None:
     """Both sources, their decks and runs are all still there."""
-    assert {each.name for each in shelf.decks.listed_sources()} == {
+    assert {each.name for each in shelf.decks.catalog.listed_sources()} == {
         shelf.going.name,
         shelf.staying.name,
     }
     assert shelf.store.for_source(shelf.going.id)
-    assert shelf.decks.source_runs.recent(shelf.going.id)
+    assert shelf.decks.refresh.source_runs.recent(shelf.going.id)
     assert shelf.store.for_source(shelf.staying.id)
-    assert shelf.decks.source_runs.recent(shelf.staying.id)
+    assert shelf.decks.refresh.source_runs.recent(shelf.staying.id)
 
 
 def assert_nothing_removed(shelf: Stocked) -> None:
@@ -175,14 +169,16 @@ def assert_nothing_removed(shelf: Stocked) -> None:
 
 def assert_removed_exactly(shelf: Stocked, runs_before: frozenset[str]) -> None:
     """The going source is gone from rows and disk; the staying one is whole."""
-    assert [each.name for each in shelf.decks.listed_sources()] == [shelf.staying.name]
+    assert [each.name for each in shelf.decks.catalog.listed_sources()] == [
+        shelf.staying.name
+    ]
     assert shelf.store.for_source(shelf.going.id) == ()
-    assert shelf.decks.source_runs.recent(shelf.going.id) == ()
-    assert shelf.decks.removal(shelf.going.name) is None
+    assert shelf.decks.refresh.source_runs.recent(shelf.going.id) == ()
+    assert shelf.decks.refresh.removal(shelf.going.name) is None
     assert set(shelf.folders.forgotten) == {shelf.going.id}
     assert {run.name for run in shelf.builder.removed} == runs_before
     assert shelf.store.for_source(shelf.staying.id)
-    assert shelf.decks.source_runs.recent(shelf.staying.id)
+    assert shelf.decks.refresh.source_runs.recent(shelf.staying.id)
     assert {run.name for run in shelf.builder.on_disk} == shelf.runs_of(shelf.staying)
 
 
@@ -467,7 +463,7 @@ def test_two_removals_waiting_on_the_lock_remove_once_and_the_other_finds_nothin
 ):
     shelf = stocked()
     lock = ContentionSignalingLock()
-    decks = replace(shelf.decks, one_at_a_time=cast("RLock", lock))
+    decks = shelf.decks.with_ports(one_at_a_time=cast("RLock", lock))
     seen = shelf.preview()
     answers: list[Response] = []
     clients = [an_admin_over(decks).client for _ in range(2)]
@@ -500,11 +496,11 @@ def test_a_removal_waits_for_a_refresh_then_answers_the_fresh_counts() -> None:
     shelf = stocked()
     held = HeldDeckFolders(found=(*shelf.first_round, a_folder("fresh")))
     lock = ContentionSignalingLock()
-    decks = replace(shelf.decks, folders=held, one_at_a_time=cast("RLock", lock))
+    decks = shelf.decks.with_ports(folders=held, one_at_a_time=cast("RLock", lock))
     seen = shelf.preview()
     answers: list[Response] = []
     client = an_admin_over(decks).client
-    refreshing = Thread(target=lambda: decks.refresh_named(shelf.name))
+    refreshing = Thread(target=lambda: decks.refresh.refresh_named(shelf.name))
     refreshing.start()
     assert held.entered.wait(_BOUND)
 

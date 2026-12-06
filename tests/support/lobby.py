@@ -58,7 +58,6 @@ from presentator.api.auth import (
 from presentator.api.lobby_shell import LobbyShell
 from presentator.api.person_holdings import PresentatorHoldings
 from presentator.api.talk import talk_web_auth
-from presentator.application.decks import Decks
 from presentator.application.people import People
 from presentator.application.preferences import Preferences
 from presentator.contracts.decks import (
@@ -105,6 +104,7 @@ from tests.presentator.application.support.fakes import (
 from tests.presentator.application.support.refresh_ownership_fake import (
     FakeRefreshOwnership,
 )
+from tests.support.deck_owners import DeckOwners, DeckPorts, deck_owners_over
 from tests.support.postgres import NO_DATABASE_HERE
 from tests.support.redis import NOTHING_LISTENS_HERE, in_process_rate_limits
 
@@ -571,7 +571,7 @@ class SigningIn:
     issuer_calls: IssuerCalls | None = None
     client: OidcClientConfig | None = None
     config: WebAuthConfig | None = None
-    decks: Decks | None = None
+    decks: DeckOwners | None = None
     texts: DeckTexts | None = None
     shell: LobbyShell = LOBBY_SHELL
 
@@ -591,7 +591,25 @@ def _run_store_of(given: GivenDecks) -> FakeSourceRunStore:
     return run_store
 
 
-def a_decks(given: GivenDecks, clock: FrozenClock) -> Decks:
+def _folders_of(given: GivenDecks) -> FakeDeckFolders:
+    return FakeDeckFolders(
+        carried=_carried_by(given),
+        failures={} if given.failures is None else given.failures,
+        stuck=(
+            frozenset({given.source.id})
+            if given.stuck_mirror and given.source is not None
+            else frozenset()
+        ),
+    )
+
+
+def _toolchain_themes_of(given: GivenDecks) -> PackageJsonThemes | FakeToolchainThemes:
+    if given.toolchain_project is not None:
+        return PackageJsonThemes(project=given.toolchain_project)
+    return FakeToolchainThemes(names_to_return=given.themes)
+
+
+def a_decks(given: GivenDecks, clock: FrozenClock) -> DeckOwners:
     """The deck use cases over fakes at every port, as a test arranged them."""
     stored = (
         list(given.sources)
@@ -604,42 +622,32 @@ def a_decks(given: GivenDecks, clock: FrozenClock) -> Decks:
         drafts=dict(given.key_drafts.drafts),
         minted=given.key_drafts.minted,
     )
-    decks = Decks(
-        sources=given.source_store
-        or FakeSourceStore(
-            sources=stored,
-            hashes=dict(given.hook_hashes),
-            key_drafts=key_drafts,
-        ),
-        key_drafts=key_drafts,
-        members=given.members,
-        folders=FakeDeckFolders(
-            carried=_carried_by(given),
-            failures={} if given.failures is None else given.failures,
-            stuck=(
-                frozenset({given.source.id})
-                if given.stuck_mirror and given.source is not None
-                else frozenset()
+    decks = deck_owners_over(
+        DeckPorts(
+            sources=given.source_store
+            or FakeSourceStore(
+                sources=stored,
+                hashes=dict(given.hook_hashes),
+                key_drafts=key_drafts,
             ),
-        ),
-        store=FakeDeckStore() if given.store is None else given.store,
-        builder=(
-            FakeBuildRunner(served={THE_EXAMPLE_RUN: THE_EXAMPLE_ARTEFACTS})
-            if given.builder is None
-            else given.builder
-        ),
-        source_runs=_run_store_of(given),
-        checker=FakeConnectionChecker(answer=given.checked),
-        toolchain_themes=(
-            PackageJsonThemes(project=given.toolchain_project)
-            if given.toolchain_project is not None
-            else FakeToolchainThemes(names_to_return=given.themes)
-        ),
-        ownership=FakeRefreshOwnership(),
-        poll_interval=timedelta(0),
-        fingerprint_key=_FINGERPRINT_KEY,
-        clock=clock,
-        webhook_secrets=FakeWebhookSecrets(),
+            key_drafts=key_drafts,
+            members=given.members,
+            folders=_folders_of(given),
+            store=FakeDeckStore() if given.store is None else given.store,
+            builder=(
+                FakeBuildRunner(served={THE_EXAMPLE_RUN: THE_EXAMPLE_ARTEFACTS})
+                if given.builder is None
+                else given.builder
+            ),
+            source_runs=_run_store_of(given),
+            checker=FakeConnectionChecker(answer=given.checked),
+            toolchain_themes=_toolchain_themes_of(given),
+            ownership=FakeRefreshOwnership(),
+            poll_interval=timedelta(0),
+            fingerprint_key=_FINGERPRINT_KEY,
+            clock=clock,
+            webhook_secrets=FakeWebhookSecrets(),
+        )
     )
     # The list and the deck page read the store only; a test arranges what a
     # poll or the hook would already have taken in before anyone opened a page.
@@ -647,7 +655,7 @@ def a_decks(given: GivenDecks, clock: FrozenClock) -> Decks:
     # test that arranged the store itself has already said what each deck is,
     # and a refresh would reconcile and build rows it never asked about.
     if given.folders is not None:
-        decks.refresh()
+        decks.refresh.refresh()
     return decks
 
 

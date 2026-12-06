@@ -1,7 +1,7 @@
-"""A lobby over a chosen `Decks`, for the Sources writes and their denials."""
+"""A lobby over a chosen `DeckOwners`, for the Sources writes and their denials."""
 
 from collections.abc import Callable
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from http import HTTPStatus
 from typing import Final, cast
 
@@ -11,7 +11,7 @@ from httpx2 import Response
 from sqlalchemy import Engine
 
 from presentator.api.hooks import hook_address
-from presentator.application.decks import RESERVED_SOURCE_NAME, Decks
+from presentator.application.source_onboarding import RESERVED_SOURCE_NAME
 from presentator.contracts.decks import ConnectionCheckResult, Source
 from presentator.ports.decks import (
     DeckStore,
@@ -29,6 +29,7 @@ from tests.presentator.application.support.fakes import (
     FakeWebhookSecrets,
     FrozenClock,
 )
+from tests.support.deck_owners import DeckOwners
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,
@@ -82,15 +83,14 @@ class PortThatMustNotRun:
         raise AssertionError(name)
 
 
-def decks_over(store: FakeSourceStore) -> Decks:
+def decks_over(store: FakeSourceStore) -> DeckOwners:
     """The deck use cases over this source store and fakes elsewhere."""
-    return replace(a_decks(GivenDecks(), FrozenClock(instant=NOW)), sources=store)
+    return a_decks(GivenDecks(), FrozenClock(instant=NOW)).with_ports(sources=store)
 
 
-def decks_that_must_not_run() -> Decks:
+def decks_that_must_not_run() -> DeckOwners:
     """Deck use cases whose every port fails the test that touches it."""
-    return replace(
-        decks_over(FakeSourceStore()),
+    return decks_over(FakeSourceStore()).with_ports(
         sources=cast("SourceStore", PortThatMustNotRun()),
         key_drafts=cast("DeployKeyDrafts", PortThatMustNotRun()),
         folders=DeckFoldersThatMustNotRun(),
@@ -109,7 +109,7 @@ def a_source_store(*sources: Source, secret: str | None = None) -> FakeSourceSto
     )
 
 
-def a_lobby_over(decks: Decks, *, headers: dict[str, str] | None = None) -> Lobby:
+def a_lobby_over(decks: DeckOwners, *, headers: dict[str, str] | None = None) -> Lobby:
     """A lobby over exactly these deck use cases, nobody signed in yet."""
     people = a_crowd()
     app, _ = a_lobby_app(
@@ -128,25 +128,25 @@ def a_lobby_over(decks: Decks, *, headers: dict[str, str] | None = None) -> Lobb
     )
 
 
-def an_admin_over(decks: Decks, *, headers: dict[str, str] | None = None) -> Lobby:
+def an_admin_over(decks: DeckOwners, *, headers: dict[str, str] | None = None) -> Lobby:
     lobby = a_lobby_over(decks, headers=headers)
     lobby.sign_in()
     return lobby
 
 
-def a_member_over(decks: Decks) -> Lobby:
+def a_member_over(decks: DeckOwners) -> Lobby:
     lobby = a_lobby_over(decks)
     lobby.sign_in(username=NEIGHBOUR)
     return lobby
 
 
-def an_admin_cookie_instance(decks: Decks, store: FakeSourceStore) -> Instance:
+def an_admin_cookie_instance(decks: DeckOwners, store: FakeSourceStore) -> Instance:
     """The signed-in admin browser, reaching the lobby by its session cookie."""
     return Instance(an_admin_over(decks).client, store, {}, ADMIN_PERSON)
 
 
 def an_admin_bearer_instance(
-    decks: Decks, store: FakeSourceStore, engine: Engine
+    decks: DeckOwners, store: FakeSourceStore, engine: Engine
 ) -> Instance:
     """An admin reaching the lobby by a bearer alone, with no cookie."""
     scene = a_scene(engine, SceneWiring(token_clients=frozenset({HAL}), decks=decks))
@@ -335,7 +335,7 @@ class RecordingChecker(FakeConnectionChecker):
 class World:
     """The deck use cases an admin's requests reach, and what they can be read from."""
 
-    decks: Decks
+    decks: DeckOwners
     clock: FrozenClock
     checker: RecordingChecker
     store: FakeSourceStore
@@ -346,11 +346,10 @@ class World:
 def a_world(checker: RecordingChecker | None = None) -> World:
     drafts = FakeDeployKeyDrafts()
     store = FakeSourceStore(key_drafts=drafts)
-    clock = FrozenClock(instant=decks_over(store).clock.now())
+    clock = FrozenClock(instant=decks_over(store).refresh.clock.now())
     recording = RecordingChecker() if checker is None else checker
     webhook_secrets = FakeWebhookSecrets()
-    decks = replace(
-        decks_over(store),
+    decks = decks_over(store).with_ports(
         checker=recording,
         clock=clock,
         key_drafts=drafts,
