@@ -1,8 +1,10 @@
 """The lobby and talk apps a test drives, over the fakes of `tests.support.lobby`."""
 
+from dataclasses import dataclass
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from starlette.types import ASGIApp
+from starlette.types import ASGIApp, Message, Scope
 from webauth.config import installed_web_auth_config
 from webauth.proxies import TrustedProxies
 from webauth.web_auth import web_auth_front
@@ -197,3 +199,30 @@ def a_members_lobby() -> Lobby:
     lobby = a_lobby()
     lobby.sign_in(username=NEIGHBOUR)
     return lobby
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Answer:
+    """What an app answered at the ASGI door: the status and the headers."""
+
+    status: int
+    headers: dict[str, str]
+
+
+async def answer(app: ASGIApp, scope: Scope) -> Answer:
+    sent: list[Message] = []
+
+    async def receive() -> Message:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message: Message) -> None:
+        sent.append(message)
+
+    await app(scope, receive, send)
+    start = next(
+        message for message in sent if message["type"] == "http.response.start"
+    )
+    return Answer(
+        status=start["status"],
+        headers={name.decode(): value.decode() for name, value in start["headers"]},
+    )

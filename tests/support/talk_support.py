@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import SecretStr
 from sqlalchemy import Engine, text
-from starlette.types import ASGIApp, Message, Scope
+from starlette.types import ASGIApp, Scope
 from webauth.config import WebAuthConfig, installed_web_auth_config
 from webauth.proxies import TrustedProxies
 from webauth.web_auth import WebAuth
@@ -46,7 +46,7 @@ from tests.support.lobby import (
     hand_over_session_cookies,
     put_a_built_deck,
 )
-from tests.support.lobby_app import a_lobby_app
+from tests.support.lobby_app import Answer, a_lobby_app, answer
 from tests.support.people import a_session_id, seed_user
 from tests.support.sign_in_support import (
     WorkloadRefusals,
@@ -301,33 +301,6 @@ def _never(chore_code: ChoreCode) -> Schedule:
     """A schedule of that chore that no test lives long enough to see run."""
     return Schedule(
         chore=lambda: None, chore_code=chore_code, interval=timedelta(days=1)
-    )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Answer:
-    """What an app answered at the ASGI door: the status and the headers."""
-
-    status: int
-    headers: dict[str, str]
-
-
-async def answer(app: ASGIApp, scope: Scope) -> Answer:
-    sent: list[Message] = []
-
-    async def receive() -> Message:
-        return {"type": "http.request", "body": b"", "more_body": False}
-
-    async def send(message: Message) -> None:
-        sent.append(message)
-
-    await app(scope, receive, send)
-    start = next(
-        message for message in sent if message["type"] == "http.response.start"
-    )
-    return Answer(
-        status=start["status"],
-        headers={name.decode(): value.decode() for name, value in start["headers"]},
     )
 
 
