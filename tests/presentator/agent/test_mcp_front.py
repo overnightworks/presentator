@@ -29,6 +29,7 @@ from presentator.contracts.models import Role
 from presentator.contracts.preferences import ThemeChoice
 from presentator.host.main import Instance, served_by_host
 from presentator.host.polling import ChoreCode, Schedule
+from tests.presentator.adapters.support.postgres_scene import a_postgres_scene
 from tests.presentator.agent.support.mcp_world import (
     MARKED_PATHS,
     MarkedPath,
@@ -44,7 +45,6 @@ from tests.support.instance_settings import A_REALM, a_settings
 from tests.support.lobby import A_BROWSERS_ADDRESS, A_TALK_ADDRESS, AN_ISSUER, a_crowd
 from tests.support.lobby_app import a_talk_app
 from tests.support.log_lines import request_lines
-from tests.support.sign_in_scene import a_scene
 from tests.support.sign_in_support import ADMIN, MEMBER
 
 pytestmark = pytest.mark.integration
@@ -482,7 +482,7 @@ def test_a_lobby_with_no_mcp_setting_serves_the_front_and_a_cookie_does_not_open
     engine: Engine,
 ) -> None:
     """A signed-in browser reads the public discovery; the front wants a bearer."""
-    scene = a_scene(engine)
+    scene = a_postgres_scene(engine)
     browser = scene.browser()
     scene.sign_in(browser, subject=World.FELIX, username="felix")
 

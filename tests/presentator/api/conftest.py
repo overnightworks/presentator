@@ -3,9 +3,11 @@
 import pytest
 from sqlalchemy import Engine
 
+from tests.presentator.adapters.support.postgres_scene import postgres_stores
 from tests.presentator.api.support.source_api_support import HAL
 from tests.support.lobby import Lobby
 from tests.support.lobby_app import a_lobby
+from tests.support.scene_stores import StoresBuild
 from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
 from tests.support.talk_support import Hosts, two_hosts
 
@@ -22,9 +24,15 @@ def signed_in_lobby(lobby: Lobby) -> Lobby:
 
 
 @pytest.fixture
-def scene(engine: Engine) -> Scene:
+def scene_stores(engine: Engine) -> StoresBuild:
+    """The stores the scene runs over: the database's, until a module says otherwise."""
+    return postgres_stores(engine)
+
+
+@pytest.fixture
+def scene(scene_stores: StoresBuild) -> Scene:
     """A lobby that accepts bearer tokens issued to the hal client."""
-    return a_scene(engine, SceneWiring(token_clients=frozenset({HAL})))
+    return a_scene(SceneWiring(token_clients=frozenset({HAL})), stores=scene_stores)
 
 
 @pytest.fixture

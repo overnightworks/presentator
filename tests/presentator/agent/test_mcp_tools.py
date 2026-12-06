@@ -17,8 +17,9 @@ from starlette.routing import BaseRoute, Match, Route
 from webauth.proxies import TrustedProxies
 
 from presentator.agent.mcp import marked_tools
+from tests.presentator.adapters.support.postgres_scene import a_postgres_scene
 from tests.presentator.agent.support.mcp_world import World
-from tests.support.sign_in_scene import SceneWiring, a_scene
+from tests.support.sign_in_scene import SceneWiring
 
 pytestmark = pytest.mark.integration
 
@@ -55,7 +56,7 @@ def marks_of(app: FastAPI) -> list[tuple[str, str, ToolMark]]:
 
 def test_the_lobby_offers_exactly_the_pinned_tools(engine: Engine) -> None:
     """D7: a route marked as a tool that is not listed here fails the build."""
-    app = a_scene(engine).lobby.app
+    app = a_postgres_scene(engine).lobby.app
 
     marked = {
         (method, template, mark.name, mark.effect)
@@ -84,7 +85,7 @@ def test_the_lobby_starts_with_every_operation_decided_with_and_without_token_cl
     engine: Engine, token_clients: frozenset[str]
 ) -> None:
     """A forgotten decision stops the start, so a built lobby holds none."""
-    app = a_scene(engine, SceneWiring(token_clients=token_clients)).lobby.app
+    app = a_postgres_scene(engine, SceneWiring(token_clients=token_clients)).lobby.app
 
     operations = operations_of(app)
 
@@ -96,7 +97,7 @@ def test_no_marked_template_is_met_by_another_route_of_its_method(
     engine: Engine,
 ) -> None:
     """A marked path is answered by its own route and no other of its method."""
-    app = a_scene(engine).lobby.app
+    app = a_postgres_scene(engine).lobby.app
     marked = [(method, template) for method, template, _ in marks_of(app)]
 
     for method, template in marked:

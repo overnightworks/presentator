@@ -9,9 +9,10 @@ from sqlalchemy import Engine
 
 from presentator.adapters.session_access import SessionAccess
 from presentator.contracts.copresenter import AccessRefusal, SpeechTokens
+from tests.presentator.adapters.support.postgres_scene import a_postgres_scene
 from tests.support.lobby import A_SPEECH_SCOPE
 from tests.support.log_lines import json_logged
-from tests.support.sign_in_scene import Scene, a_scene
+from tests.support.sign_in_scene import Scene
 from tests.support.sign_in_support import (
     grant_types,
     hands_out_the_refresh_token,
@@ -51,7 +52,7 @@ class Arranged:
 
 @pytest.fixture
 def arranged(engine: Engine) -> Arranged:
-    return Arranged(a_scene(engine))
+    return Arranged(a_postgres_scene(engine))
 
 
 def test_a_session_yields_the_persons_token_and_the_workload_token(

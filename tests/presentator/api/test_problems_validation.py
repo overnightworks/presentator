@@ -18,6 +18,7 @@ from webauth.people import PEOPLE_PATH_PREFIX
 from presentator.api.json_bodies import UNSTORABLE_STRING
 from presentator.contracts.decks import AccessKind
 from presentator.contracts.preferences import ThemeChoice
+from tests.presentator.adapters.support.postgres_scene import a_postgres_scene
 from tests.support.copresenter_hosts import two_hosts_with_a_copresenter
 from tests.support.copresenter_support import ASK
 from tests.support.lobby import (
@@ -27,7 +28,7 @@ from tests.support.lobby import (
 )
 from tests.support.lobby_app import a_lobby, a_members_lobby, an_admins_lobby
 from tests.support.log_lines import request_lines
-from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
+from tests.support.sign_in_scene import Scene, SceneWiring
 from tests.support.sign_in_support import ADMIN, AccessTokenClaims, an_access_token
 
 pytestmark = pytest.mark.imports_adapter
@@ -104,7 +105,9 @@ def test_a_body_that_is_not_json_is_answered_without_a_word_of_it() -> None:
 def test_the_people_route_answers_a_bad_query_without_the_value(
     engine: Engine,
 ) -> None:
-    scene: Scene = a_scene(engine, SceneWiring(token_clients=frozenset({_HAL})))
+    scene: Scene = a_postgres_scene(
+        engine, SceneWiring(token_clients=frozenset({_HAL}))
+    )
     minted = an_access_token(
         scene.issuer,
         scene.clock.now(),

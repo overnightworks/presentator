@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
+from tests.presentator.adapters.support.postgres_scene import a_postgres_scene
 from tests.presentator.api.support.source_api_support import (
     BEARER_PERSON,
     HAL,
@@ -19,7 +20,7 @@ from tests.presentator.api.support.source_api_support import (
 from tests.presentator.application.support.fakes import FakeSourceStore
 from tests.support.deck_owners import DeckOwners
 from tests.support.lobby import A_BROWSERS_ADDRESS
-from tests.support.sign_in_scene import Scene, SceneWiring, a_bearer, a_scene
+from tests.support.sign_in_scene import Scene, SceneWiring, a_bearer
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
 from tests.support.sign_in_support import MEMBER
 
@@ -28,7 +29,9 @@ def an_admin_bearer_instance(
     decks: DeckOwners, store: FakeSourceStore, engine: Engine
 ) -> Instance:
     """An admin reaching the lobby by a bearer alone, with no cookie."""
-    scene = a_scene(engine, SceneWiring(token_clients=frozenset({HAL}), decks=decks))
+    scene = a_postgres_scene(
+        engine, SceneWiring(token_clients=frozenset({HAL}), decks=decks)
+    )
     return Instance(
         a_client_with_no_header_of_its_own(scene),
         store,
@@ -39,7 +42,7 @@ def an_admin_bearer_instance(
 
 def a_scene_that_must_not_run(engine: Engine) -> Scene:
     """A lobby with a bearer client whose every deck port fails the test."""
-    return a_scene(
+    return a_postgres_scene(
         engine,
         SceneWiring(token_clients=frozenset({HAL}), decks=decks_that_must_not_run()),
     )

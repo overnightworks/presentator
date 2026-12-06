@@ -15,10 +15,11 @@ from presentator.adapters import session_access
 from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.adapters.session_access import SessionAccess
 from presentator.contracts.copresenter import AccessRefusal, CoPresenterUnavailableError
+from tests.presentator.adapters.support.postgres_scene import a_postgres_scene
 from tests.presentator.agent.support.driving import on_an_event_loop
 from tests.support.lobby import A_SPEECH_SCOPE
 from tests.support.log_lines import json_logged
-from tests.support.sign_in_scene import Scene, a_scene
+from tests.support.sign_in_scene import Scene
 from tests.support.sign_in_support import grant_types, hands_out_the_refresh_token
 
 pytestmark = pytest.mark.integration
@@ -40,12 +41,13 @@ _THREAD_WAIT_SECONDS = 10
 class Arranged:
     """A signed-in session over a fake issuer, and the groups reader on it."""
 
-    def __init__(self, scene: Scene) -> None:
+    def __init__(self, scene: Scene, engine: Engine) -> None:
         """Sign a person in; their one session row is the one asked about."""
         hands_out_the_refresh_token(scene.issuer, REFRESH)
         scene.sign_in(groups=GROUPS)
         self.session_id = scene.session_id_of()
         self.scene = scene
+        self.engine = engine
         self.reader = SessionAccess(
             scene.relying_party,
             scene.sessions,
@@ -59,7 +61,7 @@ class Arranged:
 
 @pytest.fixture
 def arranged(engine: Engine) -> Arranged:
-    return Arranged(a_scene(engine))
+    return Arranged(a_postgres_scene(engine), engine)
 
 
 @pytest.fixture(params=["groups", "speech-tokens"])
@@ -187,7 +189,7 @@ def test_a_thread_that_raises_is_one_unavailable_error_naming_only_its_type(
     scene = arranged.scene
     reader = SessionAccess(
         scene.relying_party,
-        _LoadFails(scene.engine),
+        _LoadFails(arranged.engine),
         scene.config,
         speech_scope=A_SPEECH_SCOPE,
     )
@@ -319,7 +321,7 @@ def test_process_control_in_the_thread_passes_through_without_a_chain(
 
     reader = SessionAccess(
         scene.relying_party,
-        LoadInterrupts(scene.engine),
+        LoadInterrupts(arranged.engine),
         scene.config,
         speech_scope=A_SPEECH_SCOPE,
     )

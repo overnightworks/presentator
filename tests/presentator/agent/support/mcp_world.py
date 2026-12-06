@@ -30,6 +30,7 @@ from presentator.api.deck_text_api import DECK_TEXT_PATH
 from presentator.api.preference_api import ACCOUNT_PATH
 from presentator.api.session_api import SESSION_PATH
 from presentator.ports.copresenter import DeckTexts
+from tests.presentator.adapters.support.postgres_scene import a_postgres_scene
 from tests.presentator.application.support.fakes import FakeDeckStore, FrozenClock
 from tests.support.deck_text_support import FakeDeckTexts
 from tests.support.instance_settings import A_REALM
@@ -41,7 +42,7 @@ from tests.support.lobby import (
     a_decks,
     put_a_built_deck,
 )
-from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
+from tests.support.sign_in_scene import Scene, SceneWiring
 from tests.support.sign_in_support import MEMBER, AccessTokenClaims, an_access_token
 
 
@@ -168,7 +169,7 @@ def _a_world_over(
     entering_the_lifespan: bool,
 ) -> World:
     store = FakeDeckStore()
-    scene = a_scene(
+    scene = a_postgres_scene(
         engine,
         SceneWiring(
             token_clients=token_clients,

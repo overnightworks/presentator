@@ -1,6 +1,6 @@
 """A person's access token on `/api/` is that person, and makes no session.
 
-The lobby runs over the real Postgres identity stores and the fake issuer;
+The lobby runs over the in-memory identity stores and the fake issuer;
 `/api/nothing` has no route, so a 404 shows the gate admitted the request.
 """
 
@@ -9,13 +9,13 @@ from http import HTTPStatus
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, text
 from webauth.people import PEOPLE_PATH_PREFIX
 from webauth.ports import AccountEvent, AccountEventKind
 
 from presentator.api.auth import START_SIGN_IN_PATH
 from tests.presentator.api.support.source_api_support import HAL
 from tests.support.lobby import A_BROWSERS_ADDRESS
+from tests.support.scene_stores import StoresBuild, in_memory_stores
 from tests.support.sign_in_scene import Scene, a_scene
 from tests.support.sign_in_support import (
     ADMIN,
@@ -24,11 +24,14 @@ from tests.support.sign_in_support import (
     an_access_token,
 )
 
-pytestmark = pytest.mark.imports_adapter
-
 THE_SUBJECT = "keycloak-subject-of-a-member"
 _UNSERVED = "/api/nothing"
 _OTHER_CLIENT = "another-client"
+
+
+@pytest.fixture
+def scene_stores() -> StoresBuild:
+    return in_memory_stores
 
 
 def a_token_client(
@@ -64,11 +67,10 @@ def bearer(
     return {"authorization": f"Bearer {minted}", "accept": "application/json"}
 
 
-def stored_expiries(scene: Scene) -> list[datetime]:
-    with scene.engine.connect() as connection:
-        return list(
-            connection.execute(text("SELECT expires_at FROM sessions")).scalars()
-        )
+def stored_expiries(scene: Scene, subject: str) -> list[datetime]:
+    return [
+        summary.expires_at for summary in scene.sessions.summaries_for_user(subject)
+    ]
 
 
 def kinds(scene: Scene) -> list[AccountEventKind]:
@@ -204,7 +206,7 @@ def test_a_token_is_its_own_person_beside_another_persons_cookie(scene: Scene) -
     """PE-26: the token's account is admitted; the cookie's session is untouched."""
     browser = scene.browser()
     scene.sign_in(browser, subject="the-cookies-person")
-    expiries = stored_expiries(scene)
+    expiries = stored_expiries(scene, "the-cookies-person")
     users_before = scene.count("users")
     scene.audit.events.clear()
 
@@ -213,7 +215,10 @@ def test_a_token_is_its_own_person_beside_another_persons_cookie(scene: Scene) -
     assert answer.status_code == HTTPStatus.NOT_FOUND
     assert scene.count("users") == users_before + 1
     assert kinds(scene) == [AccountEventKind.USER_CREATED]
-    assert (scene.count("sessions"), stored_expiries(scene)) == (1, expiries)
+    assert (scene.count("sessions"), stored_expiries(scene, "the-cookies-person")) == (
+        1,
+        expiries,
+    )
 
 
 @pytest.mark.parametrize(
@@ -249,14 +254,14 @@ def test_an_invalid_token_beside_a_valid_cookie_does_not_fall_back_to_the_cookie
     """PE-26: the bad bearer is refused and the session is not renewed."""
     browser = scene.browser()
     scene.sign_in(browser)
-    expiries = stored_expiries(scene)
+    expiries = stored_expiries(scene, "subject-1")
     scene.clock.advance(timedelta(minutes=1))
 
     answer = browser.get(_UNSERVED, headers={"authorization": "Bearer not-a-token"})
 
     assert answer.status_code == HTTPStatus.UNAUTHORIZED
     assert 'error="invalid_token"' in answer.headers["www-authenticate"]
-    assert stored_expiries(scene) == expiries
+    assert stored_expiries(scene, "subject-1") == expiries
 
 
 def test_a_token_post_needs_no_provenance_header_but_a_cookie_post_does(
@@ -284,9 +289,9 @@ def test_a_page_is_not_reachable_by_token(scene: Scene) -> None:
     assert scene.count("users") == 0
 
 
-def test_without_a_named_client_a_token_is_a_signed_out_call(engine: Engine) -> None:
+def test_without_a_named_client_a_token_is_a_signed_out_call() -> None:
     """PE-28: no gate stands, so the answer is a signed-out 401 with no challenge."""
-    bare = a_scene(engine)
+    bare = a_scene()
 
     answer = a_token_client(bare).get(_UNSERVED, headers=bearer(bare))
 

@@ -17,6 +17,7 @@ from presentator.contracts.decks import (
     DeckState,
 )
 from presentator.contracts.models import Role
+from tests.presentator.adapters.support.postgres_scene import a_postgres_scene
 from tests.presentator.application.support.fakes import FakeDeckStore, FrozenClock
 from tests.support.deck_page_support import SLUG, a_build, a_deck_store
 from tests.support.lobby import (
@@ -30,7 +31,7 @@ from tests.support.lobby import (
     a_decks,
 )
 from tests.support.lobby_app import a_lobby
-from tests.support.sign_in_scene import Scene, SceneWiring, a_bearer, a_scene
+from tests.support.sign_in_scene import Scene, SceneWiring, a_bearer
 from tests.support.sign_in_support import MEMBER
 
 pytestmark = pytest.mark.imports_adapter
@@ -336,7 +337,7 @@ def test_a_persons_bearer_reaches_the_route_and_gets_the_problem(scene: Scene) -
 
 def test_a_persons_bearer_reads_that_persons_own_deck(engine: Engine) -> None:
     subject = "a-member"
-    scene = a_scene(
+    scene = a_postgres_scene(
         engine,
         SceneWiring(
             token_clients=frozenset({_HAL}),

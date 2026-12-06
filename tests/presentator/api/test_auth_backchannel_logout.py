@@ -1,7 +1,7 @@
 """Keycloak's back-channel logout ends every session of the person it names.
 
 The issuer is the fake one, so every Logout Token is signed by a key the test
-generated; the accounts and the sessions are the real Postgres stores.
+generated; the accounts and the sessions are webauth's single-process stores.
 """
 
 from collections.abc import Callable
@@ -12,7 +12,6 @@ from urllib.parse import urlencode
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response as Answer
-from sqlalchemy import Engine, text
 from sqlalchemy.exc import OperationalError
 from starlette.types import Message, Receive, Scope, Send
 from webauth.ports import (
@@ -35,8 +34,6 @@ from tests.presentator.application.support.fakes import RecordingAudit
 from tests.support.lobby import A_BROWSERS_ADDRESS, a_content_security_policy
 from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
 from tests.support.sign_in_support import TransactionDouble, a_logout_token, an_issuer
-
-pytestmark = pytest.mark.imports_adapter
 
 _FORM = "application/x-www-form-urlencoded"
 _KEYCLOAK_BY_NAME = "http://presentator-lobby:8000"
@@ -115,12 +112,7 @@ class World:
         )
 
     def sessions_of(self, subject: str) -> int:
-        with self.scene.engine.connect() as connection:
-            count = connection.execute(
-                text("SELECT count(*) FROM sessions WHERE account_id = :subject"),
-                {"subject": subject},
-            ).scalar_one()
-        return int(count)
+        return len(self.scene.sessions.summaries_for_user(subject))
 
     def token(self, subject: str = "subject-1", *, seconds_ago: int = 0) -> str:
         return a_logout_token(
@@ -141,13 +133,12 @@ class World:
 
 
 def _arranged(
-    engine: Engine,
     *,
     through: Callable[[SignInStores], SignInStores] = lambda stores: stores,
     audit: Callable[[RecordingAudit], AuditSink] = lambda recording: recording,
 ) -> World:
     transaction = TransactionDouble(through=through)
-    scene = a_scene(engine, SceneWiring(transaction=transaction.around, audit=audit))
+    scene = a_scene(SceneWiring(transaction=transaction.around, audit=audit))
     transaction.sessions_seen = lambda: scene.count("sessions")
     first, second, other = (scene.browser() for _ in range(3))
     scene.sign_in(first)
@@ -161,8 +152,8 @@ def _arranged(
 
 
 @pytest.fixture
-def world(engine: Engine) -> World:
-    return _arranged(engine)
+def world() -> World:
+    return _arranged()
 
 
 def _untouched(world: World) -> None:
@@ -328,12 +319,11 @@ def test_a_body_that_is_not_one_logout_token_form_ends_nothing(
     _untouched(world)
 
 
-def test_a_failing_account_store_answers_400_and_leaves_the_sessions_as_they_were(
-    engine: Engine,
-) -> None:
+def test_a_failing_account_store_answers_400_and_leaves_the_sessions_as_they_were() -> (
+    None
+):
     breakdown = Breakdown()
     world = _arranged(
-        engine,
         through=lambda stores: replace(
             stores, accounts=AccountsThatBreak(stores.accounts, breakdown)
         ),
@@ -349,12 +339,11 @@ def test_a_failing_account_store_answers_400_and_leaves_the_sessions_as_they_wer
     assert world.scene.audit.events == []
 
 
-def test_a_failing_audit_call_inside_the_block_answers_400_and_ends_no_session(
-    engine: Engine,
-) -> None:
+def test_a_failing_audit_call_inside_the_block_answers_400_and_ends_no_session() -> (
+    None
+):
     breakdown = Breakdown()
     world = _arranged(
-        engine,
         through=lambda stores: replace(
             stores, audit=AuditThatBreaks(stores.audit, breakdown)
         ),
@@ -370,13 +359,9 @@ def test_a_failing_audit_call_inside_the_block_answers_400_and_ends_no_session(
     assert world.scene.audit.events == []
 
 
-def test_a_failing_audit_sink_answers_400_and_ends_no_session(
-    engine: Engine,
-) -> None:
+def test_a_failing_audit_sink_answers_400_and_ends_no_session() -> None:
     breakdown = Breakdown()
-    world = _arranged(
-        engine, audit=lambda recording: AuditThatBreaks(recording, breakdown)
-    )
+    world = _arranged(audit=lambda recording: AuditThatBreaks(recording, breakdown))
     breakdown.now = True
 
     answer = world.logout_with(
@@ -387,13 +372,9 @@ def test_a_failing_audit_sink_answers_400_and_ends_no_session(
     assert world.sessions_of("subject-1") == _ROWS_OF_SUBJECT_1
 
 
-def test_a_failing_audit_sink_is_raised_to_the_server(
-    engine: Engine,
-) -> None:
+def test_a_failing_audit_sink_is_raised_to_the_server() -> None:
     breakdown = Breakdown()
-    world = _arranged(
-        engine, audit=lambda recording: AuditThatBreaks(recording, breakdown)
-    )
+    world = _arranged(audit=lambda recording: AuditThatBreaks(recording, breakdown))
     breakdown.now = True
     client, token = world.keycloak(), world.token()
 
@@ -401,10 +382,10 @@ def test_a_failing_audit_sink_is_raised_to_the_server(
         world.logout_with(client, token)
 
 
-def test_the_sessions_end_in_one_transaction_off_the_event_loop_before_the_answer(
-    engine: Engine,
-) -> None:
-    world = _arranged(engine)
+def test_the_sessions_end_in_one_transaction_off_the_event_loop_before_the_answer() -> (
+    None
+):
+    world = _arranged()
     log = world.transaction.log
 
     async def lobby_that_logs_the_answer(
