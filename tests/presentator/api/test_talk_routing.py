@@ -1,20 +1,18 @@
 """The Host header alone chooses which app of the instance answers."""
 
 from collections.abc import Callable
-from datetime import UTC, datetime
 from http import HTTPStatus
 from urllib.parse import urlencode, urlsplit
 
 import pytest
 from httpx2 import Response
-from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from starlette.testclient import TestClient, WebSocketDenialResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 from starlette.websockets import WebSocketDisconnect
 from webauth.config import installed_web_auth_config
 from webauth.web_auth import IssuerCalls
-from webauth_testing import FakeIssuer
+from webauth_testing import FakeIssuer, session_cookies
 
 from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.api.auth import (
@@ -23,7 +21,6 @@ from presentator.api.auth import (
     START_SIGN_IN_PATH,
 )
 from presentator.api.talk import TALK_PERMISSIONS_POLICY, talk_content_security_policy
-from presentator.application.identity import SESSION_LIFETIME
 from presentator.contracts.models import Role, User
 from presentator.host import main
 from presentator.host.config import load_settings
@@ -31,9 +28,10 @@ from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,
     A_TALK_ADDRESS,
-    hand_over_session_cookies,
+    a_signed_in_session,
+    hand_cookies_to,
 )
-from tests.support.people import a_session_id, seed_user
+from tests.support.people import seed_user
 from tests.support.sign_in_support import (
     a_logout_token,
     an_issuer,
@@ -203,23 +201,17 @@ def test_the_composition_root_serves_the_copresenter_at_the_talk_host_only(
     instance = main.build_instance(settings)
     router = main.served_by_host(instance, settings)
     seed_user(engine, _ADMIN)
-    now = datetime.now(UTC)
-    session = PostgresSessions(engine).create(
+    session = a_signed_in_session(
+        PostgresSessions(engine),
+        installed_web_auth_config(instance.lobby),
         _ADMIN.id,
-        session_id=a_session_id(),
-        now=now,
-        expires_at=now + SESSION_LIFETIME,
-        refresh_token=None,
-        id_token=SecretStr("an-id-token"),
-        account_language=None,
     )
     lobby = TestClient(router, base_url=settings.public_origin)
     talk = TestClient(router, base_url=settings.talk_origin)
-    hand_over_session_cookies(
-        lobby, session.id, installed_web_auth_config(instance.lobby)
-    )
-    hand_over_session_cookies(
-        talk, session.id, installed_web_auth_config(instance.talk)
+    hand_cookies_to(lobby, session.cookies)
+    hand_cookies_to(
+        talk,
+        session_cookies(session.session_id, installed_web_auth_config(instance.talk)),
     )
     hearing = f"wss://{_LOBBY_HOST}/copresenter/hear?language=de"
     talking = f"wss://{_LOBBY_HOST}/copresenter/talk?deck={A_DECK}&language=de"

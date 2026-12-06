@@ -20,15 +20,14 @@ import signal
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from datetime import datetime
-from http.cookies import SimpleCookie
 from pathlib import Path
 from typing import Final, Literal, Self
 
 import uvicorn
-from fastapi import FastAPI, Response
+from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, SecretStr, model_validator
 from webauth.config import WebAuthConfig
-from webauth.cookies import issue_session_cookies
+from webauth_testing import SignedInSession
 
 from presentator.api.auth import web_auth_config_for
 from presentator.api.lobby_shell import LobbyShell
@@ -64,6 +63,7 @@ from tests.support.lobby import (
     a_configured_source,
     a_crowd,
     a_preferences,
+    a_signed_in_session,
 )
 from tests.support.lobby_app import a_lobby_app, behind_the_front
 
@@ -187,9 +187,13 @@ class _Newcomers:
         slugs: list[JsonNode] = [
             self.add_deck(person.id, record) for record in wanted.decks
         ]
-        issued = Response()
-        issue_session_cookies(issued, self.people.open_session_for(person), self.config)
-        return {"person_id": person.id, "slugs": slugs, **_session_cookies(issued)}
+        self.people.users.users[person.id] = person
+        session = a_signed_in_session(self.people.sessions, self.config, person.id)
+        return {
+            "person_id": person.id,
+            "slugs": slugs,
+            **_playwright_cookies(session, self.config),
+        }
 
     def add_deck(self, person_id: str, record: DeckRecord) -> str:
         """Add the record to that person's decks; answer its slug.
@@ -308,24 +312,22 @@ def _driven_lobby(build: Path, origin: str) -> FastAPI:
     return outer
 
 
-def _session_cookies(issued: Response) -> dict[str, JsonNode]:
-    """The issued cookies as Playwright's `addCookies` takes them."""
-    jar = SimpleCookie()
-    for name, value in issued.raw_headers:
-        if name == b"set-cookie":
-            jar.load(value.decode())
+def _playwright_cookies(
+    session: SignedInSession, config: WebAuthConfig
+) -> dict[str, JsonNode]:
+    """The session's cookies as Playwright's `addCookies` takes them."""
     cookies: list[JsonNode] = [
         {
-            "name": morsel.key,
-            "value": morsel.value,
+            "name": name,
+            "value": value,
             "domain": _DRIVE_HOST,
-            "path": morsel["path"],
+            "path": "/",
             "expires": -1,
-            "httpOnly": bool(morsel["httponly"]),
-            "secure": bool(morsel["secure"]),
-            "sameSite": str(morsel["samesite"]).capitalize(),
+            "httpOnly": True,
+            "secure": config.cookie_secure,
+            "sameSite": config.cookie_samesite.capitalize(),
         }
-        for morsel in jar.values()
+        for name, value in session.cookies.items()
     ]
     return {"cookies": cookies}
 

@@ -9,21 +9,19 @@ from typing import override
 from urllib.parse import urlsplit
 
 import pytest
-from pydantic import SecretStr
 from sqlalchemy import Engine
 from sqlalchemy.exc import OperationalError
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
 from presentator.api.auth import LOGIN_PATH, LOGOUT_PATH
-from presentator.application.identity import SESSION_LIFETIME
 from presentator.contracts.words import SOURCE_LANGUAGE, Language, text
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     a_client,
     a_preferences,
-    hand_over_session_cookies,
+    a_signed_in_session,
+    hand_cookies_to,
 )
-from tests.support.people import a_session_id
 from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
 from tests.support.sign_in_support import SessionsAround, TransactionDouble
 
@@ -187,16 +185,10 @@ def test_the_logout_page_follows_the_account_language_where_a_catalog_has_it(
     scene = a_scene(engine, SceneWiring(preferences=a_preferences()))
     scene.sign_in()
     scene.sessions.delete_for_user("subject-1")
-    session = scene.sessions.create(
-        "subject-1",
-        session_id=a_session_id(),
-        now=scene.clock.now(),
-        expires_at=scene.clock.now() + SESSION_LIFETIME,
-        refresh_token=None,
-        id_token=SecretStr("an-id-token"),
-        account_language=account,
+    session = a_signed_in_session(
+        scene.sessions, scene.config, "subject-1", account_language=account
     )
-    hand_over_session_cookies(scene.lobby.client, session.id, scene.config)
+    hand_cookies_to(scene.lobby.client, session.cookies)
 
     answer = scene.lobby.client.post(LOGOUT_PATH, headers=_A_FORM)
 

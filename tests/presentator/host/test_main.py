@@ -12,7 +12,6 @@ import pytest
 import uvicorn
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from starlette.types import ASGIApp
 from webauth.config import installed_web_auth_config
@@ -22,7 +21,6 @@ from presentator.adapters.build_runs import ARRIVING_PREFIX
 from presentator.adapters.postgres.deck_store import PostgresDeckStore
 from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.api.hooks import hook_address
-from presentator.application.identity import SESSION_LIFETIME
 from presentator.contracts.decks import OUTPUT_DIRECTORY, PDF_FILE
 from presentator.contracts.models import Role, User
 from presentator.host import main
@@ -41,10 +39,11 @@ from tests.support.lobby import (
     A_BROWSERS_HEADERS,
     A_TALK_ADDRESS,
     INSTANCE_KEY,
-    hand_over_session_cookies,
+    a_signed_in_session,
+    hand_cookies_to,
 )
 from tests.support.lobby_reads import deck_list, listed_titles, signed_in_username
-from tests.support.people import a_session_id, seed_user
+from tests.support.people import seed_user
 from tests.support.polled_source_support import (
     PolledSource,
     add_a_polled_source,
@@ -86,16 +85,6 @@ def signed_in(
 ) -> TestClient:
     """A browser at that stack as the host serves it, signed in as the admin."""
     seed_user(engine, _ADMIN)
-    now = datetime.now(UTC)
-    session = PostgresSessions(engine).create(
-        _ADMIN.id,
-        session_id=a_session_id(),
-        now=now,
-        expires_at=now + SESSION_LIFETIME,
-        refresh_token=None,
-        id_token=SecretStr("an-id-token"),
-        account_language=None,
-    )
     client = TestClient(
         main.served_by_host(instance, load_settings()) if app is None else app,
         base_url=base_url,
@@ -103,11 +92,12 @@ def signed_in(
         client=(peer, 50000),
         headers=A_BROWSERS_HEADERS,
     )
-    hand_over_session_cookies(
-        client,
-        session.id,
+    session = a_signed_in_session(
+        PostgresSessions(engine),
         installed_web_auth_config(instance.lobby if app is None else instance.talk),
+        _ADMIN.id,
     )
+    hand_cookies_to(client, session.cookies)
     return client
 
 

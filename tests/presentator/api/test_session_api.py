@@ -24,7 +24,8 @@ from tests.support.lobby import (
     Lobby,
     a_crowd,
     a_preferences,
-    hand_over_session_cookies,
+    a_signed_in_session,
+    hand_cookies_to,
 )
 from tests.support.lobby_app import (
     a_browser_at,
@@ -52,8 +53,11 @@ def a_lobby_speaking(*, account: str | None = None, signed_in: bool = True) -> L
     )
     if signed_in:
         person = User(id="id-of-a-person", username=USERNAME, role=Role.USER)
-        session = people.open_session_for(person, account_language=account)
-        hand_over_session_cookies(lobby.client, session, lobby.config)
+        people.users.users[person.id] = person
+        session = a_signed_in_session(
+            people.sessions, lobby.config, person.id, account_language=account
+        )
+        hand_cookies_to(lobby.client, session.cookies)
     return lobby
 
 
@@ -230,7 +234,7 @@ def test_a_preference_store_that_fails_is_an_error_never_a_default() -> None:
         headers=dict(lobby.client.headers),
         raise_server_exceptions=False,
     )
-    quiet.cookies.update(lobby.client.cookies)
+    hand_cookies_to(quiet, lobby.client.cookies)
 
     answer = quiet.get(_SESSION)
 

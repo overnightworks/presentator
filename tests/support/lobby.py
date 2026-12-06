@@ -4,23 +4,19 @@ Every route test arranges the same instance, so the wiring the host does
 stands here once, with the doubles and the accounts a test hands in.
 """
 
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
-from http import HTTPStatus
 from pathlib import Path
 from typing import Final, Self
 
-from fastapi import FastAPI, Response
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from httpx2 import Request as BrowserRequest
-from httpx2 import Response as BrowserResponse
 from pydantic import SecretStr
 from starlette.types import ASGIApp
 from webauth.admission import AdmissionConfig, GroupPath
 from webauth.config import WebAuthConfig
-from webauth.cookies import issue_session_cookies
 from webauth.jwt_verification import KeySetFetch
 from webauth.middleware.bearer_gate import ProtectedResource
 from webauth.oidc import (
@@ -40,6 +36,7 @@ from webauth.ports import (
     UserRecord,
 )
 from webauth.web_auth import IssuerCalls, WebAuth
+from webauth_testing import SignedInSession, signed_in_session
 
 from presentator.api.auth import (
     AgentFront,
@@ -167,23 +164,6 @@ A_CLIENT_ID: Final = "presentator-test"
 A_CLIENT_CREDENTIAL: Final = "the-secret-only-this-test-has"
 
 
-def hand_over_session_cookies(
-    client: TestClient,
-    session_id: str,
-    config: WebAuthConfig,
-) -> None:
-    """Put the cookies the library issues for this session into the browser."""
-    issued = Response()
-    issue_session_cookies(issued, session_id, config)
-    client.cookies.extract_cookies(
-        BrowserResponse(
-            HTTPStatus.OK,
-            headers=issued.raw_headers,
-            request=BrowserRequest("GET", client.base_url),
-        ),
-    )
-
-
 @dataclass(frozen=True, slots=True)
 class Lobby:
     """A running lobby, the clock its session hangs on, and the people it knows."""
@@ -213,10 +193,14 @@ class Lobby:
             username=username,
             role=role or (Role.ADMIN if username == USERNAME else Role.USER),
         )
-        session_id = self.people.open_session_for(
-            person, account_language=account_language
+        self.people.users.users[person.id] = person
+        session = a_signed_in_session(
+            self.people.sessions,
+            self.config,
+            person.id,
+            account_language=account_language,
         )
-        hand_over_session_cookies(self.client, session_id, self.config)
+        hand_cookies_to(self.client, session.cookies)
 
     def another_browser(self) -> Self:
         """A second browser with its own cookie jar over the same instance."""
@@ -369,6 +353,28 @@ class SessionsOnly:
         yield SignInStores(
             accounts=NobodySignsIn(), sessions=self.sessions, audit=RecordingAudit()
         )
+
+
+def hand_cookies_to(client: TestClient, cookies: Mapping[str, str]) -> None:
+    """Put a session's cookies into the browser."""
+    client.cookies.update(dict(cookies))
+
+
+def a_signed_in_session(
+    sessions: SessionRecordStore,
+    config: WebAuthConfig,
+    account_id: str,
+    *,
+    account_language: str | None = None,
+) -> SignedInSession:
+    """A live session of an account the store knows, as sign-in opens one."""
+    return signed_in_session(
+        SessionsOnly(sessions),
+        config,
+        account_id,
+        id_token=SecretStr("an-id-token"),
+        account_language=account_language,
+    )
 
 
 def _admission_of(client: OidcClientConfig) -> AdmissionConfig:
