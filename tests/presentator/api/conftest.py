@@ -1,7 +1,6 @@
 """The lobbies every route test starts from."""
 
 import pytest
-from sqlalchemy import Engine
 
 from tests.presentator.api.support.source_api_support import HAL
 from tests.support.lobby import Lobby
@@ -35,6 +34,6 @@ def scene(scene_stores: StoresBuild) -> Scene:
 
 
 @pytest.fixture
-def hosts(engine: Engine) -> Hosts:
+def hosts() -> Hosts:
     """Both hosts of one instance over real identity tables."""
-    return two_hosts(engine)
+    return two_hosts()

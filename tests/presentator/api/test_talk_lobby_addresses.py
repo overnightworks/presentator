@@ -6,7 +6,6 @@ from typing import Final
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import Engine
 from starlette.testclient import WebSocketDenialResponse
 from starlette.websockets import WebSocketDisconnect
 
@@ -25,8 +24,6 @@ from tests.support.talk_support import (
     cookies_without_values,
     two_hosts,
 )
-
-pytestmark = pytest.mark.imports_adapter
 
 _THE_THREE: Final = [A_DECK, B_DECK, NO_DECK]
 _SHAPES_OF_A_TALK: Final = [
@@ -48,8 +45,8 @@ _SHAPES_AROUND_A_TALK: Final = [
 
 
 @pytest.fixture
-def lobby(engine: Engine) -> TestClient:
-    return two_hosts(engine).signed_in_at(A_BROWSERS_ADDRESS)
+def lobby() -> TestClient:
+    return two_hosts().signed_in_at(A_BROWSERS_ADDRESS)
 
 
 def _unvarying(response: Response, *, besides: frozenset[str] = frozenset()) -> str:
@@ -92,9 +89,9 @@ def test_the_slash_address_of_a_deck_loads_the_lobby_app_alike_for_every_slug(
 @pytest.mark.parametrize("address", ["/", "/presenter/"])
 @pytest.mark.parametrize("signed_in", [True, False])
 def test_a_websocket_into_a_deck_address_on_the_lobby_is_never_accepted(
-    engine: Engine, slug: str, address: str, *, signed_in: bool
+    slug: str, address: str, *, signed_in: bool
 ) -> None:
-    hosts = two_hosts(engine)
+    hosts = two_hosts()
     browser = (
         hosts.signed_in_at(A_BROWSERS_ADDRESS)
         if signed_in

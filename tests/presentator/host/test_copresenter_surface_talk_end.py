@@ -29,7 +29,6 @@ pytestmark = pytest.mark.integration
 
 if TYPE_CHECKING:
     from agents.backend.fake_gateway import Reply
-    from sqlalchemy import Engine
 
     from tests.support.talk_drive import Talking
 
@@ -100,11 +99,10 @@ class _Ending:
     ],
 )
 def test_a_decision_the_model_kept_silent_ends_ok_with_the_silent_reason(
-    engine: Engine,
     capsys: pytest.CaptureFixture[str],
     ending: _Ending,
 ) -> None:
-    with json_logged(capsys) as logged, a_talk(engine, *ending.replies) as talk:
+    with json_logged(capsys) as logged, a_talk(*ending.replies) as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         _play_every_sound(talk, count=ending.sounds)
         talk.until_freed()
@@ -125,12 +123,11 @@ def test_a_decision_the_model_kept_silent_ends_ok_with_the_silent_reason(
     ],
 )
 def test_an_answer_never_spoken_ends_failed_unspoken_and_the_next_line_still_wakes(
-    engine: Engine,
     capsys: pytest.CaptureFixture[str],
     *,
     speech_outage: bool,
 ) -> None:
-    with json_logged(capsys) as logged, a_talk(engine) as talk:
+    with json_logged(capsys) as logged, a_talk() as talk:
         if speech_outage:
             talk.instance.service.speak_answers.append(
                 a_refusal(wire.RefusalCode.UNAVAILABLE)
@@ -159,9 +156,9 @@ def test_an_answer_never_spoken_ends_failed_unspoken_and_the_next_line_still_wak
 
 
 def test_a_decision_the_browser_cut_frees_the_lease_in_the_waking_trace(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    with json_logged(capsys) as logged, a_talk(engine, limiter=TracedLimiter) as talk:
+    with json_logged(capsys) as logged, a_talk(limiter=TracedLimiter) as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         talk.next_sound()
         talk.leave()
@@ -172,9 +169,9 @@ def test_a_decision_the_browser_cut_frees_the_lease_in_the_waking_trace(
 
 
 def test_a_decision_that_ended_frees_the_lease_in_the_waking_trace(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    with json_logged(capsys) as logged, a_talk(engine, limiter=TracedLimiter) as talk:
+    with json_logged(capsys) as logged, a_talk(limiter=TracedLimiter) as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         talk.play_through()
         talk.play_through()
@@ -186,9 +183,9 @@ def test_a_decision_that_ended_frees_the_lease_in_the_waking_trace(
 
 
 def test_the_answer_start_script_reports_a_silent_decision_as_silent(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    with json_logged(capsys) as logged, a_talk(engine, completion("[silent]")) as talk:
+    with json_logged(capsys) as logged, a_talk(completion("[silent]")) as talk:
         with unit_trace(_A_TURN):
             StepTimer("turn_end_wait.ended", logging.getLogger("speech_service")).end()
         talk.say(A_LINE, traceparent=_A_TURN)

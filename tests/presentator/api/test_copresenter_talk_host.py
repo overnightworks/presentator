@@ -8,7 +8,6 @@ from http import HTTPStatus
 from typing import TYPE_CHECKING
 
 import pytest
-from sqlalchemy import Engine
 from starlette.websockets import WebSocketDisconnect
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
@@ -228,9 +227,9 @@ def test_the_lobbys_session_cookie_does_not_sign_in_at_the_talk_host() -> None:
     assert private.speech.readiness_calls == 0
 
 
-def test_a_sign_in_at_the_talk_host_sets_no_csrf_cookie(engine: Engine) -> None:
+def test_a_sign_in_at_the_talk_host_sets_no_csrf_cookie() -> None:
     """The session cookie is set and no cookie named csrf is."""
-    hosts = two_hosts(engine)
+    hosts = two_hosts()
 
     returned = hosts.sign_in(hosts.browser(A_TALK_ADDRESS), A_TALK_ADDRESS)
 
@@ -255,10 +254,10 @@ def test_an_admin_demoted_while_signed_in_is_still_answered() -> None:
 
 
 def _talk_host_with_a_signed_in_admin(
-    engine: Engine, deadline: ManualDeadline | None = None
+    deadline: ManualDeadline | None = None,
 ) -> tuple[Hosts, TestClient, PrivateFakes]:
     hosts, private = two_hosts_with_a_copresenter(
-        engine, asyncio.sleep if deadline is None else deadline.wait
+        asyncio.sleep if deadline is None else deadline.wait
     )
     return hosts, hosts.signed_in_at(A_TALK_ADDRESS), private
 
@@ -269,11 +268,9 @@ def _demote_at_the_lobby(hosts: Hosts) -> None:
     hosts.sign_in(lobby, A_BROWSERS_ADDRESS, subject=A.id, groups=MEMBER)
 
 
-def test_a_lobby_sign_in_that_demotes_the_admin_keeps_the_deck_and_who(
-    engine: Engine,
-) -> None:
+def test_a_lobby_sign_in_that_demotes_the_admin_keeps_the_deck_and_who() -> None:
     """DK-11: A role change does not end the deck or who."""
-    hosts, talk, private = _talk_host_with_a_signed_in_admin(engine)
+    hosts, talk, private = _talk_host_with_a_signed_in_admin()
     _demote_at_the_lobby(hosts)
 
     deck = talk.get(f"/deck/{A_DECK}/")
@@ -284,12 +281,10 @@ def test_a_lobby_sign_in_that_demotes_the_admin_keeps_the_deck_and_who(
     assert private.speech.readiness_calls == 1
 
 
-def test_a_lobby_sign_in_that_demotes_the_admin_keeps_the_running_hearing(
-    engine: Engine,
-) -> None:
+def test_a_lobby_sign_in_that_demotes_the_admin_keeps_the_running_hearing() -> None:
     """CP-4: a role change does not end a running hearing."""
     deadline = ManualDeadline()
-    hosts, talk, private = _talk_host_with_a_signed_in_admin(engine, deadline)
+    hosts, talk, private = _talk_host_with_a_signed_in_admin(deadline)
 
     with talk.websocket_connect(HEARING, headers={"origin": TALK_ORIGIN}) as socket:
         assert deadline.started.wait(timeout=1)
@@ -314,9 +309,9 @@ def test_a_lobby_sign_in_that_demotes_the_admin_keeps_the_running_hearing(
     ],
 )
 def test_a_signed_out_request_for_a_talk_is_sent_to_sign_in_or_refused(
-    engine: Engine, accept: str, status: HTTPStatus
+    accept: str, status: HTTPStatus
 ) -> None:
-    hosts: Hosts = two_hosts(engine)
+    hosts: Hosts = two_hosts()
     browser = hosts.browser(A_TALK_ADDRESS, headers={"accept": accept})
 
     answer = browser.get(f"/deck/{A_DECK}/")
