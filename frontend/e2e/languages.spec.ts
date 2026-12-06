@@ -1,18 +1,15 @@
 import type { Page } from '@playwright/test';
+import { assertRenderPass, standardSizes } from 'overnightworks-design/testing';
 
 import { type Person, expect, test } from './person.ts';
 import { minutesAgo, NOW, wordsOf, type Words } from './scenario.ts';
 import { OWN_SOURCE, ownSourceName, sourceAddress, SOURCES_LIST, NEW_ADDRESS } from './sources.ts';
 
-// The render pass: every lobby surface in each catalog language at a phone and a desktop width;
+// The render pass: every lobby surface in each catalog language at the kit's standard sizes;
 // the behaviour is proven by the suites that find their words by catalog key.
 const LANGUAGES = [
 	{ language: 'de', locale: 'de-DE' },
 	{ language: 'en', locale: 'en-US' }
-];
-const WIDTHS = [
-	{ name: 'mobile', viewport: { width: 390, height: 844 } },
-	{ name: 'desktop', viewport: { width: 1280, height: 800 } }
 ];
 
 const DECK_TITLE = 'Agenten-Fabrik';
@@ -36,34 +33,6 @@ function watchesErrors(page: Page): string[] {
 	return problems;
 }
 
-// The visible text whose box is cut off or spills out, unless it scrolls by design, and the page
-// itself when it scrolls sideways. An inline element has no box of its own, so its nearest block
-// ancestor is measured.
-function overflowingTextElements(): string[] {
-	const scrollsByDesign = new Set(['auto', 'scroll']);
-	const overflowing = new Set<string>();
-	const root = document.documentElement;
-	if (root.scrollWidth > root.clientWidth) {
-		overflowing.add(`page: ${root.scrollWidth} > ${root.clientWidth}`);
-	}
-	for (const element of document.body.querySelectorAll('*')) {
-		const hasText = [...element.childNodes].some(
-			(node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== ''
-		);
-		const style = getComputedStyle(element);
-		const shown = element.getClientRects().length > 0 && style.visibility === 'visible';
-		if (!hasText || !shown) continue;
-		let box: Element | null = element;
-		while (box && box.clientWidth === 0) box = box.parentElement;
-		if (!box || box === root) continue;
-		if (box.scrollWidth > box.clientWidth && !scrollsByDesign.has(getComputedStyle(box).overflowX)) {
-			const classes = [...box.classList].map((name) => `.${name}`).join('');
-			overflowing.add(`${box.tagName.toLowerCase()}${classes}: ${box.scrollWidth} > ${box.clientWidth}`);
-		}
-	}
-	return [...overflowing];
-}
-
 async function rendersWell(
 	page: Page,
 	language: string,
@@ -73,13 +42,7 @@ async function rendersWell(
 ) {
 	await ready();
 
-	await expect(page.locator('html')).toHaveAttribute('lang', language);
-	const shown = await page.locator('body').innerText();
-	for (const key of Object.keys(words)) {
-		expect(shown, `a catalog key on the page: ${key}`).not.toContain(key);
-	}
-	expect(shown).not.toMatch(/undefined|\[object Object\]|=>|\bfunction\s*\(/);
-	expect(await page.evaluate(overflowingTextElements), 'text wider than its box').toEqual([]);
+	await assertRenderPass(page, { language, keys: Object.keys(words) });
 	expect(problems).toEqual([]);
 }
 
@@ -100,8 +63,8 @@ const SIGNED_IN_SURFACES: Record<
 };
 
 for (const { language, locale } of LANGUAGES) {
-	for (const { name: widthName, viewport } of WIDTHS) {
-		test.describe(`in ${language} at the ${widthName} width`, () => {
+	for (const viewport of standardSizes) {
+		test.describe(`in ${language} at ${viewport.width} px`, () => {
 			test.use({ locale, viewport });
 
 			test.describe('the signed-in surfaces', () => {
