@@ -34,6 +34,8 @@ from tests.support.lobby_app import a_lobby
 from tests.support.sign_in_scene import Scene, SceneWiring, a_bearer
 from tests.support.sign_in_support import MEMBER
 
+pytestmark = pytest.mark.imports_adapter
+
 _ADDRESS = "git@heimserver:decks.git"
 _JSON = {"accept": "application/json"}
 _HAL = "hal-client"

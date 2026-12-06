@@ -63,6 +63,8 @@ from tests.presentator.application.support.fakes import (
 )
 from tests.support.lobby import Lobby
 
+pytestmark = pytest.mark.imports_adapter
+
 _NAME = A_SOURCE_NAME
 _OTHER_URL = "https://git.example.invalid/other.git"
 _SSH = "git@git.example.invalid:talks.git"
