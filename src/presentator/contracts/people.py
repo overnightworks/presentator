@@ -5,7 +5,6 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from enum import StrEnum
 from pathlib import PurePosixPath
-from typing import Any
 
 from presentator.contracts.decks import SourceRunFailure, SourceRunOutcome
 from presentator.contracts.models import User
@@ -114,7 +113,7 @@ class PersonData:
     key_draft: KeyDraftExport | None
     sources: tuple[SourceExport, ...]
 
-    def as_export_mapping(self) -> dict[str, Any]:
+    def as_export_mapping(self) -> Mapping[str, object]:
         """The fields by name, nested records as mappings."""
         return asdict(self)
 
