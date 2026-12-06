@@ -66,11 +66,6 @@ pytestmark = pytest.mark.integration
 
 _PUSHED_AT = datetime(2026, 1, 15, 9, tzinfo=UTC)
 _LATER = _PUSHED_AT + timedelta(hours=1)
-_A_DECK = "kundenfeedback"
-_A_TALK = {
-    f"{_A_DECK}/deck.toml": 'title = "Feedback"\n',
-    f"{_A_DECK}/slides.md": "# Feedback\n",
-}
 
 
 def a_deck_tree(under: str, slug: str, *, words: str = "one") -> dict[str, str]:
@@ -342,7 +337,7 @@ def test_a_source_whose_mirror_is_gone_is_cloned_again_at_its_next_take_in(
     remote: GitRemote, tmp_path: Path
 ) -> None:
     source = a_source(remote.url)
-    remote.commit(_A_TALK, at=_PUSHED_AT)
+    remote.commit(a_deck_tree("", "kundenfeedback"), at=_PUSHED_AT)
     fakes = DecksFakes()
     decks = decks_over(
         sources=having(source),
