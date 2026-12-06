@@ -11,7 +11,7 @@ from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass
 from http import HTTPMethod, HTTPStatus
-from typing import Final, cast
+from typing import Final
 from urllib.parse import urlsplit
 
 from agents.tools import not_an_agent_tool
@@ -109,11 +109,11 @@ _INSIDE_AUTH: Final = "/auth/"
 # The lobby serves every sign-in route webauth names by default; the talk host
 # serves no logout and no back-channel logout, its sessions end through the lobby.
 LOBBY_SIGN_IN: Final = SignInPaths()
-TALK_SIGN_IN: Final = SignInPaths(logout=None, backchannel_logout=None)
+TALK_SIGN_IN: Final = SignInPaths(logout=False, backchannel_logout=False)
 START_SIGN_IN_PATH: Final = LOBBY_SIGN_IN.start
 SIGN_IN_CALLBACK_PATH: Final = LOBBY_SIGN_IN.callback
-LOGOUT_PATH: Final = cast("str", LOBBY_SIGN_IN.logout)
-BACKCHANNEL_LOGOUT_PATH: Final = cast("str", LOBBY_SIGN_IN.backchannel_logout)
+LOGOUT_PATH: Final = LOBBY_SIGN_IN.logout_path
+BACKCHANNEL_LOGOUT_PATH: Final = LOBBY_SIGN_IN.backchannel_logout_path
 _SETUP: Final = "/setup"
 _PROTOCOL_PATH: Final = "protocol/openid-connect"
 _PERSON_SCOPES: Final = ("openid", "profile", "groups")
