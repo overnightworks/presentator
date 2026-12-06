@@ -160,7 +160,8 @@
 		width: 100%;
 		border-collapse: collapse;
 		background: var(--surface);
-		border: 1px solid var(--border);
+		/* A collapsed table border takes half its width out of the rows, which Firefox reports as overflow. */
+		box-shadow: 0 0 0 1px var(--border);
 	}
 	.sources th,
 	.sources td {
@@ -168,6 +169,9 @@
 		text-align: left;
 		vertical-align: middle;
 		border-bottom: 1px solid var(--border);
+	}
+	.sources tbody tr:last-child td {
+		border-bottom: none;
 	}
 	.sources th {
 		background: var(--bg-deep);
