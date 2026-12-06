@@ -59,6 +59,10 @@ ValidationFault.msg
 # server reads only its offered languages and texts.
 words.SOURCE_LANGUAGE
 
+# The generated words module carries the message token that no server code
+# renders yet.
+words.message_text
+
 # Alembic reads `down_revision` off each revision module by name.
 import_module(
     "presentator.adapters.postgres.migrations.versions.0001_baseline"
