@@ -9,7 +9,7 @@ import threading
 from typing import TYPE_CHECKING, cast
 
 import pytest
-from fastapi import Response, WebSocket
+from fastapi import WebSocket
 from speech_client import realtime_wire, wire
 from speech_client.relay import HOP_FRAME_BYTES, HopClose
 from sqlalchemy import Engine, text
@@ -62,6 +62,7 @@ from tests.support.speech_service import (
     a_served_origin,
     accept_and_stay_silent,
     an_error_event,
+    busy_at_the_upgrade,
     denying,
     draining,
     never_answers,
@@ -81,7 +82,6 @@ if TYPE_CHECKING:
 
     from starlette.testclient import WebSocketTestSession
 
-    from tests.support.speech_service import Hear
 
 _POLICY_VIOLATION = 1008
 _SHORT_SECONDS = 0.5
@@ -206,7 +206,7 @@ def test_a_final_transcript_carries_the_trace_of_the_turn_the_service_heard(
         ),
         pytest.param(
             RawPeer(MALFORMED_PEERS["marked-status-reason"]).serving,
-            "refused",
+            "malformed",
             id="marked-status-reason",
         ),
         pytest.param(
@@ -230,34 +230,20 @@ def test_a_service_that_answers_the_upgrade_off_the_wire_closes_the_browser_4502
 
 
 @pytest.mark.parametrize(
-    ("refusal", "status", "code"),
-    [
-        (denying(403), 403, None),
-        (denying(503), 503, None),
-        (
-            refusing(wire.RefusalCode.FORBIDDEN),
-            wire.REFUSAL_STATUS[wire.RefusalCode.FORBIDDEN],
-            wire.RefusalCode.FORBIDDEN.value,
-        ),
-    ],
-    ids=["unmarked-403", "unmarked-503", "coded"],
+    "code", [wire.RefusalCode.FORBIDDEN, wire.RefusalCode.NOT_FOUND], ids=str
 )
 def test_a_refused_upgrade_logs_one_session_line_naming_its_refusal_status_and_code(
-    engine: Engine,
-    refusal: Hear,
-    status: int,
-    code: str | None,
-    capsys: pytest.CaptureFixture[str],
+    engine: Engine, code: wire.RefusalCode, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    service = FakeSpeechService(realtime=refusal)
+    service = FakeSpeechService(realtime=refusing(code))
     with a_speech_instance(engine, SpeechScenario(service=service)) as instance:
         heard = hear_and_record(instance)
 
     session = _the_session_line(capsys)
     assert (session["reason"], session["status"], session.get("code")) == (
         "refused",
-        status,
-        code,
+        wire.REFUSAL_STATUS[code],
+        code.value,
     )
     assert heard.closed_with == HopClose.SERVICE_FAILED
 
@@ -524,9 +510,7 @@ def test_a_second_hearing_the_service_finds_busy_closes_4429_on_the_second_only(
 
     async def realtime(connection: WebSocket) -> None:
         if len(service.upgrades) > 1:
-            await connection.send_denial_response(
-                Response(status_code=429, headers={wire.RETRY_AFTER_HEADER: "3"})
-            )
+            await busy_at_the_upgrade()(connection)
             return
         await first(connection)
 

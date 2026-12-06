@@ -420,9 +420,9 @@ def denying(
     return realtime
 
 
-def refusing(code: wire.RefusalCode) -> Hear:
+def refusing(code: wire.RefusalCode, *, headers: dict[str, str] | None = None) -> Hear:
     """Refuse the upgrade with the wire's own refusal for `code`."""
-    answer = a_refusal(code)
+    answer = a_refusal(code, headers=headers)
 
     async def realtime(socket_to_browser: WebSocket) -> None:
         await socket_to_browser.send_denial_response(answer())
@@ -431,8 +431,13 @@ def refusing(code: wire.RefusalCode) -> Hear:
 
 
 def busy_at_the_upgrade(*, marked: bool = False) -> Hear:
-    return denying(
-        429, headers={wire.RETRY_AFTER_HEADER: _SECONDS_TO_RETRY}, marked=marked
+    """Refuse the upgrade with the wire's `busy`; `marked` marks a header."""
+    return refusing(
+        wire.RefusalCode.BUSY,
+        headers={
+            **(_MARKED_HEADERS if marked else {}),
+            wire.RETRY_AFTER_HEADER: _SECONDS_TO_RETRY,
+        },
     )
 
 

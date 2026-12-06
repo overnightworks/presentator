@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Final
 
+from speech_client import wire
 from speech_client.relay import HopClose
 
 from tests.support.speech_service import (
@@ -15,8 +16,8 @@ from tests.support.speech_service import (
     Hear,
     after_the_first_audio,
     crashing_after_the_first_audio,
-    denying,
     one_after_another,
+    refusing,
 )
 
 
@@ -53,7 +54,7 @@ class Ending:
 
 def _refusing_after(cut: Callable[[], Hear]) -> Callable[[], Hear]:
     """A session cut after its first audio, and an upgrade the service then refuses."""
-    return lambda: one_after_another(cut(), denying(503))
+    return lambda: one_after_another(cut(), refusing(wire.RefusalCode.UNAVAILABLE))
 
 
 HEARING_ENDS: Final[dict[str, Ending]] = {
