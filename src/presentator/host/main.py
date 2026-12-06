@@ -148,10 +148,7 @@ def _instance_over(
     """The two hosts and the schedules beside them, over the opened stores."""
     redis = inputs.redis
     shell = inputs.shell
-    stopping = inputs.stopping
     deck_uses = built_deck_uses(settings, stores, toolchain=inputs.toolchain)
-    catalog = deck_uses.catalog
-    texts = deck_uses.texts
     preferences = _preferences(stores)
     lobby_auth, talk_auth = built_auths(
         settings,
@@ -178,9 +175,9 @@ def _instance_over(
             decks=stores.deck_store,
             sources=stores.sources,
             web_auth=talk_auth,
-            texts=texts,
+            texts=deck_uses.texts,
             redis=redis,
-            stopping=stopping,
+            stopping=inputs.stopping,
         ),
     )
     copresenter = built_copresenter.surface
@@ -193,13 +190,15 @@ def _instance_over(
 
     return Instance(
         lobby=_lobby(settings, stores, deck_uses, owners),
-        talk=_talk(settings, stores, catalog, talk_auth, copresenter=copresenter),
+        talk=_talk(
+            settings, stores, deck_uses.catalog, talk_auth, copresenter=copresenter
+        ),
         trusted_proxies=trusted_proxies,
         poller=deck_uses.poller,
         session_sweep=_session_sweep(stores.sessions, SystemClock()),
         close=stores.close,
         aclose=aclose,
-        stopping=stopping,
+        stopping=inputs.stopping,
         open_talks=copresenter.open_talks,
     )
 
