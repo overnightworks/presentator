@@ -7,7 +7,6 @@ from http import HTTPStatus
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import Engine
 
 from presentator.api.problems import PROBLEM_MEDIA_TYPE
 from presentator.application.source_onboarding import RESERVED_SOURCE_NAME
@@ -39,8 +38,6 @@ from tests.presentator.api.support.source_api_support import (
 from tests.presentator.application.support.fakes import (
     FakeSourceStore,
 )
-
-pytestmark = pytest.mark.imports_adapter
 
 _NAME = A_SOURCE_NAME
 _SSH = "git@git.example.invalid:talks.git"
@@ -144,9 +141,9 @@ def test_a_same_site_renewal_with_the_own_origin_is_taken(world: World) -> None:
     ids=["no-body", "a-chosen-secret", "malformed-json"],
 )
 def test_an_admin_renews_and_the_answer_is_the_minted_value_alone(
-    reach: AdminReach, world: World, engine: Engine, body: object, content: str | None
+    reach: AdminReach, world: World, body: object, content: str | None
 ) -> None:
-    instance = reach(world, engine)
+    instance = reach(world)
     a_created_source(instance.client, headers=instance.headers)
     headers = instance.headers | (
         {} if content is None else {"content-type": "application/json"}
@@ -289,11 +286,9 @@ def test_the_route_answers_no_other_method(method: str) -> None:
 
 # 17
 @AN_ADMIN_BY_COOKIE_AND_BEARER
-def test_no_get_carries_the_renewed_or_the_old_secret(
-    reach: AdminReach, engine: Engine
-) -> None:
+def test_no_get_carries_the_renewed_or_the_old_secret(reach: AdminReach) -> None:
     world = a_world()
-    instance: Instance = reach(world, engine)
+    instance: Instance = reach(world)
     a_created_source(instance.client, headers=instance.headers)
     renew_webhook(instance.client, _NAME, instance.headers)
 

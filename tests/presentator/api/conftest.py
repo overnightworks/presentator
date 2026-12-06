@@ -3,11 +3,10 @@
 import pytest
 from sqlalchemy import Engine
 
-from tests.presentator.adapters.support.postgres_scene import postgres_stores
 from tests.presentator.api.support.source_api_support import HAL
 from tests.support.lobby import Lobby
 from tests.support.lobby_app import a_lobby
-from tests.support.scene_stores import StoresBuild
+from tests.support.scene_stores import StoresBuild, in_memory_stores
 from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
 from tests.support.talk_support import Hosts, two_hosts
 
@@ -24,9 +23,9 @@ def signed_in_lobby(lobby: Lobby) -> Lobby:
 
 
 @pytest.fixture
-def scene_stores(engine: Engine) -> StoresBuild:
-    """The stores the scene runs over: the database's, until a module says otherwise."""
-    return postgres_stores(engine)
+def scene_stores() -> StoresBuild:
+    """The stores the scene runs over: the process's own unless a module says so."""
+    return in_memory_stores
 
 
 @pytest.fixture
