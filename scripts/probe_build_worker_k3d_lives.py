@@ -104,11 +104,6 @@ def _status_of(statuses: list[Document], name: str) -> Document:
     return next((s for s in statuses if s["name"] == name), Document())
 
 
-def container_status(pod: Document, name: str) -> Document:
-    """The status of the Pod's container of that name; empty while it has none."""
-    return _status_of(pod.get("status", {}).get("containerStatuses", []), name)
-
-
 def poll[Answer](
     run: Run,
     read: Callable[[], Answer | None],
@@ -142,13 +137,6 @@ def await_pod(
 ) -> tuple[Document, bool]:
     """Poll a Pod until `done` or the window passes; give the last Pod seen."""
     return poll(run, lambda: read_pod(run, name), done, {})
-
-
-def rules_problem(life: Life) -> str | None:
-    """Why the life's nft-rules init container did not end with exit status 0."""
-    if life.init_exit != 0:
-        return f"{INIT_CONTAINER} ended as {life.init_exit}, expected exit status 0"
-    return None
 
 
 def watch_events(lines: Iterable[str]) -> Iterator[Document]:

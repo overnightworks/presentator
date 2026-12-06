@@ -6,7 +6,7 @@ from typing import Final
 from psycopg.errors import UniqueViolation
 from sqlalchemy import Connection, Engine, text
 from sqlalchemy.exc import IntegrityError
-from webauth.ports import AccountKind, UsernameTakenError
+from webauth.ports import AccountKind, SubjectUserStore, UsernameTakenError
 
 from presentator.adapters.identity import StoredAccount, stored_account
 from presentator.adapters.postgres.engine import connection_or_inside
@@ -47,7 +47,7 @@ def read_person_id_named(connection: Connection, username: str) -> str | None:
 
 
 @dataclass(frozen=True, slots=True)
-class PostgresSubjectUserStore:
+class PostgresSubjectUserStore(SubjectUserStore):
     """The accounts table, keyed by the identity provider's subject.
 
     Ids compare exactly: Postgres compares equal text byte for byte under a

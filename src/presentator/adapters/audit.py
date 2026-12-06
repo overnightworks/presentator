@@ -2,12 +2,12 @@
 
 import logging
 
-from webauth.ports import AccountEvent
+from webauth.ports import AccountEvent, AuditSink
 
 _log = logging.getLogger(__name__)
 
 
-class LoggingAuditSink:
+class LoggingAuditSink(AuditSink):
     """Account events as log lines: the kind, the person (`sub`) and the roles.
 
     The event carries no username and no token, so neither can reach the log.
