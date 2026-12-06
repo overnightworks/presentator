@@ -32,9 +32,9 @@ from presentator.api.session_api import SESSION_PATH
 from presentator.ports.copresenter import DeckTexts
 from tests.presentator.application.support.fakes import FakeDeckStore, FrozenClock
 from tests.support.deck_text_support import FakeDeckTexts
+from tests.support.instance_settings import A_REALM
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
-    A_REALM,
     NOW,
     GivenDecks,
     a_configured_source,
@@ -179,10 +179,13 @@ def _a_world_over(
         SceneWiring(
             token_clients=token_clients,
             decks=a_decks(
-                GivenDecks(store=store, source=a_configured_source("an-address")),
+                GivenDecks(
+                    store=store,
+                    source=a_configured_source("an-address"),
+                    texts=FakeDeckTexts() if texts is None else texts,
+                ),
                 FrozenClock(instant=NOW),
             ),
-            texts=FakeDeckTexts() if texts is None else texts,
         ),
     )
     program = TestClient(

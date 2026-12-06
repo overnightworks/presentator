@@ -4,9 +4,7 @@ Every route test arranges the same instance, so the wiring the host does
 stands here once, with the doubles and the accounts a test hands in.
 """
 
-import atexit
-import tempfile
-from collections.abc import Generator, Mapping
+from collections.abc import Generator
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -14,19 +12,18 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Final, Self
 
-import pytest
-from agents.config import AgentConfig, ChatGateway
+from agents.mcp_wire import MCP_ENDPOINT_PATH
 from fastapi import FastAPI, Response
 from fastapi.testclient import TestClient
 from httpx2 import Request as BrowserRequest
 from httpx2 import Response as BrowserResponse
 from pydantic import SecretStr
-from speech_client import wire
 from starlette.types import ASGIApp
 from webauth.admission import AdmissionConfig, GroupPath
 from webauth.config import WebAuthConfig
 from webauth.cookies import issue_session_cookies
 from webauth.jwt_verification import KeySetFetch
+from webauth.middleware.bearer_gate import ProtectedResource
 from webauth.oidc import (
     OidcClientConfig,
     OidcRelyingParty,
@@ -35,6 +32,7 @@ from webauth.oidc import (
     TokenRequest,
     TokenRequestPost,
 )
+from webauth.policies import AuthorizedParties
 from webauth.ports import (
     AccountKind,
     SessionRecordStore,
@@ -44,16 +42,15 @@ from webauth.ports import (
 )
 from webauth.web_auth import IssuerCalls, WebAuth
 
-from presentator.adapters.audit import LoggingAuditSink
-from presentator.adapters.builds import PackageJsonThemes
-from presentator.adapters.secrets import talk_session_secret
-from presentator.agent.mcp import MCP_ENDPOINT_PATH
-from presentator.agent.settings import AgentSettings
 from presentator.api.auth import (
+    AgentFront,
     PeopleAccess,
+    RegisteredClient,
     SignInParts,
     content_security_policy,
     lobby_web_auth,
+    sign_in_client,
+    web_auth_config_for,
 )
 from presentator.api.lobby_shell import LobbyShell
 from presentator.api.person_holdings import PresentatorHoldings
@@ -72,10 +69,6 @@ from presentator.contracts.decks import (
     SourceRunFailure,
 )
 from presentator.contracts.models import Role, User
-from presentator.contracts.words import Language
-from presentator.host.config import RealmSettings, Settings, WhereBuildsRun
-from presentator.host.environment import REALM_PREFIX, variable_of
-from presentator.host.oidc import admission_of, oidc_client_config, web_auth_config_for
 from presentator.ports.copresenter import DeckTexts
 from presentator.ports.decks import BuildRunner
 from presentator.ports.preferences import PersonPreferencesStore
@@ -100,24 +93,14 @@ from tests.presentator.application.support.fakes import (
     FakeUserStore,
     FakeWebhookSecrets,
     FrozenClock,
+    RecordingAudit,
 )
 from tests.presentator.application.support.refresh_ownership_fake import (
     FakeRefreshOwnership,
 )
 from tests.support.deck_owners import DeckOwners, DeckPorts, deck_owners_over
-from tests.support.postgres import NO_DATABASE_HERE
-from tests.support.redis import NOTHING_LISTENS_HERE, in_process_rate_limits
-
-
-def _write_throwaway_file(content: str) -> Path:
-    """Write a file only a test reads, removed at exit."""
-    with tempfile.NamedTemporaryFile(
-        "w", prefix="presentator-test-", encoding="utf-8", delete=False
-    ) as written:
-        written.write(content)
-    atexit.register(Path(written.name).unlink, missing_ok=True)
-    return Path(written.name)
-
+from tests.support.deck_text_support import FakeDeckTexts
+from tests.support.redis import in_process_rate_limits
 
 NOW: Final = datetime(2026, 1, 15, 9, tzinfo=UTC)
 _FIXTURES: Final = Path(__file__).parents[1] / "presentator" / "api" / "fixtures"
@@ -133,9 +116,6 @@ THE_EXAMPLE_ARTEFACTS: Final = Artefacts(directory=BUILT_TALK, pdf=EXPORTED_PDF)
 LOBBY_BUILD: Final = _FIXTURES / "lobby_build"
 A_LOBBY_ASSET: Final = "/_app/immutable/entry/start.js"
 LOBBY_SHELL: Final = LobbyShell.read(LOBBY_BUILD)
-_KEY_FILE: Final = _write_throwaway_file("k3Tq9xVb2LmZ7wRc5NdH8sYa4PfJ6uEg\n")
-A_GATEWAY_KEY: Final = "gateway-key-MARKER"
-A_GATEWAY_KEY_FILE: Final = _write_throwaway_file(f"{A_GATEWAY_KEY}\n")
 _BUILT_DECK_COMMIT: Final = "a3f19c2b8d4e5f60718293a4b5c6d7e8f9012345"
 # What this lobby signs a Check connection fingerprint with; no test reads
 # this value, only the fingerprint a real Check response carries.
@@ -166,27 +146,25 @@ A_BROWSERS_SOCKET_ADDRESS: Final = "wss://testserver"
 # The talk host is a second hostname of the same instance.
 A_TALK_ADDRESS: Final = "https://talk.testserver"
 A_TALK_SOCKET_ADDRESS: Final = "wss://talk.testserver"
-A_GATEWAY_ORIGIN: Final = "http://gateway.test:4000"
-A_SPEECH_SERVICE: Final = "http://speech.test:8080"
 A_SPEECH_SCOPE: Final = "speech-scope-of-this-test"
 AN_API_GROUP: Final = "/services/agent-service/api"
+# The login and admin groups are the live realm's, which the tokens of the tests carry.
+A_LOGIN_GROUP: Final = GroupPath("/apps/presentator")
+A_ADMIN_GROUP: Final = GroupPath("/apps/presentator/admin")
+# A front that installs no route and marks none, for a lobby no agent reaches; a
+# test whose subject is the real front drives it through `an_agent_front`.
+A_PLAIN_AGENT_FRONT: Final = AgentFront(
+    install_resource=lambda _lobby: ProtectedResource(
+        url=f"{A_BROWSERS_ADDRESS}{MCP_ENDPOINT_PATH}",
+        scope="a-scope-no-agent-asks-for",
+        required_group=GroupPath("/no-agents-test"),
+        agent_group=GroupPath("/no-agent-accounts-test"),
+        authorized_parties=AuthorizedParties(frozenset({"no-agents-client"})),
+    )
+)
 AN_ISSUER: Final = "https://auth.example.test/realms/test"
 A_CLIENT_ID: Final = "presentator-test"
 A_CLIENT_CREDENTIAL: Final = "the-secret-only-this-test-has"
-# The login and admin groups are the live realm's, which the tokens of the tests
-# carry; the MCP scope, the two MCP groups and the MCP client differ from the
-# live ones, so a name still fixed in the code fails a test.
-A_REALM: Final = RealmSettings(
-    client_id=A_CLIENT_ID,
-    login_group=GroupPath("/apps/presentator"),
-    admin_group=GroupPath("/apps/presentator/admin"),
-    mcp_group=GroupPath("/apps/presentator/mcp-test"),
-    mcp_scope="mcp-presentator-test",
-    agent_group=GroupPath("/agents-test"),
-    mcp_client_id="agents-test",
-    ai_group=GroupPath(AN_API_GROUP),
-    speech_scope=A_SPEECH_SCOPE,
-)
 
 
 def hand_over_session_cookies(
@@ -256,6 +234,10 @@ class Lobby:
         return str(self.client.base_url).rstrip("/")
 
 
+# What the talk host of this lobby signs its cookies with, not the lobby's key.
+A_TALK_KEY: Final = SecretStr("u" * 32)
+
+
 def a_web_auth(clock: FrozenClock) -> WebAuthConfig:
     """The host's library configuration, as the test origin reaches it.
 
@@ -271,40 +253,13 @@ def a_web_auth(clock: FrozenClock) -> WebAuthConfig:
 
 
 def a_talk_web_auth(clock: FrozenClock) -> WebAuthConfig:
-    """The talk host's library configuration, signing under its own derived key."""
+    """The talk host's library configuration, signing under a key of its own."""
     host_config = web_auth_config_for(
-        SecretStr(talk_session_secret(a_settings().secret_key.get_secret_value())),
+        A_TALK_KEY,
         origin=A_TALK_ADDRESS,
         rate_limits=in_process_rate_limits(),
     )
     return replace(host_config, wall_clock=lambda: clock.now().timestamp())
-
-
-def configure_oidc(monkeypatch: pytest.MonkeyPatch, directory: Path) -> Path:
-    """Name the issuer, the client, a secret file of a test's own and the talk host.
-
-    The talk host signs in through the same client, so a run that names the
-    sign-in names its origin too.
-    """
-    secret_file = directory / "oidc-client-secret"
-    secret_file.write_text(f"{A_CLIENT_CREDENTIAL}\n", encoding="utf-8")
-    monkeypatch.setenv("PRESENTATOR_TALK_ORIGIN", A_TALK_ADDRESS)
-    monkeypatch.setenv("PRESENTATOR_OIDC_ISSUER", AN_ISSUER)
-    for field_name in RealmSettings.model_fields:
-        value = str(getattr(A_REALM, field_name))
-        monkeypatch.setenv(variable_of(field_name, prefix=REALM_PREFIX), value)
-    monkeypatch.setenv("PRESENTATOR_OIDC_CLIENT_SECRET_FILE", str(secret_file))
-    return secret_file
-
-
-def configure_secret_key(
-    monkeypatch: pytest.MonkeyPatch, directory: Path, key: str
-) -> Path:
-    """Name a key file of a test's own, holding `key` and the newline an editor adds."""
-    key_file = directory / "secret-key"
-    key_file.write_text(f"{key}\n", encoding="utf-8")
-    monkeypatch.setenv("PRESENTATOR_SECRET_KEY_FILE", str(key_file))
-    return key_file
 
 
 def _no_token_endpoint(request: TokenRequest) -> TokenEndpointAnswer:
@@ -314,43 +269,6 @@ def _no_token_endpoint(request: TokenRequest) -> TokenEndpointAnswer:
 
 def _no_key_set(url: str) -> bytes:
     raise AssertionError(url)
-
-
-def an_agent_settings() -> AgentSettings:
-    """The `agent` section of an instance whose gateway key is a throwaway file."""
-    return AgentSettings(
-        gateway=ChatGateway(origin=A_GATEWAY_ORIGIN, key_file=A_GATEWAY_KEY_FILE)
-    )
-
-
-def an_agent_config() -> AgentConfig:
-    """What the backend is built from: the gateway and the realm's AI group."""
-    return an_agent_settings().configured(A_REALM.ai_group)
-
-
-def a_settings() -> Settings:
-    """The settings of an instance at the test origin, signing in at a fake issuer."""
-    return Settings(
-        secret_key_file=_KEY_FILE,
-        database_url=NO_DATABASE_HERE,
-        database_password_file=Path("/run/database-password"),
-        redis_url=SecretStr(NOTHING_LISTENS_HERE),
-        s3_bucket="presentator",
-        public_origin=A_BROWSERS_ADDRESS,
-        talk_origin=A_TALK_ADDRESS,
-        agent=an_agent_settings(),
-        oidc_issuer=AN_ISSUER,
-        realm=A_REALM,
-        oidc_client_secret_file=Path("/run/oidc-client-secret"),
-        speech_service=A_SPEECH_SERVICE,
-        lobby_build=LOBBY_BUILD,
-        build_runner=WhereBuildsRun.HOST,
-    )
-
-
-def the_speech_voices() -> Mapping[Language, wire.VoiceId]:
-    """The voices an instance speaks in when no setting names them."""
-    return a_settings().speech_voices
 
 
 def a_content_security_policy() -> str:
@@ -365,13 +283,16 @@ def a_client(
     speech_scope: str = A_SPEECH_SCOPE,
 ) -> OidcClientConfig:
     """The issuer's client of the instance, returning to `origin`."""
-    settings = a_settings().model_copy(
-        update={
-            "oidc_issuer": issuer,
-            "realm": A_REALM.model_copy(update={"speech_scope": speech_scope}),
-        }
+    return sign_in_client(
+        RegisteredClient(
+            issuer=issuer,
+            client_id=A_CLIENT_ID,
+            client_secret=SecretStr(A_CLIENT_CREDENTIAL),
+            speech_scope=speech_scope,
+        ),
+        origin=origin,
+        lobby_origin=A_BROWSERS_ADDRESS,
     )
-    return oidc_client_config(settings, SecretStr(A_CLIENT_CREDENTIAL), origin=origin)
 
 
 def an_issuer_calls(
@@ -446,13 +367,17 @@ class SessionsOnly:
     @contextmanager
     def __call__(self) -> Generator[SignInStores]:
         yield SignInStores(
-            accounts=NobodySignsIn(), sessions=self.sessions, audit=LoggingAuditSink()
+            accounts=NobodySignsIn(), sessions=self.sessions, audit=RecordingAudit()
         )
 
 
 def _admission_of(client: OidcClientConfig) -> AdmissionConfig:
     """Admission bound to the realm the client signs in at."""
-    return admission_of(a_settings().model_copy(update={"oidc_issuer": client.issuer}))
+    return AdmissionConfig(
+        bound_issuer=client.issuer,
+        login_group=A_LOGIN_GROUP,
+        admin_group=A_ADMIN_GROUP,
+    )
 
 
 def a_lobby_auth(
@@ -477,7 +402,6 @@ def a_lobby_auth(
         ),
         preferences=preferences,
         shell=signing_in.shell,
-        own_body_readers=frozenset({MCP_ENDPOINT_PATH}),
     )
 
 
@@ -489,7 +413,7 @@ def a_talk_auth(
     issuer_calls: IssuerCalls | None = None,
     client: OidcClientConfig | None = None,
 ) -> WebAuth:
-    """The host's talk host auth, signing under its own derived key."""
+    """The host's talk host auth, signing under a key of its own."""
     the_client = a_client(origin=A_TALK_ADDRESS) if client is None else client
     return talk_web_auth(
         SignInParts(
@@ -532,10 +456,9 @@ class GivenDecks:
     stuck_mirror: bool = False
     hook_hashes: dict[str, bytes] = field(default_factory=dict[str, bytes])
     checked: ConnectionCheckResult = A_REACHABLE_CHECK
+    # What the deck text routes read; none of the decks has slides unless named.
+    texts: DeckTexts | None = None
     themes: tuple[str, ...] | None = DEFAULT_THEME_SET
-    # Set only by a test proving the real reader end to end; every other test
-    # names `themes` and gets the fake above instead.
-    toolchain_project: Path | None = None
     key_drafts: FakeDeployKeyDrafts = field(default_factory=FakeDeployKeyDrafts)
     members: FakePersonDirectory = field(default_factory=FakePersonDirectory)
     # Set only by a test proving what the real adapter lets a request read.
@@ -572,8 +495,8 @@ class SigningIn:
     client: OidcClientConfig | None = None
     config: WebAuthConfig | None = None
     decks: DeckOwners | None = None
-    texts: DeckTexts | None = None
     shell: LobbyShell = LOBBY_SHELL
+    agent: AgentFront = A_PLAIN_AGENT_FRONT
 
 
 def _carried_by(given: GivenDecks) -> dict[str, tuple[DeckFolder, ...] | None]:
@@ -603,12 +526,6 @@ def _folders_of(given: GivenDecks) -> FakeDeckFolders:
     )
 
 
-def _toolchain_themes_of(given: GivenDecks) -> PackageJsonThemes | FakeToolchainThemes:
-    if given.toolchain_project is not None:
-        return PackageJsonThemes(project=given.toolchain_project)
-    return FakeToolchainThemes(names_to_return=given.themes)
-
-
 def a_decks(given: GivenDecks, clock: FrozenClock) -> DeckOwners:
     """The deck use cases over fakes at every port, as a test arranged them."""
     stored = (
@@ -634,6 +551,7 @@ def a_decks(given: GivenDecks, clock: FrozenClock) -> DeckOwners:
             members=given.members,
             folders=_folders_of(given),
             store=FakeDeckStore() if given.store is None else given.store,
+            texts=FakeDeckTexts(text=None) if given.texts is None else given.texts,
             builder=(
                 FakeBuildRunner(served={THE_EXAMPLE_RUN: THE_EXAMPLE_ARTEFACTS})
                 if given.builder is None
@@ -641,7 +559,7 @@ def a_decks(given: GivenDecks, clock: FrozenClock) -> DeckOwners:
             ),
             source_runs=_run_store_of(given),
             checker=FakeConnectionChecker(answer=given.checked),
-            toolchain_themes=_toolchain_themes_of(given),
+            toolchain_themes=FakeToolchainThemes(names_to_return=given.themes),
             ownership=FakeRefreshOwnership(),
             poll_interval=timedelta(0),
             fingerprint_key=_FINGERPRINT_KEY,

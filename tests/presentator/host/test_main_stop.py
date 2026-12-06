@@ -30,7 +30,7 @@ from tests.presentator.host.support.app_processes import (
     serving_presentator,
     two_free_ports,
 )
-from tests.support.lobby import a_settings
+from tests.support.instance_settings import a_settings
 from tests.support.log_lines import (
     events_of,
     json_lines,

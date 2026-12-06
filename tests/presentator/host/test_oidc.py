@@ -21,17 +21,16 @@ from presentator.host.oidc import (
     client_configs_of,
     oidc_client_config,
 )
+from tests.support.instance_settings import A_REALM, a_settings
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_CLIENT_CREDENTIAL,
     A_CLIENT_ID,
-    A_REALM,
     A_SPEECH_SCOPE,
     A_TALK_ADDRESS,
     AN_ISSUER,
     LOBBY_SHELL,
     a_preferences,
-    a_settings,
 )
 
 _UNDECODABLE: bytes = b"fake-secret-bytes-\xff\xfe"

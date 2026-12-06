@@ -30,9 +30,9 @@ from presentator.api.auth import (
     BACKCHANNEL_LOGOUT_PATH,
     PERMISSIONS_POLICY,
 )
+from tests.presentator.application.support.fakes import RecordingAudit
 from tests.support.lobby import A_BROWSERS_ADDRESS, a_content_security_policy
 from tests.support.sign_in_support import (
-    RecordingAudit,
     Scene,
     SceneWiring,
     TransactionDouble,

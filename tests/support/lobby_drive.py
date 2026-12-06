@@ -30,6 +30,7 @@ from pydantic import BaseModel, ConfigDict, SecretStr, model_validator
 from webauth.config import WebAuthConfig
 from webauth.cookies import issue_session_cookies
 
+from presentator.api.auth import web_auth_config_for
 from presentator.api.lobby_shell import LobbyShell
 from presentator.contracts.decks import (
     Artefacts,
@@ -43,13 +44,13 @@ from presentator.contracts.decks import (
     DeckState,
 )
 from presentator.contracts.models import Role, User
-from presentator.host.oidc import web_auth_config_for
 from tests.presentator.application.support.build_runner_fake import FakeBuildRunner
 from tests.presentator.application.support.fakes import (
     FakeDeckStore,
     FakePeople,
     FakeSourceStore,
 )
+from tests.support.instance_settings import an_agent_front
 from tests.support.lobby import (
     BUILT_TALK,
     EXPORTED_PDF,
@@ -64,7 +65,7 @@ from tests.support.lobby import (
     a_crowd,
     a_preferences,
 )
-from tests.support.lobby_app import a_lobby, a_lobby_app, behind_the_front
+from tests.support.lobby_app import a_lobby_app, behind_the_front
 
 _LOOPBACK: Final = "127.0.0.1"
 _DRIVE_HOST: Final = "localhost"
@@ -289,6 +290,7 @@ def _driven_lobby(build: Path, origin: str) -> FastAPI:
             transaction=SessionsOnly(people.sessions),
             config=config,
             shell=shell,
+            agent=an_agent_front(),
         ),
     )
     newcomers = _Newcomers(
@@ -346,7 +348,16 @@ def _references(node: JsonNode) -> set[str]:
 
 def json_route_document() -> dict[str, JsonNode]:
     """The lobby's OpenAPI document cut to its JSON routes and the schemas they use."""
-    spec: dict[str, JsonNode] = a_lobby().app.openapi()
+    people = a_crowd()
+    lobby, _ = a_lobby_app(
+        people=people,
+        signing_in=SigningIn(
+            sessions=people.sessions,
+            transaction=SessionsOnly(people.sessions),
+            agent=an_agent_front(),
+        ),
+    )
+    spec: dict[str, JsonNode] = lobby.openapi()
     all_paths = spec["paths"]
     all_schemas = spec["components"]
     assert isinstance(all_paths, dict)

@@ -16,7 +16,7 @@ from presentator.contracts.copresenter import (
     SpeechTokens,
 )
 from presentator.contracts.words import LANGUAGES, Language
-from tests.support.lobby import the_speech_voices
+from tests.support.instance_settings import the_speech_voices
 from tests.support.log_lines import json_logged
 from tests.support.speech_service import (
     A_WAV,

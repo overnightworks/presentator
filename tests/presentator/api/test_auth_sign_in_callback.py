@@ -33,10 +33,8 @@ from presentator.adapters.audit import LoggingAuditSink
 from presentator.api.auth import LOGOUT_PATH
 from presentator.application.identity import SESSION_LIFETIME
 from presentator.host import main
-from tests.support.lobby import (
-    AN_ISSUER,
-    a_settings,
-)
+from tests.support.instance_settings import a_settings
+from tests.support.lobby import AN_ISSUER
 from tests.support.lobby_reads import signed_in_username
 from tests.support.log_lines import json_lines, json_logged
 from tests.support.sign_in_support import (

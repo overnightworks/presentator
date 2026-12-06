@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 from pydantic import SecretStr
-from webauth.ports import AccountKind, SessionRecordStore, SessionSummary
+from webauth.ports import AccountEvent, AccountKind, SessionRecordStore, SessionSummary
 
 from presentator.application.identity import SESSION_LIFETIME
 from presentator.contracts.decks import (
@@ -365,6 +365,16 @@ class FakeSourceStore:
         if gone is not None:
             self.hashes.pop(gone.name, None)
         self.secrets.pop(source_id, None)
+
+
+@dataclass
+class RecordingAudit:
+    """The audit lines a sign-in wrote."""
+
+    events: list[AccountEvent] = field(default_factory=list[AccountEvent])
+
+    def account_event(self, event: AccountEvent) -> None:
+        self.events.append(event)
 
 
 @dataclass

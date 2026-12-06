@@ -24,7 +24,6 @@ from webauth.oidc import (
     TokenRequestPost,
 )
 from webauth.ports import (
-    AccountEvent,
     AuditSink,
     SessionRecord,
     SessionRecordStore,
@@ -39,10 +38,14 @@ from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.adapters.postgres.sign_in import PostgresIdentityWrites
 from presentator.api.auth import PeopleAccess
 from presentator.application.preferences import Preferences
-from presentator.ports.copresenter import DeckTexts
-from tests.presentator.application.support.fakes import FakePeople, FrozenClock
+from tests.presentator.application.support.fakes import (
+    FakePeople,
+    FrozenClock,
+    RecordingAudit,
+)
 from tests.presentator.application.support.person_instance_support import an_instance
 from tests.support.deck_owners import DeckOwners
+from tests.support.instance_settings import an_agent_front
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,
@@ -244,16 +247,6 @@ def on_an_event_loop() -> bool:
     return True
 
 
-@dataclass
-class RecordingAudit:
-    """The audit lines a sign-in wrote."""
-
-    events: list[AccountEvent] = field(default_factory=list[AccountEvent])
-
-    def account_event(self, event: AccountEvent) -> None:
-        self.events.append(event)
-
-
 @dataclass(frozen=True)
 class SessionsAround(SessionRecordStore):
     """The real session store; a subclass overrides the one call a test breaks."""
@@ -435,7 +428,6 @@ class SceneWiring:
     token_clients: frozenset[str] = frozenset()
     decks: DeckOwners | None = None
     preferences: Preferences | None = None
-    texts: DeckTexts | None = None
 
 
 _PLAIN_SCENE = SceneWiring()
@@ -459,7 +451,7 @@ def a_scene(engine: Engine, wiring: SceneWiring = _PLAIN_SCENE) -> Scene:
         issuer_calls=issuer_calls,
         client=a_client(issuer=wiring.realm),
         decks=wiring.decks,
-        texts=wiring.texts,
+        agent=an_agent_front(),
     )
     lobby_over_the_stores = partial(
         a_lobby_app,

@@ -68,6 +68,7 @@ from tests.presentator.application.support.refresh_ownership_fake import (
     FakeRefreshOwnership,
 )
 from tests.support.deck_owners import DeckOwners, DeckPorts, deck_owners_over
+from tests.support.deck_text_support import FakeDeckTexts
 from tests.support.mirror_support import PinsInMemory
 from tests.support.people import a_session_id, seed_user
 from tests.support.postgres import NO_FENCE, engine_on
@@ -221,6 +222,7 @@ def _decks_application(
             ),
             source_runs=stores.runs,
             checker=FakeConnectionChecker(),
+            texts=FakeDeckTexts(),
             toolchain_themes=FakeToolchainThemes(),
             clock=FrozenClock(instant=_NOW),
             ownership=FakeRefreshOwnership(),

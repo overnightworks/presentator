@@ -2,34 +2,28 @@
 
 from dataclasses import dataclass
 from typing import Final
-from urllib.parse import urlsplit
 
 from pydantic import SecretStr
 from webauth.admission import AdmissionConfig
-from webauth.config import SessionLifetime, WebAuthConfig
 from webauth.oidc import OidcClientConfig
-from webauth.ports import RateLimitBackend, SessionRecordStore, SignInTransaction
+from webauth.ports import SessionRecordStore, SignInTransaction
 from webauth.web_auth import IssuerCalls, WebAuth
 
 from presentator.adapters.secrets import talk_session_secret
 from presentator.adapters.shared_redis import RateLimitedHost, SharedRedis
-from presentator.agent.mcp import MCP_ENDPOINT_PATH
 from presentator.api.auth import (
-    LOGIN_PATH,
-    SIGN_IN_CALLBACK_PATH,
+    RegisteredClient,
     SignInParts,
     lobby_web_auth,
+    sign_in_client,
+    web_auth_config_for,
 )
 from presentator.api.lobby_shell import LobbyShell
 from presentator.api.talk import talk_web_auth
-from presentator.application.identity import SESSION_LIFETIME
 from presentator.application.preferences import Preferences
 from presentator.host.config import Settings, read_secret_file
 from presentator.host.environment import REALM_PREFIX, cannot_start, variable_of
 
-_PROTOCOL_PATH: Final = "protocol/openid-connect"
-_PERSON_SCOPES: Final = ("openid", "profile", "groups")
-_CLOCK_LEEWAY_SECONDS: Final = 30
 # The variables a client configuration is built from; the lobby's and the talk
 # host's clients differ only in their origin.
 _CLIENT_VARIABLES: Final = (
@@ -47,23 +41,18 @@ def oidc_client_config(
 ) -> OidcClientConfig:
     """The Keycloak client these settings name, returning to `origin`.
 
-    The lobby and the talk host sign in through the one client, each as its own
-    relying party with its own redirect URI; signing out returns to the lobby.
+    A configuration webauth refuses stops the start.
     """
-    realm = f"{settings.oidc_issuer}/{_PROTOCOL_PATH}"
     try:
-        return OidcClientConfig(
-            issuer=settings.oidc_issuer,
-            authorization_endpoint=f"{realm}/auth",
-            token_endpoint=f"{realm}/token",
-            jwks_url=f"{realm}/certs",
-            end_session_endpoint=f"{realm}/logout",
-            client_id=settings.realm.client_id,
-            client_secret=client_secret,
-            redirect_uri=f"{origin}{SIGN_IN_CALLBACK_PATH}",
-            post_logout_redirect_uri=f"{settings.public_origin}{LOGIN_PATH}",
-            scopes=(*_PERSON_SCOPES, settings.realm.speech_scope),
-            leeway_seconds=_CLOCK_LEEWAY_SECONDS,
+        return sign_in_client(
+            RegisteredClient(
+                issuer=settings.oidc_issuer,
+                client_id=settings.realm.client_id,
+                client_secret=client_secret,
+                speech_scope=settings.realm.speech_scope,
+            ),
+            origin=origin,
+            lobby_origin=settings.public_origin,
         )
     except ValueError as refused:
         # webauth's reasons name a field, never its value.
@@ -131,7 +120,6 @@ def built_auths(settings: Settings, owners: AuthOwners) -> tuple[WebAuth, WebAut
         ),
         preferences=owners.preferences,
         shell=owners.shell,
-        own_body_readers=frozenset({MCP_ENDPOINT_PATH}),
     )
     talk = talk_web_auth(
         SignInParts(
@@ -149,30 +137,3 @@ def built_auths(settings: Settings, owners: AuthOwners) -> tuple[WebAuth, WebAut
         lobby_origin=settings.public_origin,
     )
     return lobby, talk
-
-
-def web_auth_config_for(
-    secret: SecretStr,
-    *,
-    origin: str,
-    rate_limits: RateLimitBackend,
-) -> WebAuthConfig:
-    """The library configuration one origin of this host runs: a 12 hour cap.
-
-    The cookies carry `Secure`, and the library's `__Host-` names: the origin
-    is https, and a browser would not send a `Secure` cookie back over plain
-    http. The only host this configuration answers to is the one people reach
-    that origin under, and `secret` signs its cookies alone.
-    """
-    lifetime_seconds = int(SESSION_LIFETIME.total_seconds())
-    return WebAuthConfig(
-        session_secret=secret,
-        rate_limits=rate_limits,
-        allowed_hosts_exact=frozenset({str(urlsplit(origin).hostname)}),
-        session_lifetime=SessionLifetime(
-            idle_seconds=lifetime_seconds,
-            absolute_max_age_seconds=lifetime_seconds,
-        ),
-        cookie_samesite="lax",
-        cookie_secure=True,
-    )

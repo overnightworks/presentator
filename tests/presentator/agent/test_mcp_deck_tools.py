@@ -31,7 +31,8 @@ from tests.presentator.agent.support.mcp_world import (
     called_through_mcp,
 )
 from tests.support.deck_text_support import A_DECK_TEXT, A_MIRROR_PATH, FakeDeckTexts
-from tests.support.lobby import A_REALM, NOW
+from tests.support.instance_settings import A_REALM
+from tests.support.lobby import NOW
 from tests.support.sign_in_support import MEMBER
 
 _JSON = World.JSON

@@ -18,7 +18,7 @@ from presentator.contracts.copresenter import (
 )
 from presentator.contracts.words import LANGUAGES, Language
 from presentator.ports.copresenter import Hearing
-from tests.support.lobby import the_speech_voices
+from tests.support.instance_settings import the_speech_voices
 from tests.support.log_lines import events_of, json_logged
 from tests.support.speech_service import (
     AN_ITEM,

@@ -57,14 +57,9 @@ from tests.support.copresenter_support import (
 )
 from tests.support.deck_text_support import FakeDeckTexts
 from tests.support.failing_hearing import hearing_failing_on
+from tests.support.instance_settings import an_agent_config, the_speech_voices
 from tests.support.leak_support import everything_shown
-from tests.support.lobby import (
-    A_BROWSERS_HEADERS,
-    A_SPEECH_SCOPE,
-    A_TALK_ADDRESS,
-    an_agent_config,
-    the_speech_voices,
-)
+from tests.support.lobby import A_BROWSERS_HEADERS, A_SPEECH_SCOPE, A_TALK_ADDRESS
 from tests.support.sign_in_support import (
     grant_types,
     hands_out_the_refresh_token,

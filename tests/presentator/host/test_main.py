@@ -35,12 +35,12 @@ from tests.support.git_remote import (
     EXAMPLE_TITLE,
     GitRemote,
 )
+from tests.support.instance_settings import configure_secret_key
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,
     A_TALK_ADDRESS,
     INSTANCE_KEY,
-    configure_secret_key,
     hand_over_session_cookies,
 )
 from tests.support.lobby_reads import deck_list, listed_titles, signed_in_username

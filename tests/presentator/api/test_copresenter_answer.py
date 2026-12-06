@@ -63,10 +63,8 @@ from tests.support.copresenter_support import (
 )
 from tests.support.deck_source_support import a_source
 from tests.support.deck_text_support import FakeDeckTexts
-from tests.support.lobby import (
-    A_GATEWAY_KEY,
-    NOW,
-)
+from tests.support.instance_settings import A_GATEWAY_KEY
+from tests.support.lobby import NOW
 from tests.support.sign_in_support import grant_types
 from tests.support.talk_support import B_DECK, A, Hosts
 

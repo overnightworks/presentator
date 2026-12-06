@@ -36,6 +36,7 @@ from tests.support.deck_source_support import (
     a_source_database,
     seed_source_rows,
 )
+from tests.support.deck_text_support import FakeDeckTexts
 from tests.support.postgres import NO_FENCE
 
 _MICROSECOND = timedelta(microseconds=1)
@@ -190,6 +191,7 @@ def test_a_refresh_over_the_tables_deletes_a_deck_missed_for_the_kept_period(
             builder=builder,
             source_runs=PostgresSourceRunStore(engine=database, fence=NO_FENCE),
             checker=FakeConnectionChecker(),
+            texts=FakeDeckTexts(),
             toolchain_themes=FakeToolchainThemes(),
             ownership=FakeRefreshOwnership(),
             poll_interval=timedelta(0),

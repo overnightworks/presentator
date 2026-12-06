@@ -7,7 +7,7 @@ import pytest
 from presentator.host import main
 from presentator.host.config import load_settings
 from presentator.host.environment import ConfigurationError
-from tests.support.lobby import A_REALM
+from tests.support.instance_settings import A_REALM
 
 # The keys are the platform's contract, so they are written out here.
 _REALM_KEYS = (

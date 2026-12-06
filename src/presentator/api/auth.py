@@ -12,18 +12,21 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from http import HTTPMethod, HTTPStatus
 from typing import Final
+from urllib.parse import urlsplit
 
+from agents.mcp_wire import MCP_ENDPOINT_PATH
 from agents.tools import not_an_agent_tool
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from logline import set_route
+from pydantic import SecretStr
 from starlette.middleware import Middleware
 from starlette.responses import RedirectResponse
 from starlette.types import Receive, Scope, Send
 from webauth.admission import AdmissionConfig
-from webauth.config import WebAuthConfig
+from webauth.config import SessionLifetime, WebAuthConfig
 from webauth.middleware.bearer_gate import (
     BearerGate,
     MachinePaths,
@@ -48,7 +51,12 @@ from webauth.policies import (
     SecurityHeadersPolicy,
     default_content_security_policy,
 )
-from webauth.ports import PersonHoldings, SessionRecordStore, SignInTransaction
+from webauth.ports import (
+    PersonHoldings,
+    RateLimitBackend,
+    SessionRecordStore,
+    SignInTransaction,
+)
 from webauth.sign_in_routes import LogoutPageText, RefusalPage, SignInPaths
 from webauth.web_auth import (
     IssuerCalls,
@@ -84,6 +92,7 @@ from presentator.api.session_api import (
 )
 from presentator.api.source_api import source_api_routes
 from presentator.application.deck_catalog import DeckCatalog
+from presentator.application.identity import SESSION_LIFETIME
 from presentator.application.own_decks import OwnDecks
 from presentator.application.preferences import Preferences
 from presentator.application.source_onboarding import SourceOnboarding
@@ -111,6 +120,9 @@ TALK_SIGN_IN: Final = SignInPaths(
     start=START_SIGN_IN_PATH, callback=SIGN_IN_CALLBACK_PATH
 )
 _SETUP: Final = "/setup"
+_PROTOCOL_PATH: Final = "protocol/openid-connect"
+_PERSON_SCOPES: Final = ("openid", "profile", "groups")
+_CLOCK_LEEWAY_SECONDS: Final = 30
 
 
 def sign_in_refusal_path(refusal: RefusalPage) -> str:
@@ -351,6 +363,68 @@ def _sign_in_pages(
     )
 
 
+def web_auth_config_for(
+    secret: SecretStr,
+    *,
+    origin: str,
+    rate_limits: RateLimitBackend,
+) -> WebAuthConfig:
+    """The library configuration one origin of this host runs: a 12 hour cap.
+
+    The cookies carry `Secure`, and the library's `__Host-` names: the origin
+    is https, and a browser would not send a `Secure` cookie back over plain
+    http. The only host this configuration answers to is the one people reach
+    that origin under, and `secret` signs its cookies alone.
+    """
+    lifetime_seconds = int(SESSION_LIFETIME.total_seconds())
+    return WebAuthConfig(
+        session_secret=secret,
+        rate_limits=rate_limits,
+        allowed_hosts_exact=frozenset({str(urlsplit(origin).hostname)}),
+        session_lifetime=SessionLifetime(
+            idle_seconds=lifetime_seconds,
+            absolute_max_age_seconds=lifetime_seconds,
+        ),
+        cookie_samesite="lax",
+        cookie_secure=True,
+    )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RegisteredClient:
+    """The client an issuer registered for this app, as plain values."""
+
+    issuer: str
+    client_id: str
+    client_secret: SecretStr
+    speech_scope: str
+
+
+def sign_in_client(
+    registered: RegisteredClient, *, origin: str, lobby_origin: str
+) -> OidcClientConfig:
+    """The Keycloak client `registered` names, returning to `origin`.
+
+    The lobby and the talk host sign in through the one client, each as its own
+    relying party with its own redirect URI; signing out returns to the lobby.
+    webauth's `ValueError` names a field, never its value, and passes through.
+    """
+    realm = f"{registered.issuer}/{_PROTOCOL_PATH}"
+    return OidcClientConfig(
+        issuer=registered.issuer,
+        authorization_endpoint=f"{realm}/auth",
+        token_endpoint=f"{realm}/token",
+        jwks_url=f"{realm}/certs",
+        end_session_endpoint=f"{realm}/logout",
+        client_id=registered.client_id,
+        client_secret=registered.client_secret,
+        redirect_uri=f"{origin}{SIGN_IN_CALLBACK_PATH}",
+        post_logout_redirect_uri=f"{lobby_origin}{LOGIN_PATH}",
+        scopes=(*_PERSON_SCOPES, registered.speech_scope),
+        leeway_seconds=_CLOCK_LEEWAY_SECONDS,
+    )
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SignInParts:
     """What either host's auth is built from: its configuration, client and stores."""
@@ -368,11 +442,10 @@ def lobby_web_auth(
     *,
     preferences: Preferences,
     shell: LobbyShell,
-    own_body_readers: frozenset[str],
 ) -> WebAuth:
     """The lobby's auth, built before its routes and installed after the last one.
 
-    The paths in `own_body_readers` read their request bodies themselves.
+    The MCP endpoint reads its request body itself.
 
     Every answer, including the gate's redirect and a refusal, carries the
     security headers. The gate's store calls commit on their own and `touch` is
@@ -411,7 +484,9 @@ def lobby_web_auth(
             optional=PathRules(exact=frozenset({SESSION_PATH})),
         ),
         # Added inside the gates, so a body is read once the person is known.
-        inside=(Middleware(StorableJsonBodies, own_readers=own_body_readers),),
+        inside=(
+            Middleware(StorableJsonBodies, own_readers=frozenset({MCP_ENDPOINT_PATH})),
+        ),
     )
 
 

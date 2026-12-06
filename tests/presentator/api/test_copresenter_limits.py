@@ -47,13 +47,8 @@ from tests.support.copresenter_support import (
     ask,
     the_admins_decks,
 )
-from tests.support.lobby import (
-    A_TALK_ADDRESS,
-    ADMIN,
-    NOW,
-    a_relying_party,
-    an_agent_config,
-)
+from tests.support.instance_settings import an_agent_config
+from tests.support.lobby import A_TALK_ADDRESS, ADMIN, NOW, a_relying_party
 
 if TYPE_CHECKING:
     from collections.abc import Callable
