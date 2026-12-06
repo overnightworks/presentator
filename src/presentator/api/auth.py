@@ -167,7 +167,9 @@ _PUBLIC_RULES: Final = (
 # claims, but never on these: a missing asset, API or server route stays the
 # framework's 404 instead of becoming the app.
 _NEVER_THE_SHELL: Final = PathRules(
-    exact=frozenset({START_SIGN_IN_PATH, LOGOUT_PATH, HEALTH_PATH, _SETUP}),
+    exact=frozenset(
+        {START_SIGN_IN_PATH, SESSION_PROBE_PATH, LOGOUT_PATH, HEALTH_PATH, _SETUP}
+    ),
     prefixes=(
         _PERSON_API,
         _INSIDE_APP_ASSETS,
