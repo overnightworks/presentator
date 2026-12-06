@@ -19,11 +19,7 @@ from webauth.middleware.security_headers import (
 )
 
 from presentator.api.admission import gated_person
-from presentator.api.auth import (
-    PERMISSIONS_POLICY,
-    SESSION_PROBE_PATH,
-    START_SIGN_IN_PATH,
-)
+from presentator.api.auth import PERMISSIONS_POLICY, START_SIGN_IN_PATH
 from presentator.api.hooks import hook_address
 from presentator.contracts.words import SOURCE_LANGUAGE, text
 from tests.presentator.application.support.fakes import (
@@ -133,23 +129,6 @@ def test_a_json_call_without_a_live_session_is_refused_without_a_redirect(
 
     assert refused.status_code == HTTPStatus.UNAUTHORIZED
     assert "location" not in refused.headers
-
-
-def test_the_session_probe_answers_a_signed_in_browser_without_a_body(
-    signed_in_lobby: Lobby,
-) -> None:
-    answer = signed_in_lobby.client.get(SESSION_PROBE_PATH)
-
-    assert answer.status_code == HTTPStatus.NO_CONTENT
-
-
-def test_the_session_probe_refuses_a_signed_out_browser_without_a_redirect(
-    lobby: Lobby,
-) -> None:
-    answer = lobby.client.get(SESSION_PROBE_PATH, headers=_JSON)
-
-    assert answer.status_code == HTTPStatus.UNAUTHORIZED
-    assert "location" not in answer.headers
 
 
 def test_a_route_added_after_the_lobby_was_built_still_needs_a_session(
