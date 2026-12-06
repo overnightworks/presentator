@@ -58,8 +58,6 @@ from presentator.contracts.decks import MAXIMUM_NAME_BYTES
 from presentator.contracts.words import SOURCE_LANGUAGE, Language
 
 if TYPE_CHECKING:
-    from webauth.ports import SessionRecordStore
-
     from presentator.application.copresenter import (
         AskLimiter,
         AskTicket,
@@ -203,7 +201,6 @@ def add_copresenter_routes(
     *,
     surface: CoPresenterSurface,
     admission: Admission,
-    sessions: SessionRecordStore,
 ) -> None:
     """Add the exact signed-in co-presenter allowlist to the talk host."""
     router = APIRouter(prefix="/copresenter")
@@ -214,7 +211,7 @@ def add_copresenter_routes(
         _who_route(
             surface.use,
             admission=admission,
-            interface_language=lambda request: language_of(request, sessions),
+            interface_language=language_of,
         ),
         methods=["GET"],
     )
@@ -224,7 +221,7 @@ def add_copresenter_routes(
             surface,
             admission=admission,
             guard=guard,
-            interface_language=lambda request: language_of(request, sessions),
+            interface_language=language_of,
         ),
         methods=["POST"],
     )

@@ -55,8 +55,6 @@ from presentator.contracts.words import Language
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
-    from webauth.ports import SessionRecordStore
-
     from presentator.api.copresenter import Admission, CoPresenterSurface, SignedIn
     from presentator.contracts.copresenter import AskedDeck, Audio, SpeechTokenSource
 
@@ -366,20 +364,16 @@ def add_copresenter_talk_route(
     *,
     surface: CoPresenterSurface,
     admission: Admission,
-    sessions: SessionRecordStore,
 ) -> None:
     """Add the talk socket, which the model answers on, to the talk host."""
     guard = SessionGuard(admission=admission, delay=surface.delay)
-    app.add_api_websocket_route(
-        _TALK_PATH, _talk_route(surface, admission, guard, sessions)
-    )
+    app.add_api_websocket_route(_TALK_PATH, _talk_route(surface, admission, guard))
 
 
 def _talk_route(
     surface: CoPresenterSurface,
     admission: Admission,
     guard: SessionGuard,
-    sessions: SessionRecordStore,
 ) -> Callable[[WebSocket, str, str], Awaitable[None]]:
     async def _talk(socket: WebSocket, deck: str, language: str) -> None:
         if (
@@ -409,7 +403,7 @@ def _talk_route(
                 asked=asked,
                 connection=connection,
                 language=language,
-                controls_language=language_of(socket, sessions),
+                controls_language=language_of(socket),
             ),
             surface=surface,
             guard=guard,

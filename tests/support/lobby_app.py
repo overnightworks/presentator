@@ -72,7 +72,6 @@ def a_lobby_app(
     kept = a_preferences() if preferences is None else preferences
     lobby = create_lobby(
         LobbyParts(
-            sessions=signing.sessions,
             catalog=decks.catalog,
             refresh=decks.refresh,
             onboarding=decks.onboarding,

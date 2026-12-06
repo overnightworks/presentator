@@ -17,7 +17,11 @@ from webauth.web_auth import IssuerCalls
 from webauth_testing import FakeIssuer
 
 from presentator.adapters.postgres.sessions import PostgresSessions
-from presentator.api.auth import BACKCHANNEL_LOGOUT_PATH, DEFAULT_BODY_BYTES
+from presentator.api.auth import (
+    BACKCHANNEL_LOGOUT_PATH,
+    DEFAULT_BODY_BYTES,
+    START_SIGN_IN_PATH,
+)
 from presentator.api.talk import TALK_PERMISSIONS_POLICY, talk_content_security_policy
 from presentator.application.identity import SESSION_LIFETIME
 from presentator.contracts.models import Role, User
@@ -113,7 +117,7 @@ def test_a_port_on_the_talk_host_never_reaches_the_lobbys_pages(hosts: Hosts) ->
 
     settings = ported.get("/settings")
 
-    assert settings.headers["location"].startswith("/login/oidc?")
+    assert settings.headers["location"].startswith(f"{START_SIGN_IN_PATH}?")
     assert _is_the_talk_host(settings.headers["permissions-policy"])
 
 
@@ -271,7 +275,7 @@ def test_the_talk_hosts_sign_in_stores_no_id_token_while_the_lobbys_does(
             follow_redirects=False,
             headers=A_BROWSERS_HEADERS,
         )
-        started = browser.get("/login/oidc").headers["location"]
+        started = browser.get(START_SIGN_IN_PATH).headers["location"]
         query = the_query_of_signing_in(
             issuer,
             started,

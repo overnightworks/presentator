@@ -19,7 +19,11 @@ from webauth.middleware.security_headers import (
 )
 
 from presentator.api.admission import gated_person
-from presentator.api.auth import PERMISSIONS_POLICY
+from presentator.api.auth import (
+    PERMISSIONS_POLICY,
+    SESSION_PROBE_PATH,
+    START_SIGN_IN_PATH,
+)
 from presentator.api.hooks import hook_address
 from presentator.contracts.words import SOURCE_LANGUAGE, text
 from tests.presentator.application.support.fakes import (
@@ -40,7 +44,6 @@ from tests.support.talk_support import answer as asgi_answer
 
 _JSON = {"accept": "application/json"}
 _HTML = {"accept": "text/html"}
-_START_SIGN_IN = "/login/oidc"
 _PUBLIC_PROBE = "/setup"
 _SESSION_ROUTE = "/api/session"
 
@@ -132,6 +135,23 @@ def test_a_json_call_without_a_live_session_is_refused_without_a_redirect(
     assert "location" not in refused.headers
 
 
+def test_the_session_probe_answers_a_signed_in_browser_without_a_body(
+    signed_in_lobby: Lobby,
+) -> None:
+    answer = signed_in_lobby.client.get(SESSION_PROBE_PATH)
+
+    assert answer.status_code == HTTPStatus.NO_CONTENT
+
+
+def test_the_session_probe_refuses_a_signed_out_browser_without_a_redirect(
+    lobby: Lobby,
+) -> None:
+    answer = lobby.client.get(SESSION_PROBE_PATH, headers=_JSON)
+
+    assert answer.status_code == HTTPStatus.UNAUTHORIZED
+    assert "location" not in answer.headers
+
+
 def test_a_route_added_after_the_lobby_was_built_still_needs_a_session(
     lobby: Lobby,
 ) -> None:
@@ -140,14 +160,14 @@ def test_a_route_added_after_the_lobby_was_built_still_needs_a_session(
     answer = lobby.client.get("/added-later")
 
     assert answer.status_code == HTTPStatus.FOUND
-    assert answer.headers["location"] == "/login/oidc?next=%2Fadded-later"
+    assert answer.headers["location"] == f"{START_SIGN_IN_PATH}?next=%2Fadded-later"
 
 
 @pytest.mark.parametrize(
     ("method", "path", "status"),
     [
         ("GET", "/login", HTTPStatus.OK),
-        ("GET", "/login/oidc", HTTPStatus.SEE_OTHER),
+        ("GET", START_SIGN_IN_PATH, HTTPStatus.SEE_OTHER),
         ("GET", "/setup", HTTPStatus.NOT_FOUND),
         ("POST", "/setup", HTTPStatus.NOT_FOUND),
         ("POST", "/logout", HTTPStatus.OK),
@@ -179,7 +199,7 @@ def test_a_signed_in_browser_on_a_public_path_costs_no_store_read(
 def test_a_signed_in_browser_starting_a_sign_in_never_renews_its_session(
     signed_in_lobby: Lobby,
 ) -> None:
-    signed_in_lobby.client.get("/login/oidc")
+    signed_in_lobby.client.get(START_SIGN_IN_PATH)
 
     assert _counts(signed_in_lobby)[1] == 0
 
@@ -189,7 +209,7 @@ def test_the_sign_in_callback_is_not_turned_to_the_login_by_the_gate(
 ) -> None:
     answer = lobby.client.get("/auth/callback")
 
-    assert not answer.headers.get("location", "").startswith(_START_SIGN_IN)
+    assert not answer.headers.get("location", "").startswith(START_SIGN_IN_PATH)
     assert _counts(lobby) == (0, 0)
 
 
@@ -205,7 +225,7 @@ def test_an_address_beside_a_public_one_is_gated(lobby: Lobby, path: str) -> Non
     answer = lobby.client.get(path)
 
     assert answer.status_code == HTTPStatus.FOUND
-    assert answer.headers["location"].startswith("/login/oidc?next=")
+    assert answer.headers["location"].startswith(f"{START_SIGN_IN_PATH}?next=")
 
 
 def test_a_signed_in_browser_reading_the_login_costs_one_load_and_no_touch(
@@ -238,13 +258,13 @@ def test_a_dot_segment_under_the_hook_prefix_is_refused_before_the_route(
     assert answer.status_code == status
 
 
-def test_a_signed_in_page_costs_two_loads_and_one_touch(
+def test_a_signed_in_page_costs_one_load_and_one_touch(
     signed_in_lobby: Lobby,
 ) -> None:
     answer = signed_in_lobby.client.get("/")
 
     assert answer.status_code == HTTPStatus.OK
-    assert _counts(signed_in_lobby) == (2, 1)
+    assert _counts(signed_in_lobby) == (1, 1)
 
 
 def test_the_renewal_runs_on_a_thread_with_no_event_loop() -> None:

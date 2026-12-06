@@ -56,7 +56,7 @@ from presentator.api.health import (
 )
 from presentator.api.json_bodies import StorableJsonBodies
 from presentator.api.problems import install_error_answers
-from presentator.api.session_api import language_of
+from presentator.api.session_api import APP_LANGUAGES, language_of
 from presentator.application.deck_catalog import DeckCatalog
 
 TALK_PERMISSIONS_POLICY: Final = "camera=(), microphone=(self), geolocation=()"
@@ -105,6 +105,7 @@ def talk_web_auth(parts: SignInParts, *, lobby_origin: str) -> WebAuth:
         WebAuthSettings(
             config=parts.config,
             max_sessions=None,
+            languages=APP_LANGUAGES,
             security_headers=_talk_security_headers(),
             csrf_origin=CsrfPolicy(),
             body_size=BodySizePolicy(default_max_bytes=DEFAULT_BODY_BYTES),
@@ -121,7 +122,7 @@ def talk_web_auth(parts: SignInParts, *, lobby_origin: str) -> WebAuth:
             pages=SignInPages(
                 refused=refused,
                 logout_page_text=None,
-                ui_language=lambda request: language_of(request, parts.sessions),
+                ui_language=language_of,
             ),
             issuer_calls=parts.issuer_calls,
         ),
@@ -170,13 +171,11 @@ def create_talk(parts: TalkParts) -> FastAPI:
             talk,
             surface=copresenter,
             admission=lambda connection: signed_in_connection(connection, sessions),
-            sessions=sessions,
         )
         add_copresenter_talk_route(
             talk,
             surface=copresenter,
             admission=lambda connection: signed_in_connection(connection, sessions),
-            sessions=sessions,
         )
-    parts.web_auth.install(talk, bearer=None)
+    parts.web_auth.install(talk, bearer=None, people=None)
     return talk

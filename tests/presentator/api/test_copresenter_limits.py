@@ -29,8 +29,6 @@ from tests.presentator.application.support.ask_leases import (
 )
 from tests.presentator.application.support.fakes import (
     FakeDeckStore,
-    FakeSessionRecordStore,
-    FakeUserStore,
     FrozenClock,
 )
 from tests.support.copresenter_hosts import RecordingLimiter
@@ -212,7 +210,6 @@ def test_a_disconnect_before_the_answer_streams_still_frees_the_session() -> Non
             deadline_seconds=AN_ANSWER_DEADLINE_SECONDS,
         ),
         admission=lambda _connection: FixedSession(),
-        sessions=FakeSessionRecordStore(users=FakeUserStore()),
     )
 
     asyncio.run(_ask_and_disconnect_before_the_body_is_sent(app))
@@ -280,7 +277,6 @@ def _a_hanging_app(
             deadline_seconds=AN_ANSWER_DEADLINE_SECONDS,
         ),
         admission=admission,
-        sessions=FakeSessionRecordStore(users=FakeUserStore()),
     )
     return app
 
@@ -439,7 +435,6 @@ def test_a_send_that_stalls_past_the_deadline_ends_with_the_failure_and_frees_le
             deadline_seconds=AN_ANSWER_DEADLINE_SECONDS,
         ),
         admission=lambda _connection: FixedSession(),
-        sessions=FakeSessionRecordStore(users=FakeUserStore()),
     )
 
     with asyncio.Runner(loop_factory=_SteppedLoop) as runner:

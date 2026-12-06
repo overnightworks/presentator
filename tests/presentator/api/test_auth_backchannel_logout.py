@@ -29,6 +29,7 @@ from webauth_testing import ABSENT
 from presentator.api.auth import (
     BACKCHANNEL_LOGOUT_PATH,
     PERMISSIONS_POLICY,
+    START_SIGN_IN_PATH,
 )
 from tests.presentator.application.support.fakes import RecordingAudit
 from tests.support.lobby import A_BROWSERS_ADDRESS, a_content_security_policy
@@ -37,7 +38,7 @@ from tests.support.sign_in_support import TransactionDouble, a_logout_token, an_
 
 _FORM = "application/x-www-form-urlencoded"
 _KEYCLOAK_BY_NAME = "http://presentator-lobby:8000"
-_SIGNED_OUT_START = "/login/oidc?next=%2F"
+_SIGNED_OUT_START = f"{START_SIGN_IN_PATH}?next=%2F"
 _OVER_THE_CAP = 33 * 1024
 _THE_CAP = 32 * 1024
 _ROWS_OF_SUBJECT_1 = 2
@@ -503,7 +504,7 @@ def test_a_get_to_the_route_is_gated_while_signed_out(world: World) -> None:
     )
 
     assert as_a_page.status_code == HTTPStatus.FOUND
-    assert as_a_page.headers["location"].startswith("/login/oidc?next=")
+    assert as_a_page.headers["location"].startswith(f"{START_SIGN_IN_PATH}?next=")
     assert as_json.status_code == HTTPStatus.UNAUTHORIZED
 
 

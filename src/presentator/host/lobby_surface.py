@@ -49,7 +49,6 @@ def built_lobby(settings: Settings, stores: Stores, owners: LobbyOwners) -> Fast
     """The lobby over the use cases, the sign-in wiring and the agent's front."""
     return create_lobby(
         LobbyParts(
-            sessions=stores.sessions,
             catalog=owners.catalog,
             refresh=owners.refresh,
             onboarding=owners.onboarding,

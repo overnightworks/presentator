@@ -13,6 +13,7 @@ from sqlalchemy import Engine, text
 from webauth.people import PEOPLE_PATH_PREFIX
 from webauth.ports import AccountEvent, AccountEventKind
 
+from presentator.api.auth import START_SIGN_IN_PATH
 from tests.presentator.api.support.source_api_support import HAL
 from tests.support.lobby import A_BROWSERS_ADDRESS
 from tests.support.sign_in_scene import Scene, a_scene
@@ -144,7 +145,7 @@ def test_without_a_credential_a_program_gets_a_challenge_and_a_browser_the_login
     assert program.status_code == HTTPStatus.UNAUTHORIZED
     assert program.headers["www-authenticate"].startswith('Bearer realm="api"')
     assert browser.status_code == HTTPStatus.FOUND
-    assert browser.headers["location"] == "/login/oidc?next=%2Fapi%2Fnothing"
+    assert browser.headers["location"] == f"{START_SIGN_IN_PATH}?next=%2Fapi%2Fnothing"
 
 
 def test_a_cookie_alone_is_still_a_signed_in_person_on_api(scene: Scene) -> None:

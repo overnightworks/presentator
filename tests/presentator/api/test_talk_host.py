@@ -15,6 +15,7 @@ from webauth.middleware.security_headers import (
     STRICT_TRANSPORT_SECURITY,
 )
 
+from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.api.talk import TALK_PERMISSIONS_POLICY, talk_content_security_policy
 from presentator.contracts.words import SOURCE_LANGUAGE
 from tests.support.lobby import (
@@ -171,7 +172,7 @@ def test_signed_out_the_talk_host_sends_every_page_to_its_own_sign_in(
     answer = hosts.browser(A_TALK_ADDRESS).get(path)
 
     assert answer.status_code == HTTPStatus.FOUND
-    assert answer.headers["location"].startswith("/login/oidc?next=")
+    assert answer.headers["location"].startswith(f"{START_SIGN_IN_PATH}?next=")
 
 
 # T5b.
@@ -182,7 +183,7 @@ def test_signed_out_a_form_to_the_talk_host_is_sent_to_its_sign_in_too(
     answer = hosts.browser(A_TALK_ADDRESS).post(path, headers=_TALK_ORIGIN_CLAIMS)
 
     assert answer.status_code == HTTPStatus.FOUND
-    assert answer.headers["location"].startswith("/login/oidc?next=")
+    assert answer.headers["location"].startswith(f"{START_SIGN_IN_PATH}?next=")
 
 
 # T5b.
@@ -228,7 +229,10 @@ def test_asking_for_a_talk_signed_out_signs_in_at_the_talk_host_and_lands_on_it(
     hosts.give_a_deck_to(A.username)
     opened = browser.get(presenter)
 
-    assert gated.headers["location"] == f"/login/oidc?next={quote(presenter, safe='')}"
+    assert (
+        gated.headers["location"]
+        == f"{START_SIGN_IN_PATH}?next={quote(presenter, safe='')}"
+    )
     assert returned.status_code == HTTPStatus.SEE_OTHER
     assert returned.headers["location"] == presenter
     assert opened.status_code == HTTPStatus.OK
@@ -238,7 +242,7 @@ def test_asking_for_a_talk_signed_out_signs_in_at_the_talk_host_and_lands_on_it(
 def test_the_talk_host_sends_the_issuer_the_talk_callback_and_a_pkce_challenge(
     hosts: Hosts,
 ) -> None:
-    started = hosts.browser(A_TALK_ADDRESS).get("/login/oidc")
+    started = hosts.browser(A_TALK_ADDRESS).get(START_SIGN_IN_PATH)
 
     query = parse_qs(urlsplit(started.headers["location"]).query)
     assert started.status_code == HTTPStatus.SEE_OTHER
@@ -261,7 +265,7 @@ def test_both_hosts_ask_the_issuer_for_the_language_the_browser_reads(
         **({} if browser is None else {"accept-language": browser}),
     }
 
-    started = hosts.browser(started_at, headers=headers).get("/login/oidc")
+    started = hosts.browser(started_at, headers=headers).get(START_SIGN_IN_PATH)
 
     assert parse_qs(urlsplit(started.headers["location"]).query)["ui_locales"] == [
         asked
@@ -326,7 +330,7 @@ def test_a_session_cookie_of_one_host_is_no_session_at_the_other(
     answer = carried.get(f"/deck/{A_DECK}/presenter/")
 
     assert answer.status_code == HTTPStatus.FOUND
-    assert answer.headers["location"].startswith("/login/oidc?next=")
+    assert answer.headers["location"].startswith(f"{START_SIGN_IN_PATH}?next=")
 
 
 # T7b.
@@ -338,7 +342,7 @@ def test_a_pending_login_of_one_host_cannot_be_completed_at_the_other(
     browser = hosts.browser(started_at)
     query = the_query_of_signing_in(
         hosts.issuer,
-        browser.get(f"{started_at}/login/oidc").headers["location"],
+        browser.get(f"{started_at}{START_SIGN_IN_PATH}").headers["location"],
         subject="subject-1",
         groups=MEMBER,
         username=A.username,
@@ -372,7 +376,7 @@ def test_two_sign_ins_in_one_browser_complete_each_on_its_own_host(
     for address in (A_BROWSERS_ADDRESS, A_TALK_ADDRESS):
         queries[address] = the_query_of_signing_in(
             hosts.issuer,
-            browser.get(f"{address}/login/oidc").headers["location"],
+            browser.get(f"{address}{START_SIGN_IN_PATH}").headers["location"],
             subject="subject-1",
             groups=MEMBER,
             username=A.username,

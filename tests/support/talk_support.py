@@ -20,6 +20,7 @@ from webauth_testing import FakeIssuer
 from presentator.adapters.audit import LoggingAuditSink
 from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.adapters.postgres.sign_in import PostgresIdentityWrites
+from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.api.copresenter import CoPresenterSurface, OpenTalks
 from presentator.api.talk import TalkParts, create_talk
 from presentator.application.identity import SESSION_LIFETIME
@@ -132,7 +133,7 @@ class Hosts:
     ) -> Response:
         """A person signs in at the issuer through this host and the browser returns."""
         started = client.get(
-            f"{address}/login/oidc",
+            f"{address}{START_SIGN_IN_PATH}",
             params={} if next_path is None else {"next": next_path},
         )
         query = the_query_of_signing_in(
