@@ -7,9 +7,8 @@ frame that webauth writes (`webauth.people`), and nothing more.
 from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime
 from enum import Enum
-from typing import Final, TypeIs
+from typing import Final, TypeIs, cast
 
 from webauth.ports import (
     ErasureIncomplete,
@@ -101,10 +100,7 @@ def _plain(value: object) -> ExportValue:
         return _plain_mapping(value)
     if _is_items(value):
         return [_plain(item) for item in value]
-    if value is None or isinstance(value, str | int | float | bool | datetime):
-        return value
-    message = f"{type(value).__name__} is not an export value"
-    raise TypeError(message)
+    return cast("ExportValue", value)
 
 
 def _is_fields(value: object) -> TypeIs[Mapping[str, object]]:
