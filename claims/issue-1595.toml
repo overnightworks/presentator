@@ -1,8 +1,0 @@
-claim_id = "94c90cf80c964c2f937c9b6ed96d5dae"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "b2907e152d41970f64c1b78eb90b173581655230"
-branch = "claude/issue-1595-speech-client-0-29-0"
-scope = ["docs/ARCHITECTURE.md", "pyproject.toml", "src/presentator/adapters/speech.py", "tests/presentator/adapters", "tests/presentator/api", "tests/presentator/host", "tests/support", "uv.lock"]
-opened_commit = "9d95c1ad03752113c1bfcef07876342d090f202d"
-whole_reason = "One pin move: every speech-client call site and every test that builds its values change to the 0.29.0 shape together, or the suite does not import."
