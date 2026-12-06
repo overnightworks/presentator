@@ -234,7 +234,7 @@ def test_a_preference_store_that_fails_is_an_error_never_a_default() -> None:
         headers=dict(lobby.client.headers),
         raise_server_exceptions=False,
     )
-    hand_cookies_to(quiet, lobby.client.cookies)
+    quiet.cookies.update(lobby.client.cookies)
 
     answer = quiet.get(_SESSION)
 

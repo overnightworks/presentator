@@ -20,13 +20,15 @@ import signal
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from datetime import datetime
+from http.cookies import SimpleCookie
 from pathlib import Path
 from typing import Final, Literal, Self
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from pydantic import BaseModel, ConfigDict, SecretStr, model_validator
 from webauth.config import WebAuthConfig
+from webauth.cookies import issue_session_cookies
 from webauth_testing import SignedInSession
 
 from presentator.api.auth import web_auth_config_for
@@ -315,19 +317,28 @@ def _driven_lobby(build: Path, origin: str) -> FastAPI:
 def _playwright_cookies(
     session: SignedInSession, config: WebAuthConfig
 ) -> dict[str, JsonNode]:
-    """The session's cookies as Playwright's `addCookies` takes them."""
+    """The session's cookies as Playwright's `addCookies` takes them.
+
+    The attributes are read from the Set-Cookie headers webauth issues for the session.
+    """
+    issued = Response()
+    issue_session_cookies(issued, session.session_id, config)
+    jar = SimpleCookie()
+    for name, value in issued.raw_headers:
+        if name == b"set-cookie":
+            jar.load(value.decode())
     cookies: list[JsonNode] = [
         {
-            "name": name,
-            "value": value,
+            "name": morsel.key,
+            "value": morsel.value,
             "domain": _DRIVE_HOST,
-            "path": "/",
+            "path": morsel["path"],
             "expires": -1,
-            "httpOnly": True,
-            "secure": config.cookie_secure,
-            "sameSite": config.cookie_samesite.capitalize(),
+            "httpOnly": bool(morsel["httponly"]),
+            "secure": bool(morsel["secure"]),
+            "sameSite": str(morsel["samesite"]).capitalize(),
         }
-        for name, value in session.cookies.items()
+        for morsel in jar.values()
     ]
     return {"cookies": cookies}
 
