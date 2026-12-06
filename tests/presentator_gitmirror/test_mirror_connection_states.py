@@ -21,6 +21,8 @@ from presentator_gitmirror.model import (
 from tests.support.git_remote import MAIN_BRANCH, GitRemote
 from tests.support.mirror_support import A_GENEROUS_BOUND, FixedSecret, a_mirror
 
+pytestmark = pytest.mark.integration
+
 _A_STORED_REFERENCE = CredentialReference(name="a-stored-secret")
 _DEMANDING_HOSTS = pytest.mark.parametrize(
     "challenge",
