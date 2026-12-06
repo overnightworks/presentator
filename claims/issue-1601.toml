@@ -1,8 +1,0 @@
-claim_id = "6dc672f0fd6f4684ba25ac4324695bd3"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "027e8f50b1ec211cba9de9bb7c8f0141c60015d2"
-branch = "claude/issue-1601-in-memory-scene-routes"
-scope = ["quality/baseline.toml", "tests/presentator/adapters", "tests/presentator/api", "tests/support"]
-opened_commit = "a0b59ce997cfa2d62f15a6455e69cdca1dc781a9"
-whole_reason = "The conftest fixture and every module beneath it that uses it switch together; a split would leave modules on a fixture build that no longer exists."
