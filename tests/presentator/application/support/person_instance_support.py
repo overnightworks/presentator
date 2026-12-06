@@ -48,6 +48,7 @@ class Instance:
     sessions: CountedSessions
     preferences: FakePersonPreferencesStore
     folders: FakeDeckFolders
+    session_ids: dict[str, str]
 
     def state(self) -> tuple[object, ...]:
         return (
@@ -55,6 +56,10 @@ class Instance:
             tuple(
                 self.sessions.summaries_for_user(person.id)
                 for person in (THE_PERSON, ANOTHER)
+            ),
+            tuple(
+                self.sessions.load(session_id)
+                for session_id in self.session_ids.values()
             ),
             dict(self.preferences.chosen),
             dict(self.fakes.key_drafts.drafts),
@@ -97,11 +102,12 @@ def an_instance(
     users = FakeUserStore()
     sessions = CountedSessions(users.accounts)
     clock = FrozenClock(instant=_NOW)
+    session_ids = {person.id: a_session_id() for person in (THE_PERSON, ANOTHER)}
     for person in (THE_PERSON, ANOTHER):
         users.add(person)
         sessions.create(
             person.id,
-            session_id=a_session_id(),
+            session_id=session_ids[person.id],
             now=clock.now(),
             expires_at=clock.now() + timedelta(hours=1),
             refresh_token=None,
@@ -132,4 +138,5 @@ def an_instance(
         sessions=sessions,
         preferences=preferences,
         folders=mirror,
+        session_ids=session_ids,
     )
