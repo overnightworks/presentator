@@ -28,6 +28,7 @@ from presentator.adapters.secrets import (
     connection_fingerprint_key,
 )
 from presentator.application.deck_catalog import DeckCatalog
+from presentator.application.own_decks import OwnDecks
 from presentator.application.source_onboarding import SourceOnboarding
 from presentator.application.source_refresh import SourceRefresh
 from presentator.contracts.decks import ToolchainIdentity
@@ -46,6 +47,7 @@ class DeckUses:
     """The deck use cases, the schedule that refreshes them and the texts they build."""
 
     catalog: DeckCatalog
+    own_decks: OwnDecks
     refresh: SourceRefresh
     onboarding: SourceOnboarding
     poller: Schedule
@@ -66,18 +68,22 @@ def built_deck_uses(
         output_megabytes=settings.build_output_megabytes,
     )
     refresh = _source_refresh(settings, stores, mirrors=mirrors, builder=builder)
+    texts = BuiltDeckTexts(cache=cache)
+    own_decks = OwnDecks(decks=stores.deck_store, sources=stores.sources, texts=texts)
     return DeckUses(
         catalog=DeckCatalog(
             sources=stores.sources,
             store=stores.deck_store,
             builder=builder,
             source_runs=stores.source_runs,
+            own_decks=own_decks,
             toolchain_themes=PackageJsonThemes(project=settings.toolchain),
         ),
         refresh=refresh,
         onboarding=_onboarding(settings, stores, mirrors=mirrors, refresh=refresh),
         poller=_poller(settings, refresh),
-        texts=BuiltDeckTexts(cache=cache),
+        own_decks=own_decks,
+        texts=texts,
     )
 
 

@@ -29,7 +29,6 @@ from presentator.application.source_refresh import SourceRefresh
 from presentator.host.config import RealmSettings, Settings
 from presentator.host.environment import cannot_start, variable_of
 from presentator.host.stores import Stores
-from presentator.ports.copresenter import DeckTexts
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -41,7 +40,7 @@ class LobbyOwners:
     onboarding: SourceOnboarding
     web_auth: WebAuth
     preferences: Preferences
-    texts: DeckTexts
+    own_decks: OwnDecks
     shell: LobbyShell
     trusted_proxies: TrustedProxies
 
@@ -64,11 +63,7 @@ def built_lobby(settings: Settings, stores: Stores, owners: LobbyOwners) -> Fast
                 trusted_proxies=owners.trusted_proxies,
                 realm=settings.realm,
             ),
-            own_decks=OwnDecks(
-                decks=stores.deck_store,
-                sources=stores.sources,
-                texts=owners.texts,
-            ),
+            own_decks=owners.own_decks,
             shell=owners.shell,
             readiness=stores.readiness,
         )

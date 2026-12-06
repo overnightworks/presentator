@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
+from presentator.application.own_decks import OwnDecks
 from presentator.application.source_state import (
     SHORT_COMMIT,
     deck_state_of,
@@ -26,7 +27,6 @@ from presentator.contracts.decks import (
     Source,
     SourceDeck,
     SourcePage,
-    is_a_plain_folder_name,
 )
 from presentator.ports.decks import (
     BuildRunner,
@@ -45,6 +45,7 @@ class DeckCatalog:
     store: DeckStore
     builder: BuildRunner
     source_runs: SourceRuns
+    own_decks: OwnDecks
     toolchain_themes: ToolchainThemes
 
     def shown_source(self, name: str, *, viewer: str) -> SourcePage | None:
@@ -105,11 +106,6 @@ class DeckCatalog:
             for deck in newest_first
         )
 
-    def _owned(self, slug: str, viewer: str) -> Deck | None:
-        """The deck, or nothing for an unknown slug and for another account's."""
-        deck = self.store.get(slug)
-        return deck if deck is not None and deck.is_owned_by(viewer) else None
-
     def page(self, slug: str, *, viewer: str) -> DeckPage | None:
         """What that deck's page says, or nothing while the viewer has no such deck.
 
@@ -118,7 +114,7 @@ class DeckCatalog:
         is in what is on the screen (line 7), and while nothing is built there
         is nothing on the screen but what the source last carried.
         """
-        deck = self._owned(slug, viewer)
+        deck = self.own_decks.own_deck(slug, viewer=viewer)
         if deck is None:
             return None
         built = deck.build
@@ -165,18 +161,13 @@ class DeckCatalog:
         return None if kept is None else kept.directory
 
     def exported_pdf(self, slug: str, *, viewer: str) -> Path | None:
-        """The file the deck's PDF is handed over as, while one is exported.
-
-        A slug that is not a folder's plain name names no deck here: the export
-        is offered under that name, so a separator, a quote, or a line break in
-        it would otherwise reach the answer's own header.
-        """
-        kept = self._kept(slug, viewer) if is_a_plain_folder_name(slug) else None
+        """The file the deck's PDF is handed over as, while one is exported."""
+        kept = self._kept(slug, viewer)
         return None if kept is None else kept.pdf
 
     def _kept(self, slug: str, viewer: str) -> Artefacts | None:
         """What the viewer's deck's build left, fetched from the store on first ask."""
-        deck = self._owned(slug, viewer)
+        deck = self.own_decks.own_deck(slug, viewer=viewer)
         if deck is None or deck.build is None:
             return None
         return self.builder.kept(deck.build)
