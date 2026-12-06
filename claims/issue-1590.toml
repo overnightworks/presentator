@@ -1,0 +1,8 @@
+claim_id = "3f51c4a5f50c427c8049c96b4274f41f"
+agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
+role = "builder"
+base = "6138f0ce269886c8711bf785ec8e416882e86b68"
+branch = "claude/issue-1590-countdown-slice-1"
+scope = ["quality/baseline.toml", "tests/presentator/adapters/test_decks_folder_flow.py", "tests/presentator/api/test_auth_session_gate.py", "tests/presentator/api/test_person_holdings_erasure.py", "tests/presentator/application/test_deck_builds_vanished_runs.py", "tests/presentator/host", "tests/support/lobby_app.py", "tests/support/talk_support.py"]
+opened_commit = "0fea37fe140ef665ed2a7c5c2f638c3bce5f4c2e"
+whole_reason = "Three small moves that each lower the same baseline table, which they write together once."
