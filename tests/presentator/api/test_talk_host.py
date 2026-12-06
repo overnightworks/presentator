@@ -1,6 +1,7 @@
 """The talk host signs people in by itself, and the lobby shows what it refused."""
 
 from http import HTTPStatus
+from typing import cast
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 import pytest
@@ -15,7 +16,7 @@ from webauth.middleware.security_headers import (
     STRICT_TRANSPORT_SECURITY,
 )
 
-from presentator.api.auth import START_SIGN_IN_PATH
+from presentator.api.auth import LOBBY_SIGN_IN, START_SIGN_IN_PATH, TALK_SIGN_IN
 from presentator.api.talk import TALK_PERMISSIONS_POLICY, talk_content_security_policy
 from presentator.contracts.words import SOURCE_LANGUAGE
 from tests.support.lobby import (
@@ -184,6 +185,32 @@ def test_signed_out_a_form_to_the_talk_host_is_sent_to_its_sign_in_too(
 
     assert answer.status_code == HTTPStatus.FOUND
     assert answer.headers["location"].startswith(f"{START_SIGN_IN_PATH}?next=")
+
+
+_SESSION_PROBES = [
+    pytest.param(A_BROWSERS_ADDRESS, cast("str", LOBBY_SIGN_IN.session), id="lobby"),
+    pytest.param(A_TALK_ADDRESS, cast("str", TALK_SIGN_IN.session), id="talk host"),
+]
+
+
+@pytest.mark.parametrize(("address", "probe"), _SESSION_PROBES)
+def test_the_session_probe_answers_a_signed_in_browser_without_a_body(
+    hosts: Hosts, address: str, probe: str
+) -> None:
+    answer = hosts.signed_in_at(address).get(probe)
+
+    assert answer.status_code == HTTPStatus.NO_CONTENT
+    assert not answer.content
+
+
+@pytest.mark.parametrize(("address", "probe"), _SESSION_PROBES)
+def test_the_session_probe_refuses_a_signed_out_browser_without_a_redirect(
+    hosts: Hosts, address: str, probe: str
+) -> None:
+    answer = hosts.browser(address).get(probe)
+
+    assert answer.status_code == HTTPStatus.UNAUTHORIZED
+    assert "location" not in answer.headers
 
 
 # T5b.
