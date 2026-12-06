@@ -50,8 +50,6 @@ from tests.support.lobby import a_configured_source
 from tests.support.sign_in_scene import Scene
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
 
-pytestmark = pytest.mark.imports_adapter
-
 _NAME = A_SOURCE_NAME
 _A_PAGE = {"accept": "text/html"}
 _THE_OLD_ACCESS = "the-access-this-scenario-replaces"

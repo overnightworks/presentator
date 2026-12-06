@@ -36,7 +36,7 @@ test_a_nested_upload_over_a_controller_gets_status_built_talk_entries_end_and_eo
 test_the_upload_wait_is_what_remains_of_the_budget_taken_at_the_accepted_exit = [["tests/presentator/host/test_worker_reply.py", "test_the_sender_wait_is_what_remains_of_the_reply_budget"]]
 
 [adapter_imports]
-"tests/presentator/api" = 37
+"tests/presentator/api" = 20
 
 [test_twins]
 "tests/conftest.py" = { helpers = 1 }
@@ -52,8 +52,6 @@ test_the_upload_wait_is_what_remains_of_the_budget_taken_at_the_accepted_exit = 
 "tests/presentator/adapters/test_postgres_source_credentials.py" = { helpers = 1 }
 "tests/presentator/adapters/test_postgres_source_writers.py" = { helpers = 1 }
 "tests/presentator/adapters/test_sentences.py" = { twins = 1 }
-"tests/presentator/adapters/test_session_access.py" = { helpers = 1 }
-"tests/presentator/adapters/test_session_access_speech.py" = { helpers = 1 }
 "tests/presentator/adapters/test_shared_redis.py" = { helpers = 1 }
 "tests/presentator/adapters/test_speech_health.py" = { helpers = 1 }
 "tests/presentator/adapters/test_speech_speaking.py" = { twins = 1 }

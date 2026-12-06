@@ -8,7 +8,6 @@ from urllib.parse import urlencode
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
 from starlette.types import ASGIApp, Message
 
 from presentator.api.auth import (
@@ -27,8 +26,6 @@ from tests.support.lobby import (
 )
 from tests.support.lobby_app import a_lobby
 from tests.support.sign_in_scene import Scene, a_scene
-
-pytestmark = pytest.mark.imports_adapter
 
 _FORM = "application/x-www-form-urlencoded"
 _JSON = "application/json"
@@ -136,10 +133,8 @@ def padded_to_the_stream_size(body: str) -> bytes:
     return (body + filler).encode()
 
 
-def test_a_streamed_body_over_the_cap_on_the_back_channel_gets_413(
-    engine: Engine,
-) -> None:
-    scene: Scene = a_scene(engine)
+def test_a_streamed_body_over_the_cap_on_the_back_channel_gets_413() -> None:
+    scene: Scene = a_scene()
     scene.sign_in()
     token = scene.issuer.logout_token("subject-1")
     body = padded_to_the_stream_size(urlencode({"logout_token": token}))

@@ -20,6 +20,7 @@ from presentator.contracts.decks import (
     DeckState,
 )
 from presentator.contracts.models import Role
+from tests.presentator.adapters.support.postgres_scene import a_postgres_scene
 from tests.presentator.application.support.fakes import FakeDeckStore, FrozenClock
 from tests.support.lobby import (
     ADMIN,
@@ -34,10 +35,8 @@ from tests.support.lobby import (
     put_a_built_deck,
 )
 from tests.support.lobby_app import a_lobby
-from tests.support.sign_in_scene import SceneWiring, a_bearer, a_scene
+from tests.support.sign_in_scene import SceneWiring, a_bearer
 from tests.support.sign_in_support import MEMBER
-
-pytestmark = pytest.mark.imports_adapter
 
 
 def a_commit() -> str:
@@ -260,7 +259,7 @@ def test_a_persons_bearer_reads_only_that_persons_own_decks(engine: Engine) -> N
     client_id = "hal-client"
     subject = "keycloak-subject-of-a-member"
     store = FakeDeckStore()
-    scene = a_scene(
+    scene = a_postgres_scene(
         engine,
         SceneWiring(
             token_clients=frozenset({client_id}),

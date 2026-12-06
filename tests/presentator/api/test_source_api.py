@@ -35,8 +35,6 @@ from tests.support.lobby import ADMIN, NOW, GivenDecks, a_configured_source
 from tests.support.lobby_app import a_lobby, a_signed_in_lobby
 from tests.support.sign_in_scene import Scene
 
-pytestmark = pytest.mark.imports_adapter
-
 _LIST = "/api/sources"
 _PAGE = "/api/sources/{name}"
 _FETCH = "/api/sources/{name}/fetch"

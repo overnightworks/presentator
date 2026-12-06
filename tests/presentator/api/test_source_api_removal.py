@@ -54,8 +54,6 @@ from tests.support.deck_owners import DeckOwners
 from tests.support.lobby import ADMIN, NOW, GivenDecks, a_decks
 from tests.support.sign_in_support import ContentionSignalingLock
 
-pytestmark = pytest.mark.imports_adapter
-
 _BOUND = 30.0
 
 

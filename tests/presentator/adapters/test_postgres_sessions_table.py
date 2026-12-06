@@ -15,9 +15,9 @@ from presentator.adapters.postgres.migrate import migrate
 from presentator.adapters.postgres.session_schema import SESSIONS
 from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.contracts.models import Role, User
+from tests.presentator.adapters.support.postgres_scene import a_postgres_scene
 from tests.support.people import a_session_id, seed_user
 from tests.support.postgres import database_at
-from tests.support.sign_in_scene import a_scene
 
 pytestmark = pytest.mark.integration
 
@@ -87,7 +87,7 @@ def test_the_migrated_sessions_table_equals_the_one_the_extra_publishes(
 
 
 def test_no_session_row_holds_the_id_of_a_live_cookie(engine: Engine) -> None:
-    scene = a_scene(engine)
+    scene = a_postgres_scene(engine)
     browser = scene.browser()
     scene.sign_in(browser)
 

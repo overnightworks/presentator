@@ -52,8 +52,6 @@ from tests.presentator.api.support.source_api_support import (
 from tests.presentator.application.support.fakes import A_REACHABLE_CHECK
 from tests.support.lobby import ADMIN, SOURCE_ID, Lobby, a_configured_source
 
-pytestmark = pytest.mark.imports_adapter
-
 _SSH = "git@git.example.invalid:talks.git"
 _USER_PART = "https://user:pw@git.example.invalid/talks.git"
 _REFUSED_TYPE = "tag:hallucinai.de,2026-09-08:presentator/problems/source-refused"

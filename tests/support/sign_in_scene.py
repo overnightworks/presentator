@@ -1,22 +1,22 @@
-"""The sign-in scene: a lobby over Postgres stores and the host's real agent front."""
+"""The sign-in scene: a lobby over identity stores, in memory unless a test says."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
-from typing import Literal
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx2 import Response as BrowserAnswer
-from sqlalchemy import Engine, text
 from webauth.config import WebAuthConfig
 from webauth.oidc import OidcRelyingParty, TokenRequestPost
-from webauth.ports import AuditSink, SignInTransaction
+from webauth.ports import (
+    AuditSink,
+    SessionRecordStore,
+    SignInTransaction,
+    SubjectUserStore,
+)
 from webauth_testing import FakeIssuer
 
-from presentator.adapters.postgres.accounts import PostgresSubjectUserStore
-from presentator.adapters.postgres.sessions import PostgresSessions
-from presentator.adapters.postgres.sign_in import PostgresIdentityWrites
 from presentator.api.auth import START_SIGN_IN_PATH, PeopleAccess
 from presentator.application.preferences import Preferences
 from tests.presentator.application.support.fakes import (
@@ -26,7 +26,6 @@ from tests.presentator.application.support.fakes import (
 )
 from tests.presentator.application.support.person_instance_support import an_instance
 from tests.support.deck_owners import DeckOwners
-from tests.support.instance_settings import an_agent_front
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,
@@ -40,6 +39,12 @@ from tests.support.lobby import (
     an_issuer_calls,
 )
 from tests.support.lobby_app import a_browser_at, a_lobby_app
+from tests.support.scene_stores import (
+    StoredRows,
+    StoredTable,
+    StoresBuild,
+    in_memory_stores,
+)
 from tests.support.sign_in_support import (
     MEMBER,
     AccessTokenClaims,
@@ -49,23 +54,18 @@ from tests.support.sign_in_support import (
     the_query_of_signing_in,
 )
 
-_COUNTS = {
-    "users": text("SELECT count(*) FROM users"),
-    "sessions": text("SELECT count(*) FROM sessions"),
-}
-
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Scene:
-    """A lobby that signs people in through a fake issuer, over real stores."""
+    """A lobby that signs people in through a fake issuer, over identity stores."""
 
     lobby: Lobby
     issuer: FakeIssuer
     workload_refusals: WorkloadRefusals
-    engine: Engine
-    users: PostgresSubjectUserStore
+    users: SubjectUserStore
     audit: RecordingAudit
-    sessions: PostgresSessions
+    sessions: SessionRecordStore
+    rows: StoredRows
     relying_party: OidcRelyingParty
     config: WebAuthConfig
     clock: FrozenClock
@@ -111,27 +111,15 @@ class Scene:
         cookie = (browser or self.lobby.client).cookies[self.config.session_cookie_name]
         return cookie.rsplit(".", 1)[0]
 
-    def stored_sessions(self) -> dict[str, str | None]:
-        """The refresh token of every session row by its stored key."""
-        with self.engine.connect() as connection:
-            rows = connection.execute(
-                text("SELECT id_hash, refresh_token FROM sessions")
-            )
-            return {row.id_hash: row.refresh_token for row in rows}
-
     def stored_id_tokens(self) -> list[str | None]:
-        """The ID token of every session row, as the row holds it."""
-        with self.engine.connect() as connection:
-            return list(
-                connection.execute(text("SELECT id_token FROM sessions")).scalars()
-            )
+        """The ID token of every session, as the store holds it."""
+        return self.rows.id_tokens()
 
     def stored_tokens(self) -> list[str | None]:
-        return list(self.stored_sessions().values())
+        return self.rows.refresh_tokens()
 
-    def count(self, table: Literal["users", "sessions"]) -> int:
-        with self.engine.connect() as connection:
-            return int(connection.execute(_COUNTS[table]).scalar_one())
+    def count(self, table: StoredTable) -> int:
+        return self.rows.count(table)
 
 
 def _admin_of(token_clients: frozenset[str]) -> PeopleAccess | None:
@@ -168,9 +156,7 @@ def a_bearer(
 class SceneWiring:
     """The parts a scene replaces: sign-in seams, the realm, token clients, apps."""
 
-    transaction: Callable[[PostgresIdentityWrites], SignInTransaction] = lambda real: (
-        real
-    )
+    transaction: Callable[[SignInTransaction], SignInTransaction] = lambda real: real
     audit: Callable[[RecordingAudit], AuditSink] = lambda recording: recording
     realm: str = AN_ISSUER
     token_requests: Callable[[TokenRequestPost], TokenRequestPost] = lambda real: real
@@ -179,28 +165,28 @@ class SceneWiring:
     preferences: Preferences | None = None
 
 
-_PLAIN_SCENE = SceneWiring()
+A_PLAIN_SCENE = SceneWiring()
 
 
-def a_scene(engine: Engine, wiring: SceneWiring = _PLAIN_SCENE) -> Scene:
+def a_scene(
+    wiring: SceneWiring = A_PLAIN_SCENE, *, stores: StoresBuild = in_memory_stores
+) -> Scene:
     people = a_crowd()
     issuer = an_issuer(people.clock)
     workload_refusals = WorkloadRefusals(issuer)
-    users = PostgresSubjectUserStore(engine)
     recording = RecordingAudit()
-    writes = PostgresIdentityWrites(engine, wiring.audit(recording))
-    sessions = PostgresSessions(engine)
+    built = stores(wiring.audit(recording))
     issuer_calls = an_issuer_calls(
         post_token_request=wiring.token_requests(workload_refusals.post_token_request),
         fetch_key_set=issuer.fetch_key_set,
     )
     signing_in = SigningIn(
-        sessions=sessions,
-        transaction=wiring.transaction(writes),
+        sessions=built.sessions,
+        transaction=wiring.transaction(built.transaction),
         issuer_calls=issuer_calls,
         client=a_client(issuer=wiring.realm),
         decks=wiring.decks,
-        agent=an_agent_front(),
+        agent=built.agent,
     )
     lobby_over_the_stores = partial(
         a_lobby_app,
@@ -214,10 +200,10 @@ def a_scene(engine: Engine, wiring: SceneWiring = _PLAIN_SCENE) -> Scene:
         lobby=lobby,
         issuer=issuer,
         workload_refusals=workload_refusals,
-        engine=engine,
-        users=users,
+        users=built.users,
         audit=recording,
-        sessions=sessions,
+        sessions=built.sessions,
+        rows=built.rows,
         relying_party=a_relying_party(
             people.clock,
             post_token_request=issuer_calls.post_token_request,

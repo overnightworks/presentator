@@ -13,8 +13,8 @@ from pathlib import Path
 from typing import Final
 
 from presentator.api.auth import LOBBY_RATE_LIMIT
+from tests.presentator.adapters.support.postgres_scene import a_postgres_scene
 from tests.support.postgres import engine_from_environment
-from tests.support.sign_in_scene import a_scene
 from tests.support.two_processes import announce_ready_and_wait_for_go
 
 # Every sign-in of a process comes from one address, and each spends two requests
@@ -27,7 +27,7 @@ def main() -> None:
     """Connect, wait for the go-ahead, sign every subject in, write the events."""
     (events_file,) = sys.argv[1:]
     engine = engine_from_environment()
-    scene = a_scene(engine)
+    scene = a_postgres_scene(engine)
     announce_ready_and_wait_for_go()
     answers = [
         scene.sign_in(scene.browser(), subject=subject, username=subject)

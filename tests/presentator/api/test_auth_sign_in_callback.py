@@ -1,56 +1,45 @@
 """A member signs in through the issuer's return; every refusal shows its page.
 
 The issuer is a fake that signs with a key the test generated; the accounts and
-the sessions are the real Postgres stores on a database of its own.
+the sessions are webauth's single-process stores.
 """
 
 import base64
 import json
 from collections.abc import Callable
-from dataclasses import dataclass, replace
-from datetime import datetime, timedelta
+from datetime import timedelta
 from http import HTTPStatus
-from types import SimpleNamespace
-from typing import override
 from urllib.parse import parse_qs
 
 import pytest
-from fastapi import FastAPI
 from httpx2 import Response as BrowserAnswer
-from pydantic import SecretStr
-from sqlalchemy import Engine
-from sqlalchemy.exc import OperationalError
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 from webauth.ports import (
-    AccountEvent,
     AccountEventKind,
     AccountKind,
-    AuditSink,
-    SessionRecord,
 )
 
-from presentator.adapters.audit import LoggingAuditSink
 from presentator.api.auth import LOGOUT_PATH
 from presentator.application.identity import SESSION_LIFETIME
-from presentator.host import main
-from tests.support.instance_settings import a_settings
 from tests.support.lobby import AN_ISSUER
 from tests.support.lobby_reads import signed_in_username
-from tests.support.log_lines import json_lines, json_logged
+from tests.support.scene_stores import StoresBuild, in_memory_stores
 from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
 from tests.support.sign_in_support import (
     ADMIN,
     MEMBER,
-    SessionsAround,
     TransactionDouble,
     cookie_names,
     the_query_of_signing_in,
 )
 
-pytestmark = pytest.mark.imports_adapter
-
 _TOO_LONG_FOR_A_COOKIE = 4000
 _COOKIES_OF_A_SIGN_IN = 2
+
+
+@pytest.fixture
+def scene_stores() -> StoresBuild:
+    return in_memory_stores
 
 
 def _cookie(answer: BrowserAnswer, name_part: str) -> str:
@@ -264,11 +253,6 @@ def _in_groups_named_without_a_path(scene: Scene) -> BrowserAnswer:
     return scene.sign_in(groups=["presentator", "admin"])
 
 
-def _a_username_another_subject_holds(scene: Scene) -> BrowserAnswer:
-    scene.users.create_for_subject("subject-0", "felix", "user", AccountKind.PERSON)
-    return scene.sign_in(subject="subject-1", username="felix")
-
-
 _LOGIN_FAILED = "/login/login-failed"
 _NO_ACCESS = "/login/no-access"
 _REFUSALS = [
@@ -277,7 +261,6 @@ _REFUSALS = [
     pytest.param(_token_endpoint_down, _LOGIN_FAILED, id="token endpoint down"),
     pytest.param(_key_set_down, _LOGIN_FAILED, id="key set down"),
     pytest.param(_the_person_declined, _LOGIN_FAILED, id="the person declined"),
-    pytest.param(_a_username_another_subject_holds, _LOGIN_FAILED, id="username taken"),
     pytest.param(_in_another_group, _NO_ACCESS, id="another group"),
     pytest.param(_in_no_group, _NO_ACCESS, id="no group"),
     pytest.param(_in_groups_named_without_a_path, _NO_ACCESS, id="bare group names"),
@@ -352,15 +335,13 @@ def test_a_refusal_writes_no_session_and_no_account(
     drive(scene)
 
     assert scene.count("sessions") == 0
-    assert scene.count("users") == accounts_before + (
-        1 if drive is _a_username_another_subject_holds else 0
-    )
+    assert scene.count("users") == accounts_before
 
 
-def test_an_issuer_that_differs_in_case_from_the_bound_one_is_a_foreign_issuer(
-    engine: Engine,
-) -> None:
-    scene = a_scene(engine, SceneWiring(realm=AN_ISSUER.replace("auth.", "AUTH.")))
+def test_an_issuer_that_differs_in_case_from_the_bound_one_is_a_foreign_issuer() -> (
+    None
+):
+    scene = a_scene(SceneWiring(realm=AN_ISSUER.replace("auth.", "AUTH.")))
 
     page = scene.sign_in()
 
@@ -378,147 +359,11 @@ def test_a_signed_in_person_stays_signed_in_while_the_issuer_is_down(
     assert scene.lobby.client.get("/").status_code == HTTPStatus.OK
 
 
-def test_one_callback_enters_the_transaction_once_on_a_worker_thread(
-    engine: Engine,
-) -> None:
+def test_one_callback_enters_the_transaction_once_on_a_worker_thread() -> None:
     double = TransactionDouble()
-    scene = a_scene(engine, SceneWiring(transaction=double.around))
+    scene = a_scene(SceneWiring(transaction=double.around))
 
     scene.sign_in()
 
     assert [step for step, _ in double.log] == ["entered", "left"]
     assert double.log[0] == ("entered", False)
-
-
-@dataclass(frozen=True)
-class DiskFailingSessions(SessionsAround):
-    """The real session store, whose `create` raises each of `failures` once."""
-
-    failures: list[Exception]
-
-    @override
-    def create(
-        self,
-        user_id: str,
-        *,
-        session_id: str,
-        now: datetime,
-        expires_at: datetime,
-        refresh_token: SecretStr | None,
-        id_token: SecretStr | None,
-        account_language: str | None,
-    ) -> SessionRecord:
-        if self.failures:
-            raise self.failures.pop()
-        return super().create(
-            user_id,
-            session_id=session_id,
-            now=now,
-            expires_at=expires_at,
-            refresh_token=refresh_token,
-            id_token=id_token,
-            account_language=account_language,
-        )
-
-
-def test_a_store_failure_inside_the_callback_leaves_no_account_no_session_and_no_audit(
-    engine: Engine,
-) -> None:
-    failures: list[Exception] = [OperationalError(None, None, Exception("disk I/O"))]
-    double = TransactionDouble(
-        through=lambda stores: replace(
-            stores, sessions=DiskFailingSessions(stores.sessions, failures)
-        )
-    )
-    scene = a_scene(engine, SceneWiring(transaction=double.around))
-    browser = scene.browser(raise_server_exceptions=False)
-
-    failed = scene.sign_in(browser)
-
-    assert failed.status_code == HTTPStatus.SERVICE_UNAVAILABLE
-    assert DEFAULT_SESSION_COOKIE_NAME not in cookie_names(failed)
-    assert (scene.count("users"), scene.count("sessions")) == (0, 0)
-    assert scene.audit.events == []
-    retried = scene.sign_in(browser)
-    assert retried.status_code == HTTPStatus.SEE_OTHER
-    assert (scene.count("users"), scene.count("sessions")) == (1, 1)
-    assert [event.kind for event in scene.audit.events] == [
-        AccountEventKind.USER_CREATED
-    ]
-
-
-def test_a_username_another_account_holds_writes_nothing_and_closes_the_transaction(
-    scene: Scene,
-) -> None:
-    refused = _a_username_another_subject_holds(scene)
-
-    assert refused.headers["location"] == _LOGIN_FAILED
-    assert (scene.count("users"), scene.count("sessions")) == (1, 0)
-    assert scene.audit.events == []
-    scene.users.create_for_subject("subject-2", "anna", "user", AccountKind.PERSON)
-    assert scene.users.get("subject-2") is not None
-
-
-def test_the_audit_sink_logs_the_event_the_person_and_the_roles_at_info(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    sink: AuditSink = LoggingAuditSink()
-
-    with json_logged(capsys) as logged:
-        sink.account_event(
-            AccountEvent(
-                kind=AccountEventKind.ROLE_CHANGED,
-                actor_id=None,
-                subject_id="subject-1",
-                role="admin",
-                previous_role="user",
-            )
-        )
-
-    (line,) = logged.lines
-    assert line["event"] == "account_event.recorded"
-    assert line["level"] == "info"
-    assert line["kind"] == AccountEventKind.ROLE_CHANGED.value
-    assert line["sub"] == "subject-1"
-    assert "subject_id" not in line
-    assert (line["role"], line["previous_role"]) == ("admin", "user")
-
-
-@pytest.mark.usefixtures("json_logging")
-def test_an_audit_record_reaches_stdout_as_json_after_the_hosts_logging_setup(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    monkeypatch.setattr(main, "load_settings", a_settings)
-
-    def an_instance_without_a_server(
-        settings: object, issuer_calls: object, migrations_directory: object
-    ) -> SimpleNamespace:
-        del settings, issuer_calls, migrations_directory
-        return SimpleNamespace(lobby=FastAPI())
-
-    monkeypatch.setattr(main, "build_instance", an_instance_without_a_server)
-
-    async def without_serving(
-        instance: SimpleNamespace, settings: object, stop_line: object
-    ) -> None:
-        del instance, settings, stop_line
-
-    monkeypatch.setattr(main, "serve", without_serving)
-
-    main.main([])
-    LoggingAuditSink().account_event(
-        AccountEvent(
-            kind=AccountEventKind.USER_CREATED,
-            actor_id=None,
-            subject_id="subject-9",
-            role="user",
-        )
-    )
-
-    (audit,) = [
-        line
-        for line in json_lines(capsys.readouterr().out)
-        if line["event"] == "account_event.recorded"
-    ]
-    assert audit["service"] == "presentator"
-    assert audit["level"] == "info"

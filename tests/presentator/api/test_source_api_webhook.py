@@ -40,8 +40,6 @@ from tests.presentator.application.support.fakes import (
     FakeSourceStore,
 )
 
-pytestmark = pytest.mark.imports_adapter
-
 _NAME = A_SOURCE_NAME
 _SSH = "git@git.example.invalid:talks.git"
 _CREATED_AND_RENEWED = 2
