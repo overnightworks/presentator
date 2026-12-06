@@ -41,7 +41,7 @@ from presentator.agent.backend import (
     SHOW_SLIDE,
     GatewayAnswerer,
     GatewayBackend,
-    gateway_answerer,
+    copresenter_gateway,
     turn_person,
 )
 from presentator.agent.voice_loop import LeasedBackend, TalkLease
@@ -95,7 +95,9 @@ def answerer_over(
     transport: httpx2.AsyncBaseTransport, *, issuer: str = AN_ISSUER
 ) -> GatewayAnswerer:
     relying_party = a_relying_party(FrozenClock(instant=NOW), issuer=issuer)
-    return gateway_answerer(an_agent_config(), relying_party, transport=transport)
+    return GatewayAnswerer(
+        copresenter_gateway(an_agent_config(), transport=transport), relying_party
+    )
 
 
 def answerer_on_a_ticking_clock(
@@ -665,10 +667,11 @@ async def test_one_asks_end_leaves_another_intact() -> None:
         await first_left.wait()
         return httpx2.Response(200, content=completion("Zweite Antwort.").body)
 
-    answerer = gateway_answerer(
-        an_agent_config(),
+    answerer = GatewayAnswerer(
+        copresenter_gateway(
+            an_agent_config(), transport=httpx2.MockTransport(reply_for)
+        ),
         a_relying_party(FrozenClock(instant=NOW)),
-        transport=httpx2.MockTransport(reply_for),
     )
 
     async def ask(message: str) -> str:

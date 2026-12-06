@@ -3,6 +3,8 @@
 Composition only: it names the adapter behind each port, as the composition root does.
 """
 
+from collections.abc import Awaitable, Callable
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Final
@@ -14,7 +16,7 @@ from presentator.adapters.sentences import split_sentences
 from presentator.adapters.session_access import SessionAccess
 from presentator.adapters.shared_redis import SharedRedis
 from presentator.adapters.speech import SpeechHearing, SpeechSpeaking
-from presentator.agent.backend import copresenter_gateway, gateway_answerer
+from presentator.agent.backend import GatewayAnswerer, copresenter_gateway
 from presentator.agent.voice_loop import VoiceLoopTalks
 from presentator.api.copresenter import CoPresenterSurface
 from presentator.api.health import Stopping
@@ -41,10 +43,20 @@ class SurfaceOwners:
     stopping: Stopping
 
 
-def copresenter_surface(
-    settings: Settings, owners: SurfaceOwners
-) -> CoPresenterSurface:
-    """What only a signed-in admin may reach at the talk host: the gateway's answers."""
+@dataclass(frozen=True, slots=True)
+class BuiltCoPresenter:
+    """The co-presenter surface, and the close of the gateway backends it holds."""
+
+    surface: CoPresenterSurface
+    aclose: Callable[[], Awaitable[None]]
+
+
+def copresenter_surface(settings: Settings, owners: SurfaceOwners) -> BuiltCoPresenter:
+    """What only a signed-in admin may reach at the talk host: the gateway's answers.
+
+    The surface holds two gateway backends, one for answers and one for talks;
+    `aclose` closes each once, after the last turn has ended.
+    """
     sessions = owners.sessions
     decks = owners.decks
     web_auth = owners.web_auth
@@ -52,8 +64,16 @@ def copresenter_surface(
     redis = owners.redis
     stopping = owners.stopping
     agent = settings.agent.configured(settings.realm.ai_group)
-    answers = gateway_answerer(agent, web_auth.relying_party)
-    return CoPresenterSurface(
+    answering_backend = copresenter_gateway(agent)
+    talking_backend = copresenter_gateway(agent)
+    answers = GatewayAnswerer(answering_backend, web_auth.relying_party)
+
+    async def aclose() -> None:
+        async with AsyncExitStack() as closing:
+            closing.push_async_callback(answering_backend.aclose)
+            closing.push_async_callback(talking_backend.aclose)
+
+    surface = CoPresenterSurface(
         use=CoPresenterUse(
             answers=answers,
             speech=SpeechHearing(
@@ -66,7 +86,7 @@ def copresenter_surface(
             speaking=SpeechSpeaking(
                 settings.speech_service, voices=settings.speech_voices
             ),
-            talks=VoiceLoopTalks(copresenter_gateway(agent), web_auth.relying_party),
+            talks=VoiceLoopTalks(talking_backend, web_auth.relying_party),
             person_access=SessionAccess(
                 web_auth.relying_party,
                 sessions,
@@ -80,6 +100,7 @@ def copresenter_surface(
         stopping=stopping,
         drain_seconds=settings.talk_drain_seconds,
     )
+    return BuiltCoPresenter(surface=surface, aclose=aclose)
 
 
 def ask_limiter_of(redis: SharedRedis, *, deadline_seconds: float) -> AskLimiter:

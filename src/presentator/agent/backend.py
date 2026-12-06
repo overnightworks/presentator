@@ -14,6 +14,7 @@ from agents.agent_file import load_agent
 from agents.backend import (
     AgentBackend,
     GroupSource,
+    HeldAgentBackend,
     TurnEvent,
     TurnPerson,
     TurnStopKind,
@@ -373,18 +374,6 @@ def _refuse(stopped: TurnStopped) -> NoReturn:
 
 def copresenter_gateway(
     config: AgentConfig, *, transport: httpx2.AsyncBaseTransport | None = None
-) -> GatewayBackend:
+) -> HeldAgentBackend:
     """The backend over the gateway the configuration names, with the slide tool."""
     return GatewayBackend(config, tools=[SHOW_SLIDE], transport=transport)
-
-
-def gateway_answerer(
-    config: AgentConfig,
-    relying_party: OidcRelyingParty,
-    *,
-    transport: httpx2.AsyncBaseTransport | None = None,
-) -> GatewayAnswerer:
-    """The answerer over the gateway the configuration names."""
-    return GatewayAnswerer(
-        copresenter_gateway(config, transport=transport), relying_party
-    )
