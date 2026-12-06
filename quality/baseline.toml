@@ -1,8 +1,5 @@
 # Measured by `quality check --fix`. Entries only ever go down.
 
-[ccn."packages/slidev/e2e/overlay-render-pass.browser.spec.ts"]
-"inspectRoot" = 19
-
 [ccn."packages/slidev/e2e/presenter-overlay-harness.ts"]
 "createOverlayDeckServer" = 17
 "startServer" = 41
