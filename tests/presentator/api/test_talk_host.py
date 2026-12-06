@@ -1,7 +1,6 @@
 """The talk host signs people in by itself, and the lobby shows what it refused."""
 
 from http import HTTPStatus
-from typing import cast
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 import pytest
@@ -15,8 +14,9 @@ from webauth.middleware.security_headers import (
     REFERRER_POLICY,
     STRICT_TRANSPORT_SECURITY,
 )
+from webauth.sign_in_routes import SignInPaths
 
-from presentator.api.auth import LOBBY_SIGN_IN, START_SIGN_IN_PATH, TALK_SIGN_IN
+from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.api.talk import TALK_PERMISSIONS_POLICY, talk_content_security_policy
 from presentator.contracts.words import SOURCE_LANGUAGE
 from tests.support.lobby import (
@@ -190,8 +190,8 @@ def test_signed_out_a_form_to_the_talk_host_is_sent_to_its_sign_in_too(
 
 
 _SESSION_PROBES = [
-    pytest.param(A_BROWSERS_ADDRESS, cast("str", LOBBY_SIGN_IN.session), id="lobby"),
-    pytest.param(A_TALK_ADDRESS, cast("str", TALK_SIGN_IN.session), id="talk host"),
+    pytest.param(A_BROWSERS_ADDRESS, SignInPaths.session_path, id="lobby"),
+    pytest.param(A_TALK_ADDRESS, SignInPaths.session_path, id="talk host"),
 ]
 
 
