@@ -278,7 +278,7 @@ def test_a_page_is_not_reachable_by_token(scene: Scene) -> None:
     answer = scene.browser().get("/", headers=bearer(scene) | {"accept": "text/html"})
 
     assert answer.status_code == HTTPStatus.FOUND
-    assert answer.headers["location"].startswith("/login")
+    assert answer.headers["location"].startswith(f"{START_SIGN_IN_PATH}?next=")
     assert scene.count("users") == 0
 
 
