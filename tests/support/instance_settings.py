@@ -54,9 +54,8 @@ A_GATEWAY_KEY: Final = "gateway-key-MARKER"
 A_GATEWAY_KEY_FILE: Final = _write_throwaway_file(f"{A_GATEWAY_KEY}\n")
 A_GATEWAY_ORIGIN: Final = "http://gateway.test:4000"
 A_SPEECH_SERVICE: Final = "http://speech.test:8080"
-# The login and admin groups are the live realm's, which the tokens of the tests
-# carry; the MCP scope, the two MCP groups and the MCP client differ from the
-# live ones, so a name still fixed in the code fails a test.
+# The MCP scope, the two MCP groups and the MCP client differ from the live
+# ones, so a name still fixed in the code fails a test.
 A_REALM: Final = RealmSettings(
     client_id=A_CLIENT_ID,
     login_group=A_LOGIN_GROUP,

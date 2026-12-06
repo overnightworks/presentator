@@ -12,7 +12,6 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Final, Self
 
-from agents.mcp_wire import MCP_ENDPOINT_PATH
 from fastapi import FastAPI, Response
 from fastapi.testclient import TestClient
 from httpx2 import Request as BrowserRequest
@@ -155,7 +154,7 @@ A_ADMIN_GROUP: Final = GroupPath("/apps/presentator/admin")
 # test whose subject is the real front drives it through `an_agent_front`.
 A_PLAIN_AGENT_FRONT: Final = AgentFront(
     install_resource=lambda _lobby: ProtectedResource(
-        url=f"{A_BROWSERS_ADDRESS}{MCP_ENDPOINT_PATH}",
+        url=f"{A_BROWSERS_ADDRESS}/no-agent-endpoint-test",
         scope="a-scope-no-agent-asks-for",
         required_group=GroupPath("/no-agents-test"),
         agent_group=GroupPath("/no-agent-accounts-test"),
