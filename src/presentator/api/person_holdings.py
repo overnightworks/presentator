@@ -6,7 +6,7 @@ frame that webauth writes (`webauth.people`), and nothing more.
 
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from enum import Enum
 from typing import Final
 
@@ -46,7 +46,7 @@ class PresentatorHoldings:
         data = (
             {}
             if exported.data == _NOTHING_KEPT
-            else _plain_mapping(asdict(exported.data))
+            else _plain_mapping(exported.data.as_export_mapping())
         )
         return HeldExport(
             data=data,
