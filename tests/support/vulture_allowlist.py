@@ -62,7 +62,6 @@ words.SOURCE_LANGUAGE
 
 # The generated words module carries the message token that no server code
 # renders yet.
-words.message_text
 
 # The keyword gaps of `words.message` are typed as fields of a private
 # `TypedDict`, which only a read through `Any` can name.
