@@ -17,6 +17,8 @@ from tests.support.lobby import A_BROWSERS_ADDRESS, A_BROWSERS_HEADERS
 
 pytestmark = pytest.mark.usefixtures("redis_environment", "served_database")
 
+# One backend answers questions, one runs talks.
+_BACKENDS_BUILT = 2
 
 type ServedByMain = tuple[list[ASGIApp], list[uvicorn.Config], list[Stopping]]
 
@@ -81,8 +83,8 @@ def test_the_shutdown_closes_each_gateway_backend_the_composition_built_once(
         assert not closed
         browser.get("/health")
 
-    assert len(closed) == 2
-    assert len({id(backend) for backend in closed}) == 2
+    assert len(closed) == _BACKENDS_BUILT
+    assert len({id(backend) for backend in closed}) == _BACKENDS_BUILT
 
 
 def test_the_composition_root_hands_the_server_the_stopping_its_app_answers_by(

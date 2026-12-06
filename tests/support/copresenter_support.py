@@ -17,7 +17,7 @@ from sqlalchemy import text
 
 from presentator.adapters.sentences import split_sentences
 from presentator.adapters.session_access import SessionAccess
-from presentator.agent.backend import gateway_answerer
+from presentator.agent.backend import GatewayAnswerer, copresenter_gateway
 from presentator.api.copresenter import CHECK_INTERVAL_SECONDS, CoPresenterSurface
 from presentator.api.health import never_stopping
 from presentator.application.copresenter import CoPresenterUse
@@ -705,8 +705,9 @@ def drive(engine: Engine, scenario: Scenario = Scenario()) -> Run:
         return CoPresenterSurface(
             use=CoPresenterUse(
                 answers=WitnessedAnswers(
-                    gateway_answerer(
-                        an_agent_config(), auth.relying_party, transport=gateway
+                    GatewayAnswerer(
+                        copresenter_gateway(an_agent_config(), transport=gateway),
+                        auth.relying_party,
                     ),
                     errors,
                 ),

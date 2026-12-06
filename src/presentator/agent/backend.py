@@ -377,4 +377,3 @@ def copresenter_gateway(
 ) -> HeldAgentBackend:
     """The backend over the gateway the configuration names, with the slide tool."""
     return GatewayBackend(config, tools=[SHOW_SLIDE], transport=transport)
-
