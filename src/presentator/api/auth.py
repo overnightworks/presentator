@@ -112,7 +112,6 @@ LOBBY_SIGN_IN: Final = SignInPaths()
 TALK_SIGN_IN: Final = SignInPaths(logout=None, backchannel_logout=None)
 START_SIGN_IN_PATH: Final = LOBBY_SIGN_IN.start
 SIGN_IN_CALLBACK_PATH: Final = LOBBY_SIGN_IN.callback
-SESSION_PROBE_PATH: Final = cast("str", LOBBY_SIGN_IN.session)
 LOGOUT_PATH: Final = cast("str", LOBBY_SIGN_IN.logout)
 BACKCHANNEL_LOGOUT_PATH: Final = cast("str", LOBBY_SIGN_IN.backchannel_logout)
 _SETUP: Final = "/setup"
@@ -167,9 +166,7 @@ _PUBLIC_RULES: Final = (
 # claims, but never on these: a missing asset, API or server route stays the
 # framework's 404 instead of becoming the app.
 _NEVER_THE_SHELL: Final = PathRules(
-    exact=frozenset(
-        {START_SIGN_IN_PATH, SESSION_PROBE_PATH, LOGOUT_PATH, HEALTH_PATH, _SETUP}
-    ),
+    exact=frozenset({LOGOUT_PATH, HEALTH_PATH, _SETUP}),
     prefixes=(
         _PERSON_API,
         _INSIDE_APP_ASSETS,
