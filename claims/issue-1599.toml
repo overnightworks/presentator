@@ -1,0 +1,8 @@
+claim_id = "00ebf55237534a3ab8d6a3ca07841fd0"
+agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
+role = "builder"
+base = "cd8ffa0ad9c9fe11b82206dca45b3c7e840ad9b0"
+branch = "claude/issue-1599-scene-single-process-stores"
+scope = ["quality/baseline.toml", "tests/presentator/adapters", "tests/presentator/api", "tests/presentator/host", "tests/support"]
+opened_commit = "2f31e9a13d6c36ee9c6b5e4d0c985eb98b42e3d8"
+whole_reason = "One Scene and the six modules on it switch together; splitting would leave a module on a Scene build that no longer exists."
