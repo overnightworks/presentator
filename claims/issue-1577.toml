@@ -1,8 +1,0 @@
-claim_id = "0dbd7d4d51ae4320932b8ce490cd4419"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "bdc6779952c9eab53704af61e2d6a15a6ed680c1"
-branch = "claude/issue-1577-four-api-support-modules-split-their-pos"
-scope = ["quality/baseline.toml", "tests/presentator/adapters", "tests/presentator/agent", "tests/presentator/api", "tests/presentator/application/support/fakes.py", "tests/presentator/application/test_spoken_answer.py", "tests/presentator/host", "tests/support"]
-opened_commit = "7eedccabda153f6bf7f4967b4c1c4ea85e5872f0"
-whole_reason = "One split of four support modules whose moved names about 45 importers read; the halves and their importers must move together or the suite breaks."
