@@ -17,6 +17,8 @@ from tests.support.postgres import (
 )
 from tests.support.two_processes import HOST_PROCESS_SECONDS, two_presentators
 
+pytestmark = pytest.mark.integration
+
 _A_REVISION_ONLY_A_NEWER_RELEASE_KNOWS = "9999"
 _WAITING_FOR_A_LOCK = """
 SELECT count(*) FROM pg_locks

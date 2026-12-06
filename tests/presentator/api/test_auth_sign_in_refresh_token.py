@@ -15,6 +15,8 @@ from tests.support.leak_support import everything_shown
 from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
 from tests.support.sign_in_support import cookie_names, hands_out_the_refresh_token
 
+pytestmark = pytest.mark.imports_adapter
+
 _MARKER = "rt-MARKER"
 _LOGGERS = ("uvicorn.error", "webauth", "presentator")
 

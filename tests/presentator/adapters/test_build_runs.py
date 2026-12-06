@@ -20,6 +20,8 @@ from tests.presentator.adapters.support.person_postgres_support import (
 )
 from tests.support.log_lines import json_logged
 
+pytestmark = pytest.mark.integration
+
 
 def a_run(root: Path, name: str) -> Path:
     """A real run: its `out` directory holds a talk and a PDF."""

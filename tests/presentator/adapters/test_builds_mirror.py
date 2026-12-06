@@ -15,6 +15,8 @@ from tests.support.deck_source_support import a_deck, a_source
 from tests.support.git_remote import EXAMPLE_SLUG, GitRemote
 from tests.support.log_lines import json_logged
 
+pytestmark = pytest.mark.integration
+
 _A_NAME_PAST_THE_TARGET_FILESYSTEMS_NAME_LIMIT = "n" * 300
 
 

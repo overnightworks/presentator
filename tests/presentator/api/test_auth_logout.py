@@ -27,6 +27,8 @@ from tests.support.people import a_session_id
 from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
 from tests.support.sign_in_support import SessionsAround, TransactionDouble
 
+pytestmark = pytest.mark.imports_adapter
+
 _A_FORM = {"content-type": "application/x-www-form-urlencoded"}
 _END_SESSION = a_client()
 _HIDDEN_FIELD = re.compile(r'<input type="hidden" name="([^"]+)" value="([^"]*)">')

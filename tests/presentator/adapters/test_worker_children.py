@@ -53,6 +53,8 @@ from tests.support.worker_support import (
     wake_until_ended,
 )
 
+pytestmark = pytest.mark.integration
+
 OWN_UID = os.getuid()
 OWN_GID = os.getgid()
 REAL_SPAWN = partial(spawn_gated, identity=OWN_IDENTITY)

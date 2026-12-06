@@ -21,7 +21,7 @@ from tests.support.people import a_session_id, seed_user
 _STARTED = datetime(2026, 1, 15, 9, tzinfo=UTC)
 _ADMIN = User(id="id-of-felix", username="felix", role=Role.ADMIN)
 
-pytestmark = pytest.mark.usefixtures("served_database")
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("served_database")]
 
 
 @pytest.fixture

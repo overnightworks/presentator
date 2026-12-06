@@ -12,6 +12,8 @@ from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.adapters.postgres.sign_in import PostgresIdentityWrites
 from tests.support.postgres import engine_on
 
+pytestmark = pytest.mark.integration
+
 
 @dataclass(frozen=True, slots=True)
 class _WritesOver:

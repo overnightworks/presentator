@@ -9,6 +9,8 @@ from presentator.contracts.decks import BuildStoreUnavailableError
 from tests.support.log_lines import events_of, json_logged
 from tests.support.object_store import ObjectStore, no_object_store_environment
 
+pytestmark = pytest.mark.integration
+
 _FAILED = "object_store.failed"
 
 

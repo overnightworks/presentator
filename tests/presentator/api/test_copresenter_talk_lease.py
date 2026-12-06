@@ -5,7 +5,11 @@ from __future__ import annotations
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Final
 
+import pytest
+
 from tests.support.talk_drive import A_LINE, HeldByAnotherPod, a_talk
+
+pytestmark = pytest.mark.imports_adapter
 
 if TYPE_CHECKING:
     from sqlalchemy import Engine

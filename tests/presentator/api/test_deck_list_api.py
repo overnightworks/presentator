@@ -36,6 +36,8 @@ from tests.support.lobby_app import a_lobby
 from tests.support.sign_in_scene import SceneWiring, a_bearer, a_scene
 from tests.support.sign_in_support import MEMBER
 
+pytestmark = pytest.mark.imports_adapter
+
 
 def a_commit() -> str:
     return "a3f19c2b8d4e5f60718293a4b5c6d7e8f9012345"

@@ -23,6 +23,8 @@ from tests.support.worker_support import (
     ScriptedLife,
 )
 
+pytestmark = pytest.mark.integration
+
 CONTROLLER_UMASK = 0o077
 
 

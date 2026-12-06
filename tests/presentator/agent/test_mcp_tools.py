@@ -20,6 +20,8 @@ from presentator.agent.mcp import marked_tools
 from tests.presentator.agent.support.mcp_world import World
 from tests.support.sign_in_scene import SceneWiring, a_scene
 
+pytestmark = pytest.mark.integration
+
 _METHODS = frozenset({"get", "put", "post", "delete", "patch"})
 
 

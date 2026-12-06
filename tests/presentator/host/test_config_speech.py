@@ -18,6 +18,8 @@ from tests.support.instance_settings import A_SPEECH_SERVICE, a_settings
 from tests.support.lobby import A_SPEECH_SCOPE
 from tests.support.log_lines import json_lines
 
+pytestmark = pytest.mark.integration
+
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path

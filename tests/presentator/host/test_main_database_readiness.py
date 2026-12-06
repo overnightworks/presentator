@@ -18,6 +18,8 @@ from tests.presentator.host.support.revision_history import a_longer_history
 from tests.support.log_lines import json_logged
 from tests.support.postgres import engine_on
 
+pytestmark = pytest.mark.integration
+
 _A_REVISION_ONLY_A_NEWER_RELEASE_KNOWS = "9999"
 _A_PASSWORD = "a-password-that-must-not-leak"  # noqa: S105
 _NOTHING_LISTENS_HERE = "postgresql://nobody@127.0.0.1:1/nothing"

@@ -15,6 +15,8 @@ from tests.support.worker_support import (
     sender_leg,
 )
 
+pytestmark = pytest.mark.integration
+
 SENDER_WAIT = 3
 
 

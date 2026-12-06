@@ -29,6 +29,8 @@ from tests.support.worker_support import (
     PRIVATE_MODE,
 )
 
+pytestmark = pytest.mark.integration
+
 DECK_MODE_REPORTER = """
 import os, stat, sys
 mode = stat.S_IMODE(os.stat(sys.argv[3]).st_mode)

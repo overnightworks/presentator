@@ -39,6 +39,8 @@ from tests.support.postgres import (
 )
 from tests.support.sign_in_support import ADMIN
 
+pytestmark = pytest.mark.integration
+
 _WAIT_SECONDS = 60
 _POLL_SECONDS = 0.05
 # Neither process ticks inside a test that triggers its refreshes by request.

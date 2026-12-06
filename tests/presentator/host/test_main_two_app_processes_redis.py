@@ -11,6 +11,8 @@ from presentator.api.health import HEALTH_PATH
 from tests.presentator.host.support.app_processes import Browser, serving_apps
 from tests.support.redis import relay_in_front_of
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.mark.usefixtures("environment")
 def test_the_request_one_past_the_sign_in_budget_is_refused_at_either_process(

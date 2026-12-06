@@ -17,6 +17,8 @@ from presentator.host.copresenter_surface import (
 from tests.presentator.agent.support.driving import on_an_event_loop
 from tests.support.redis import opened, stored_keys
 
+pytestmark = pytest.mark.integration
+
 _MILLISECONDS = 1000
 
 

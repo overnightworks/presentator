@@ -22,7 +22,7 @@ from tests.support.lobby import A_BROWSERS_ADDRESS, A_BROWSERS_HEADERS, an_issue
 from tests.support.people import seed_user
 from tests.support.sign_in_support import MEMBER, AccessTokenClaims, an_access_token
 
-pytestmark = pytest.mark.usefixtures("redis_environment")
+pytestmark = [pytest.mark.integration, pytest.mark.usefixtures("redis_environment")]
 
 _FIELD_OF = {
     "PRESENTATOR_AGENT__GATEWAY__ORIGIN": "agent.gateway.origin",

@@ -8,6 +8,7 @@ from http import HTTPStatus
 from urllib.parse import urlsplit
 
 import httpx2
+import pytest
 
 from tests.presentator.adapters.support.ask_lease_process import (
     FINISH_PATH,
@@ -21,6 +22,8 @@ from tests.support.copresenter_support import ASK, QUESTION
 from tests.support.log_lines import LogLine, json_lines_among
 from tests.support.redis import relay_in_front_of
 from tests.support.two_processes import HOST_PROCESS_SECONDS, TwoProcesses, two_modules
+
+pytestmark = pytest.mark.integration
 
 _MODULE = "tests.presentator.adapters.support.ask_lease_process"
 _LEASE_MILLISECONDS = 2000

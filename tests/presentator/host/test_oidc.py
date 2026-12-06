@@ -33,6 +33,8 @@ from tests.support.lobby import (
     a_preferences,
 )
 
+pytestmark = pytest.mark.integration
+
 _UNDECODABLE: bytes = b"fake-secret-bytes-\xff\xfe"
 
 

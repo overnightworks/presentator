@@ -35,6 +35,8 @@ from tests.support.lobby import (
 )
 from tests.support.talk_support import A_DECK, MEMBER, A, Hosts, two_hosts
 
+pytestmark = pytest.mark.imports_adapter
+
 if TYPE_CHECKING:
     from fastapi.testclient import TestClient
 

@@ -67,6 +67,8 @@ from tests.support.leak_support import everything_shown
 from tests.support.lobby import AN_API_GROUP, AN_ISSUER, NOW, a_relying_party
 from tests.support.log_lines import LoggedText, LogLine, events_of, json_logged
 
+pytestmark = pytest.mark.integration
+
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Awaitable, Callable
 

@@ -8,6 +8,8 @@ from presentator.adapters.deck_manifest import (
     titled_by,
 )
 
+pytestmark = pytest.mark.integration
+
 
 def test_a_manifest_names_its_title_and_language() -> None:
     manifest = read_manifest(b'title = "Kunden"\nlanguage = "en"\n', folder="talk")

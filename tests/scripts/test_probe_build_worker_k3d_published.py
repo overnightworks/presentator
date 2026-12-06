@@ -17,6 +17,8 @@ from tests.scripts.support.k3d_world import (
     issued_commands,
 )
 
+pytestmark = pytest.mark.integration
+
 CI_WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "ci.yml"
 
 

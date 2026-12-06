@@ -35,6 +35,8 @@ from tests.scripts.support.k3d_world import (
     Fixture,
 )
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.fixture
 def production_image(manifests_module: ModuleType) -> str:

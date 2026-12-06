@@ -28,6 +28,8 @@ from tests.support.lobby import (
 from tests.support.lobby_app import a_lobby
 from tests.support.sign_in_scene import Scene, a_scene
 
+pytestmark = pytest.mark.imports_adapter
+
 _FORM = "application/x-www-form-urlencoded"
 _JSON = "application/json"
 _CHUNK = 4096

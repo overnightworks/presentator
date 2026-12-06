@@ -30,6 +30,8 @@ from tests.support.log_lines import request_lines
 from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
 from tests.support.sign_in_support import ADMIN, AccessTokenClaims, an_access_token
 
+pytestmark = pytest.mark.imports_adapter
+
 _HAL = "hal-client"
 _MARKER = "zq-marker-7431"
 _NUMBER_MARKER = 987654321

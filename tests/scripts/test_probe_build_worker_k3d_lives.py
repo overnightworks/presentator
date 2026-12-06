@@ -29,6 +29,8 @@ from tests.scripts.support.k3d_world import (
     World,
 )
 
+pytestmark = pytest.mark.integration
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Cell:

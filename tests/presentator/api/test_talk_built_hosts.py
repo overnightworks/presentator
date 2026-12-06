@@ -14,6 +14,8 @@ from tests.support.lobby import A_TALK_ADDRESS, a_content_security_policy
 from tests.support.log_lines import request_lines
 from tests.support.talk_support import A_DECK, A, two_hosts
 
+pytestmark = pytest.mark.imports_adapter
+
 # Outside `form-action`, a source names no host when it is 'self', 'none',
 # 'unsafe-inline', 'unsafe-hashes', a hash or nonce, or the data: or blob:
 # scheme; every other spelling can admit one ('strict-dynamic' makes the

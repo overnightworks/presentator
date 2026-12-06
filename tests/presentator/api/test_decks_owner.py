@@ -36,6 +36,8 @@ from tests.support.lobby_app import a_lobby
 from tests.support.lobby_reads import deck_list, listed_titles
 from tests.support.talk_support import cookies_without_values, two_hosts
 
+pytestmark = pytest.mark.imports_adapter
+
 _COMMIT: Final = "a3f19c2b8d4e5f60718293a4b5c6d7e8f9012345"
 _B: Final = account_id_of(NEIGHBOUR)
 _A_SOURCE_URL: Final = "git@heimserver:decks.git"

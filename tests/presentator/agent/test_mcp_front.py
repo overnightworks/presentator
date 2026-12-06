@@ -47,6 +47,8 @@ from tests.support.log_lines import request_lines
 from tests.support.sign_in_scene import a_scene
 from tests.support.sign_in_support import ADMIN, MEMBER
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.fixture
 def world(engine: Engine) -> Iterator[World]:

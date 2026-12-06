@@ -18,6 +18,8 @@ from tests.presentator.adapters.support.person_postgres_support import (
 )
 from tests.support.people import erased
 
+pytestmark = pytest.mark.integration
+
 # What an erasure keeps of a person one of whose builds has no run: the
 # account, and the source with its decks.
 _KEPT = ("users", "sources", "decks")

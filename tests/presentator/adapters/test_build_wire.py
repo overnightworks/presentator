@@ -27,6 +27,8 @@ from presentator.adapters.build_wire import (
 from presentator.contracts.decks import StepKind
 from tests.support import worker_support as support
 
+pytestmark = pytest.mark.integration
+
 
 def test_status_is_the_wire_format_bytes(
     wire: tuple[socket.socket, socket.socket],

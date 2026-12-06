@@ -42,6 +42,8 @@ from tests.presentator.application.support.fakes import (
 )
 from tests.support.lobby import ADMIN
 
+pytestmark = pytest.mark.imports_adapter
+
 _OLD = "the-token-this-scenario-replaces"
 _NEW = "the-token-this-scenario-sends"
 _HTTPS = "https://git.example.invalid/talks.git"

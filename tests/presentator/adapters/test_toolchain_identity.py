@@ -18,6 +18,8 @@ from presentator.adapters.toolchain_identity import (
 )
 from presentator.contracts.decks import ToolchainIdentity
 
+pytestmark = pytest.mark.integration
+
 _REPOSITORY = Path(__file__).resolve().parents[3]
 _TOOLCHAIN = _REPOSITORY / "packages" / "slidev"
 

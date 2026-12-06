@@ -21,6 +21,8 @@ from tests.support.lobby import A_BROWSERS_ADDRESS, A_BROWSERS_HEADERS, Lobby, a
 from tests.support.lobby_app import a_browser_at, a_lobby_app
 from tests.support.people import seed_user
 
+pytestmark = pytest.mark.integration
+
 _PERSON = "id-of-felix"
 _NEIGHBOUR = "id-of-anna"
 

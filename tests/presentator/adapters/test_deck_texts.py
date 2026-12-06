@@ -13,6 +13,8 @@ from presentator.contracts.decks import Build, Deck
 from tests.support.deck_source_support import a_build, a_deck, a_source
 from tests.support.run_objects import A_CACHE_BOUND, DirectoryRunObjects
 
+pytestmark = pytest.mark.integration
+
 _TALK = "talk"
 _QUICK_SECONDS = 5
 _SLIDES = "# One\nfirst\n\n---\n\n# Two\nsecond\n\n<!-- notes for two -->\n"

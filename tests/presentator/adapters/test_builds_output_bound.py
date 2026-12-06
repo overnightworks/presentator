@@ -19,6 +19,8 @@ from tests.presentator.adapters.support.build_support import (
 from tests.support.deck_source_support import a_deck, a_source
 from tests.support.git_remote import EXAMPLE_SLUG, GitRemote
 
+pytestmark = pytest.mark.integration
+
 _PUSHED_AT = datetime(2026, 1, 15, 9, tzinfo=UTC)
 _ONLY_A_MEGABYTE_MAY_BE_LEFT = 1
 _A_MEGABYTE = 1024 * 1024

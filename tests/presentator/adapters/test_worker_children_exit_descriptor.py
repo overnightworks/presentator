@@ -30,6 +30,8 @@ from tests.support.worker_support import (
     serving_with,
 )
 
+pytestmark = pytest.mark.integration
+
 SHORT_SECONDS = 0.05
 POLL_SECONDS = 0.01
 

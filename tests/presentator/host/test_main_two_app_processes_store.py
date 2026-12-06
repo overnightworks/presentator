@@ -28,6 +28,8 @@ from tests.presentator.host.support.app_requests import (
 from tests.support.git_remote import EXAMPLE_SLUG, GitRemote
 from tests.support.object_store import ObjectStore
 
+pytestmark = pytest.mark.integration
+
 _THE_RUN = "SELECT built_run FROM decks"
 _TALK_PAGE = f"/deck/{EXAMPLE_SLUG}/"
 _PDF = f"/deck/{EXAMPLE_SLUG}/pdf"

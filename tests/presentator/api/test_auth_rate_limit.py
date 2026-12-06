@@ -27,6 +27,8 @@ from tests.support.lobby import (
 from tests.support.lobby_app import a_lobby_app, behind_the_front
 from tests.support.talk_support import Hosts
 
+pytestmark = pytest.mark.imports_adapter
+
 _AN_OTHER_PATH = "/somewhere-else"
 _A_DECK_FILE = f"{DECK_PATH}/a-deck/index.html"
 _FORWARDED_FOR = "x-forwarded-for"

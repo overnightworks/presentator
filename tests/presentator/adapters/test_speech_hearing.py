@@ -38,6 +38,8 @@ from tests.support.speech_service import (
     sending_then_reading,
 )
 
+pytestmark = pytest.mark.integration
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 

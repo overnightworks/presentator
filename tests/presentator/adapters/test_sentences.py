@@ -5,6 +5,8 @@ import pytest
 from presentator.adapters.sentences import split_sentences
 from presentator.application.spoken_answer import SpokenAnswer
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.mark.parametrize(
     ("text", "sentences"),

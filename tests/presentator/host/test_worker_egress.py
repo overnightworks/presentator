@@ -29,6 +29,8 @@ from tests.presentator.host.support.sealed_snapshot import (
     with_resource_bounds,
 )
 
+pytestmark = pytest.mark.integration
+
 SENT = "sent"
 
 

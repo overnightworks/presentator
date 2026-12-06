@@ -2,11 +2,15 @@
 
 from pathlib import Path
 
+import pytest
+
 from presentator.contracts.decks import ToolchainIdentity
 from tests.presentator.adapters.support.build_support import (
     builds_under,
     on_this_machine,
 )
+
+pytestmark = pytest.mark.integration
 
 
 def test_the_runner_answers_the_identity_it_was_handed(tmp_path: Path) -> None:

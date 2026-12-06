@@ -39,6 +39,8 @@ from tests.presentator.adapters.support.build_worker_support import (
 from tests.support import worker_support as support
 from tests.support.log_lines import json_logged
 
+pytestmark = pytest.mark.integration
+
 
 def exchanged_with(
     step: BuildStep,

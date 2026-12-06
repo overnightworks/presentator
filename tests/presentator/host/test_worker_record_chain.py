@@ -41,6 +41,8 @@ from tests.support.worker_support import (
     connect_when_serving,
 )
 
+pytestmark = pytest.mark.integration
+
 FORGER = """
 import os, sys
 os.pwrite(int(sys.argv[2]), bytes.fromhex(sys.argv[3]), 0)

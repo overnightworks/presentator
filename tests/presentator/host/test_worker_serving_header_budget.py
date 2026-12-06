@@ -19,6 +19,8 @@ from tests.support.worker_support import (
     proven,
 )
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.mark.parametrize(
     ("inspection_takes", "release_takes", "events", "budgets"),

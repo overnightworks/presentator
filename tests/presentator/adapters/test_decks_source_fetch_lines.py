@@ -24,6 +24,8 @@ from tests.support.git_remote import GitRemote, with_the_program
 from tests.support.log_lines import json_logged
 from tests.support.mirror_support import FixedSecret
 
+pytestmark = pytest.mark.integration
+
 
 def test_a_poll_that_reaches_a_source_writes_one_ok_fetch_line_with_its_duration(
     remote: GitRemote,

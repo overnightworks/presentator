@@ -29,6 +29,8 @@ from tests.support.deck_source_support import (
 )
 from tests.support.postgres import NO_FENCE
 
+pytestmark = pytest.mark.integration
+
 _TRIED_AT = datetime(2026, 1, 15, 10, tzinfo=UTC)
 _SLUG = "kundenfeedback"
 

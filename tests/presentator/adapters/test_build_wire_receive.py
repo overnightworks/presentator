@@ -33,6 +33,8 @@ from tests.support.worker_support import (
     open_descriptor_targets,
 )
 
+pytestmark = pytest.mark.integration
+
 SENDER_JOIN_SECONDS = 10
 SHORT_RECEIVE_BYTES = 4096
 DEFAULT_MEGABYTES = 300

@@ -20,6 +20,8 @@ from tests.presentator.adapters.support.source_stores_support import (
 from tests.presentator.adapters.support.source_writer_process import a_source_write
 from tests.support.postgres import NO_FENCE, engine_on
 
+pytestmark = pytest.mark.integration
+
 _OWNER = "the-owner"
 
 

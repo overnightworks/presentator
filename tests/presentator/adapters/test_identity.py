@@ -35,6 +35,8 @@ from tests.support.people import (
 )
 from tests.support.redis import in_process_rate_limits
 
+pytestmark = pytest.mark.integration
+
 _NOW = datetime(2026, 1, 15, 9, tzinfo=UTC)
 _ID_MARKER = "id-MARKER-4f7c1e"
 

@@ -30,6 +30,8 @@ from tests.presentator.host.support.worker_boundary import (
 from tests.presentator.host.support.worker_lines import refusal_reasons
 from tests.support.log_lines import LoggedText
 
+pytestmark = pytest.mark.integration
+
 UNLIMITED = "unlimited"
 MAXIMUM = str(MAXIMUM_PROCESSES)
 ABOVE_MAXIMUM = str(MAXIMUM_PROCESSES + 1)

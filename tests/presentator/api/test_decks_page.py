@@ -38,6 +38,8 @@ from tests.support.lobby_app import a_lobby, a_signed_in_lobby
 from tests.support.swapped_build import a_swapped_build
 from tests.support.talk_support import ONLY_THIS_TEST_WROTE_IT, a_talk_host, two_hosts
 
+pytestmark = pytest.mark.imports_adapter
+
 _ADDRESS: Final = "git@heimserver:decks.git"
 _PAGE: Final = f"/deck/{SLUG}"
 _PROJECTOR: Final = f"/deck/{SLUG}/"

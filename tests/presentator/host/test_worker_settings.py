@@ -20,6 +20,8 @@ from presentator.host.worker_settings import (
 from tests.presentator.host.support.config_refusals import assert_refusal_never_quotes
 from tests.support.two_processes import HOST_PROCESS_SECONDS
 
+pytestmark = pytest.mark.integration
+
 TIMEOUT_VARIABLE = "PRESENTATOR_BUILD_TIMEOUT_SECONDS"
 MEGABYTES_VARIABLE = "PRESENTATOR_BUILD_OUTPUT_MEGABYTES"
 DESIGNED_DEFAULT_SECONDS = 300.0

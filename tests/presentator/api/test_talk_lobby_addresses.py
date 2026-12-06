@@ -26,6 +26,8 @@ from tests.support.talk_support import (
     two_hosts,
 )
 
+pytestmark = pytest.mark.imports_adapter
+
 _THE_THREE: Final = [A_DECK, B_DECK, NO_DECK]
 _SHAPES_OF_A_TALK: Final = [
     "presenter/",

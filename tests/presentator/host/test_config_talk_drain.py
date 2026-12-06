@@ -8,6 +8,8 @@ from pydantic import ValidationError
 from presentator.host.config import Settings
 from tests.support.instance_settings import a_settings
 
+pytestmark = pytest.mark.integration
+
 
 def _settings_with(**overrides: object) -> Settings:
     return Settings.model_validate({**a_settings().model_dump(), **overrides})

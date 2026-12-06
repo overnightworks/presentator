@@ -60,6 +60,8 @@ packages = ["src/presentator_gitmirror", "src/presentator"]
 addopts = "--strict-config --strict-markers --import-mode=importlib --durations=0 --durations-min=1 -m 'not live'"
 markers = [
   "live: journeys of the lobby and the talk that platform's live-check runs against a live origin (mise run live:journeys), never in CI",
+  "integration: a test module that reaches an adapter",
+  "imports_adapter: a core test module that still reaches an adapter, counted in quality/baseline.toml",
 ]
 pythonpath = ["."]
 testpaths = ["tests"]
@@ -213,7 +215,8 @@ forbidden_modules = [
 as_packages = true
 
 [[tool.importlinter.contracts]]
-id = "adapters-are-chosen-by-the-host"
+# quality reads the core from this id.
+id = "core-imports-no-adapter"
 name = "Only the host names an adapter"
 type = "forbidden"
 source_modules = [

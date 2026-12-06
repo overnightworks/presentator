@@ -30,6 +30,8 @@ from tests.support.worker_support import (
     step_leg,
 )
 
+pytestmark = pytest.mark.integration
+
 BUILD_SECONDS = 300.0
 WIRE_SPAWNS = 3
 FIRST_STEP_WAIT = 2

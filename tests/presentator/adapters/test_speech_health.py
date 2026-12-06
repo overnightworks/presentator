@@ -29,6 +29,8 @@ from tests.support.speech_service import (
     a_loopback_server,
 )
 
+pytestmark = pytest.mark.integration
+
 
 def readiness_of(fake: FakeSpeechService) -> CoPresenterReadiness:
     async def scenario() -> CoPresenterReadiness:

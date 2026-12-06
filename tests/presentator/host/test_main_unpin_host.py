@@ -10,6 +10,8 @@ from presentator.host import main
 from presentator_gitmirror.model import HostKey
 from tests.support.postgres import point_at
 
+pytestmark = pytest.mark.integration
+
 _THE_PINNED_KEY = HostKey(host="git.example", key="ssh-ed25519 AAAAthe-first-key")
 _THE_ROTATED_KEY = HostKey(host="git.example", key="ssh-ed25519 AAAAthe-rotated-key")
 _ANOTHER_HOSTS_KEY = HostKey(host="other.example", key="ssh-ed25519 AAAAother-key")

@@ -8,7 +8,7 @@
 "startServer" = 41
 
 [file_lines]
-"tests/presentator/adapters/test_builds.py" = 1043
+"tests/presentator/adapters/test_builds.py" = 1039
 "tests/presentator/adapters/test_decks.py" = 1161
 
 [function_lines."packages/slidev/e2e/presenter-overlay-harness.ts"]
@@ -17,7 +17,7 @@
 "startServer" = 175
 
 [function_lines."tests/presentator/adapters/test_decks.py"]
-"test_renewing_an_ssh_deploy_key_replaces_only_that_sources_encrypted_pair" = 66
+"test_renewing_an_ssh_deploy_key_replaces_only_that_sources_encrypted_pair" = 64
 
 [clones."tests/presentator/adapters/support/build_worker_support.py"]
 tree_of = [["tests/presentator/adapters/test_build_wire_walk.py", "tree_of"]]
@@ -34,6 +34,10 @@ test_a_nested_upload_over_a_controller_gets_status_built_talk_entries_end_and_eo
 
 [clones."tests/presentator/host/test_worker_record_life.py"]
 test_the_upload_wait_is_what_remains_of_the_budget_taken_at_the_accepted_exit = [["tests/presentator/host/test_worker_reply.py", "test_the_sender_wait_is_what_remains_of_the_reply_budget"]]
+
+[adapter_imports]
+"tests/presentator/api" = 39
+"tests/presentator/application" = 1
 
 [test_twins]
 "tests/conftest.py" = { helpers = 1 }

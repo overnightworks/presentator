@@ -24,6 +24,8 @@ from tests.support.deck_source_support import a_source, folders_under, mirrors_u
 from tests.support.git_remote import GitRemote, recording_every_git_launch
 from tests.support.log_lines import json_logged
 
+pytestmark = pytest.mark.integration
+
 _FIRST_PUSH = datetime(2026, 1, 15, 9, tzinfo=UTC)
 _NEXT_PUSH = _FIRST_PUSH + timedelta(hours=1)
 _A_TALK = {"talk/deck.toml": 'title = "Talk"\n', "talk/slides.md": "# Talk\n"}

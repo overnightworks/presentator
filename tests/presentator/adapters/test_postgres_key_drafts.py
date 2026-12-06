@@ -4,12 +4,15 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from threading import Barrier
 
+import pytest
 from sqlalchemy import Engine
 
 from presentator.contracts.decks import DeployKeyDraft
 from presentator.contracts.models import Role, User
 from tests.presentator.adapters.support.key_draft_support import a_key_drafts_store
 from tests.support.people import seed_user
+
+pytestmark = pytest.mark.integration
 
 _PUSHED_AT = datetime(2026, 1, 15, 9, tzinfo=UTC)
 _NOTICED_GONE_AT = datetime(2026, 1, 20, 9, tzinfo=UTC)

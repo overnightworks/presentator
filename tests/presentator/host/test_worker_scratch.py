@@ -15,6 +15,8 @@ from presentator.host.worker_scratch import (
 )
 from tests.presentator.host.support.sealed_snapshot import SYSV_HEADERS
 
+pytestmark = pytest.mark.integration
+
 # Object rows as a kernel lists them to a reader without CAP_IPC_OWNER.
 SYSV_OBJECT_ROWS = {
     "shm": (

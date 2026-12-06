@@ -15,6 +15,8 @@ from tests.support.log_lines import json_logged
 from tests.support.postgres import NO_DATABASE_HERE, engine_on, point_at
 from tests.support.redis import relay_in_front_of
 
+pytestmark = pytest.mark.integration
+
 
 def test_an_empty_database_is_refused_at_start_and_left_without_a_table(
     environment: pytest.MonkeyPatch, unmigrated_database_url: str, tmp_path: Path

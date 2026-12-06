@@ -50,6 +50,8 @@ from tests.support.worker_support import (
     wake_until_ended,
 )
 
+pytestmark = pytest.mark.integration
+
 
 def connected_when_bound(
     volume: Path, still_serving: Callable[[], bool]

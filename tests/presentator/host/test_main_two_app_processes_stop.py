@@ -9,6 +9,8 @@ import pytest
 
 from tests.presentator.host.support.app_processes import App
 
+pytestmark = pytest.mark.integration
+
 _LEAVES_A_HOLDER_OF_THE_OUTPUT = (
     "import subprocess, sys;"
     "subprocess.Popen(['sleep', '60']);"

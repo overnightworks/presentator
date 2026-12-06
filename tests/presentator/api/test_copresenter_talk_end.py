@@ -25,6 +25,8 @@ from tests.support.talk_drive import (
     last_lines_of,
 )
 
+pytestmark = pytest.mark.imports_adapter
+
 if TYPE_CHECKING:
     from agents.backend.fake_gateway import Reply
     from sqlalchemy import Engine

@@ -48,6 +48,8 @@ from tests.presentator.host.support.worker_boundary import (
 from tests.presentator.host.support.worker_lines import refusal_reasons
 from tests.support.log_lines import LoggedText, events_of
 
+pytestmark = pytest.mark.integration
+
 SENDS_READ = "probes read"
 READS_BEFORE_SENDS = 8
 

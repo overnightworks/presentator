@@ -4,6 +4,8 @@ import shutil
 from datetime import UTC, datetime
 from pathlib import Path
 
+import pytest
+
 from presentator.contracts.decks import BuildOutcome, DeckState, SourceRunOutcome
 from tests.presentator.application.support.decks_support import (
     OWNER,
@@ -15,6 +17,8 @@ from tests.presentator.application.support.decks_support import (
 from tests.support.deck_owners import DeckOwners
 from tests.support.deck_source_support import a_source, folders_under, mirrors_under
 from tests.support.git_remote import GitRemote
+
+pytestmark = pytest.mark.imports_adapter
 
 _A_DECK = "kundenfeedback"
 _PUSHED_AT = datetime(2026, 1, 15, 9, tzinfo=UTC)

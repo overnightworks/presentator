@@ -13,6 +13,8 @@ from tests.presentator.host.support.sealed_snapshot import (
     with_fields,
 )
 
+pytestmark = pytest.mark.integration
+
 SEALED_KEYS = sealed_snapshot().environment_keys
 OTHER_SERVICE_LINK = "REDIS_SERVICE_HOST"
 

@@ -19,6 +19,8 @@ from tests.support import step_support
 from tests.support import worker_support as support
 from tests.support.worker_chain import SLEEPER, WAIT_SECONDS, ChainSpawn
 
+pytestmark = pytest.mark.integration
+
 REPLY_BUDGET_SECONDS = 1.0
 DECK_MODE_REPORTER_EXITING_SENT = f"""
 import os, stat, sys
