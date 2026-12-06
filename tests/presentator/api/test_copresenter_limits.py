@@ -45,6 +45,8 @@ from tests.support.copresenter_support import (
     a_copresenter_talk_host,
     a_use,
     ask,
+    drop_every_message,
+    receive_then_wait_forever,
     the_admins_decks,
 )
 from tests.support.instance_settings import an_agent_config
@@ -228,8 +230,7 @@ async def _ask_and_disconnect_before_the_body_is_sent(app: ASGIApp) -> None:
         {"type": "http.disconnect"},
     ]
 
-    async def receive() -> Message:
-        return messages.pop(0) if messages else await asyncio.Future()
+    receive = receive_then_wait_forever(messages)
 
     async def send(message: Message) -> None:
         if message["type"] == "http.response.start":
@@ -389,9 +390,6 @@ async def _ask_and_leave_while_the_gateway_holds(
         await gateway.arrived.wait()
         return {"type": "http.disconnect"}
 
-    async def send(message: Message) -> None:
-        del message
-
     scope: Scope = {
         "type": "http",
         "asgi": {"version": "3.0", "spec_version": "2.3"},
@@ -409,7 +407,7 @@ async def _ask_and_leave_while_the_gateway_holds(
         "server": ("testserver", 443),
         "state": {},
     }
-    await asyncio.wait_for(app(scope, receive, send), timeout=5)
+    await asyncio.wait_for(app(scope, receive, drop_every_message), timeout=5)
 
 
 class _SteppedLoop(asyncio.SelectorEventLoop):
@@ -471,10 +469,7 @@ async def _ask_while_the_first_send_outlasts_the_deadline(
     ]
     sent: list[bytes] = []
 
-    async def receive() -> Message:
-        if messages:
-            return messages.pop(0)
-        return await asyncio.Future()
+    receive = receive_then_wait_forever(messages)
 
     async def send(message: Message) -> None:
         if message["type"] != "http.response.body":

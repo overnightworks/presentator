@@ -5,7 +5,6 @@ from http import HTTPStatus
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
 from presentator.api.auth import LOGOUT_PATH, START_SIGN_IN_PATH
@@ -33,7 +32,7 @@ from tests.support.lobby_app import (
     a_lobby_app,
     a_lobby_that_claims_no_origin_of_its_own,
 )
-from tests.support.sign_in_scene import Scene, SceneWiring, a_bearer, a_scene
+from tests.support.sign_in_scene import Scene, a_bearer
 from tests.support.sign_in_support import ADMIN, MEMBER
 
 _SESSION = "/api/session"
@@ -242,11 +241,6 @@ def test_a_post_without_provenance_is_refused_by_the_origin_check() -> None:
     answer = lobby.client.post(_SESSION)
 
     assert answer.status_code == HTTPStatus.FORBIDDEN
-
-
-@pytest.fixture
-def scene(engine: Engine) -> Scene:
-    return a_scene(engine, SceneWiring(token_clients=frozenset({_HAL})))
 
 
 @pytest.mark.parametrize(

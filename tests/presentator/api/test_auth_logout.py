@@ -53,11 +53,6 @@ class SessionsThatBreakOnDelete(SessionsAround):
         super().delete(session_id)
 
 
-@pytest.fixture
-def scene(engine: Engine) -> Scene:
-    return a_scene(engine)
-
-
 def _posted_fields(page: str) -> dict[str, str]:
     """The hidden fields of the page's one form, as a browser would post them."""
     return {name: unescape(value) for name, value in _HIDDEN_FIELD.findall(page)}

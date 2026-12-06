@@ -9,14 +9,18 @@ from fastapi.openapi.utils import (
 )
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import Engine
 
 from presentator.api.problems import PROBLEM_MEDIA_TYPE
 from presentator.contracts.preferences import InstanceSettings, ThemeChoice
 from tests.presentator.application.support.fakes import FakePersonPreferencesStore
 from tests.support.lobby import NEIGHBOUR, Lobby
-from tests.support.lobby_app import a_lobby, a_lobby_that_claims_no_origin_of_its_own
-from tests.support.sign_in_scene import Scene, SceneWiring, a_bearer, a_scene
+from tests.support.lobby_app import (
+    a_lobby,
+    a_lobby_that_claims_no_origin_of_its_own,
+    a_members_lobby,
+    an_admins_lobby,
+)
+from tests.support.sign_in_scene import Scene, a_bearer
 from tests.support.sign_in_support import ADMIN, MEMBER
 
 _ACCOUNT = "/api/account"
@@ -25,18 +29,6 @@ _SESSION = "/api/session"
 _JSON = {"accept": "application/json"}
 _HAL = "hal-client"
 _ANOTHER_SITE = "https://evil.example"
-
-
-def an_admin_lobby() -> Lobby:
-    lobby = a_lobby()
-    lobby.sign_in()
-    return lobby
-
-
-def a_member_lobby() -> Lobby:
-    lobby = a_lobby()
-    lobby.sign_in(username=NEIGHBOUR)
-    return lobby
 
 
 def an_account(theme: str | None) -> dict[str, str | None]:
@@ -88,7 +80,7 @@ def test_a_signed_out_browser_is_sent_to_sign_in() -> None:
 
 def test_a_member_without_a_choice_reads_follow_system() -> None:
     """LB-2."""
-    lobby = a_member_lobby()
+    lobby = a_members_lobby()
 
     answer = lobby.client.get(_ACCOUNT)
 
@@ -98,7 +90,7 @@ def test_a_member_without_a_choice_reads_follow_system() -> None:
 
 
 def test_a_member_keeps_a_theme_that_the_session_then_serves() -> None:
-    lobby = a_member_lobby()
+    lobby = a_members_lobby()
 
     answer = lobby.client.put(_ACCOUNT, json=an_account(ThemeChoice.DARK.value))
 
@@ -110,7 +102,7 @@ def test_a_member_keeps_a_theme_that_the_session_then_serves() -> None:
 
 
 def test_a_theme_chosen_in_the_menu_leaves_the_neighbours_pages_alone() -> None:
-    admin = an_admin_lobby()
+    admin = an_admins_lobby()
     admin.client.put(_ACCOUNT, json=an_account(ThemeChoice.DARK.value))
     neighbour = admin.another_browser()
     neighbour.sign_in(username=NEIGHBOUR)
@@ -119,7 +111,7 @@ def test_a_theme_chosen_in_the_menu_leaves_the_neighbours_pages_alone() -> None:
 
 
 def test_following_the_system_again_stores_follow_system() -> None:
-    lobby = a_member_lobby()
+    lobby = a_members_lobby()
     lobby.client.put(_ACCOUNT, json=an_account(ThemeChoice.DARK.value))
 
     lobby.client.put(_ACCOUNT, json=an_account(ThemeChoice.FOLLOW_SYSTEM.value))
@@ -143,7 +135,7 @@ def test_following_the_system_again_stores_follow_system() -> None:
 def test_a_malformed_account_body_keeps_the_frameworks_answer_and_writes_nothing(
     body: dict[str, str | None],
 ) -> None:
-    lobby = a_member_lobby()
+    lobby = a_members_lobby()
 
     answer = lobby.client.put(_ACCOUNT, json=body)
 
@@ -155,7 +147,7 @@ def test_a_malformed_account_body_keeps_the_frameworks_answer_and_writes_nothing
 @pytest.mark.parametrize("method", ["get", "put"])
 def test_a_member_is_turned_away_from_settings_with_a_problem(method: str) -> None:
     """LB-4."""
-    lobby = a_member_lobby()
+    lobby = a_members_lobby()
 
     answer = lobby.client.request(
         method, _SETTINGS, json=some_settings() if method == "put" else None
@@ -165,7 +157,7 @@ def test_a_member_is_turned_away_from_settings_with_a_problem(method: str) -> No
 
 
 def test_a_member_is_refused_before_the_body_is_even_read() -> None:
-    lobby = a_member_lobby()
+    lobby = a_members_lobby()
 
     answer = lobby.client.put(_SETTINGS, json={"nonsense": True})
 
@@ -173,7 +165,7 @@ def test_a_member_is_refused_before_the_body_is_even_read() -> None:
 
 
 def test_a_refused_member_wrote_nothing_to_the_instance() -> None:
-    admin = an_admin_lobby()
+    admin = an_admins_lobby()
     member = admin.another_browser()
     member.sign_in(username=NEIGHBOUR)
 
@@ -183,7 +175,7 @@ def test_a_refused_member_wrote_nothing_to_the_instance() -> None:
 
 
 def test_an_admin_reads_the_defaults_of_a_fresh_instance() -> None:
-    lobby = an_admin_lobby()
+    lobby = an_admins_lobby()
 
     answer = lobby.client.get(_SETTINGS)
 
@@ -193,7 +185,7 @@ def test_an_admin_reads_the_defaults_of_a_fresh_instance() -> None:
 
 
 def test_an_admin_saves_the_instance_name_and_a_member_keeps_follow_system() -> None:
-    admin = an_admin_lobby()
+    admin = an_admins_lobby()
     member = admin.another_browser()
     member.sign_in(username=NEIGHBOUR)
 
@@ -208,7 +200,7 @@ def test_an_admin_saves_the_instance_name_and_a_member_keeps_follow_system() -> 
 
 
 def test_an_admin_saves_an_empty_instance_name_and_reads_it_back_empty() -> None:
-    lobby = an_admin_lobby()
+    lobby = an_admins_lobby()
 
     answer = lobby.client.put(_SETTINGS, json=some_settings(name=""))
 
@@ -218,7 +210,7 @@ def test_an_admin_saves_an_empty_instance_name_and_reads_it_back_empty() -> None
 
 
 def test_an_admin_writing_account_changes_only_their_own_overrides() -> None:
-    lobby = an_admin_lobby()
+    lobby = an_admins_lobby()
 
     lobby.client.put(_ACCOUNT, json=an_account(ThemeChoice.LIGHT.value))
 
@@ -230,7 +222,7 @@ def test_an_admin_writing_account_changes_only_their_own_overrides() -> None:
 @pytest.mark.parametrize("method", ["post", "delete"])
 @pytest.mark.parametrize("path", [_ACCOUNT, _SETTINGS])
 def test_other_methods_get_the_frameworks_405(method: str, path: str) -> None:
-    lobby = an_admin_lobby()
+    lobby = an_admins_lobby()
 
     answer = lobby.client.request(method, path)
 
@@ -340,11 +332,6 @@ def test_a_cross_site_account_write_is_refused_too() -> None:
     )
 
 
-@pytest.fixture
-def scene(engine: Engine) -> Scene:
-    return a_scene(engine, SceneWiring(token_clients=frozenset({_HAL})))
-
-
 def a_program(scene: Scene) -> TestClient:
     """A non-browser client: it claims no origin at all."""
     return TestClient(scene.lobby.served, base_url=str(scene.lobby.client.base_url))
@@ -424,7 +411,7 @@ def test_an_invalid_bearer_beside_an_admin_cookie_writes_nothing(
 def test_the_generated_spec_resolves_the_put_422_to_the_frameworks_validation_schema(
     path: str,
 ) -> None:
-    spec = an_admin_lobby().app.openapi()
+    spec = an_admins_lobby().app.openapi()
     answer = spec["paths"][path]["put"]["responses"]["422"]["content"][
         "application/json"
     ]["schema"]

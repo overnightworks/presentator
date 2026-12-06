@@ -8,7 +8,6 @@ from http import HTTPStatus
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
 from webauth.policies import RateLimitBudget, RateLimitPolicy
 
 from presentator.api.auth import (
@@ -26,7 +25,7 @@ from tests.support.lobby import (
     a_crowd,
 )
 from tests.support.lobby_app import a_lobby_app, behind_the_front
-from tests.support.talk_support import Hosts, two_hosts
+from tests.support.talk_support import Hosts
 
 _AN_OTHER_PATH = "/somewhere-else"
 _A_DECK_FILE = f"{DECK_PATH}/a-deck/index.html"
@@ -39,11 +38,6 @@ def spend(client: TestClient, path: str, budget: RateLimitBudget) -> None:
     """Make the requests the budget grants one address; the next one is refused."""
     for _ in range(budget.max_requests):
         assert client.get(path).status_code != HTTPStatus.TOO_MANY_REQUESTS
-
-
-@pytest.fixture
-def hosts(engine: Engine) -> Hosts:
-    return two_hosts(engine)
 
 
 @pytest.mark.parametrize(

@@ -312,7 +312,7 @@ class Answer:
     headers: dict[str, str]
 
 
-async def _answer(app: ASGIApp, scope: Scope) -> Answer:
+async def answer(app: ASGIApp, scope: Scope) -> Answer:
     sent: list[Message] = []
 
     async def receive() -> Message:
@@ -361,7 +361,7 @@ def ask_at_the_door(
         "server": ("testserver", 443),
         "root_path": "",
     }
-    return asyncio.run(_answer(app, scope))
+    return asyncio.run(answer(app, scope))
 
 
 def cookies_without_values(response: Response) -> list[str]:
