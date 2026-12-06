@@ -1,0 +1,7 @@
+claim_id = "55fb755ed96940cba340c79f02a506f0"
+agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
+role = "builder"
+base = "bdc6779952c9eab53704af61e2d6a15a6ed680c1"
+branch = "claude/issue-1578-mcp-own-body-host-test"
+scope = ["tests/presentator/host/test_config_agent.py"]
+opened_commit = "f80c541cebf0cc696c72723806ff713dbd667d3e"
