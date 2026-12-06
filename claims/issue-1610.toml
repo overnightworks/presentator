@@ -1,0 +1,8 @@
+claim_id = "a05a61c808c144fea9d4f87770def7f4"
+agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
+role = "builder"
+base = "629dc6bc140d3c773b9cf43854e22cbab350baf2"
+branch = "claude/issue-1610-design-render-pass"
+scope = ["frontend/e2e", "frontend/package.json", "frontend/pnpm-lock.yaml", "frontend/src/lib/words", "packages/slidev/e2e", "packages/slidev/package.json", "packages/slidev/pnpm-lock.yaml", "packages/slidev/words", "pyproject.toml", "src/presentator/contracts/words.py", "tests/support/vulture_allowlist.py", "uv.lock"]
+opened_commit = "83b1250b88f790a9ae93acafc26f6a2bd770eeb6"
+whole_reason = "One pin move of design across the Python package, the lobby and the overlay: the pins, locks, regenerated words and both render-pass copies change together."
