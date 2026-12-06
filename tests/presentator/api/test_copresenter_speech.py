@@ -30,6 +30,7 @@ from tests.support.copresenter_hosts import (
     at_the_second_refresh,
     delete_the_sessions,
     the_refresh_token_is_revoked,
+    the_token_endpoint_goes_down,
 )
 from tests.support.copresenter_support import HEARING
 from tests.support.leak_support import everything_shown
@@ -376,10 +377,6 @@ def _end_the_session(hosts: Hosts) -> None:
     delete_the_sessions(hosts)
 
 
-def _take_the_issuer_down(hosts: Hosts) -> None:
-    hosts.issuer.token_endpoint_down = True
-
-
 def _raise_the_token_in_the_thread(_hosts: Hosts) -> None:
     raise RuntimeError(ACCESS)
 
@@ -390,7 +387,7 @@ def _raise_the_token_in_the_thread(_hosts: Hosts) -> None:
         (_revoke_rotated, HTTPStatus.UNAUTHORIZED, "Sign in again"),
         (_end_the_session, HTTPStatus.UNAUTHORIZED, "Not authenticated"),
         (
-            _take_the_issuer_down,
+            the_token_endpoint_goes_down,
             HTTPStatus.SERVICE_UNAVAILABLE,
             "Co-presenter unavailable",
         ),
