@@ -14,7 +14,7 @@ from typing import Final
 
 from presentator.api.auth import LOBBY_RATE_LIMIT
 from tests.support.postgres import engine_from_environment
-from tests.support.sign_in_support import a_scene
+from tests.support.sign_in_scene import a_scene
 from tests.support.two_processes import announce_ready_and_wait_for_go
 
 # Every sign-in of a process comes from one address, and each spends two requests

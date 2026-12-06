@@ -10,12 +10,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from presentator.contracts.words import SOURCE_LANGUAGE, text
-from tests.support.deck_page_support import (
-    a_build,
-    a_builder_serving,
-    a_deck_store,
-    a_talk_host,
-)
+from tests.support.deck_page_support import a_build, a_builder_serving, a_deck_store
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_TALK_ADDRESS,
@@ -27,7 +22,7 @@ from tests.support.lobby import (
 )
 from tests.support.run_objects import DirectoryRunObjects
 from tests.support.swapped_build import a_swapped_build, real_builds_under
-from tests.support.talk_support import ONLY_THIS_TEST_WROTE_IT, two_hosts
+from tests.support.talk_support import ONLY_THIS_TEST_WROTE_IT, a_talk_host, two_hosts
 
 _SLUG: Final = "hello-deck"
 _PROJECTOR: Final = f"/deck/{_SLUG}/"

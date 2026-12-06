@@ -373,3 +373,8 @@ def cookies_without_values(response: Response) -> list[str]:
             for entry in response.headers.get_list("set-cookie")
         )
     ]
+
+
+def a_talk_host(engine: Engine, given: GivenDecks) -> TestClient:
+    """A browser signed in at the talk host of an instance with these decks."""
+    return two_hosts(engine, given=given).signed_in_at(A_TALK_ADDRESS)

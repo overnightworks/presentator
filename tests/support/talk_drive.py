@@ -21,7 +21,7 @@ from presentator.contracts.copresenter import (
     RetryAfter,
 )
 from tests.presentator.application.support.ask_leases import FakeAskTicket
-from tests.support.copresenter_support import (
+from tests.support.copresenter_hosts import (
     THE_ASKED_DECK,
     RecordingLimiter,
     nothing_happens,

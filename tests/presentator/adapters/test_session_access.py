@@ -18,12 +18,8 @@ from presentator.contracts.copresenter import AccessRefusal, CoPresenterUnavaila
 from tests.presentator.agent.support.driving import on_an_event_loop
 from tests.support.lobby import A_SPEECH_SCOPE
 from tests.support.log_lines import json_logged
-from tests.support.sign_in_support import (
-    Scene,
-    a_scene,
-    grant_types,
-    hands_out_the_refresh_token,
-)
+from tests.support.sign_in_scene import Scene, a_scene
+from tests.support.sign_in_support import grant_types, hands_out_the_refresh_token
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Coroutine

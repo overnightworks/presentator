@@ -22,10 +22,10 @@ from presentator.contracts.decks import (
     SourceRunOutcome,
     SourceState,
 )
+from tests.presentator.api.support.source_api_scene import an_admins_bearer
 from tests.presentator.api.support.source_api_support import (
     a_source_store,
     an_admin_over,
-    an_admins_bearer,
     decks_over,
 )
 from tests.presentator.application.support.fakes import (
@@ -33,7 +33,7 @@ from tests.presentator.application.support.fakes import (
 )
 from tests.support.lobby import ADMIN, NOW, GivenDecks, a_configured_source
 from tests.support.lobby_app import a_lobby, a_signed_in_lobby
-from tests.support.sign_in_support import Scene
+from tests.support.sign_in_scene import Scene
 
 _LIST = "/api/sources"
 _PAGE = "/api/sources/{name}"

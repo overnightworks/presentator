@@ -15,13 +15,12 @@ from starlette.websockets import WebSocketDisconnect
 from presentator.api.copresenter import GENERIC_ANSWER_FAILURE
 from presentator.api.health import Stopping
 from presentator.contracts.models import Role
-from tests.support.copresenter_support import (
-    TALK_ORIGIN,
-    a_copresenter_talk_host,
+from tests.support.copresenter_hosts import (
     a_gateway_error,
     delete_the_sessions,
     the_token_thread_fails,
 )
+from tests.support.copresenter_support import TALK_ORIGIN, a_copresenter_talk_host
 from tests.support.deck_text_support import A_DECK_TEXT, FakeDeckTexts
 from tests.support.failing_hearing import HearingFaultError
 from tests.support.log_lines import events_of, json_logged

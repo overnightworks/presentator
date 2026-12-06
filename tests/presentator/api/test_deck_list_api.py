@@ -33,7 +33,8 @@ from tests.support.lobby import (
     put_a_built_deck,
 )
 from tests.support.lobby_app import a_lobby
-from tests.support.sign_in_support import MEMBER, SceneWiring, a_bearer, a_scene
+from tests.support.sign_in_scene import SceneWiring, a_bearer, a_scene
+from tests.support.sign_in_support import MEMBER
 
 
 def a_commit() -> str:

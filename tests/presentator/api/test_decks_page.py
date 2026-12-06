@@ -23,7 +23,6 @@ from tests.support.deck_page_support import (
     a_build,
     a_builder_serving,
     a_deck_store,
-    a_talk_host,
 )
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
@@ -37,7 +36,7 @@ from tests.support.lobby import (
 )
 from tests.support.lobby_app import a_lobby, a_signed_in_lobby
 from tests.support.swapped_build import a_swapped_build
-from tests.support.talk_support import ONLY_THIS_TEST_WROTE_IT, two_hosts
+from tests.support.talk_support import ONLY_THIS_TEST_WROTE_IT, a_talk_host, two_hosts
 
 _ADDRESS: Final = "git@heimserver:decks.git"
 _PAGE: Final = f"/deck/{SLUG}"

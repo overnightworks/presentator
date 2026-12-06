@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import threading
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
@@ -677,3 +678,7 @@ class HeldDeckFolders:
             self.reads += 1
             self.inside += 1
             self.at_once = max(self.at_once, self.inside)
+
+
+def split_after_terminators(text: str) -> tuple[str, ...]:
+    return tuple(part for part in re.split(r"(?<=[.!?])\s+", text) if part)

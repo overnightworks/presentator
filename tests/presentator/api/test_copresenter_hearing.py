@@ -16,9 +16,8 @@ from sqlalchemy import Engine, text
 from starlette.websockets import WebSocketDisconnect
 from webauth.oidc import OidcRefusalReason, TokenRequest
 
-from tests.support.copresenter_support import (
+from tests.support.copresenter_hosts import (
     ACCESS,
-    HEARING,
     ROTATED,
     delete_the_sessions,
     the_refresh_token_is_revoked,
@@ -27,6 +26,7 @@ from tests.support.copresenter_support import (
     the_token_endpoint_goes_down,
     the_token_thread_fails,
 )
+from tests.support.copresenter_support import HEARING
 from tests.support.hearing_endings import HEARING_ENDS
 from tests.support.leak_support import everything_shown
 from tests.support.lobby import A_SPEECH_SCOPE, A_TALK_ADDRESS

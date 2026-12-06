@@ -21,6 +21,7 @@ from presentator.api.source_api import (
 from presentator.application.source_onboarding import RESERVED_SOURCE_NAME
 from presentator.application.source_removal import SourceRemovalRefusal
 from presentator.contracts.decks import Build, BuildRun, Deck, DeckFolder, Source
+from tests.presentator.api.support.source_api_scene import an_admin_bearer_instance
 from tests.presentator.api.support.source_api_support import (
     ASKING_FOR_JSON,
     LIST,
@@ -30,7 +31,6 @@ from tests.presentator.api.support.source_api_support import (
     Instance,
     a_created_source,
     a_world,
-    an_admin_bearer_instance,
     an_admin_cookie_instance,
     an_admin_over,
     assert_nothing_returned,

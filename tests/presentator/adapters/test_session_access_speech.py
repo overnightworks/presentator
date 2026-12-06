@@ -11,9 +11,8 @@ from presentator.adapters.session_access import SessionAccess
 from presentator.contracts.copresenter import AccessRefusal, SpeechTokens
 from tests.support.lobby import A_SPEECH_SCOPE
 from tests.support.log_lines import json_logged
+from tests.support.sign_in_scene import Scene, a_scene
 from tests.support.sign_in_support import (
-    Scene,
-    a_scene,
     grant_types,
     hands_out_the_refresh_token,
     refusing_workload_grants_as_the_package_does,

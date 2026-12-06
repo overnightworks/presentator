@@ -26,7 +26,7 @@ from tests.support.lobby import (
     a_content_security_policy,
 )
 from tests.support.lobby_app import a_lobby
-from tests.support.sign_in_support import Scene, a_scene
+from tests.support.sign_in_scene import Scene, a_scene
 
 _FORM = "application/x-www-form-urlencoded"
 _JSON = "application/json"

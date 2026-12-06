@@ -14,6 +14,7 @@ from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
 from presentator.contracts.models import Role, User
 from tests.presentator.application.support.fakes import FakeDeckStore
+from tests.support.copresenter_hosts import two_hosts_with_a_copresenter
 from tests.support.copresenter_support import (
     HEARING,
     POLICY_VIOLATION,
@@ -22,7 +23,6 @@ from tests.support.copresenter_support import (
     ManualDeadline,
     PrivateFakes,
     a_copresenter_talk_host,
-    two_hosts_with_a_copresenter,
     who,
 )
 from tests.support.lobby import (

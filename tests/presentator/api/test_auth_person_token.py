@@ -15,12 +15,11 @@ from webauth.ports import AccountEvent, AccountEventKind
 
 from tests.presentator.api.support.source_api_support import HAL
 from tests.support.lobby import A_BROWSERS_ADDRESS
+from tests.support.sign_in_scene import Scene, a_scene
 from tests.support.sign_in_support import (
     ADMIN,
     MEMBER,
     AccessTokenClaims,
-    Scene,
-    a_scene,
     an_access_token,
 )
 

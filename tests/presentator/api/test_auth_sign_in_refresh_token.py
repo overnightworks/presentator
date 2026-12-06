@@ -12,13 +12,8 @@ from webauth.postgres import SessionStoreError
 
 from presentator.api.auth import LOGOUT_PATH
 from tests.support.leak_support import everything_shown
-from tests.support.sign_in_support import (
-    Scene,
-    SceneWiring,
-    a_scene,
-    cookie_names,
-    hands_out_the_refresh_token,
-)
+from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
+from tests.support.sign_in_support import cookie_names, hands_out_the_refresh_token
 
 _MARKER = "rt-MARKER"
 _LOGGERS = ("uvicorn.error", "webauth", "presentator")

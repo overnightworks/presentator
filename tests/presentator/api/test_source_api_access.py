@@ -15,6 +15,7 @@ from sqlalchemy import Engine
 
 from presentator.api.problems import PROBLEM_MEDIA_TYPE
 from presentator.contracts.decks import Source
+from tests.presentator.api.support.source_api_scene import an_admin_bearer_instance
 from tests.presentator.api.support.source_api_support import (
     ACCESS,
     ASKING_FOR_JSON,
@@ -24,7 +25,6 @@ from tests.presentator.api.support.source_api_support import (
     Instance,
     a_member_over,
     a_source_store,
-    an_admin_bearer_instance,
     an_admin_cookie_instance,
     an_admin_over,
     assert_no_store,

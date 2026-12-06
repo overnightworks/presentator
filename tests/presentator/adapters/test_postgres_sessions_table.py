@@ -17,7 +17,7 @@ from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.contracts.models import Role, User
 from tests.support.people import a_session_id, seed_user
 from tests.support.postgres import database_at
-from tests.support.sign_in_support import a_scene
+from tests.support.sign_in_scene import a_scene
 
 _NOW = datetime(2026, 1, 15, 9, tzinfo=UTC)
 _THE_PERSON = User(id="the-person", username="pia", role=Role.USER)

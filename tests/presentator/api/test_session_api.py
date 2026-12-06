@@ -33,14 +33,8 @@ from tests.support.lobby_app import (
     a_lobby_app,
     a_lobby_that_claims_no_origin_of_its_own,
 )
-from tests.support.sign_in_support import (
-    ADMIN,
-    MEMBER,
-    Scene,
-    SceneWiring,
-    a_bearer,
-    a_scene,
-)
+from tests.support.sign_in_scene import Scene, SceneWiring, a_bearer, a_scene
+from tests.support.sign_in_support import ADMIN, MEMBER
 
 _SESSION = "/api/session"
 _JSON = {"accept": "application/json"}
