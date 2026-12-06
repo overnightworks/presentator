@@ -81,7 +81,6 @@ if TYPE_CHECKING:
 
     from starlette.testclient import WebSocketTestSession
 
-    from tests.support.speech_service import Hear
 
 _POLICY_VIOLATION = 1008
 _SHORT_SECONDS = 0.5
@@ -206,7 +205,7 @@ def test_a_final_transcript_carries_the_trace_of_the_turn_the_service_heard(
         ),
         pytest.param(
             RawPeer(MALFORMED_PEERS["marked-status-reason"]).serving,
-            "refused",
+            "malformed",
             id="marked-status-reason",
         ),
         pytest.param(
@@ -230,34 +229,20 @@ def test_a_service_that_answers_the_upgrade_off_the_wire_closes_the_browser_4502
 
 
 @pytest.mark.parametrize(
-    ("refusal", "status", "code"),
-    [
-        (denying(403), 403, None),
-        (denying(503), 503, None),
-        (
-            refusing(wire.RefusalCode.FORBIDDEN),
-            wire.REFUSAL_STATUS[wire.RefusalCode.FORBIDDEN],
-            wire.RefusalCode.FORBIDDEN.value,
-        ),
-    ],
-    ids=["unmarked-403", "unmarked-503", "coded"],
+    "code", [wire.RefusalCode.FORBIDDEN, wire.RefusalCode.NOT_FOUND], ids=str
 )
 def test_a_refused_upgrade_logs_one_session_line_naming_its_refusal_status_and_code(
-    engine: Engine,
-    refusal: Hear,
-    status: int,
-    code: str | None,
-    capsys: pytest.CaptureFixture[str],
+    engine: Engine, code: wire.RefusalCode, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    service = FakeSpeechService(realtime=refusal)
+    service = FakeSpeechService(realtime=refusing(code))
     with a_speech_instance(engine, SpeechScenario(service=service)) as instance:
         heard = hear_and_record(instance)
 
     session = _the_session_line(capsys)
     assert (session["reason"], session["status"], session.get("code")) == (
         "refused",
-        status,
-        code,
+        wire.REFUSAL_STATUS[code],
+        code.value,
     )
     assert heard.closed_with == HopClose.SERVICE_FAILED
 

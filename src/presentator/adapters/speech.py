@@ -15,20 +15,22 @@ from speech_client.health import UnexpectedStatus, fetch_health
 from speech_client.hearing import (
     OPENING_SECONDS,
     Closed,
+    HearingBounds,
+    HearingOpening,
     NoToken,
     ReconnectFailed,
-    SessionTokens,
 )
-from speech_client.hearing import Refused as HearingRefused
 from speech_client.outcomes import (
+    Busy,
     Cut,
     Malformed,
     OverCap,
     PastDeadline,
+    Refused,
     Unreachable,
 )
 from speech_client.relay import AppEnded, BrowserLeft, HopClose, RuleBroken
-from speech_client.speak import Busy, Refused, SpeakOutcome, Spoken, speak
+from speech_client.speak import SpeakingBounds, SpeakOutcome, Spoken, speak
 from speech_client.utterances import (
     HearingCallbacks,
     Partial,
@@ -37,7 +39,7 @@ from speech_client.utterances import (
     UtteranceOutcome,
     hear_utterances,
 )
-from speech_client.wire import VoiceId
+from speech_client.wire import CallerTokens, Speech, VoiceId
 
 from presentator.contracts.copresenter import (
     CoPresenterReadiness,
@@ -112,15 +114,14 @@ class SpeechSpeaking:
             try:
                 outcome: SpeakOutcome | None = await asyncio.to_thread(
                     self._bounded_speak,
-                    self._origin,
-                    text,
-                    self._voices[spoken],
-                    language=wire.Language(spoken),
+                    SpeakingBounds(
+                        self._origin, _SPEAK_DEADLINE_SECONDS, _SPEAK_CAP_BYTES
+                    ),
+                    Speech(text, self._voices[spoken], language=wire.Language(spoken)),
+                    CallerTokens(
+                        workload_token=tokens.workload, person_token=tokens.person
+                    ),
                     response_format=wire.ResponseFormat.WAV,
-                    workload_token=tokens.workload,
-                    person_token=tokens.person,
-                    deadline_seconds=_SPEAK_DEADLINE_SECONDS,
-                    cap_bytes=_SPEAK_CAP_BYTES,
                 )
             # Start refuses a voice outside the catalogue, and the origin is
             # checked apart, so what the request can still refuse here is the
@@ -260,21 +261,21 @@ class SpeechHearing:
     async def _hear(
         self, hearing: Hearing, hears: wire.Language, openings: _Openings
     ) -> UtteranceOutcome:
-        async def opening_tokens() -> SessionTokens:
+        async def opening_tokens() -> CallerTokens:
             openings.begin()
             read = await hearing.tokens()
-            return SessionTokens(workload_token=read.workload, person_token=read.person)
+            return CallerTokens(workload_token=read.workload, person_token=read.person)
 
         return await hear_utterances(
             hearing.browser,
-            self._origin,
-            token_source=opening_tokens,
-            languages=_hearing_languages(hears),
-            deadline_seconds=self._hearing_deadline_seconds,
-            held_limit_bytes=_HELD_LIMIT_BYTES,
-            ended=hearing.ended,
-            callbacks=_hearing_callbacks(openings, hearing.heard, hearing.text),
-            opening_seconds=self._opening_seconds,
+            HearingBounds(
+                self._origin,
+                self._hearing_deadline_seconds,
+                _HELD_LIMIT_BYTES,
+                opening_seconds=self._opening_seconds,
+            ),
+            HearingOpening(opening_tokens, _hearing_languages(hears)),
+            _hearing_callbacks(openings, hearing.heard, hearing.text, hearing.ended),
         )
 
     async def refuse(
@@ -436,6 +437,7 @@ def _hearing_callbacks(
     openings: _Openings,
     heard: Callable[[HearingTranscript], Awaitable[None]],
     text: Callable[[str], None] | None,
+    ended: asyncio.Event,
 ) -> HearingCallbacks:
     async def heard_utterance(utterance: Utterance) -> None:
         openings.opened()
@@ -466,6 +468,7 @@ def _hearing_callbacks(
 
     return HearingCallbacks(
         on_utterance=heard_utterance,
+        ended=ended,
         on_partial=heard_partial,
         on_speech_started=opened,
         on_turn_ended=opened,
@@ -517,10 +520,8 @@ def _mark_ending(outcome: UtteranceOutcome, step: StepTimer) -> None:
     match outcome:
         case Closed() | BrowserLeft() | AppEnded():
             step.add(ending=_IN_ORDER[type(outcome)])
-        case HearingRefused():
-            step.add(status=outcome.status)
-            if outcome.code is not None:
-                step.add(code=outcome.code.value)
+        case Refused():
+            step.add(status=outcome.status, code=outcome.code.value)
             step.fail(HearingFailure.REFUSED)
         case ServiceFailed():
             step.add(code=outcome.code.value)
