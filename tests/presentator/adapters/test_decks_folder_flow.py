@@ -1,5 +1,6 @@
 """The deck owners over a real repository, from a folder-naming source to rows."""
 
+import shutil
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -31,6 +32,7 @@ from tests.presentator.application.support.decks_support import (
     FINGERPRINT_KEY,
     HTTPS_URL,
     READ_ONLY,
+    DecksFakes,
     decks_over,
     having,
 )
@@ -49,10 +51,12 @@ from tests.presentator.application.support.refresh_ownership_fake import (
 )
 from tests.support.deck_owners import DeckOwners, DeckPorts, deck_owners_over
 from tests.support.deck_source_support import (
+    a_source,
     a_source_database,
     a_source_store,
     a_source_write,
     folders_under,
+    mirrors_under,
 )
 from tests.support.deck_text_support import FakeDeckTexts
 from tests.support.git_remote import GitRemote
@@ -327,3 +331,27 @@ def test_a_create_with_a_folder_stores_it_on_a_check_made_without_one() -> None:
 
     assert isinstance(added, AddedSource)
     assert added.source.folder == "examples"
+
+
+def test_a_source_whose_mirror_is_gone_is_cloned_again_at_its_next_take_in(
+    remote: GitRemote, tmp_path: Path
+) -> None:
+    source = a_source(remote.url)
+    remote.commit(a_deck_tree("", "kundenfeedback"), at=_PUSHED_AT)
+    fakes = DecksFakes()
+    decks = decks_over(
+        sources=having(source),
+        mirror=folders_under(tmp_path),
+        fakes=fakes,
+    )
+    decks.refresh.refresh()
+    mirror = mirrors_under(tmp_path).of(source)
+    assert mirror is not None
+    shutil.rmtree(mirror.directory)
+
+    decks.refresh.refresh()
+
+    newest = fakes.source_runs.newest(source.id)
+    assert newest is not None
+    assert newest.outcome is SourceRunOutcome.SUCCESS
+    assert mirror.directory.is_dir()

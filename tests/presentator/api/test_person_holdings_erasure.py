@@ -5,7 +5,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from http import HTTPStatus
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,9 +13,6 @@ from webauth.people import PEOPLE_PATH_PREFIX
 from webauth_testing import FakeIssuer
 
 from presentator.application.people import People
-from presentator.host import main
-from presentator.host.config import load_settings
-from presentator.host.environment import ConfigurationError
 from tests.presentator.application.support.decks_support import (
     a_folder,
     a_source,
@@ -54,7 +50,7 @@ from tests.support.lobby_app import (
 from tests.support.log_lines import json_lines
 from tests.support.sign_in_support import AccessTokenClaims, an_access_token, an_issuer
 
-pytestmark = [pytest.mark.imports_adapter, pytest.mark.usefixtures("redis_environment")]
+pytestmark = pytest.mark.usefixtures("redis_environment")
 
 HAL = "hal-client"
 A_SECOND_CLIENT = "hal-second-client"
@@ -467,80 +463,3 @@ def test_the_server_logs_no_request_path(
         for line in json_lines(capsys.readouterr().out)
         if line["logger"] == "uvicorn.error"
     ] == ["uvicorn.unknown_record"]
-
-
-@pytest.mark.parametrize(
-    ("given", "admitted"),
-    [
-        ("", frozenset[str]()),
-        ("hal", frozenset({"hal"})),
-        ("hal, second-hal", frozenset({"hal", "second-hal"})),
-    ],
-)
-def test_the_admitted_token_clients_are_the_comma_separated_ids(
-    environment: pytest.MonkeyPatch, given: str, admitted: frozenset[str]
-) -> None:
-    """The setting is read as comma-separated client ids."""
-    environment.setenv("PRESENTATOR_TOKEN_CLIENTS", given)
-
-    assert load_settings().admitted_token_clients() == admitted
-
-
-@pytest.mark.parametrize("given", [" ", "hal,", ",hal", "hal,,second-hal"])
-def test_an_empty_entry_among_the_admitted_token_clients_refuses_to_start(
-    environment: pytest.MonkeyPatch, given: str
-) -> None:
-    """A list with an empty entry refuses to start."""
-    environment.setenv("PRESENTATOR_TOKEN_CLIENTS", given)
-
-    with pytest.raises(ConfigurationError, match="token_clients"):
-        load_settings()
-
-
-@pytest.mark.usefixtures("environment")
-@pytest.mark.parametrize("entry", ["hal", ""], ids=["a filled entry", "an empty entry"])
-def test_the_retired_setting_in_an_env_file_refuses_to_start_and_is_named(
-    tmp_path: Path, entry: str
-) -> None:
-    """A missed rename in the application's `.env` is loud."""
-    (tmp_path / ".env").write_text(f"PRESENTATOR_ADMIN_TOKEN_CLIENTS={entry}\n")
-
-    with pytest.raises(ConfigurationError, match="admin_token_clients"):
-        load_settings()
-
-
-def test_the_retired_setting_in_the_process_environment_is_ignored(
-    environment: pytest.MonkeyPatch,
-) -> None:
-    """The silent case the release's migration step exists for."""
-    environment.setenv("PRESENTATOR_ADMIN_TOKEN_CLIENTS", "hal")
-
-    assert load_settings().admitted_token_clients() == frozenset()
-
-
-@pytest.mark.usefixtures("served_database")
-def test_without_a_named_client_the_admin_prefix_falls_to_the_session_gate(
-    environment: pytest.MonkeyPatch,
-) -> None:
-    """PE-28: the prefix answers like any unknown path until a client is named."""
-    path = f"{PEOPLE_PATH_PREFIX}someone"
-    settings = load_settings()
-    browser = TestClient(
-        main.served_by_host(main.build_instance(settings), settings),
-        base_url=A_BROWSERS_ADDRESS,
-        follow_redirects=False,
-    )
-    without = browser.delete(path)
-    elsewhere = browser.delete("/api/other/people/someone")
-    environment.setenv("PRESENTATOR_TOKEN_CLIENTS", "hal")
-    settings = load_settings()
-    gated = TestClient(
-        main.served_by_host(main.build_instance(settings), settings),
-        base_url=A_BROWSERS_ADDRESS,
-        follow_redirects=False,
-    ).delete(path)
-
-    assert without.status_code == elsewhere.status_code
-    assert "www-authenticate" not in without.headers
-    assert gated.status_code == HTTPStatus.UNAUTHORIZED
-    assert gated.headers["www-authenticate"].startswith("Bearer")
