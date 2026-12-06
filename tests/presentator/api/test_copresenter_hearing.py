@@ -9,7 +9,7 @@ import threading
 from typing import TYPE_CHECKING, cast
 
 import pytest
-from fastapi import Response, WebSocket
+from fastapi import WebSocket
 from speech_client import realtime_wire, wire
 from speech_client.relay import HOP_FRAME_BYTES, HopClose
 from sqlalchemy import Engine, text
@@ -62,6 +62,7 @@ from tests.support.speech_service import (
     a_served_origin,
     accept_and_stay_silent,
     an_error_event,
+    busy_at_the_upgrade,
     denying,
     draining,
     never_answers,
@@ -509,9 +510,7 @@ def test_a_second_hearing_the_service_finds_busy_closes_4429_on_the_second_only(
 
     async def realtime(connection: WebSocket) -> None:
         if len(service.upgrades) > 1:
-            await connection.send_denial_response(
-                Response(status_code=429, headers={wire.RETRY_AFTER_HEADER: "3"})
-            )
+            await busy_at_the_upgrade()(connection)
             return
         await first(connection)
 
