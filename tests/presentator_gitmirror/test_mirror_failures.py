@@ -9,6 +9,8 @@ from presentator_gitmirror.model import MirrorError
 from tests.support.git_remote import GitRemote
 from tests.support.mirror_support import a_mirror
 
+pytestmark = pytest.mark.integration
+
 _PUSHED_AT = datetime(2026, 1, 15, 9, tzinfo=UTC)
 # Seconds since the epoch and a committer offset no calendar can hold.
 _STAMP_NO_DATE_CAN_HOLD = "1768467600 +9999"

@@ -11,6 +11,8 @@ from presentator.host.polling import ChoreCode, Schedule
 from tests.presentator.application.support.fakes import PATIENCE
 from tests.support.log_lines import json_logged
 
+pytestmark = pytest.mark.integration
+
 _TIGHT = timedelta(0)
 
 
