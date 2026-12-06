@@ -88,3 +88,10 @@ job = "Lobby: lint, types, tests, drive"
 item = "#708"
 date = 2026-11-08
 reason = "written by pnpm generate:types, proven by the job's git diff --exit-code on src/lib/api"
+
+[[size.generated]]
+path = "src/presentator/contracts/words.py"
+job = "Python: architecture, lint, types"
+item = "#1556"
+date = 2026-12-06
+reason = "written by design-catalogs, proven by the job's design-catalogs --check"
