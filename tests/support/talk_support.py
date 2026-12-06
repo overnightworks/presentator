@@ -9,7 +9,6 @@ from typing import Final
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from pydantic import SecretStr
 from sqlalchemy import Engine, text
 from starlette.types import ASGIApp, Scope
 from webauth.config import WebAuthConfig, installed_web_auth_config
@@ -23,7 +22,6 @@ from presentator.adapters.postgres.sign_in import PostgresIdentityWrites
 from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.api.copresenter import CoPresenterSurface, OpenTalks
 from presentator.api.talk import TalkParts, create_talk
-from presentator.application.identity import SESSION_LIFETIME
 from presentator.contracts.models import Role, User
 from presentator.host.main import Instance, served_by_host
 from presentator.host.polling import ChoreCode, Schedule
@@ -42,13 +40,14 @@ from tests.support.lobby import (
     a_client,
     a_crowd,
     a_decks,
+    a_signed_in_session,
     a_talk_auth,
     an_issuer_calls,
-    hand_over_session_cookies,
+    hand_cookies_to,
     put_a_built_deck,
 )
 from tests.support.lobby_app import Answer, a_lobby_app, answer
-from tests.support.people import a_session_id, seed_user
+from tests.support.people import seed_user
 from tests.support.sign_in_support import (
     WorkloadRefusals,
     an_issuer,
@@ -106,11 +105,13 @@ class Hosts:
     ) -> TestClient:
         """A browser holding a live session of this person at that host."""
         client = self.browser(address, headers=headers)
-        hand_over_session_cookies(
-            client,
-            self.session_of(person),
+        seed_user(self.database, person)
+        session = a_signed_in_session(
+            PostgresSessions(self.database),
             self.talk_config if address == A_TALK_ADDRESS else self.lobby_config,
+            person.id,
         )
+        hand_cookies_to(client, session.cookies)
         return client
 
     def browser_with_the_cookies_of(
@@ -160,24 +161,6 @@ class Hosts:
             return int(
                 connection.execute(text("SELECT count(*) FROM sessions")).scalar_one()
             )
-
-    def session_of(self, person: User) -> str:
-        """The id of a new live session row of this person."""
-        seed_user(self.database, person)
-        now = self.clock.now()
-        return (
-            PostgresSessions(self.database)
-            .create(
-                person.id,
-                session_id=a_session_id(),
-                now=now,
-                expires_at=now + SESSION_LIFETIME,
-                refresh_token=None,
-                id_token=SecretStr("an-id-token"),
-                account_language=None,
-            )
-            .id
-        )
 
 
 type SurfaceFactory = Callable[

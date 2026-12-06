@@ -16,7 +16,6 @@ if TYPE_CHECKING:
 from pydantic import SecretStr
 from webauth.ports import AccountEvent, AccountKind, SessionRecordStore, SessionSummary
 
-from presentator.application.identity import SESSION_LIFETIME
 from presentator.contracts.decks import (
     RECENT_SOURCE_RUNS,
     Build,
@@ -34,7 +33,6 @@ from presentator.contracts.decks import (
 )
 from presentator.contracts.models import User
 from presentator.contracts.preferences import InstanceSettings, PersonPreferences
-from tests.support.people import a_session_id
 
 # How long one thread waits for another before a test calls the run stuck.
 PATIENCE: Final = timedelta(seconds=5)
@@ -216,22 +214,6 @@ class FakePeople:
     users: FakeUserStore
     sessions: FakeSessionRecordStore
     clock: FrozenClock
-
-    def open_session_for(
-        self, person: User, *, account_language: str | None = None
-    ) -> str:
-        """Seed the person and one live session of theirs, and return its id."""
-        self.users.users[person.id] = person
-        now = self.clock.now()
-        return self.sessions.create(
-            person.id,
-            session_id=a_session_id(),
-            now=now,
-            expires_at=now + SESSION_LIFETIME,
-            refresh_token=None,
-            id_token=SecretStr("an-id-token"),
-            account_language=account_language,
-        ).id
 
 
 @dataclass

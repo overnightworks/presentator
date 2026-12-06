@@ -31,8 +31,9 @@ from tests.support.lobby import (
     A_TALK_ADDRESS,
     A_TALK_SOCKET_ADDRESS,
     USERNAME,
+    a_signed_in_session,
     a_web_auth,
-    hand_over_session_cookies,
+    hand_cookies_to,
 )
 from tests.support.talk_support import A_DECK, MEMBER, A, Hosts, two_hosts
 
@@ -215,10 +216,10 @@ def test_hear_is_accepted_for_a_user_from_the_talk_origin() -> None:
 
 def test_the_lobbys_session_cookie_does_not_sign_in_at_the_talk_host() -> None:
     talk, private, clock = a_copresenter_talk_host()
-    session_id = talk.people.open_session_for(
-        User(id="id-of-an-admin", username=USERNAME, role=Role.ADMIN)
-    )
-    hand_over_session_cookies(talk.client, session_id, a_web_auth(clock))
+    admin = User(id="id-of-an-admin", username=USERNAME, role=Role.ADMIN)
+    talk.people.users.users[admin.id] = admin
+    session = a_signed_in_session(talk.people.sessions, a_web_auth(clock), admin.id)
+    hand_cookies_to(talk.client, session.cookies)
     assert DEFAULT_SESSION_COOKIE_NAME in talk.client.cookies
 
     answer = who(talk.client, headers=_JSON)
