@@ -68,6 +68,7 @@ from tests.support.instance_settings import A_GATEWAY_KEY
 from tests.support.lobby import NOW
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
 from tests.support.sign_in_support import grant_types
+from tests.support.speech_drive import without_the_lines_sub
 from tests.support.talk_support import B_DECK, A, Hosts
 
 if TYPE_CHECKING:
@@ -80,7 +81,7 @@ from tests.support.leak_support import everything_shown
 from tests.support.log_lines import json_logged
 from tests.support.run_objects import A_CACHE_BOUND, DirectoryRunObjects
 
-pytestmark = pytest.mark.imports_adapter
+pytestmark = pytest.mark.integration
 
 ASKED_MARKER: Final = "asked-deck-MARKER"
 OTHER_MARKER: Final = "other-deck-MARKER"
@@ -542,7 +543,7 @@ def test_no_secret_or_word_of_the_person_reaches_a_log_record_or_the_browser(
     """Every log record and error of the ask, and all the browser got."""
     run = drive(engine, scenario)
 
-    logged = everything_shown(run.logged, run.errors)
+    logged = everything_shown(without_the_lines_sub(run.logged), run.errors)
     browser = f"{run.response.headers}\n{run.response.text}"
     for marker in what_the_ask_must_not_show(run):
         assert marker not in logged

@@ -479,6 +479,8 @@ def _without_its_sub(record: logging.LogRecord) -> logging.LogRecord:
         return record
     shown = copy.copy(record)
     shown.msg = {key: value for key, value in line.items() if key != "sub"}
+    # A handler that formatted the record left the line's text in `message`.
+    shown.message = shown.getMessage()
     return shown
 
 
