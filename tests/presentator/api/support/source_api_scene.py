@@ -5,9 +5,7 @@ from typing import Final
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
 
-from tests.presentator.adapters.support.postgres_scene import a_postgres_scene
 from tests.presentator.api.support.source_api_support import (
     BEARER_PERSON,
     HAL,
@@ -20,18 +18,14 @@ from tests.presentator.api.support.source_api_support import (
 from tests.presentator.application.support.fakes import FakeSourceStore
 from tests.support.deck_owners import DeckOwners
 from tests.support.lobby import A_BROWSERS_ADDRESS
-from tests.support.sign_in_scene import Scene, SceneWiring, a_bearer
+from tests.support.sign_in_scene import Scene, SceneWiring, a_bearer, a_scene
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
 from tests.support.sign_in_support import MEMBER
 
 
-def an_admin_bearer_instance(
-    decks: DeckOwners, store: FakeSourceStore, engine: Engine
-) -> Instance:
+def an_admin_bearer_instance(decks: DeckOwners, store: FakeSourceStore) -> Instance:
     """An admin reaching the lobby by a bearer alone, with no cookie."""
-    scene = a_postgres_scene(
-        engine, SceneWiring(token_clients=frozenset({HAL}), decks=decks)
-    )
+    scene = a_scene(SceneWiring(token_clients=frozenset({HAL}), decks=decks))
     return Instance(
         a_client_with_no_header_of_its_own(scene),
         store,
@@ -40,11 +34,10 @@ def an_admin_bearer_instance(
     )
 
 
-def a_scene_that_must_not_run(engine: Engine) -> Scene:
+def a_scene_that_must_not_run() -> Scene:
     """A lobby with a bearer client whose every deck port fails the test."""
-    return a_postgres_scene(
-        engine,
-        SceneWiring(token_clients=frozenset({HAL}), decks=decks_that_must_not_run()),
+    return a_scene(
+        SceneWiring(token_clients=frozenset({HAL}), decks=decks_that_must_not_run())
     )
 
 
@@ -76,15 +69,15 @@ def a_members_bearer_beside_an_admin_cookie(
     return browser, {**a_members_bearer(scene), **SAME_ORIGIN}
 
 
-def _cookie(world: World, _engine: Engine) -> Instance:
+def _cookie(world: World) -> Instance:
     return an_admin_cookie_instance(world.decks, world.store)
 
 
-def _bearer(world: World, engine: Engine) -> Instance:
-    return an_admin_bearer_instance(world.decks, world.store, engine)
+def _bearer(world: World) -> Instance:
+    return an_admin_bearer_instance(world.decks, world.store)
 
 
-type AdminReach = Callable[[World, Engine], Instance]
+type AdminReach = Callable[[World], Instance]
 
 
 AN_ADMIN_BY_COOKIE_AND_BEARER: Final = pytest.mark.parametrize(
