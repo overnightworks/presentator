@@ -1,8 +1,0 @@
-claim_id = "4acfadaade7c488590f06846b954f3a7"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "64b1e69f1ad88d81ed96b9d53893d6df774fab74"
-branch = "claude/issue-1562-source-origin-cases-once"
-scope = ["quality/baseline.toml", "tests/presentator/api/support/source_api_support.py", "tests/presentator/api/test_source_api_access.py", "tests/presentator/api/test_source_api_check.py", "tests/presentator/api/test_source_api_create.py", "tests/presentator/api/test_source_api_gate.py", "tests/presentator/api/test_source_api_removal.py", "tests/presentator/api/test_source_api_webhook.py"]
-opened_commit = "67a56a1352ef276252912137066847fd0d575ac9"
-whole_reason = "One copied refusal matrix folded into the existing gate table: the gate module, the five modules that hold copies, their support module and the baseline that may fall."
