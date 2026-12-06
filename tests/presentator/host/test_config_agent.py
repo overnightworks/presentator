@@ -2,19 +2,26 @@
 
 import os
 import re
+from datetime import UTC, datetime
 from http import HTTPStatus
 from pathlib import Path
 
 import pytest
 from agents.mcp_wire import MCP_ENDPOINT_PATH
 from fastapi.testclient import TestClient
+from sqlalchemy import Engine
+from webauth.web_auth import IssuerCalls
+from webauth_testing import FakeIssuer
 
+from presentator.contracts.models import Role, User
 from presentator.host import main
 from presentator.host.config import load_settings
 from presentator.host.environment import ConfigurationError
 from tests.presentator.host.support.config_refusals import assert_refusal_names
 from tests.support.instance_settings import A_GATEWAY_ORIGIN
 from tests.support.lobby import A_BROWSERS_ADDRESS, A_BROWSERS_HEADERS
+from tests.support.people import seed_user
+from tests.support.sign_in_support import MEMBER, AccessTokenClaims, an_access_token
 
 pytestmark = pytest.mark.usefixtures("redis_environment")
 
@@ -23,6 +30,7 @@ _FIELD_OF = {
     "PRESENTATOR_AGENT__GATEWAY__KEY_FILE": "agent.gateway.key_file",
 }
 _THE_SETTINGS = tuple(_FIELD_OF)
+_A_PERSON = User(id="subject-of-felix", username="felix", role=Role.USER)
 
 
 def test_the_gateway_values_start_the_instance_and_read_no_key(
@@ -141,6 +149,53 @@ def test_the_lobby_starts_with_no_mcp_setting_and_serves_the_front() -> None:
     ).get(f"/.well-known/oauth-protected-resource{MCP_ENDPOINT_PATH}")
 
     assert metadata.status_code == HTTPStatus.OK
+
+
+@pytest.mark.usefixtures("environment", "served_database")
+def test_the_front_answers_a_body_the_lobby_would_refuse_on_its_own_path(
+    engine: Engine,
+) -> None:
+    seed_user(engine, _A_PERSON)
+    settings = load_settings()
+    issuer = FakeIssuer(issuer=settings.oidc_issuer, client_id=settings.realm.client_id)
+    instance = main.build_instance(
+        settings,
+        IssuerCalls(
+            post_token_request=issuer.post_token_request,
+            fetch_key_set=issuer.fetch_key_set,
+        ),
+    )
+    token = an_access_token(
+        issuer,
+        datetime.now(UTC),
+        AccessTokenClaims(
+            subject=_A_PERSON.id,
+            groups=[*MEMBER, str(settings.realm.mcp_group)],
+            authorized_party=settings.realm.mcp_client_id,
+            realm=settings.oidc_issuer,
+            client_id=settings.realm.client_id,
+            audience=f"{settings.public_origin}{MCP_ENDPOINT_PATH}",
+            scope=settings.realm.mcp_scope,
+        ),
+    )
+    unstorable_body = b'{"jsonrpc": "2.0", "method": "\\u0000"}'
+
+    with TestClient(
+        main.served_by_host(instance, settings),
+        base_url=A_BROWSERS_ADDRESS,
+        headers=A_BROWSERS_HEADERS,
+    ) as client:
+        answered = client.post(
+            MCP_ENDPOINT_PATH,
+            content=unstorable_body,
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "application/json",
+            },
+        )
+
+    assert answered.json()["jsonrpc"] == "2.0"
+    assert "error" in answered.json()
 
 
 @pytest.mark.parametrize(
