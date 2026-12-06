@@ -1,8 +1,0 @@
-claim_id = "e8facae284204d85bfd38a07345ae976"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "8624dc382dccbc26ff40b17435f20fb0bf6d8905"
-branch = "claude/issue-1583-webauth-0-56-0"
-scope = ["docs/runbooks/run-the-live-journeys.md", "frontend/e2e", "pyproject.toml", "src/presentator/api/auth.py", "src/presentator/api/copresenter.py", "src/presentator/api/copresenter_talk.py", "src/presentator/api/session_api.py", "src/presentator/api/talk.py", "src/presentator/host/lobby_surface.py", "tests/e2e/live", "tests/presentator/adapters/support/ask_lease_process.py", "tests/presentator/api", "tests/presentator/host", "tests/support", "uv.lock"]
-opened_commit = "964c0aa828dedab82ff37c23af19c06e9c413ff7"
-whole_reason = "One pin move: webauth v0.56.0 needs every step at once, and the tests and journeys that drive sign-in move with the paths."
