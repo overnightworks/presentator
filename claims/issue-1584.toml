@@ -1,0 +1,8 @@
+claim_id = "6fa8bc969c614d07a00532d81960b076"
+agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
+role = "builder"
+base = "8624dc382dccbc26ff40b17435f20fb0bf6d8905"
+branch = "claude/issue-1584-core-imports-no-adapter-marks"
+scope = ["docs/ARCHITECTURE.md", "pyproject.toml", "quality/baseline.toml", "tests/presentator/adapters", "tests/presentator/agent", "tests/presentator/api", "tests/presentator/application/test_deck_builds_vanished_runs.py", "tests/presentator/host", "tests/presentator_gitmirror", "tests/scripts"]
+opened_commit = "ed6d0a36fb9dce6661e5d4043bf032a5952e876e"
+whole_reason = "One adoption of quality's adapter-import rule: the contract id, the markers, the marks on every module the rule names and the baseline it records only work together, and each module change is one mechanical line."
