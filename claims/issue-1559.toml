@@ -1,8 +1,0 @@
-claim_id = "f8cccb5182c74571aaf31f5ebb8128a3"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "0147bc2cabe6de48c384f17942e3829566e6096d"
-branch = "claude/issue-1559-close-agent-backends"
-scope = ["pyproject.toml", "src/presentator/agent/backend.py", "src/presentator/host/copresenter_surface.py", "src/presentator/host/main.py", "tests/presentator/agent/test_backend.py", "tests/presentator/api/test_copresenter_limits.py", "tests/presentator/host", "tests/support/copresenter_support.py", "tests/support/speech_drive.py", "uv.lock"]
-opened_commit = "0f5440d04b6c47a635df7700b0bee6baaa403503"
-whole_reason = "The backends are built in the co-presenter surface and closed by the shutdown main composes; the agents release that brings HeldAgentBackend and the shutdown test come with it."
