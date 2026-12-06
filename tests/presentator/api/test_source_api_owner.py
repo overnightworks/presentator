@@ -43,7 +43,7 @@ def a_world_of_members() -> World:
     world = a_world()
     folders = FakeDeckFolders(carried={_FIRST_ADDED_SOURCE: (a_folder("hello"),)})
     return replace(
-        world, decks=replace(world.decks, members=_DIRECTORY, folders=folders)
+        world, decks=world.decks.with_ports(members=_DIRECTORY, folders=folders)
     )
 
 

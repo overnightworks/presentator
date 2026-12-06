@@ -1,6 +1,5 @@
 """A source created for a member through the real Postgres stores."""
 
-
 from sqlalchemy import Engine
 
 from presentator.application.source_onboarding import AddedSource, NewSourceDraft
