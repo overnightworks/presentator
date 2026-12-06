@@ -100,10 +100,6 @@ python = "src/presentator/contracts/words.py"
 
 [tool.vulture]
 paths = ["src", "tests/support/vulture_allowlist.py"]
-# The generated words module types the gaps of `message` as TypedDict fields no
-# server code reads yet; a field of a TypedDict cannot be named in the allowlist
-# without a type error.
-ignore_names = ["age", "allowed"]
 
 [tool.ruff]
 target-version = "py314"
