@@ -591,6 +591,24 @@ def _run_store_of(given: GivenDecks) -> FakeSourceRunStore:
     return run_store
 
 
+def _folders_of(given: GivenDecks) -> FakeDeckFolders:
+    return FakeDeckFolders(
+        carried=_carried_by(given),
+        failures={} if given.failures is None else given.failures,
+        stuck=(
+            frozenset({given.source.id})
+            if given.stuck_mirror and given.source is not None
+            else frozenset()
+        ),
+    )
+
+
+def _toolchain_themes_of(given: GivenDecks) -> PackageJsonThemes | FakeToolchainThemes:
+    if given.toolchain_project is not None:
+        return PackageJsonThemes(project=given.toolchain_project)
+    return FakeToolchainThemes(names_to_return=given.themes)
+
+
 def a_decks(given: GivenDecks, clock: FrozenClock) -> DeckOwners:
     """The deck use cases over fakes at every port, as a test arranged them."""
     stored = (
@@ -614,15 +632,7 @@ def a_decks(given: GivenDecks, clock: FrozenClock) -> DeckOwners:
             ),
             key_drafts=key_drafts,
             members=given.members,
-            folders=FakeDeckFolders(
-                carried=_carried_by(given),
-                failures={} if given.failures is None else given.failures,
-                stuck=(
-                    frozenset({given.source.id})
-                    if given.stuck_mirror and given.source is not None
-                    else frozenset()
-                ),
-            ),
+            folders=_folders_of(given),
             store=FakeDeckStore() if given.store is None else given.store,
             builder=(
                 FakeBuildRunner(served={THE_EXAMPLE_RUN: THE_EXAMPLE_ARTEFACTS})
@@ -631,11 +641,7 @@ def a_decks(given: GivenDecks, clock: FrozenClock) -> DeckOwners:
             ),
             source_runs=_run_store_of(given),
             checker=FakeConnectionChecker(answer=given.checked),
-            toolchain_themes=(
-                PackageJsonThemes(project=given.toolchain_project)
-                if given.toolchain_project is not None
-                else FakeToolchainThemes(names_to_return=given.themes)
-            ),
+            toolchain_themes=_toolchain_themes_of(given),
             ownership=FakeRefreshOwnership(),
             poll_interval=timedelta(0),
             fingerprint_key=_FINGERPRINT_KEY,
