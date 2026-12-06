@@ -1,7 +1,6 @@
 """The accounts an identity provider vouches for, in the users table."""
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
 
 import pytest
 from sqlalchemy import Engine
@@ -18,6 +17,7 @@ from presentator.adapters.audit import LoggingAuditSink
 from presentator.adapters.postgres.accounts import PostgresSubjectUserStore
 from presentator.adapters.postgres.sign_in import PostgresIdentityWrites
 from presentator.contracts.models import Role
+from tests.presentator.application.support.fakes import RecordingAudit
 
 
 @pytest.fixture
@@ -167,14 +167,6 @@ def test_a_role_changed_in_an_entry_reads_back_only_after_the_entry_commits(
     assert after.role == Role.ADMIN
 
 
-@dataclass
-class _Sink:
-    events: list[AccountEvent] = field(default_factory=list[AccountEvent])
-
-    def account_event(self, event: AccountEvent) -> None:
-        self.events.append(event)
-
-
 _AN_EVENT = AccountEvent(
     kind=AccountEventKind.BACKCHANNEL_LOGOUT, actor_id=None, subject_id="subject-1"
 )
@@ -183,7 +175,7 @@ _AN_EVENT = AccountEvent(
 def test_the_audit_events_of_an_entry_reach_the_sink_only_after_it_commits(
     database: Engine,
 ) -> None:
-    sink = _Sink()
+    sink = RecordingAudit()
     writes = PostgresIdentityWrites(database, sink)
 
     with writes() as stores:
@@ -195,7 +187,7 @@ def test_the_audit_events_of_an_entry_reach_the_sink_only_after_it_commits(
 
 
 def test_the_audit_events_of_an_entry_that_raises_are_dropped(database: Engine) -> None:
-    sink = _Sink()
+    sink = RecordingAudit()
     writes = PostgresIdentityWrites(database, sink)
 
     with pytest.raises(RuntimeError):

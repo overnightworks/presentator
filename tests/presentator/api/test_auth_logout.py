@@ -17,12 +17,10 @@ from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 from presentator.api.auth import LOGIN_PATH, LOGOUT_PATH
 from presentator.application.identity import SESSION_LIFETIME
 from presentator.contracts.words import SOURCE_LANGUAGE, Language, text
-from presentator.host.oidc import oidc_client_config
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
-    A_CLIENT_CREDENTIAL,
+    a_client,
     a_preferences,
-    a_settings,
     hand_over_session_cookies,
 )
 from tests.support.people import a_session_id
@@ -35,9 +33,7 @@ from tests.support.sign_in_support import (
 )
 
 _A_FORM = {"content-type": "application/x-www-form-urlencoded"}
-_END_SESSION = oidc_client_config(
-    a_settings(), SecretStr(A_CLIENT_CREDENTIAL), origin=A_BROWSERS_ADDRESS
-)
+_END_SESSION = a_client()
 _HIDDEN_FIELD = re.compile(r'<input type="hidden" name="([^"]+)" value="([^"]*)">')
 
 

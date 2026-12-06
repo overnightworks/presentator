@@ -8,7 +8,6 @@ from webauth.proxies import TrustedProxies
 from webauth.web_auth import web_auth_front
 
 from presentator.api.auth import (
-    AgentFront,
     LobbyParts,
     LobbyPrivate,
     PeopleAccess,
@@ -16,22 +15,17 @@ from presentator.api.auth import (
 )
 from presentator.api.copresenter import CoPresenterSurface
 from presentator.api.talk import TalkParts, create_talk
-from presentator.application.own_decks import OwnDecks
 from presentator.application.preferences import Preferences
-from presentator.host.lobby_surface import agent_front
 from presentator.ports.preferences import PersonPreferencesStore
 from tests.presentator.application.support.fakes import (
     FakePeople,
     FakeUserStore,
     FrozenClock,
 )
-from tests.support.deck_text_support import FakeDeckTexts
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,
-    A_REALM,
     A_TALK_ADDRESS,
-    AN_ISSUER,
     NO_DECKS,
     GivenDecks,
     Lobby,
@@ -43,16 +37,6 @@ from tests.support.lobby import (
     a_preferences,
     a_talk_auth,
 )
-
-
-def an_agent_front() -> AgentFront:
-    """The agent's front as the host composes it, at the test origin."""
-    return agent_front(
-        origin=A_BROWSERS_ADDRESS,
-        issuer=AN_ISSUER,
-        trusted_proxies=TrustedProxies.parse(""),
-        realm=A_REALM,
-    )
 
 
 def behind_the_front(app: FastAPI, *, trusted_proxies: str = "") -> ASGIApp:
@@ -95,14 +79,8 @@ def a_lobby_app(
             web_auth=a_lobby_auth(clock, signing, preferences=kept),
             talk_origin=A_TALK_ADDRESS,
             private=LobbyPrivate(admin_people=admin_people),
-            agent=an_agent_front(),
-            own_decks=OwnDecks(
-                decks=decks.ports.store,
-                sources=decks.ports.sources,
-                texts=FakeDeckTexts(text=None)
-                if signing.texts is None
-                else signing.texts,
-            ),
+            agent=signing.agent,
+            own_decks=decks.own_decks,
             shell=signing.shell,
         )
     )

@@ -14,7 +14,8 @@ from presentator.contracts.words import LANGUAGES, Language
 from presentator.host import main
 from presentator.host.config import Settings, load_settings
 from presentator.host.environment import ConfigurationError
-from tests.support.lobby import A_SPEECH_SCOPE, A_SPEECH_SERVICE, a_settings
+from tests.support.instance_settings import A_SPEECH_SERVICE, a_settings
+from tests.support.lobby import A_SPEECH_SCOPE
 from tests.support.log_lines import json_lines
 
 if TYPE_CHECKING:

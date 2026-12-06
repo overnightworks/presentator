@@ -54,6 +54,7 @@ from tests.support.deck_source_support import (
     a_source_write,
     folders_under,
 )
+from tests.support.deck_text_support import FakeDeckTexts
 from tests.support.git_remote import GitRemote
 from tests.support.postgres import NO_FENCE
 
@@ -101,6 +102,7 @@ def wired(tmp_path: Path, engine: Engine) -> Wired:
             builder=builder,
             source_runs=runs,
             checker=FakeConnectionChecker(),
+            texts=FakeDeckTexts(),
             toolchain_themes=FakeToolchainThemes(),
             clock=clock,
             webhook_secrets=FakeWebhookSecrets(),

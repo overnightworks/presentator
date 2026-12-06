@@ -58,16 +58,13 @@ from tests.presentator.agent.support.driving import on_an_event_loop
 from tests.presentator.agent.support.transports import RefusingTransport
 from tests.presentator.application.support.ask_leases import FakeAskLimiter
 from tests.presentator.application.support.fakes import FrozenClock
-from tests.support.leak_support import everything_shown
-from tests.support.lobby import (
+from tests.support.instance_settings import (
     A_GATEWAY_KEY,
     A_GATEWAY_KEY_FILE,
-    AN_API_GROUP,
-    AN_ISSUER,
-    NOW,
-    a_relying_party,
     an_agent_config,
 )
+from tests.support.leak_support import everything_shown
+from tests.support.lobby import AN_API_GROUP, AN_ISSUER, NOW, a_relying_party
 from tests.support.log_lines import LoggedText, LogLine, events_of, json_logged
 
 if TYPE_CHECKING:

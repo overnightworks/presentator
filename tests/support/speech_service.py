@@ -22,7 +22,7 @@ from tests.presentator.adapters.support.serving import (
     loopback_listener,
     origin_of,
 )
-from tests.support.lobby import the_speech_voices
+from tests.support.instance_settings import the_speech_voices
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, AsyncIterator, Generator, Mapping

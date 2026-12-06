@@ -6,7 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from presentator.host.config import Settings
-from tests.support.lobby import a_settings
+from tests.support.instance_settings import a_settings
 
 
 def _settings_with(**overrides: object) -> Settings:

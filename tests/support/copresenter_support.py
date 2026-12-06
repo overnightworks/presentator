@@ -49,6 +49,7 @@ from tests.presentator.application.support.fakes import (
 )
 from tests.support.deck_page_support import a_build, a_deck_store
 from tests.support.deck_text_support import A_DECK_TEXT, FakeDeckTexts
+from tests.support.instance_settings import an_agent_config
 from tests.support.lobby import (
     A_BROWSERS_HEADERS,
     A_SPEECH_SCOPE,
@@ -59,7 +60,6 @@ from tests.support.lobby import (
     SOURCE_ID,
     Lobby,
     a_crowd,
-    an_agent_config,
 )
 from tests.support.lobby_app import a_browser_at, a_talk_app
 from tests.support.sign_in_support import grant_types, hands_out_the_refresh_token

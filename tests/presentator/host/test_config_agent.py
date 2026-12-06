@@ -13,11 +13,8 @@ from presentator.host import main
 from presentator.host.config import load_settings
 from presentator.host.environment import ConfigurationError
 from tests.presentator.host.support.config_refusals import assert_refusal_names
-from tests.support.lobby import (
-    A_BROWSERS_ADDRESS,
-    A_BROWSERS_HEADERS,
-    A_GATEWAY_ORIGIN,
-)
+from tests.support.instance_settings import A_GATEWAY_ORIGIN
+from tests.support.lobby import A_BROWSERS_ADDRESS, A_BROWSERS_HEADERS
 
 pytestmark = pytest.mark.usefixtures("redis_environment")
 

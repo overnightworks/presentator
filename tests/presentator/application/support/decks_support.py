@@ -42,6 +42,7 @@ from tests.presentator.application.support.refresh_ownership_fake import (
     FakeRefreshOwnership,
 )
 from tests.support.deck_owners import DeckOwners, DeckPorts, deck_owners_over
+from tests.support.deck_text_support import FakeDeckTexts
 
 NOW = datetime(2026, 1, 15, 9, tzinfo=UTC)
 OWNER = "the account that set the instance up"
@@ -136,6 +137,7 @@ def decks_over(
             builder=resolved.builder,
             source_runs=resolved.source_runs,
             checker=resolved.checker,
+            texts=FakeDeckTexts(),
             toolchain_themes=resolved.toolchain_themes,
             ownership=resolved.ownership,
             poll_interval=resolved.poll_interval,

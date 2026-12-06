@@ -9,6 +9,7 @@ from presentator.application.own_decks import OwnDecks
 from presentator.application.source_onboarding import SourceOnboarding
 from presentator.application.source_refresh import SourceRefresh
 from presentator.ports.clock import Clock
+from presentator.ports.copresenter import DeckTexts
 from presentator.ports.decks import (
     BuildRunner,
     ConnectionChecker,
@@ -22,7 +23,6 @@ from presentator.ports.decks import (
     WebhookSecrets,
 )
 from presentator.ports.identity import PersonDirectory
-from tests.support.deck_text_support import FakeDeckTexts
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -31,6 +31,7 @@ class DeckOwners:
 
     refresh: SourceRefresh
     catalog: DeckCatalog
+    own_decks: OwnDecks
     onboarding: SourceOnboarding
     ports: DeckPorts
 
@@ -48,6 +49,7 @@ class DeckPorts:
     members: PersonDirectory
     folders: DeckFolders
     store: DeckStore
+    texts: DeckTexts
     builder: BuildRunner
     source_runs: SourceRuns
     checker: ConnectionChecker
@@ -74,6 +76,7 @@ def deck_owners_over(ports: DeckPorts) -> DeckOwners:
         poll_interval=ports.poll_interval,
         one_at_a_time=ports.one_at_a_time,
     )
+    own_decks = OwnDecks(decks=ports.store, sources=ports.sources, texts=ports.texts)
     return DeckOwners(
         refresh=refresh,
         catalog=DeckCatalog(
@@ -81,11 +84,10 @@ def deck_owners_over(ports: DeckPorts) -> DeckOwners:
             store=ports.store,
             builder=ports.builder,
             source_runs=ports.source_runs,
-            own_decks=OwnDecks(
-                decks=ports.store, sources=ports.sources, texts=FakeDeckTexts()
-            ),
+            own_decks=own_decks,
             toolchain_themes=ports.toolchain_themes,
         ),
+        own_decks=own_decks,
         onboarding=SourceOnboarding(
             sources=ports.sources,
             key_drafts=ports.key_drafts,

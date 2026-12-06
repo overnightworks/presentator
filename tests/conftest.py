@@ -21,16 +21,14 @@ from tests.support.git_remote import (
     a_remote,
     reading_fixture_remotes,
 )
-from tests.support.lobby import (
-    A_BROWSERS_ADDRESS,
+from tests.support.instance_settings import (
     A_GATEWAY_KEY_FILE,
     A_GATEWAY_ORIGIN,
     A_SPEECH_SERVICE,
-    INSTANCE_KEY,
-    LOBBY_BUILD,
     configure_oidc,
     configure_secret_key,
 )
+from tests.support.lobby import A_BROWSERS_ADDRESS, INSTANCE_KEY, LOBBY_BUILD
 from tests.support.log_lines import LoggedText
 from tests.support.object_store import (
     ObjectStore,

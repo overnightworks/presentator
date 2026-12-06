@@ -28,6 +28,7 @@ from presentator.host.main import Instance, served_by_host
 from presentator.host.polling import ChoreCode, Schedule
 from tests.presentator.application.support.fakes import FakeDeckStore, FrozenClock
 from tests.support.deck_owners import DeckOwners
+from tests.support.instance_settings import a_settings
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_SPEECH_SCOPE,
@@ -40,7 +41,6 @@ from tests.support.lobby import (
     a_client,
     a_crowd,
     a_decks,
-    a_settings,
     a_talk_auth,
     an_issuer_calls,
     hand_over_session_cookies,

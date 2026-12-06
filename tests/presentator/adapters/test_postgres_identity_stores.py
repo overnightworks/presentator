@@ -3,7 +3,7 @@
 import threading
 import time
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -24,6 +24,7 @@ from presentator.adapters.postgres.locks import SIGN_IN_ENTRY_KEY
 from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.adapters.postgres.sign_in import PostgresIdentityWrites
 from presentator.contracts.models import Role, User
+from tests.presentator.application.support.fakes import RecordingAudit
 from tests.support.postgres import engine_on
 
 _NOON = datetime(2026, 11, 14, 12, 0, 0, 123456, tzinfo=UTC)
@@ -51,21 +52,12 @@ def _postgres_writes(stores: _Stores, sink: AuditSink) -> PostgresIdentityWrites
     return PostgresIdentityWrites(stores.writes.engine, sink)
 
 
-class _RecordingSink:
-    def __init__(self) -> None:
-        self.events: list[AccountEvent] = []
-
-    def account_event(self, event: AccountEvent) -> None:
-        self.events.append(event)
-
-
-class _LockProbingSink(_RecordingSink):
+@dataclass
+class _LockProbingSink(RecordingAudit):
     """Records, for each event, whether another connection could take the lock."""
 
-    def __init__(self, other_engine: Engine) -> None:
-        super().__init__()
-        self.other_engine = other_engine
-        self.lock_free_when_delivered: list[bool] = []
+    other_engine: Engine = field(kw_only=True)
+    lock_free_when_delivered: list[bool] = field(default_factory=list[bool])
 
     def account_event(self, event: AccountEvent) -> None:
         super().account_event(event)
@@ -237,7 +229,7 @@ def test_an_entry_still_holds_the_sign_in_lock_while_its_events_reach_the_sink(
     stores: _Stores, database_url: str
 ) -> None:
     other_engine = engine_on(database_url)
-    sink = _LockProbingSink(other_engine)
+    sink = _LockProbingSink(other_engine=other_engine)
     writes = _postgres_writes(stores, sink)
     try:
         with writes() as entry:
@@ -270,7 +262,7 @@ def _enter_and_raise(writes: PostgresIdentityWrites) -> None:
 def test_an_entry_that_raises_rolls_back_drops_its_events_and_frees_the_lock(
     stores: _Stores, database_url: str
 ) -> None:
-    sink = _RecordingSink()
+    sink = RecordingAudit()
     writes = _postgres_writes(stores, sink)
 
     with pytest.raises(_RefusedError):

@@ -29,7 +29,7 @@ from presentator.adapters.postgres.migrate import (
 )
 from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.adapters.shared_redis import SharedRedis
-from presentator.api.auth import BACKCHANNEL_LOGOUT_PATH
+from presentator.api.auth import BACKCHANNEL_LOGOUT_PATH, AgentFront
 from presentator.api.copresenter import CoPresenterSurface, OpenTalks
 from presentator.api.health import Stopping
 from presentator.api.lobby_shell import LobbyShell
@@ -46,7 +46,11 @@ from presentator.host.command_line import (
     unpin_the_host,
 )
 from presentator.host.config import Settings, load_settings
-from presentator.host.copresenter_surface import SurfaceOwners, copresenter_surface
+from presentator.host.copresenter_surface import (
+    BuiltCoPresenter,
+    SurfaceOwners,
+    copresenter_surface,
+)
 from presentator.host.deck_toolchain import identity_of_the_toolchain
 from presentator.host.deck_uses import DeckUses, built_deck_uses
 from presentator.host.environment import ConfigurationError
@@ -56,7 +60,12 @@ from presentator.host.lifecycle import (
     end_failed,
     signals_end_as_a_stop,
 )
-from presentator.host.lobby_surface import LobbyOwners, built_lobby, lobby_shell
+from presentator.host.lobby_surface import (
+    LobbyOwners,
+    agent_front,
+    built_lobby,
+    lobby_shell,
+)
 from presentator.host.oidc import AuthOwners, built_auths
 from presentator.host.polling import ChoreCode, Schedule
 from presentator.host.stopping_server import (
@@ -150,6 +159,13 @@ def _instance_over(
     shell = inputs.shell
     deck_uses = built_deck_uses(settings, stores, toolchain=inputs.toolchain)
     preferences = _preferences(stores)
+    trusted_proxies = TrustedProxies.parse(settings.trusted_proxies)
+    agent = agent_front(
+        origin=settings.public_origin,
+        issuer=settings.oidc_issuer,
+        trusted_proxies=trusted_proxies,
+        realm=settings.realm,
+    )
     lobby_auth, talk_auth = built_auths(
         settings,
         AuthOwners(
@@ -158,28 +174,17 @@ def _instance_over(
             preferences=preferences,
             shell=shell,
             redis=redis,
+            own_body_readers=agent.own_body_readers,
             issuer_calls=inputs.issuer_calls,
         ),
     )
-    trusted_proxies = TrustedProxies.parse(settings.trusted_proxies)
     owners = _LobbyBase(
         web_auth=lobby_auth,
+        agent=agent,
         preferences=preferences,
         shell=shell,
-        trusted_proxies=trusted_proxies,
     )
-    built_copresenter = copresenter_surface(
-        settings,
-        SurfaceOwners(
-            sessions=stores.sessions,
-            decks=stores.deck_store,
-            sources=stores.sources,
-            web_auth=talk_auth,
-            texts=deck_uses.texts,
-            redis=redis,
-            stopping=inputs.stopping,
-        ),
-    )
+    built_copresenter = _copresenter(settings, stores, deck_uses, talk_auth, inputs)
     copresenter = built_copresenter.surface
 
     async def aclose() -> None:
@@ -203,14 +208,36 @@ def _instance_over(
     )
 
 
+def _copresenter(
+    settings: Settings,
+    stores: Stores,
+    deck_uses: DeckUses,
+    web_auth: WebAuth,
+    inputs: _InstanceInputs,
+) -> BuiltCoPresenter:
+    """The co-presenter the talk host speaks to, over the opened stores."""
+    return copresenter_surface(
+        settings,
+        SurfaceOwners(
+            sessions=stores.sessions,
+            decks=stores.deck_store,
+            sources=stores.sources,
+            web_auth=web_auth,
+            texts=deck_uses.texts,
+            redis=inputs.redis,
+            stopping=inputs.stopping,
+        ),
+    )
+
+
 @dataclass(frozen=True)
 class _LobbyBase:
     """The lobby's owners that the deck uses do not supply."""
 
     web_auth: WebAuth
+    agent: AgentFront
     preferences: Preferences
     shell: LobbyShell
-    trusted_proxies: TrustedProxies
 
 
 def _lobby(
@@ -224,10 +251,10 @@ def _lobby(
             refresh=deck_uses.refresh,
             onboarding=deck_uses.onboarding,
             web_auth=base.web_auth,
+            agent=base.agent,
             preferences=base.preferences,
             own_decks=deck_uses.own_decks,
             shell=base.shell,
-            trusted_proxies=base.trusted_proxies,
         ),
     )
 

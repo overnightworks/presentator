@@ -3,17 +3,7 @@
 from http import HTTPStatus
 from urllib.parse import parse_qs, urlsplit
 
-from pydantic import SecretStr
-
-from presentator.host.oidc import oidc_client_config
-from tests.support.lobby import (
-    A_BROWSERS_ADDRESS,
-    A_CLIENT_CREDENTIAL,
-    A_CLIENT_ID,
-    AN_ISSUER,
-    Lobby,
-    a_settings,
-)
+from tests.support.lobby import A_CLIENT_ID, AN_ISSUER, Lobby, a_client
 
 _AUTHORIZATION_ENDPOINT = f"{AN_ISSUER}/protocol/openid-connect/auth"
 
@@ -40,11 +30,7 @@ def test_the_start_sends_the_browser_to_the_issuer_with_pkce_state_and_nonce(
     assert parameters["response_type"] == "code"
     assert parameters["client_id"] == A_CLIENT_ID
     assert parameters["redirect_uri"] == "https://testserver/auth/callback"
-    assert parameters["scope"].split() == list(
-        oidc_client_config(
-            a_settings(), SecretStr(A_CLIENT_CREDENTIAL), origin=A_BROWSERS_ADDRESS
-        ).scopes
-    )
+    assert parameters["scope"].split() == list(a_client().scopes)
     assert parameters["code_challenge_method"] == "S256"
     assert parameters["state"]
     assert parameters["nonce"]
