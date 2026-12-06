@@ -17,14 +17,8 @@ from tests.support.lobby import (
     hand_cookies_to,
 )
 from tests.support.logout_page import A_FORM, END_SESSION, posted_fields
-from tests.support.scene_stores import StoresBuild, in_memory_stores
 from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
 from tests.support.sign_in_support import TransactionDouble
-
-
-@pytest.fixture
-def scene_stores() -> StoresBuild:
-    return in_memory_stores
 
 
 def _cleared_paths(set_cookie_headers: list[str]) -> dict[str, str]:

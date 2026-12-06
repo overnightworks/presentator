@@ -11,7 +11,6 @@ from typing import cast
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import Engine
 
 from presentator.api.problems import PROBLEM_MEDIA_TYPE
 from presentator.api.source_api import (
@@ -53,8 +52,6 @@ from tests.presentator.application.support.fakes import (
 from tests.support.deck_owners import DeckOwners
 from tests.support.lobby import ADMIN, NOW, GivenDecks, a_decks
 from tests.support.sign_in_support import ContentionSignalingLock
-
-pytestmark = pytest.mark.imports_adapter
 
 _BOUND = 30.0
 
@@ -169,12 +166,12 @@ def assert_removed_exactly(shelf: Stocked, runs_before: frozenset[str]) -> None:
     assert {run.name for run in shelf.builder.on_disk} == shelf.runs_of(shelf.staying)
 
 
-def _by_cookie(shelf: Stocked, _engine: Engine) -> Instance:
+def _by_cookie(shelf: Stocked) -> Instance:
     return an_admin_cookie_instance(shelf.decks, shelf.sources)
 
 
-def _by_bearer(shelf: Stocked, engine: Engine) -> Instance:
-    return an_admin_bearer_instance(shelf.decks, shelf.sources, engine)
+def _by_bearer(shelf: Stocked) -> Instance:
+    return an_admin_bearer_instance(shelf.decks, shelf.sources)
 
 
 AN_ADMIN_BY_COOKIE_OR_BEARER = pytest.mark.parametrize(
@@ -217,10 +214,10 @@ def test_the_preview_counts_every_deck_of_every_owner_and_changes_nothing() -> N
 # 9, 10
 @AN_ADMIN_BY_COOKIE_OR_BEARER
 def test_a_removal_with_the_previews_counts_removes_exactly_the_source(
-    reach: Callable[[Stocked, Engine], Instance], engine: Engine
+    reach: Callable[[Stocked], Instance],
 ) -> None:
     shelf = stocked()
-    instance = reach(shelf, engine)
+    instance = reach(shelf)
     runs_before = shelf.runs_of(shelf.going)
     previewed = preview_removal(instance.client, shelf.name, instance.headers).json()
 

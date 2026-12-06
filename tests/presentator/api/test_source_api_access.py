@@ -11,7 +11,6 @@ from fastapi.openapi.utils import (
     validation_error_response_definition,
 )
 from httpx2 import Response
-from sqlalchemy import Engine
 
 from presentator.api.problems import PROBLEM_MEDIA_TYPE
 from presentator.contracts.decks import Source
@@ -42,8 +41,6 @@ from tests.presentator.application.support.fakes import (
 )
 from tests.support.lobby import ADMIN
 
-pytestmark = pytest.mark.imports_adapter
-
 _OLD = "the-token-this-scenario-replaces"
 _NEW = "the-token-this-scenario-sends"
 _HTTPS = "https://git.example.invalid/talks.git"
@@ -62,19 +59,17 @@ def an_https_store() -> FakeSourceStore:
     return a_source_store(a_source(_HTTPS), secret=_OLD)
 
 
-def _admin_cookie(store: FakeSourceStore, _engine: Engine) -> Instance:
+def _admin_cookie(store: FakeSourceStore) -> Instance:
     return an_admin_cookie_instance(decks_over(store), store)
 
 
-def _admin_bearer(store: FakeSourceStore, engine: Engine) -> Instance:
-    return an_admin_bearer_instance(decks_over(store), store, engine)
+def _admin_bearer(store: FakeSourceStore) -> Instance:
+    return an_admin_bearer_instance(decks_over(store), store)
 
 
 @pytest.fixture(params=[_admin_cookie, _admin_bearer], ids=["cookie", "bearer"])
-def an_admin(
-    request: pytest.FixtureRequest, engine: Engine
-) -> Callable[[FakeSourceStore], Instance]:
-    return lambda store: request.param(store, engine)
+def an_admin(request: pytest.FixtureRequest) -> Callable[[FakeSourceStore], Instance]:
+    return request.param
 
 
 # 2, 3

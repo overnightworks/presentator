@@ -8,7 +8,6 @@ from http import HTTPStatus
 
 import pytest
 from httpx2 import Response
-from sqlalchemy import Engine
 
 from presentator.api.problems import PROBLEM_MEDIA_TYPE
 from presentator.application.source_onboarding import SourceRefusal
@@ -52,8 +51,6 @@ from tests.presentator.api.support.source_api_support import (
 from tests.presentator.application.support.fakes import A_REACHABLE_CHECK
 from tests.support.lobby import ADMIN, SOURCE_ID, Lobby, a_configured_source
 
-pytestmark = pytest.mark.imports_adapter
-
 _SSH = "git@git.example.invalid:talks.git"
 _USER_PART = "https://user:pw@git.example.invalid/talks.git"
 _REFUSED_TYPE = "tag:hallucinai.de,2026-09-08:presentator/problems/source-refused"
@@ -69,10 +66,10 @@ class _CheckerThatBreaks(RecordingChecker):
 # 9, 10
 @AN_ADMIN_BY_COOKIE_AND_BEARER
 def test_an_admin_drafts_a_key_and_the_private_half_is_in_no_answer(
-    reach: AdminReach, engine: Engine
+    reach: AdminReach,
 ) -> None:
     world = a_world()
-    instance = reach(world, engine)
+    instance = reach(world)
 
     answer = draft(instance.client, instance.headers)
 
@@ -119,10 +116,10 @@ def test_two_admins_each_get_their_own_draft() -> None:
 # 13
 @AN_ADMIN_BY_COOKIE_AND_BEARER
 def test_a_reachable_https_check_hands_the_token_to_the_checker_and_back_to_nobody(
-    reach: AdminReach, engine: Engine
+    reach: AdminReach,
 ) -> None:
     world = a_world()
-    instance = reach(world, engine)
+    instance = reach(world)
 
     answer = check(instance.client, instance.headers)
 

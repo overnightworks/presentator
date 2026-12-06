@@ -11,7 +11,6 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import JsonValue
-from sqlalchemy import Engine
 
 from presentator.api.hooks import hook_address
 from presentator.api.problems import PROBLEM_MEDIA_TYPE
@@ -62,8 +61,6 @@ from tests.presentator.application.support.fakes import (
     FakeSourceStore,
 )
 from tests.support.lobby import Lobby
-
-pytestmark = pytest.mark.imports_adapter
 
 _NAME = A_SOURCE_NAME
 _OTHER_URL = "https://git.example.invalid/other.git"
@@ -118,11 +115,9 @@ def create(
 
 # 8, 9
 @AN_ADMIN_BY_COOKIE_AND_BEARER
-def test_an_admin_creates_a_source_and_is_its_owner(
-    reach: AdminReach, engine: Engine
-) -> None:
+def test_an_admin_creates_a_source_and_is_its_owner(reach: AdminReach) -> None:
     world = a_world()
-    instance = reach(world, engine)
+    instance = reach(world)
 
     answer = create(instance.client, instance.headers)
 
@@ -163,11 +158,9 @@ def test_the_hook_takes_the_returned_secret_and_refuses_a_wrong_one() -> None:
 
 # 11, 19
 @AN_ADMIN_BY_COOKIE_AND_BEARER
-def test_no_get_carries_the_webhook_secret_or_the_token(
-    reach: AdminReach, engine: Engine
-) -> None:
+def test_no_get_carries_the_webhook_secret_or_the_token(reach: AdminReach) -> None:
     """SR-2: nothing keeps the webhook secret."""
-    instance = reach(a_world(), engine)
+    instance = reach(a_world())
     created = create(instance.client, instance.headers)
 
     shown = whole_answers_of(instance, _NAME)
