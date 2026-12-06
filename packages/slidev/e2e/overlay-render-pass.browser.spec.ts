@@ -1,3 +1,4 @@
+import { assertRenderPass, standardSizes } from 'overnightworks-design/testing'
 import type { Page } from 'playwright-chromium'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -16,10 +17,9 @@ registerOverlayHarness()
 vi.setConfig({ testTimeout: 90_000 })
 
 // The render pass: every overlay surface that shows words, in each catalog
-// language, at a phone and a desktop width.
+// language, at the kit's standard sizes.
 const LANGUAGES = ['de', 'en'] as const
-const WIDTHS = [390, 1440]
-const CASES = LANGUAGES.flatMap((language) => WIDTHS.map((width) => ({ language, width })))
+const CASES = LANGUAGES.flatMap((language) => standardSizes.map(({ width }) => ({ language, width })))
 type Language = (typeof LANGUAGES)[number]
 
 const otherLanguage = (language: Language): Language => (language === 'de' ? 'en' : 'de')
@@ -35,53 +35,30 @@ afterEach(() => { Object.assign(state, scenarioDefaults) })
 const CONTROLS_ROOT = '.copresenter'
 const NOTICE_ROOT = '.room-notice'
 
-type Inspection = { language: string | null, text: string, overflowing: string[] }
-
-// What one overlay root shows: its own language attribute, every word it
-// shows as text or as an attribute, and the text boxes cut off or spilling
-// out unless they scroll by design, plus the page itself when it scrolls
-// sideways. An inline element has no box of its own, so its nearest block
-// ancestor within the root is measured. A text that leaves the root or the
-// window sideways overflows even where its own box grew with it.
-function inspectRoot(selector: string): Inspection {
+// The text of one overlay root that leaves the root or the window sideways: the overlay sits fixed
+// over a slide, so its words must stay inside its own box and the window, which the render pass,
+// measuring content against its own box, does not see.
+function textLeavingPlacement(selector: string): string[] {
   const root = document.querySelector(selector)
   if (!root) throw new Error(`no overlay root ${selector}`)
-  const scrollsByDesign = new Set(['auto', 'scroll'])
-  const overflowing = new Set<string>()
-  const page = document.documentElement
-  if (page.scrollWidth > page.clientWidth) overflowing.add(`page: ${page.scrollWidth} > ${page.clientWidth}`)
   const rootBox = root.getBoundingClientRect()
-  const shown = [root, ...root.querySelectorAll('*')]
-  const words: string[] = []
-  for (const element of shown) {
+  const leaving: string[] = []
+  for (const element of [root, ...root.querySelectorAll('*')]) {
     const hasText = [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && (node.textContent ?? '').trim() !== '')
     const visible = element.getClientRects().length > 0 && getComputedStyle(element).visibility === 'visible'
-    if (!visible) continue
-    words.push(element.getAttribute('aria-label') ?? '', element.getAttribute('title') ?? '')
-    if (!hasText) continue
-    words.push(element.textContent ?? '')
+    if (!hasText || !visible) continue
     const box = element.getBoundingClientRect()
-    const outside = box.left < Math.max(rootBox.left, 0) - 0.5 || box.right > Math.min(rootBox.right, window.innerWidth) + 0.5
-    if (outside) overflowing.add(`${element.tagName.toLowerCase()}: ${box.left}..${box.right} leaves ${rootBox.left}..${rootBox.right}`)
-    let block: Element = element
-    while (block !== root && block.clientWidth === 0 && block.parentElement) block = block.parentElement
-    if (block.scrollWidth > block.clientWidth && !scrollsByDesign.has(getComputedStyle(block).overflowX)) {
-      const classes = [...block.classList].map((name) => `.${name}`).join('')
-      overflowing.add(`${block.tagName.toLowerCase()}${classes}: ${block.scrollWidth} > ${block.clientWidth}`)
+    if (box.left < Math.max(rootBox.left, 0) - 0.5 || box.right > Math.min(rootBox.right, window.innerWidth) + 0.5) {
+      leaving.push(`${element.tagName.toLowerCase()}: ${box.left}..${box.right} leaves ${rootBox.left}..${rootBox.right}`)
     }
   }
-  return { language: root.getAttribute('lang'), text: words.join('\n'), overflowing: [...overflowing] }
+  return leaving
 }
 
-async function expectRendersWell(page: Page, selector: string, language: Language, expectedWord: string) {
-  const { language: rootLanguage, text, overflowing } = await page.evaluate(inspectRoot, selector)
-  expect(rootLanguage, 'the root names the language of its words').toBe(language)
-  expect(text, `the root shows its own language's word: ${expectedWord}`).toContain(expectedWord)
-  for (const key of Object.keys(wordsOf[language])) {
-    expect(text, `a catalog key shows: ${key}`).not.toContain(key)
-  }
-  expect(text).not.toMatch(/undefined|\[object Object\]|=>|\bfunction\s*\(/)
-  expect(overflowing, 'text wider than its box').toEqual([])
+async function expectRendersWell(page: Page, root: string, language: Language, expectedWord: string) {
+  await assertRenderPass(page, { language, keys: Object.keys(wordsOf[language]), root })
+  expect(await page.locator(root).innerText(), `the root shows its own language's word: ${expectedWord}`).toContain(expectedWord)
+  expect(await page.evaluate(textLeavingPlacement, root), 'text outside its root or the window').toEqual([])
 }
 
 // The controls follow the account's language; the deck's is the other one,
