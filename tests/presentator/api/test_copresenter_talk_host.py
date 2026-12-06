@@ -217,7 +217,7 @@ def test_hear_is_accepted_for_a_user_from_the_talk_origin() -> None:
 def test_the_lobbys_session_cookie_does_not_sign_in_at_the_talk_host() -> None:
     talk, private, clock = a_copresenter_talk_host()
     admin = User(id="id-of-an-admin", username=USERNAME, role=Role.ADMIN)
-    talk.people.users.users[admin.id] = admin
+    talk.people.users.add(admin)
     session = a_signed_in_session(talk.people.sessions, a_web_auth(clock), admin.id)
     hand_cookies_to(talk.client, session.cookies)
     assert DEFAULT_SESSION_COOKIE_NAME in talk.client.cookies
@@ -245,8 +245,8 @@ def test_an_admin_demoted_while_signed_in_is_still_answered() -> None:
     """CP-4: a role change does not end the answer."""
     talk, private, _clock = a_copresenter_talk_host()
     talk.sign_in(role=Role.ADMIN)
-    (admin,) = talk.people.users.users.values()
-    talk.people.users.users[admin.id] = replace(admin, role=Role.USER)
+    (admin,) = talk.people.users.held().values()
+    talk.people.users.add(replace(admin, role=Role.USER))
 
     answer = who(talk.client, headers=_JSON)
 

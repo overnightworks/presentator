@@ -17,9 +17,9 @@ from tests.presentator.application.support.decks_support import (
     having,
 )
 from tests.presentator.application.support.fakes import (
+    CountedSessions,
     FakeDeckFolders,
     FakePersonPreferencesStore,
-    FakeSessionRecordStore,
     FakeSourceStore,
     FakeUserStore,
     FrozenClock,
@@ -45,14 +45,22 @@ class Instance:
     decks: DeckOwners
     fakes: DecksFakes
     users: FakeUserStore
-    sessions: FakeSessionRecordStore
+    sessions: CountedSessions
     preferences: FakePersonPreferencesStore
     folders: FakeDeckFolders
+    session_ids: dict[str, str]
 
     def state(self) -> tuple[object, ...]:
         return (
-            dict(self.users.users),
-            dict(self.sessions.rows),
+            self.users.held(),
+            tuple(
+                self.sessions.summaries_for_user(person.id)
+                for person in (THE_PERSON, ANOTHER)
+            ),
+            tuple(
+                self.sessions.load(session_id)
+                for session_id in self.session_ids.values()
+            ),
             dict(self.preferences.chosen),
             dict(self.fakes.key_drafts.drafts),
             tuple(self.decks.refresh.sources.all()),
@@ -91,15 +99,15 @@ def an_instance(
         fakes=resolved,
     )
     decks.refresh.refresh()
-    users = FakeUserStore(
-        users={person.id: person for person in (THE_PERSON, ANOTHER)},
-    )
-    sessions = FakeSessionRecordStore(users=users)
+    users = FakeUserStore()
+    sessions = CountedSessions(users.accounts)
     clock = FrozenClock(instant=_NOW)
+    session_ids = {person.id: a_session_id() for person in (THE_PERSON, ANOTHER)}
     for person in (THE_PERSON, ANOTHER):
+        users.add(person)
         sessions.create(
             person.id,
-            session_id=a_session_id(),
+            session_id=session_ids[person.id],
             now=clock.now(),
             expires_at=clock.now() + timedelta(hours=1),
             refresh_token=None,
@@ -130,4 +138,5 @@ def an_instance(
         sessions=sessions,
         preferences=preferences,
         folders=mirror,
+        session_ids=session_ids,
     )

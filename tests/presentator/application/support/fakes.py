@@ -13,8 +13,13 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
 
 
-from pydantic import SecretStr
-from webauth.ports import AccountEvent, AccountKind, SessionRecordStore, SessionSummary
+from webauth.ports import AccountEvent, AccountKind
+from webauth.single_process_stores import (
+    SingleProcessAccountStore,
+    SingleProcessSessionStore,
+    StoredAccount,
+    StoredSession,
+)
 
 from presentator.contracts.decks import (
     RECENT_SOURCE_RUNS,
@@ -31,7 +36,7 @@ from presentator.contracts.decks import (
     SourceWrite,
     UnplacedBuildError,
 )
-from presentator.contracts.models import User
+from presentator.contracts.models import Role, User
 from presentator.contracts.preferences import InstanceSettings, PersonPreferences
 
 # How long one thread waits for another before a test calls the run stuck.
@@ -49,38 +54,54 @@ A_REACHABLE_CHECK: Final = ConnectionCheckResult(
 )
 
 
-@dataclass
-class FakeUserStore:
-    """The people who may sign in, keyed by id the way the real table is."""
+class FakeAccounts(SingleProcessAccountStore):
+    """webauth's single-process accounts, which can also end one as a delete does."""
 
-    users: dict[str, User] = field(default_factory=dict[str, User])
+    def erase(self, user_id: str) -> None:
+        """Drop the account and, as the foreign key does, every session it holds."""
+        with self._tables.guard:
+            self._tables.accounts.pop(user_id, None)
+            self._tables.remove_sessions_of(user_id)
 
-    def get(self, user_id: str) -> User | None:
-        return self.users.get(user_id)
+    def held(self) -> dict[str, StoredAccount]:
+        with self._tables.guard:
+            return dict(self._tables.accounts)
 
-    def delete_account(self, user_id: str) -> None:
-        self.users.pop(user_id, None)
+
+def _lobby_user(account: StoredAccount) -> User:
+    return User(id=account.id, username=account.username, role=Role(account.role))
 
 
 @dataclass(frozen=True, slots=True)
-class FakeAccount:
-    """A person's account as `webauth` reads it: the lobby's `User` plus a kind."""
+class FakeUserStore:
+    """presentator's own identity operations over webauth's single-process accounts."""
 
-    id: str
-    username: str
-    role: str
-    kind: AccountKind = AccountKind.PERSON
+    accounts: FakeAccounts = field(default_factory=FakeAccounts)
 
-    @classmethod
-    def of(cls, user: User) -> FakeAccount:
-        return cls(id=user.id, username=user.username, role=user.role.value)
+    def add(self, user: User) -> None:
+        self.accounts.create_for_subject(
+            user.id, user.username, user.role.value, AccountKind.PERSON
+        )
+
+    def get(self, user_id: str) -> User | None:
+        account = self.accounts.get(user_id)
+        return None if account is None else _lobby_user(account)
+
+    def held(self) -> dict[str, User]:
+        return {
+            user_id: _lobby_user(account)
+            for user_id, account in self.accounts.held().items()
+        }
+
+    def delete_account(self, user_id: str) -> None:
+        self.accounts.erase(user_id)
 
 
 @dataclass(frozen=True, slots=True)
 class FakePersonDirectory:
     """Accounts found by username; only a person's answers, as the real table does."""
 
-    accounts: tuple[FakeAccount, ...] = ()
+    accounts: tuple[StoredAccount, ...] = ()
 
     def person_id_named(self, username: str) -> str | None:
         for account in self.accounts:
@@ -89,122 +110,21 @@ class FakePersonDirectory:
         return None
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class FakeSession:
-    """One session row, as the fake store keeps it."""
+class CountedSessions(SingleProcessSessionStore):
+    """webauth's single-process sessions, counting the reads and renewals made."""
 
-    id: str
-    user: FakeAccount
-    created_at: datetime
-    expires_at: datetime
-    refresh_token: SecretStr | None
-    id_token: SecretStr | None
-    account_language: str | None
-
-
-@dataclass
-class FakeSessionRecordStore(SessionRecordStore):
-    """Session rows in a dictionary, joined to the accounts like the real table."""
-
-    users: FakeUserStore
-    rows: dict[str, FakeSession] = field(default_factory=dict[str, FakeSession])
-    loads: int = 0
-    touches: int = 0
+    loads = 0
+    touches = 0
 
     @override
-    def create(
-        self,
-        user_id: str,
-        *,
-        session_id: str,
-        now: datetime,
-        expires_at: datetime,
-        refresh_token: SecretStr | None,
-        id_token: SecretStr | None,
-        account_language: str | None,
-    ) -> FakeSession:
-        if session_id in self.rows:
-            message = "a session with that id is already stored"
-            raise ValueError(message)
-        session = FakeSession(
-            id=session_id,
-            user=FakeAccount.of(self.users.users[user_id]),
-            created_at=now,
-            expires_at=expires_at,
-            refresh_token=refresh_token,
-            id_token=id_token,
-            account_language=account_language,
-        )
-        self.rows[session.id] = session
-        return session
-
-    def load(self, session_id: str) -> FakeSession | None:
+    def load(self, session_id: str) -> StoredSession | None:
         self.loads += 1
-        session = self.rows.get(session_id)
-        account = None if session is None else self.users.get(session.user.id)
-        return (
-            None
-            if session is None or account is None
-            else replace(session, user=FakeAccount.of(account))
-        )
+        return super().load(session_id)
 
+    @override
     def touch(self, session_id: str, *, expires_at: datetime) -> bool:
         self.touches += 1
-        if session_id not in self.rows:
-            return False
-        self.rows[session_id] = replace(self.rows[session_id], expires_at=expires_at)
-        return True
-
-    def replace_refresh_token(
-        self,
-        session_id: str,
-        *,
-        refresh_token: SecretStr,
-    ) -> bool:
-        if session_id not in self.rows:
-            return False
-        self.rows[session_id] = replace(
-            self.rows[session_id], refresh_token=refresh_token
-        )
-        return True
-
-    def delete(self, session_id: str) -> None:
-        self.rows.pop(session_id, None)
-
-    def delete_for_user(self, user_id: str) -> int:
-        owned = [
-            session_id
-            for session_id, session in self.rows.items()
-            if session.user.id == user_id
-        ]
-        for session_id in owned:
-            del self.rows[session_id]
-        return len(owned)
-
-    def summaries_for_user(self, user_id: str) -> tuple[SessionSummary, ...]:
-        owned = sorted(
-            (session for session in self.rows.values() if session.user.id == user_id),
-            key=lambda session: (session.created_at, session.id),
-        )
-        return tuple(
-            SessionSummary(
-                started_at=session.created_at,
-                expires_at=session.expires_at,
-                account_language=session.account_language,
-                holds_refresh_token=session.refresh_token is not None,
-                holds_id_token=session.id_token is not None,
-            )
-            for session in owned
-        )
-
-    def prune_overflow(self, user_id: str, keep_newest: int) -> None:
-        owned = sorted(
-            (session for session in self.rows.values() if session.user.id == user_id),
-            key=lambda session: (session.created_at, session.id),
-            reverse=True,
-        )
-        for session in owned[keep_newest:]:
-            del self.rows[session.id]
+        return super().touch(session_id, expires_at=expires_at)
 
 
 @dataclass(frozen=True)
@@ -212,7 +132,7 @@ class FakePeople:
     """Who may sign in and the sessions they hold, over one clock."""
 
     users: FakeUserStore
-    sessions: FakeSessionRecordStore
+    sessions: CountedSessions
     clock: FrozenClock
 
 

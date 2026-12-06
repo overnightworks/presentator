@@ -25,6 +25,7 @@ from tests.support.lobby import (
     a_crowd,
     a_preferences,
     a_signed_in_session,
+    account_id_of,
     hand_cookies_to,
 )
 from tests.support.lobby_app import (
@@ -51,7 +52,7 @@ def a_lobby_speaking(*, account: str | None = None, signed_in: bool = True) -> L
     )
     if signed_in:
         person = User(id="id-of-a-person", username=USERNAME, role=Role.USER)
-        people.users.users[person.id] = person
+        people.users.add(person)
         session = a_signed_in_session(
             people.sessions, lobby.config, person.id, account_language=account
         )
@@ -204,7 +205,7 @@ def test_an_unknown_ended_or_expired_session_is_nobody_not_an_error(
     lobby = a_lobby()
     lobby.sign_in()
     if cookie == "ended":
-        lobby.people.sessions.rows.clear()
+        lobby.people.sessions.delete_for_user(account_id_of(USERNAME))
     elif cookie == "expired":
         lobby.clock.advance(SESSION_LIFETIME + timedelta(seconds=1))
     else:

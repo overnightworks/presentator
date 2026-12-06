@@ -186,7 +186,7 @@ class _Newcomers:
         slugs: list[JsonNode] = [
             self.add_deck(person.id, record) for record in wanted.decks
         ]
-        self.people.users.users[person.id] = person
+        self.people.users.add(person)
         session = a_signed_in_session(self.people.sessions, self.config, person.id)
         return {
             "person_id": person.id,

@@ -200,7 +200,7 @@ def test_no_secret_or_second_person_is_in_any_member_or_member_name() -> None:
 def test_an_unknown_subject_answers_empty_and_creates_no_account() -> None:
     """PE-23: 200, `data` `{}`, never a `users` row."""
     scene = a_scene()
-    accounts_before = dict(scene.instance.users.users)
+    accounts_before = dict(scene.instance.users.held())
 
     answer = scene.export("nobody-at-all")
 
@@ -209,4 +209,4 @@ def test_an_unknown_subject_answers_empty_and_creates_no_account() -> None:
     assert document["data"] == {}
     assert document["files"] == []
     assert document["withheld"] == []
-    assert scene.instance.users.users == accounts_before
+    assert scene.instance.users.held() == accounts_before
