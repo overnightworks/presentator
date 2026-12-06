@@ -268,15 +268,11 @@ class AdmitEveryRequest:
 def _driven_lobby(build: Path, origin: str) -> FastAPI:
     """The lobby over in-memory stores inside the outer app that makes its people."""
     people = a_crowd()
-    clock = people.clock
     shell = LobbyShell.read(build)
-    config = replace(
-        web_auth_config_for(
-            _SECRET,
-            origin=origin,
-            rate_limits=AdmitEveryRequest(),
-        ),
-        wall_clock=lambda: clock.now().timestamp(),
+    config = web_auth_config_for(
+        _SECRET,
+        origin=origin,
+        rate_limits=AdmitEveryRequest(),
     )
     store = FakeDeckStore()
     sources = FakeSourceStore()
