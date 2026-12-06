@@ -3,6 +3,6 @@ agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
 role = "builder"
 base = "8c7545258bb9a54e5db1ba2fddedcab7adcd569a"
 branch = "claude/issue-1556-design-v0-45"
-scope = ["frontend/package.json", "frontend/pnpm-lock.yaml", "frontend/src/lib/words", "packages/slidev/vitest.config.ts", "packages/slidev/words", "pyproject.toml", "src/presentator/contracts/words.py", "tests/support/vulture_allowlist.py", "uv.lock"]
+scope = ["frontend/package.json", "frontend/pnpm-lock.yaml", "frontend/src/lib/words", "packages/slidev/vitest.config.ts", "packages/slidev/words", "pyproject.toml", "quality/config.toml", "src/presentator/contracts/words.py", "tests/support/vulture_allowlist.py", "uv.lock"]
 opened_commit = "da7630542083778baa9926f57c81923995178108"
 whole_reason = "One dependency move of design across both pins and both locks, with the words design-catalogs regenerates for the lobby and the overlay and the allowlist that answers vulture on them."
