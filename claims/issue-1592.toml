@@ -1,0 +1,8 @@
+claim_id = "81ce78a6889c413c85b015a1661f05f6"
+agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
+role = "builder"
+base = "b2907e152d41970f64c1b78eb90b173581655230"
+branch = "claude/issue-1592-dead-code-cleanup"
+scope = ["scripts/probe_build_worker_k3d_lives.py", "src/presentator/adapters/audit.py", "src/presentator/adapters/postgres/accounts.py", "src/presentator/agent/voice_loop.py"]
+opened_commit = "830c107e182eed1b40109fc5b4e33cfb300c3f6d"
+whole_reason = "Nine findings of one gate rule, each a one-line base or deletion, cleared together before quality's release."
