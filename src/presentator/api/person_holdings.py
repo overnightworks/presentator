@@ -4,11 +4,11 @@
 frame that webauth writes (`webauth.people`), and nothing more.
 """
 
-from collections.abc import Generator, Mapping
+from collections.abc import Generator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from enum import Enum
-from typing import Final
+from typing import Final, TypeIs, cast
 
 from webauth.ports import (
     ErasureIncomplete,
@@ -46,7 +46,7 @@ class PresentatorHoldings:
         data = (
             {}
             if exported.data == _NOTHING_KEPT
-            else _plain_mapping(asdict(exported.data))
+            else _plain_mapping(exported.data.as_export_mapping())
         )
         return HeldExport(
             data=data,
@@ -92,16 +92,24 @@ def _leftover(directory: RemainingDirectory) -> Leftover:
     return Leftover(kind=directory.kind.value, count=1, path=directory.path)
 
 
-def _plain(value: ExportValue) -> ExportValue:
+def _plain(value: object) -> ExportValue:
     """The value with every enum written as its value, for `HeldExport`."""
     if isinstance(value, Enum):
         return _plain(value.value)
-    if isinstance(value, Mapping):
+    if _is_fields(value):
         return _plain_mapping(value)
-    if isinstance(value, tuple | list):
+    if _is_items(value):
         return [_plain(item) for item in value]
-    return value
+    return cast("ExportValue", value)
 
 
-def _plain_mapping(mapping: Mapping[str, ExportValue]) -> dict[str, ExportValue]:
+def _is_fields(value: object) -> TypeIs[Mapping[str, object]]:
+    return isinstance(value, Mapping)
+
+
+def _is_items(value: object) -> TypeIs[Sequence[object]]:
+    return isinstance(value, tuple | list)
+
+
+def _plain_mapping(mapping: Mapping[str, object]) -> dict[str, ExportValue]:
     return {key: _plain(item) for key, item in mapping.items()}

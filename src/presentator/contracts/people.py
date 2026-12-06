@@ -1,7 +1,7 @@
 """What exporting or erasing a person reports: the kinds of row they own."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from enum import StrEnum
 from pathlib import PurePosixPath
@@ -112,6 +112,10 @@ class PersonData:
     preferences: PersonPreferences | None
     key_draft: KeyDraftExport | None
     sources: tuple[SourceExport, ...]
+
+    def as_export_mapping(self) -> Mapping[str, object]:
+        """The fields by name, nested records as mappings."""
+        return asdict(self)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

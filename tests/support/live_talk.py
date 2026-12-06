@@ -5,8 +5,8 @@ from urllib.parse import urlsplit
 
 import pytest
 from playwright.sync_api import APIResponse, BrowserContext
+from webauth.sign_in_routes import SignInPaths
 
-from presentator.api.auth import TALK_SIGN_IN
 from tests.support.live_rounds import UNANSWERED, answer, fail_run
 
 PRECONDITION_MISSING_EXIT = 3
@@ -23,7 +23,7 @@ class Talk:
         self.page = talk_address
         talk = urlsplit(talk_address)
         talk_origin = f"{talk.scheme}://{talk.netloc}"
-        self.session = f"{talk_origin}{TALK_SIGN_IN.session}"
+        self.session = f"{talk_origin}{SignInPaths.session_path}"
         self.who = f"{talk_origin}/copresenter/who?deck={slug}"
         self.hearing = "/copresenter/hear"
 

@@ -20,16 +20,13 @@ import signal
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from datetime import datetime
-from http.cookies import SimpleCookie
 from pathlib import Path
 from typing import Final, Literal, Self
 
 import uvicorn
-from fastapi import FastAPI, Response
+from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, SecretStr, model_validator
 from webauth.config import WebAuthConfig
-from webauth.cookies import issue_session_cookies
-from webauth_testing import SignedInSession
 
 from presentator.api.auth import web_auth_config_for
 from presentator.api.lobby_shell import LobbyShell
@@ -171,7 +168,7 @@ class _Newcomers:
     config: WebAuthConfig
     numbers: Iterator[int]
 
-    def enter(self, wanted: NewPerson) -> dict[str, JsonNode]:
+    def enter(self, wanted: NewPerson) -> dict[str, object]:
         """Make the person with their decks and source; answer them."""
         number = next(self.numbers)
         person = User(
@@ -194,7 +191,7 @@ class _Newcomers:
         return {
             "person_id": person.id,
             "slugs": slugs,
-            **_playwright_cookies(session, self.config),
+            "cookies": session.browser_cookies(_DRIVE_HOST),
         }
 
     def add_deck(self, person_id: str, record: DeckRecord) -> str:
@@ -271,15 +268,11 @@ class AdmitEveryRequest:
 def _driven_lobby(build: Path, origin: str) -> FastAPI:
     """The lobby over in-memory stores inside the outer app that makes its people."""
     people = a_crowd()
-    clock = people.clock
     shell = LobbyShell.read(build)
-    config = replace(
-        web_auth_config_for(
-            _SECRET,
-            origin=origin,
-            rate_limits=AdmitEveryRequest(),
-        ),
-        wall_clock=lambda: clock.now().timestamp(),
+    config = web_auth_config_for(
+        _SECRET,
+        origin=origin,
+        rate_limits=AdmitEveryRequest(),
     )
     store = FakeDeckStore()
     sources = FakeSourceStore()
@@ -312,35 +305,6 @@ def _driven_lobby(build: Path, origin: str) -> FastAPI:
     outer.add_api_route(_DECK_ROUTE, newcomers.add_deck_of, methods=["POST"])
     outer.mount("/", lobby)
     return outer
-
-
-def _playwright_cookies(
-    session: SignedInSession, config: WebAuthConfig
-) -> dict[str, JsonNode]:
-    """The session's cookies as Playwright's `addCookies` takes them.
-
-    The attributes are read from the Set-Cookie headers webauth issues for the session.
-    """
-    issued = Response()
-    issue_session_cookies(issued, session.session_id, config)
-    jar = SimpleCookie()
-    for name, value in issued.raw_headers:
-        if name == b"set-cookie":
-            jar.load(value.decode())
-    cookies: list[JsonNode] = [
-        {
-            "name": morsel.key,
-            "value": morsel.value,
-            "domain": _DRIVE_HOST,
-            "path": morsel["path"],
-            "expires": -1,
-            "httpOnly": bool(morsel["httponly"]),
-            "secure": bool(morsel["secure"]),
-            "sameSite": str(morsel["samesite"]).capitalize(),
-        }
-        for morsel in jar.values()
-    ]
-    return {"cookies": cookies}
 
 
 def _references(node: JsonNode) -> set[str]:
