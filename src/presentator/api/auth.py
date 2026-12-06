@@ -262,10 +262,13 @@ class AgentFront:
     """What the host hands the lobby for the agent of a signed-in person.
 
     The installer runs once every route that carries a schema is registered and
-    answers the resource the bearer gate admits tokens for.
+    answers the resource the bearer gate admits tokens for. The paths in
+    `own_body_readers` are the routes the installer adds that read their request
+    bodies themselves.
     """
 
     install_resource: ResourceInstaller
+    own_body_readers: frozenset[str]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

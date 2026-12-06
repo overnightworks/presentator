@@ -56,7 +56,12 @@ from presentator.host.lifecycle import (
     end_failed,
     signals_end_as_a_stop,
 )
-from presentator.host.lobby_surface import LobbyOwners, built_lobby, lobby_shell
+from presentator.host.lobby_surface import (
+    LobbyOwners,
+    agent_front,
+    built_lobby,
+    lobby_shell,
+)
 from presentator.host.oidc import AuthOwners, built_auths
 from presentator.host.polling import ChoreCode, Schedule
 from presentator.host.stopping_server import (
@@ -153,6 +158,13 @@ def _instance_over(
     catalog = deck_uses.catalog
     texts = deck_uses.texts
     preferences = _preferences(stores)
+    trusted_proxies = TrustedProxies.parse(settings.trusted_proxies)
+    agent = agent_front(
+        origin=settings.public_origin,
+        issuer=settings.oidc_issuer,
+        trusted_proxies=trusted_proxies,
+        realm=settings.realm,
+    )
     lobby_auth, talk_auth = built_auths(
         settings,
         AuthOwners(
@@ -161,10 +173,10 @@ def _instance_over(
             preferences=preferences,
             shell=shell,
             redis=redis,
+            own_body_readers=agent.own_body_readers,
             issuer_calls=inputs.issuer_calls,
         ),
     )
-    trusted_proxies = TrustedProxies.parse(settings.trusted_proxies)
     copresenter = copresenter_surface(
         settings,
         SurfaceOwners(
@@ -186,10 +198,10 @@ def _instance_over(
                 refresh=deck_uses.refresh,
                 onboarding=deck_uses.onboarding,
                 web_auth=lobby_auth,
+                agent=agent,
                 preferences=preferences,
                 own_decks=deck_uses.own_decks,
                 shell=shell,
-                trusted_proxies=trusted_proxies,
             ),
         ),
         talk=_talk(settings, stores, catalog, talk_auth, copresenter=copresenter),

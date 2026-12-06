@@ -11,7 +11,6 @@ from webauth.web_auth import IssuerCalls, WebAuth
 
 from presentator.adapters.secrets import talk_session_secret
 from presentator.adapters.shared_redis import RateLimitedHost, SharedRedis
-from presentator.agent.mcp import MCP_ENDPOINT_PATH
 from presentator.api.auth import (
     RegisteredClient,
     SignInParts,
@@ -90,6 +89,7 @@ class AuthOwners:
     preferences: Preferences
     shell: LobbyShell
     redis: SharedRedis
+    own_body_readers: frozenset[str]
     issuer_calls: IssuerCalls | None = None
 
 
@@ -121,7 +121,7 @@ def built_auths(settings: Settings, owners: AuthOwners) -> tuple[WebAuth, WebAut
         ),
         preferences=owners.preferences,
         shell=owners.shell,
-        own_body_readers=frozenset({MCP_ENDPOINT_PATH}),
+        own_body_readers=owners.own_body_readers,
     )
     talk = talk_web_auth(
         SignInParts(

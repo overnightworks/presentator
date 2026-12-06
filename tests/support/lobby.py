@@ -160,7 +160,8 @@ A_PLAIN_AGENT_FRONT: Final = AgentFront(
         required_group=GroupPath("/no-agents-test"),
         agent_group=GroupPath("/no-agent-accounts-test"),
         authorized_parties=AuthorizedParties(frozenset({"no-agents-client"})),
-    )
+    ),
+    own_body_readers=frozenset(),
 )
 AN_ISSUER: Final = "https://auth.example.test/realms/test"
 A_CLIENT_ID: Final = "presentator-test"
@@ -402,7 +403,7 @@ def a_lobby_auth(
         ),
         preferences=preferences,
         shell=signing_in.shell,
-        own_body_readers=frozenset({MCP_ENDPOINT_PATH}),
+        own_body_readers=signing_in.agent.own_body_readers,
     )
 
 

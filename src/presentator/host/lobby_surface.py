@@ -10,7 +10,7 @@ from fastapi import FastAPI
 from webauth.proxies import TrustedProxies
 from webauth.web_auth import WebAuth
 
-from presentator.agent.mcp import McpFront, install_mcp_front
+from presentator.agent.mcp import MCP_ENDPOINT_PATH, McpFront, install_mcp_front
 from presentator.api.auth import (
     AgentFront,
     LobbyParts,
@@ -39,10 +39,10 @@ class LobbyOwners:
     refresh: SourceRefresh
     onboarding: SourceOnboarding
     web_auth: WebAuth
+    agent: AgentFront
     preferences: Preferences
     own_decks: OwnDecks
     shell: LobbyShell
-    trusted_proxies: TrustedProxies
 
 
 def built_lobby(settings: Settings, stores: Stores, owners: LobbyOwners) -> FastAPI:
@@ -57,12 +57,7 @@ def built_lobby(settings: Settings, stores: Stores, owners: LobbyOwners) -> Fast
             web_auth=owners.web_auth,
             talk_origin=settings.talk_origin,
             private=_lobby_private(settings, stores, owners.refresh),
-            agent=agent_front(
-                origin=settings.public_origin,
-                issuer=settings.oidc_issuer,
-                trusted_proxies=owners.trusted_proxies,
-                realm=settings.realm,
-            ),
+            agent=owners.agent,
             own_decks=owners.own_decks,
             shell=owners.shell,
             readiness=stores.readiness,
@@ -87,6 +82,7 @@ def agent_front(
                 mcp_client_id=realm.mcp_client_id,
             ),
         ),
+        own_body_readers=frozenset({MCP_ENDPOINT_PATH}),
     )
 
 

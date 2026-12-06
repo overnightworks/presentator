@@ -313,6 +313,7 @@ def test_each_host_signs_its_cookies_under_its_own_key_and_begins_a_login_at_the
             preferences=a_preferences(),
             shell=LOBBY_SHELL,
             redis=SharedRedis(settings.redis_url.get_secret_value()),
+            own_body_readers=frozenset(),
         ),
     )
 
