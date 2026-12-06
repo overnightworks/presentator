@@ -402,6 +402,7 @@ def a_lobby_auth(
         ),
         preferences=preferences,
         shell=signing_in.shell,
+        own_body_readers=frozenset({MCP_ENDPOINT_PATH}),
     )
 
 

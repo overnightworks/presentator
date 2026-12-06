@@ -43,9 +43,7 @@ test_the_upload_wait_is_what_remains_of_the_budget_taken_at_the_accepted_exit = 
 "tests/presentator/adapters/test_decks.py" = { helpers = 2 }
 "tests/presentator/adapters/test_decks_folder.py" = { helpers = 1 }
 "tests/presentator/adapters/test_decks_source_fetch_lines.py" = { helpers = 1 }
-"tests/presentator/adapters/test_identity_subject_users.py" = { helpers = 1 }
 "tests/presentator/adapters/test_postgres_deck_writers.py" = { helpers = 1 }
-"tests/presentator/adapters/test_postgres_identity_stores.py" = { helpers = 1 }
 "tests/presentator/adapters/test_postgres_person_erasure.py" = { helpers = 1 }
 "tests/presentator/adapters/test_postgres_person_export.py" = { helpers = 1 }
 "tests/presentator/adapters/test_postgres_source_credentials.py" = { helpers = 1 }
@@ -96,7 +94,6 @@ test_the_upload_wait_is_what_remains_of_the_budget_taken_at_the_accepted_exit = 
 "tests/scripts/test_probe_build_worker_k3d_web.py" = { twins = 1 }
 "tests/support/copresenter_support.py" = { helpers = 1 }
 "tests/support/mirror_support.py" = { helpers = 1 }
-"tests/support/sign_in_support.py" = { helpers = 1 }
 "tests/support/speech_drive.py" = { helpers = 2 }
 "tests/support/swapped_build.py" = { helpers = 1 }
 "tests/support/talk_drive.py" = { helpers = 1 }
