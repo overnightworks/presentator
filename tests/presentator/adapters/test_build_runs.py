@@ -254,8 +254,8 @@ def _refresh_twice_over_a_leftover(instance: PostgresInstance) -> None:
     leftover = a_run(instance.builds, "crashed")
     (instance.builds / "foreign-file").write_text("x", encoding="utf-8")
 
-    instance.decks.refresh()
-    instance.decks.refresh()
+    instance.decks.refresh.refresh()
+    instance.decks.refresh.refresh()
 
     assert not leftover.parent.exists()
     assert (instance.builds / "foreign-file").exists()

@@ -16,6 +16,7 @@ from presentator.contracts.decks import (
     SourceState,
     access_kind_of,
 )
+from presentator.ports.decks import SourceStore
 
 # A person compares the commit on the page with the one their push wrote, and
 # reads it off the screen; the first characters are what git itself shows.
@@ -81,3 +82,8 @@ def _failed_state_of(reason: SourceRunFailure | None) -> SourceState:
     if reason is SourceRunFailure.FAILED:
         return SourceState.FAILED
     return SourceState.ERROR
+
+
+def source_named(sources: SourceStore, name: str) -> Source | None:
+    """The stored source that answers to this name, if this instance has one."""
+    return next((item for item in sources.all() if item.name == name), None)

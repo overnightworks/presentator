@@ -2,9 +2,6 @@
 
 import pytest
 
-from presentator.application.decks import (
-    Decks,
-)
 from presentator.ports.decks import RefreshOwnershipLostError
 from tests.presentator.application.support.build_retention_support import (
     THE_SOURCE,
@@ -20,12 +17,13 @@ from tests.presentator.application.support.decks_support import (
 from tests.presentator.application.support.refresh_ownership_fake import (
     FakeRefreshOwnership,
 )
+from tests.support.deck_owners import DeckOwners
 
 
-def _confirmed(decks: Decks, name: str) -> object:
-    preview = decks.removal(name)
+def _confirmed(decks: DeckOwners, name: str) -> object:
+    preview = decks.refresh.removal(name)
     assert preview is not None
-    return decks.remove_source(
+    return decks.refresh.remove_source(
         name,
         expected_deck_count=preview.deck_count,
         expected_run_count=preview.run_count,

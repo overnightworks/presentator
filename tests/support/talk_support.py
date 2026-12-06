@@ -22,12 +22,12 @@ from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.adapters.postgres.sign_in import PostgresIdentityWrites
 from presentator.api.copresenter import CoPresenterSurface, OpenTalks
 from presentator.api.talk import TalkParts, create_talk
-from presentator.application.decks import Decks
 from presentator.application.identity import SESSION_LIFETIME
 from presentator.contracts.models import Role, User
 from presentator.host.main import Instance, served_by_host
 from presentator.host.polling import ChoreCode, Schedule
 from tests.presentator.application.support.fakes import FakeDeckStore, FrozenClock
+from tests.support.deck_owners import DeckOwners
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_SPEECH_SCOPE,
@@ -186,7 +186,7 @@ type SurfaceFactory = Callable[
 
 def _talk_over(
     sessions: PostgresSessions,
-    decks: Decks,
+    decks: DeckOwners,
     decks_store: FakeDeckStore,
     web_auth: WebAuth,
     copresenter: SurfaceFactory | None,
@@ -201,7 +201,7 @@ def _talk_over(
     talk = create_talk(
         TalkParts(
             sessions=sessions,
-            decks=decks,
+            catalog=decks.catalog,
             web_auth=web_auth,
             lobby_origin=A_BROWSERS_ADDRESS,
             copresenter=surface,
@@ -212,7 +212,7 @@ def _talk_over(
 
 def _decks_over_a_store(
     given: GivenDecks | None, clock: FrozenClock
-) -> tuple[Decks, FakeDeckStore]:
+) -> tuple[DeckOwners, FakeDeckStore]:
     """The decks and the store beneath them, A's and B's unless given."""
     store = FakeDeckStore() if given is None or given.store is None else given.store
     if given is None:

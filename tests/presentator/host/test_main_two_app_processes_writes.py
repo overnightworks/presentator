@@ -14,7 +14,7 @@ import pytest
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
-from presentator.application.decks import SourceRefusal
+from presentator.application.source_onboarding import SourceRefusal
 from presentator.contracts.decks import RECENT_SOURCE_RUNS, SourceRunOutcome
 from tests.presentator.adapters.support.build_support import (
     A_TOOLCHAIN_THAT_BUILDS,

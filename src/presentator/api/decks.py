@@ -31,7 +31,7 @@ from starlette.types import Receive, Scope, Send
 
 from presentator.api.admission import gated_person
 from presentator.api.deck_api import deck_routes
-from presentator.application.decks import Decks
+from presentator.application.deck_catalog import DeckCatalog
 from presentator.contracts.decks import (
     DECK_PATH,
     TALK_PAGE,
@@ -51,7 +51,7 @@ _THE_OPEN_FILE: Final = "/proc/self/fd/{descriptor}"
 class _DeckPdf:
     """The download of a deck's exported PDF."""
 
-    decks: Decks
+    catalog: DeckCatalog
     not_found: Callable[[Request], Response]
 
     def pdf(self, request: Request, slug: str) -> Response:
@@ -62,10 +62,10 @@ class _DeckPdf:
         already stopped that lookup.
         """
         try:
-            export = self.decks.exported_pdf(slug, viewer=gated_person(request).id)
+            export = self.catalog.exported_pdf(slug, viewer=gated_person(request).id)
         except BuildStoreUnavailableError:
             return Response(status_code=HTTPStatus.SERVICE_UNAVAILABLE)
-        file = None if export is None else self.decks.open_build_file(export)
+        file = None if export is None else self.catalog.open_build_file(export)
         if file is None:
             return self.not_found(request)
         return _OpenedFile(
@@ -79,7 +79,7 @@ class _DeckPdf:
 class _BuiltTalk:
     """Delivers the deck's built talk: its projector view, presenter view, assets."""
 
-    decks: Decks
+    catalog: DeckCatalog
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Serve the asset below the deck's build directory that the path names.
@@ -100,7 +100,7 @@ class _BuiltTalk:
         # The first ask in this process fetches the talk from the store.
         try:
             directory = await run_in_threadpool(
-                self.decks.built_talk, scope["path_params"]["slug"], viewer=viewer
+                self.catalog.built_talk, scope["path_params"]["slug"], viewer=viewer
             )
         except BuildStoreUnavailableError:
             await Response(status_code=HTTPStatus.SERVICE_UNAVAILABLE)(
@@ -112,13 +112,13 @@ class _BuiltTalk:
             return
         # Which directory a deck delivers from is a row, not a setting, so the
         # files are rooted per request rather than once at startup.
-        await TalkFiles(directory, self.decks)(scope, receive, send)
+        await TalkFiles(directory, self.catalog)(scope, receive, send)
 
 
 class TalkFiles(StaticFiles):
     """A Slidev single-page application: its files, then its `index.html`."""
 
-    def __init__(self, directory: Path, decks: Decks) -> None:
+    def __init__(self, directory: Path, catalog: DeckCatalog) -> None:
         """Root the files at one deck's built `directory`."""
         # The sweep can remove the directory at any moment after a request read
         # it from its row; `StaticFiles` raises `RuntimeError` for a missing
@@ -126,7 +126,7 @@ class TalkFiles(StaticFiles):
         # checks are left out and a missing file answers 404 through `_opened`.
         super().__init__(directory=directory, check_dir=False)
         self._root = directory
-        self._decks = decks
+        self._catalog = catalog
 
     async def check_config(self) -> None:
         """Skip the one-off directory check; see `__init__`."""
@@ -155,7 +155,7 @@ class TalkFiles(StaticFiles):
     def _opened(self, path: str) -> tuple[str, BinaryIO]:
         """That file of the talk, or else the talk's own `index.html`."""
         for name in (path, TALK_PAGE):
-            file = self._decks.open_build_file(self._root / name)
+            file = self._catalog.open_build_file(self._root / name)
             if file is not None:
                 return name, file
         raise HTTPException(status_code=HTTPStatus.NOT_FOUND)
@@ -201,7 +201,7 @@ def _leaves_the_talk(directory: Path, path: str) -> bool:
 def add_deck_pages(
     lobby: FastAPI,
     *,
-    decks: Decks,
+    catalog: DeckCatalog,
     talk_origin: str,
     not_found: Callable[[Request], Response],
 ) -> None:
@@ -210,7 +210,7 @@ def add_deck_pages(
     The page itself is the lobby app's; a download no deck stands under is
     answered by `not_found`. The views are at `talk_origin`.
     """
-    download = _DeckPdf(decks=decks, not_found=not_found)
+    download = _DeckPdf(catalog=catalog, not_found=not_found)
     lobby.add_api_route(
         _DECK_PDF,
         download.pdf,
@@ -219,9 +219,9 @@ def add_deck_pages(
             reason="A file download, which no tool answers."
         ),
     )
-    lobby.include_router(deck_routes(decks=decks, talk_origin=talk_origin))
+    lobby.include_router(deck_routes(catalog=catalog, talk_origin=talk_origin))
 
 
-def add_talk_mount(app: FastAPI, *, decks: Decks) -> None:
+def add_talk_mount(app: FastAPI, *, catalog: DeckCatalog) -> None:
     """Serve the owner's built talk under the deck's address, on the talk host."""
-    app.mount(_DECK_PAGE, _BuiltTalk(decks=decks), name="talk")
+    app.mount(_DECK_PAGE, _BuiltTalk(catalog=catalog), name="talk")

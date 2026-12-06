@@ -83,9 +83,11 @@ from presentator.api.session_api import (
     session_routes,
 )
 from presentator.api.source_api import source_api_routes
-from presentator.application.decks import Decks
+from presentator.application.deck_catalog import DeckCatalog
 from presentator.application.own_decks import OwnDecks
 from presentator.application.preferences import Preferences
+from presentator.application.source_onboarding import SourceOnboarding
+from presentator.application.source_refresh import SourceRefresh
 from presentator.contracts.decks import DECK_PATH
 from presentator.contracts.words import text
 
@@ -466,7 +468,9 @@ class LobbyParts:
     """What the composition root hands the lobby: each owner it is built around."""
 
     sessions: SessionRecordStore
-    decks: Decks
+    catalog: DeckCatalog
+    refresh: SourceRefresh
+    onboarding: SourceOnboarding
     preferences: Preferences
     web_auth: WebAuth
     talk_origin: str
@@ -487,7 +491,7 @@ def create_lobby(parts: LobbyParts) -> FastAPI:
     lobby sends a refused talk sign-in's retry there.
     """
     sessions = parts.sessions
-    decks = parts.decks
+    catalog = parts.catalog
     preferences = parts.preferences
     web_auth = parts.web_auth
     talk_origin = parts.talk_origin
@@ -498,17 +502,21 @@ def create_lobby(parts: LobbyParts) -> FastAPI:
     _add_refusal_pages(lobby, surfaces)
     add_health_route(lobby, parts.readiness)
     lobby.include_router(_session_routes(preferences, sessions, web_auth, talk_origin))
-    lobby.include_router(deck_list_routes(decks=decks))
+    lobby.include_router(deck_list_routes(catalog=catalog))
     lobby.include_router(deck_text_routes(own_decks=parts.own_decks))
     lobby.include_router(preference_api_routes(preferences=preferences))
-    lobby.include_router(source_api_routes(decks=decks))
+    lobby.include_router(
+        source_api_routes(
+            catalog=catalog, refresh=parts.refresh, onboarding=parts.onboarding
+        )
+    )
     add_deck_pages(
         lobby,
-        decks=decks,
+        catalog=catalog,
         talk_origin=talk_origin,
         not_found=surfaces.not_found_page,
     )
-    lobby.include_router(fetch_hook(decks=decks))
+    lobby.include_router(fetch_hook(onboarding=parts.onboarding))
     _install_lobby_app(lobby, surfaces)
     resource = parts.agent.install_resource(lobby)
     web_auth.install(lobby, bearer=_bearer_gate(private.admin_people, resource))

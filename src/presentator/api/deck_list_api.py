@@ -8,7 +8,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, ConfigDict
 
 from presentator.api.admission import gated_person
-from presentator.application.decks import Decks
+from presentator.application.deck_catalog import DeckCatalog
 from presentator.contracts.decks import DeckState
 
 DECK_LIST_PATH: Final = "/api/decks"
@@ -32,7 +32,7 @@ class DeckListView(BaseModel):
     source_address: str | None
 
 
-def deck_list_routes(*, decks: Decks) -> APIRouter:
+def deck_list_routes(*, catalog: DeckCatalog) -> APIRouter:
     """The router that answers the reader's deck list, which is also an agent tool."""
     router = APIRouter()
 
@@ -47,9 +47,9 @@ def deck_list_routes(*, decks: Decks) -> APIRouter:
                     state=deck.state,
                     changed_at=deck.changed_at,
                 )
-                for deck in decks.listed(viewer=viewer)
+                for deck in catalog.listed(viewer=viewer)
             ],
-            source_address=decks.source_address(viewer=viewer),
+            source_address=catalog.source_address(viewer=viewer),
         )
 
     router.add_api_route(

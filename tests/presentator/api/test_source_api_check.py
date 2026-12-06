@@ -11,8 +11,9 @@ from httpx2 import Response
 from sqlalchemy import Engine
 
 from presentator.api.problems import PROBLEM_MEDIA_TYPE
-from presentator.application.decks import DRAFT_MAX_AGE, SourceRefusal
+from presentator.application.source_onboarding import SourceRefusal
 from presentator.contracts.decks import (
+    DRAFT_MAX_AGE,
     ConnectionCheckResult,
     SourceRun,
     SourceRunFailure,
@@ -201,7 +202,7 @@ def test_a_check_says_the_state_a_run_with_the_same_failure_lists_as(
     )
     world = a_world(RecordingChecker(answer=found))
     world.store.sources.append(a_configured_source(HTTPS))
-    world.decks.source_runs.record(
+    world.decks.refresh.source_runs.record(
         SourceRun(
             source_id=SOURCE_ID,
             at=world.clock.now(),

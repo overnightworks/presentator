@@ -7,7 +7,6 @@ from typing import Self
 import pytest
 
 from presentator.application.build_retention import REMOVED_DECK_KEPT
-from presentator.application.decks import Decks
 from presentator.application.source_removal import SourceRemovalStale
 from presentator.contracts.decks import (
     MANIFEST_FILE,
@@ -40,6 +39,7 @@ from tests.presentator.application.support.fakes import (
     FakeDeckStore,
     FakeSourceStore,
 )
+from tests.support.deck_owners import DeckOwners
 from tests.support.log_lines import LoggedText, LogLine, events_of, json_logged
 
 _ANOTHER_SOURCE = a_source("talks", identifier="a-second-source")
@@ -69,7 +69,7 @@ def swept(
         mirror=mirror,
         fakes=DecksFakes(builder=builder, store=store),
     )
-    decks.refresh()
+    decks.refresh.refresh()
     return runs_left(builder)
 
 
@@ -79,13 +79,13 @@ def test_a_superseded_build_goes_in_the_pass_that_switched_over() -> None:
     builder = FakeBuildRunner()
     store = FakeDeckStore()
     decks = decks_over(mirror=folders, fakes=DecksFakes(builder=builder, store=store))
-    decks.refresh()
+    decks.refresh.refresh()
     first = store.kept[_A_DECK].build
     assert first is not None
     assert runs_left(builder) == {"run-1"}
 
     folders.carried[THE_SOURCE.id] = (a_folder(_A_DECK, commit=_A_LATER_COMMIT),)
-    decks.refresh()
+    decks.refresh.refresh()
 
     now = store.kept[_A_DECK].build
     assert now is not None
@@ -98,12 +98,12 @@ def test_a_failed_build_leaves_the_standing_one_and_loses_its_leftover() -> None
     folders = FakeDeckFolders(carried={THE_SOURCE.id: (a_folder(_A_DECK),)})
     builder = FakeBuildRunner()
     decks = decks_over(mirror=folders, fakes=DecksFakes(builder=builder))
-    decks.refresh()
+    decks.refresh.refresh()
     builder.fails = True
     laid_down(builder, "half-written")
     folders.carried[THE_SOURCE.id] = (a_folder(_A_DECK, commit=_A_LATER_COMMIT),)
 
-    decks.refresh()
+    decks.refresh.refresh()
 
     assert runs_left(builder) == {"run-1"}
 
@@ -113,11 +113,11 @@ def test_a_build_the_holds_refused_is_taken_away_and_the_standing_one_stays() ->
     folders = FakeDeckFolders(carried={THE_SOURCE.id: (a_folder(_A_DECK),)})
     builder = FakeBuildRunner()
     decks = decks_over(mirror=folders, fakes=DecksFakes(builder=builder))
-    decks.refresh()
+    decks.refresh.refresh()
     builder.writes_outside_the_root = True
     folders.carried[THE_SOURCE.id] = (a_folder(_A_DECK, commit=_A_LATER_COMMIT),)
 
-    decks.refresh()
+    decks.refresh.refresh()
 
     assert runs_left(builder) == {"run-1"}
 
@@ -146,10 +146,10 @@ def test_a_deck_marked_removed_keeps_its_run() -> None:
     builder = FakeBuildRunner()
     store = FakeDeckStore()
     decks = decks_over(mirror=folders, fakes=DecksFakes(builder=builder, store=store))
-    decks.refresh()
+    decks.refresh.refresh()
 
     folders.carried[THE_SOURCE.id] = ()
-    decks.refresh()
+    decks.refresh.refresh()
 
     assert set(store.removed) == {_A_DECK}
     assert runs_left(builder) == {"run-1"}
@@ -169,11 +169,11 @@ def test_a_run_that_would_not_go_is_tried_again_by_the_next_pass() -> None:
         mirror=mirror,
         fakes=DecksFakes(builder=builder, store=store),
     )
-    decks.refresh()
+    decks.refresh.refresh()
     assert runs_left(builder) == {"stuck"}
 
     builder.stuck = frozenset()
-    decks.refresh()
+    decks.refresh.refresh()
 
     assert runs_left(builder) == set()
 
@@ -214,7 +214,7 @@ def test_a_listing_that_did_not_finish_deletes_nothing(
     )
 
     with json_logged(capsys) as logged:
-        decks.refresh()
+        decks.refresh.refresh()
 
     assert runs_left(builder) == {"one"}
     assert refusals_in(logged) == ["runs_not_listed"]
@@ -237,11 +237,11 @@ def test_work_that_raises_skips_the_sweep_and_the_next_pass_catches_up() -> None
     laid_down(builder, "leftover")
     decks = decks_over(mirror=mirror, fakes=DecksFakes(builder=builder))
     with pytest.raises(ConnectionAbortedError):
-        decks.refresh()
+        decks.refresh.refresh()
     assert runs_left(builder) == {"leftover"}
 
     mirror.breaking = False
-    decks.refresh()
+    decks.refresh.refresh()
 
     assert runs_left(builder) == set()
 
@@ -255,7 +255,7 @@ def test_refreshing_one_source_sweeps_too() -> None:
         fakes=DecksFakes(builder=builder, store=store),
     )
 
-    assert decks.refresh_named(THE_SOURCE.name)
+    assert decks.refresh.refresh_named(THE_SOURCE.name)
 
     assert runs_left(builder) == set()
 
@@ -279,7 +279,7 @@ def test_a_source_removed_before_the_lock_is_taken_gets_no_rows_written() -> Non
         fakes=DecksFakes(store=store),
     )
 
-    assert decks.refresh_named(THE_SOURCE.name) is None
+    assert decks.refresh.refresh_named(THE_SOURCE.name) is None
 
     assert store.kept == {}
 
@@ -292,12 +292,12 @@ _RETENTION_LOG = "presentator.application.build_retention"
 
 @dataclass
 class _Instance:
-    """Decks over fakes whose mirror, store, disk and clock a test moves."""
+    """DeckOwners over fakes whose mirror, store, disk and clock a test moves."""
 
     sources: tuple[Source, ...] = (THE_SOURCE,)
     fakes: DecksFakes = field(default_factory=DecksFakes)
     folders: FakeDeckFolders = field(default_factory=FakeDeckFolders)
-    decks: Decks = field(init=False)
+    decks: DeckOwners = field(init=False)
 
     def __post_init__(self) -> None:
         self.decks = decks_over(
@@ -314,11 +314,11 @@ class _Instance:
     def on_day(self, day: int, *, early_by: timedelta = timedelta()) -> None:
         """Refresh that many days after the day-0 pass, or that much earlier."""
         self.fakes.clock.instant = THE_MOMENT + day * _DAY - early_by
-        self.decks.refresh()
+        self.decks.refresh.refresh()
 
     def address_of(self, slug: str) -> str | None:
         """The source address that slug delivers from, or nothing."""
-        page = self.decks.page(slug, viewer=THE_OWNER)
+        page = self.decks.catalog.page(slug, viewer=THE_OWNER)
         return None if page is None else page.source
 
     @property
@@ -483,7 +483,7 @@ def test_refreshing_one_source_deletes_its_decks_missed_thirty_days() -> None:
     instance = missed_on_day_zero()
     instance.fakes.clock.instant = THE_MOMENT + REMOVED_DECK_KEPT
 
-    assert instance.decks.refresh_named(THE_SOURCE.name)
+    assert instance.decks.refresh.refresh_named(THE_SOURCE.name)
 
     assert instance.store.kept == {}
     assert instance.runs == set()
@@ -603,7 +603,7 @@ def test_another_source_takes_a_purged_address_and_not_before(
 
     instance.on_day(_KEPT + 1)
     assert instance.address_of(_A_DECK) == _ANOTHER_SOURCE.url
-    assert instance.decks.built_talk(_A_DECK, viewer=THE_OWNER) is not None
+    assert instance.decks.catalog.built_talk(_A_DECK, viewer=THE_OWNER) is not None
 
 
 def test_a_re_push_after_another_source_took_the_address_is_skipped(
@@ -627,13 +627,13 @@ def test_a_re_push_after_another_source_took_the_address_is_skipped(
 def test_a_removal_confirmed_before_a_purge_is_stale() -> None:
     instance = missed_on_day_zero()
     instance.on_day(_KEPT - 1)
-    before = instance.decks.removal(THE_SOURCE.name)
+    before = instance.decks.refresh.removal(THE_SOURCE.name)
     assert before is not None
     instance.on_day(_KEPT)
-    runs_now = instance.decks.removal(THE_SOURCE.name)
+    runs_now = instance.decks.refresh.removal(THE_SOURCE.name)
     assert runs_now is not None
 
-    outcome = instance.decks.remove_source(
+    outcome = instance.decks.refresh.remove_source(
         THE_SOURCE.name,
         expected_deck_count=before.deck_count,
         expected_run_count=runs_now.run_count,

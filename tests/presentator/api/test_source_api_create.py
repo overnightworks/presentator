@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import timedelta
 from functools import partial
 from http import HTTPStatus
@@ -15,12 +15,17 @@ from sqlalchemy import Engine
 
 from presentator.api.hooks import hook_address
 from presentator.api.problems import PROBLEM_MEDIA_TYPE
-from presentator.application.decks import (
-    DRAFT_MAX_AGE,
+from presentator.application.source_onboarding import (
     RESERVED_SOURCE_NAME,
     SourceRefusal,
 )
-from presentator.contracts.decks import Source, SourcePoll, SourceState, SourceWrite
+from presentator.contracts.decks import (
+    DRAFT_MAX_AGE,
+    Source,
+    SourcePoll,
+    SourceState,
+    SourceWrite,
+)
 from presentator.contracts.models import Role
 from tests.presentator.api.support.source_api_support import (
     A_SOURCE_NAME,
@@ -375,7 +380,7 @@ def test_an_https_source_without_a_secret_is_created() -> None:
 def test_a_store_that_rejects_the_row_makes_no_source_and_keeps_no_secret() -> None:
     world = a_world()
     store = _RejectingStore()
-    client = an_admin_over(replace(world.decks, sources=store)).client
+    client = an_admin_over(world.decks.with_ports(sources=store)).client
 
     answer = create(client)
 
@@ -465,17 +470,17 @@ def _ssh_in_the_log(_world: World, lobby: Lobby) -> Response:
 
 
 def _rejected_row_in_the_log(world: World, _lobby: Lobby) -> Response:
-    lobby = an_admin_over(replace(world.decks, sources=_RejectingStore()))
+    lobby = an_admin_over(world.decks.with_ports(sources=_RejectingStore()))
     return create(lobby.client)
 
 
 def _store_raising_in_the_log(world: World, _lobby: Lobby) -> Response:
-    lobby = an_admin_over(replace(world.decks, sources=_BreakingStore()))
+    lobby = an_admin_over(world.decks.with_ports(sources=_BreakingStore()))
     return create(without_raising(lobby))
 
 
 def _first_fetch_raising_in_the_log(world: World, _lobby: Lobby) -> Response:
-    lobby = an_admin_over(replace(world.decks, folders=_BreakingFolders()))
+    lobby = an_admin_over(world.decks.with_ports(folders=_BreakingFolders()))
     return create(without_raising(lobby))
 
 
@@ -546,7 +551,7 @@ def test_no_log_record_carries_the_token_the_webhook_secret_or_a_private_half(
 def test_a_store_that_raises_is_the_plain_server_error_with_no_source() -> None:
     world = a_world()
     store = _BreakingStore()
-    lobby = an_admin_over(replace(world.decks, sources=store))
+    lobby = an_admin_over(world.decks.with_ports(sources=store))
 
     answer = without_raising(lobby).post(
         LIST, json=checked_body(name=_NAME, fingerprint=_proof_of(lobby))
@@ -569,7 +574,7 @@ def _proof_of(lobby: Lobby) -> str:
 def test_a_first_fetch_that_raises_leaves_the_source_and_renewal_recovers_it() -> None:
     """SR-2: a lost webhook secret is renewed."""
     world = a_world()
-    decks = replace(world.decks, folders=_BreakingFoldersOnce())
+    decks = world.decks.with_ports(folders=_BreakingFoldersOnce())
     lobby = an_admin_over(decks)
 
     answer = without_raising(lobby).post(

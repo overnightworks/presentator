@@ -427,13 +427,13 @@ def test_a_removal_keeps_every_takeover_out_until_its_rows_are_gone(
         ),
     )
     store.kept[deck.slug] = deck
-    decks = replace(
-        decks_over(fakes=DecksFakes(builder=builder, store=store)), ownership=remover
+    decks = decks_over(fakes=DecksFakes(builder=builder, store=store)).with_ports(
+        ownership=remover
     )
-    preview = decks.removal(SOURCE.name)
+    preview = decks.refresh.removal(SOURCE.name)
     assert preview is not None
 
-    decks.remove_source(
+    decks.refresh.remove_source(
         SOURCE.name,
         expected_deck_count=preview.deck_count,
         expected_run_count=preview.run_count,
