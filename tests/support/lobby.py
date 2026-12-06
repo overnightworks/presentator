@@ -356,8 +356,10 @@ class SessionsOnly:
 
 
 def hand_cookies_to(client: TestClient, cookies: Mapping[str, str]) -> None:
-    """Put a session's cookies into the browser."""
-    client.cookies.update(dict(cookies))
+    """Put a session's cookies into the browser, replacing any of the same name."""
+    for name, value in cookies.items():
+        client.cookies.delete(name)
+        client.cookies.set(name, value)
 
 
 def a_signed_in_session(

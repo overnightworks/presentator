@@ -51,6 +51,7 @@ from tests.support.copresenter_support import (
     receive_then_wait_forever,
     who,
 )
+from tests.support.lobby import USERNAME, account_id_of
 from tests.support.log_lines import events_of, json_logged
 
 if TYPE_CHECKING:
@@ -618,9 +619,7 @@ def test_expired_and_logged_out_sessions_are_refused_before_private_use() -> Non
     logged_out_lobby, logged_out_private, _clock = a_copresenter_talk_host()
     logged_out = logged_out_lobby.client
     logged_out_lobby.sign_in()
-    old_cookie = logged_out.cookies[DEFAULT_SESSION_COOKIE_NAME]
-    logged_out.post("/logout")
-    logged_out.cookies.set(DEFAULT_SESSION_COOKIE_NAME, old_cookie)
+    logged_out_lobby.people.sessions.delete_for_user(account_id_of(USERNAME))
 
     assert logged_out.get("/copresenter/who").status_code == HTTPStatus.FOUND
     assert logged_out_private.speech.readiness_calls == 0
