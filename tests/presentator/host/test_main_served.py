@@ -6,6 +6,7 @@ from typing import cast
 
 import pytest
 import uvicorn
+from agents.backend.gateway import GatewayBackend
 from fastapi.testclient import TestClient
 from starlette.types import ASGIApp
 
@@ -61,6 +62,27 @@ def test_the_composition_root_serves_a_lobby_that_answers_the_login(
         served[0], base_url=A_BROWSERS_ADDRESS, headers=A_BROWSERS_HEADERS
     )
     assert browser.get("/login").is_success
+
+
+def test_the_shutdown_closes_each_gateway_backend_the_composition_built_once(
+    served_by_main: ServedByMain, environment: pytest.MonkeyPatch
+) -> None:
+    served, _, _ = served_by_main
+    closed: list[GatewayBackend] = []
+    close_for_real = GatewayBackend.aclose
+
+    async def recording_close(backend: GatewayBackend) -> None:
+        closed.append(backend)
+        await close_for_real(backend)
+
+    environment.setattr(GatewayBackend, "aclose", recording_close)
+
+    with TestClient(served[0], base_url=A_BROWSERS_ADDRESS) as browser:
+        assert not closed
+        browser.get("/health")
+
+    assert len(closed) == 2
+    assert len({id(backend) for backend in closed}) == 2
 
 
 def test_the_composition_root_hands_the_server_the_stopping_its_app_answers_by(

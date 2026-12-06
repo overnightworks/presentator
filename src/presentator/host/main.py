@@ -165,7 +165,7 @@ def _instance_over(
         ),
     )
     trusted_proxies = TrustedProxies.parse(settings.trusted_proxies)
-    copresenter = copresenter_surface(
+    built_copresenter = copresenter_surface(
         settings,
         SurfaceOwners(
             sessions=stores.sessions,
@@ -177,6 +177,14 @@ def _instance_over(
             stopping=stopping,
         ),
     )
+    copresenter = built_copresenter.surface
+
+    async def aclose() -> None:
+        try:
+            await built_copresenter.aclose()
+        finally:
+            await redis.aclose()
+
     return Instance(
         lobby=built_lobby(
             settings,
@@ -197,7 +205,7 @@ def _instance_over(
         poller=deck_uses.poller,
         session_sweep=_session_sweep(stores.sessions, SystemClock()),
         close=stores.close,
-        aclose=redis.aclose,
+        aclose=aclose,
         stopping=stopping,
         open_talks=copresenter.open_talks,
     )
