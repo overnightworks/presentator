@@ -521,13 +521,16 @@ def what_the_ask_must_not_show(run: Run) -> tuple[str, ...]:
         ROTATED,
         ACCESS,
         *run.hosts.issuer.issued_id_tokens,
-        A.id,
-        *accounts_of(run.hosts),
         *API_MEMBER_GROUPS,
         str(SPOKEN_QUESTION["said"]),
         *A_DECK_WORDS,
         REPLY_BODY,
     )
+
+
+def what_the_browser_must_not_show(run: Run) -> tuple[str, ...]:
+    """The account ids too: only the log's request line names them, as `sub`."""
+    return (A.id, *accounts_of(run.hosts), *what_the_ask_must_not_show(run))
 
 
 def accounts_of(hosts: Hosts) -> list[str]:
@@ -546,6 +549,7 @@ def test_no_secret_or_word_of_the_person_reaches_a_log_record_or_the_browser(
     browser = f"{run.response.headers}\n{run.response.text}"
     for marker in what_the_ask_must_not_show(run):
         assert marker not in logged
+    for marker in what_the_browser_must_not_show(run):
         assert marker not in browser
     assert run.logged
 
