@@ -27,7 +27,6 @@ from tests.support.refusal_assertions import (
     assert_redirects_to_the_page_that_names_the_refusal,
     assert_sets_no_session_cookie_and_keeps_only_what_the_library_cleared,
 )
-from tests.support.scene_stores import StoresBuild, in_memory_stores
 from tests.support.sign_in_scene import Scene, SceneWiring, a_scene
 from tests.support.sign_in_support import (
     ADMIN,
@@ -39,11 +38,6 @@ from tests.support.sign_in_support import (
 
 _TOO_LONG_FOR_A_COOKIE = 4000
 _COOKIES_OF_A_SIGN_IN = 2
-
-
-@pytest.fixture
-def scene_stores() -> StoresBuild:
-    return in_memory_stores
 
 
 def _cookie(answer: BrowserAnswer, name_part: str) -> str:

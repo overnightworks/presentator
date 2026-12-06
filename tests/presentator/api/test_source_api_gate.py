@@ -7,7 +7,6 @@ from http import HTTPStatus
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import Engine
 
 from presentator.api.problems import PROBLEM_MEDIA_TYPE
 from tests.presentator.api.support.source_api_scene import (
@@ -49,8 +48,6 @@ from tests.presentator.api.support.source_api_support import (
 from tests.support.lobby import a_configured_source
 from tests.support.sign_in_scene import Scene
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
-
-pytestmark = pytest.mark.imports_adapter
 
 _NAME = A_SOURCE_NAME
 _A_PAGE = {"accept": "text/html"}
@@ -225,8 +222,8 @@ _NOT_SENT_BY_THE_SAME_ORIGIN = pytest.mark.parametrize(
 
 
 @pytest.fixture
-def scene(engine: Engine) -> Scene:
-    return a_scene_that_must_not_run(engine)
+def scene() -> Scene:
+    return a_scene_that_must_not_run()
 
 
 @_EVERY_ROUTE

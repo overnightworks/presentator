@@ -15,7 +15,6 @@ from webauth.ports import AccountEvent, AccountEventKind
 from presentator.api.auth import START_SIGN_IN_PATH
 from tests.presentator.api.support.source_api_support import HAL
 from tests.support.lobby import A_BROWSERS_ADDRESS
-from tests.support.scene_stores import StoresBuild, in_memory_stores
 from tests.support.sign_in_scene import Scene, a_scene
 from tests.support.sign_in_support import (
     ADMIN,
@@ -27,11 +26,6 @@ from tests.support.sign_in_support import (
 THE_SUBJECT = "keycloak-subject-of-a-member"
 _UNSERVED = "/api/nothing"
 _OTHER_CLIENT = "another-client"
-
-
-@pytest.fixture
-def scene_stores() -> StoresBuild:
-    return in_memory_stores
 
 
 def a_token_client(
