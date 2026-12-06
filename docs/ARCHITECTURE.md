@@ -44,7 +44,8 @@ flowchart TD
   own module, and `main` composes them in start-up order; layers depend only downward
   (import-linter in `pyproject.toml`). A library an adapter owns behind a port is barred above the
   adapters; webauth is barred only from `application`, `ports`, `contracts`. `api` builds the sign-in
-  configuration from plain values and the host fills it from settings. `api` alone may import
+  configuration from plain values and the host fills it from settings. `api` owns the host routing: the
+  `Host` header picks the lobby or the talk app, and the host passes it the apps and hostnames. `api` alone may import
   `agents.tools`, to declare beside each route whether an agent may call it. The paths whose routes read
   their own request bodies travel on the `AgentFront` the host builds, so `api` never names the MCP wire.
 - **`src/presentator_gitmirror`** mirrors any remote read-only through `git` and does not import `presentator`;
