@@ -287,7 +287,7 @@ _ALL_REFUSALS = [pytest.param(*case.values[:1], id=case.id) for case in _REFUSAL
 def test_every_refusal_redirects_to_the_page_that_names_it(
     scene: Scene, drive: Callable[[Scene], BrowserAnswer], location: str
 ) -> None:
-    """SI-1: a person outside the group is redirected to the no access page."""
+    """SI-1, SI-12: each refusal lands on its own page, the no access ids prove SI-1."""
     answer = drive(scene)
 
     assert answer.status_code == HTTPStatus.SEE_OTHER

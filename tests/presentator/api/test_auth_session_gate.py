@@ -36,7 +36,7 @@ from tests.support.lobby import (
     a_crowd,
 )
 from tests.support.lobby_app import a_browser_at, a_lobby_app
-from tests.support.talk_support import answer
+from tests.support.talk_support import answer as asgi_answer
 
 _JSON = {"accept": "application/json"}
 _HTML = {"accept": "text/html"}
@@ -357,7 +357,7 @@ def test_a_dot_segment_reaching_the_route_unnormalised_is_gated(
         ],
     }
 
-    assert asyncio.run(answer(lobby.served, scope)).status == status
+    assert asyncio.run(asgi_answer(lobby.served, scope)).status == status
 
 
 def test_a_signed_in_person_finds_nothing_beside_the_session_route(
