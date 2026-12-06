@@ -46,7 +46,11 @@ from presentator.host.command_line import (
     unpin_the_host,
 )
 from presentator.host.config import Settings, load_settings
-from presentator.host.copresenter_surface import SurfaceOwners, copresenter_surface
+from presentator.host.copresenter_surface import (
+    BuiltCoPresenter,
+    SurfaceOwners,
+    copresenter_surface,
+)
 from presentator.host.deck_toolchain import identity_of_the_toolchain
 from presentator.host.deck_uses import DeckUses, built_deck_uses
 from presentator.host.environment import ConfigurationError
@@ -180,18 +184,7 @@ def _instance_over(
         preferences=preferences,
         shell=shell,
     )
-    built_copresenter = copresenter_surface(
-        settings,
-        SurfaceOwners(
-            sessions=stores.sessions,
-            decks=stores.deck_store,
-            sources=stores.sources,
-            web_auth=talk_auth,
-            texts=deck_uses.texts,
-            redis=redis,
-            stopping=inputs.stopping,
-        ),
-    )
+    built_copresenter = _copresenter(settings, stores, deck_uses, talk_auth, inputs)
     copresenter = built_copresenter.surface
 
     async def aclose() -> None:
@@ -212,6 +205,28 @@ def _instance_over(
         aclose=aclose,
         stopping=inputs.stopping,
         open_talks=copresenter.open_talks,
+    )
+
+
+def _copresenter(
+    settings: Settings,
+    stores: Stores,
+    deck_uses: DeckUses,
+    web_auth: WebAuth,
+    inputs: _InstanceInputs,
+) -> BuiltCoPresenter:
+    """The co-presenter the talk host speaks to, over the opened stores."""
+    return copresenter_surface(
+        settings,
+        SurfaceOwners(
+            sessions=stores.sessions,
+            decks=stores.deck_store,
+            sources=stores.sources,
+            web_auth=web_auth,
+            texts=deck_uses.texts,
+            redis=inputs.redis,
+            stopping=inputs.stopping,
+        ),
     )
 
 
