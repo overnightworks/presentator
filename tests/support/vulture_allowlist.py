@@ -8,6 +8,7 @@ without one is an excuse.
 """
 
 from importlib import import_module
+from typing import Any, cast
 
 from presentator.adapters.audit import LoggingAuditSink
 from presentator.adapters.postgres.accounts import PostgresSubjectUserStore
@@ -58,6 +59,15 @@ ValidationFault.msg
 # The generated words module names the language its catalog is written in; the
 # server reads only its offered languages and texts.
 words.SOURCE_LANGUAGE
+
+# The generated words module carries the message token that no server code
+# renders yet.
+words.message_text
+
+# The keyword gaps of `words.message` are typed as fields of a private
+# `TypedDict`, which only a read through `Any` can name.
+cast("Any", words).age
+cast("Any", words).allowed
 
 # Alembic reads `down_revision` off each revision module by name.
 import_module(
