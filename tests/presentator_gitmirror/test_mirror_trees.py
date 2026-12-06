@@ -12,6 +12,8 @@ from presentator_gitmirror.model import MirrorError
 from tests.support.git_remote import GitRemote, with_the_program
 from tests.support.mirror_support import a_mirror
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.mark.parametrize("entry", ["file", "tree"])
 @pytest.mark.parametrize("deeper", [False, True])

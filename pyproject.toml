@@ -224,8 +224,14 @@ source_modules = [
     "presentator.api",
     "presentator.ports",
     "presentator.contracts",
+    "presentator_gitmirror.model",
 ]
-forbidden_modules = ["presentator.adapters", "presentator.agent"]
+forbidden_modules = [
+    "presentator.adapters",
+    "presentator.agent",
+    "presentator.host",
+    "presentator_gitmirror.mirror",
+]
 as_packages = true
 
 [[tool.importlinter.contracts]]
