@@ -170,8 +170,8 @@ _LONE_SURROGATE = "\\ud"
 _ESCAPED_NUL = "\\u0000"
 
 
-def _sent_by_the_admin(engine: Engine, sent: JsonSent) -> Response:
-    hosts, _ = two_hosts_with_a_copresenter(engine)
+def _sent_by_the_admin(sent: JsonSent) -> Response:
+    hosts, _ = two_hosts_with_a_copresenter()
     browser = hosts.signed_in_at(sent.address, headers=A_BROWSERS_HEADERS)
     return browser.request(
         sent.method,
@@ -250,14 +250,13 @@ def _sent_by_the_admin(engine: Engine, sent: JsonSent) -> Response:
 def test_a_string_no_route_can_store_is_answered_422_without_the_input(
     sent: JsonSent,
     marker: str,
-    engine: Engine,
     json_logging: None,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     del json_logging
     caplog.set_level(logging.INFO)
 
-    answer = _sent_by_the_admin(engine, sent)
+    answer = _sent_by_the_admin(sent)
 
     is_the_frameworks_validation_answer(answer, marker=marker)
     assert {error["type"] for error in answer.json()["detail"]} == {UNSTORABLE_STRING}
@@ -292,14 +291,13 @@ def test_a_string_no_route_can_store_is_answered_422_without_the_input(
 )
 def test_a_body_that_is_not_utf8_is_answered_as_invalid_json(
     sent: JsonSent,
-    engine: Engine,
     json_logging: None,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     del json_logging
     caplog.set_level(logging.INFO)
 
-    answer = _sent_by_the_admin(engine, sent)
+    answer = _sent_by_the_admin(sent)
 
     is_the_frameworks_validation_answer(answer, marker=_MARKER)
     assert {error["type"] for error in answer.json()["detail"]} == {"json_invalid"}
@@ -328,10 +326,8 @@ _BEYOND_PYTHONS_DIGIT_LIMIT = b"1" * 5000
     ],
     ids=["ask", "settings"],
 )
-def test_an_integer_too_long_to_read_is_a_client_error(
-    sent: JsonSent, engine: Engine
-) -> None:
-    answer = _sent_by_the_admin(engine, sent)
+def test_an_integer_too_long_to_read_is_a_client_error(sent: JsonSent) -> None:
+    answer = _sent_by_the_admin(sent)
 
     assert HTTPStatus(answer.status_code).is_client_error
 
@@ -362,9 +358,9 @@ def test_an_integer_too_long_to_read_is_a_client_error(
     ],
 )
 def test_a_surrogate_pair_is_one_character_every_route_takes(
-    sent: JsonSent, read_back: dict[str, str], engine: Engine
+    sent: JsonSent, read_back: dict[str, str]
 ) -> None:
-    answer = _sent_by_the_admin(engine, sent)
+    answer = _sent_by_the_admin(sent)
 
     assert answer.status_code == HTTPStatus.OK
     assert answer.json() == read_back

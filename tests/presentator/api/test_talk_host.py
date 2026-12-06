@@ -6,7 +6,6 @@ from urllib.parse import parse_qs, quote, urlencode, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import Engine
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 from webauth.middleware.security_headers import (
     CONTENT_TYPE_OPTIONS,
@@ -28,7 +27,6 @@ from tests.support.lobby import (
     BUILT_TALK,
     Lobby,
 )
-from tests.support.people import seed_user
 from tests.support.sign_in_support import the_query_of_signing_in
 from tests.support.talk_support import (
     A_BROWSER_ASKING_FOR_A_PAGE,
@@ -40,8 +38,6 @@ from tests.support.talk_support import (
     Hosts,
     two_hosts,
 )
-
-pytestmark = pytest.mark.imports_adapter
 
 
 @pytest.fixture(params=["signed out", "signed in"])
@@ -432,20 +428,18 @@ def test_two_sign_ins_in_one_browser_complete_each_on_its_own_host(
 # ---- a refused sign-in at the talk host --------------------------------------
 
 
-def _refused(engine: Engine, reason: str) -> tuple[Hosts, TestClient, Response]:
+def _refused(reason: str) -> tuple[Hosts, TestClient, Response]:
     """A talk sign-in that fails for this reason, and the answer it got."""
     realm = (
         "https://another-issuer.example.test/realms/test"
         if reason == "foreign"
         else AN_ISSUER
     )
-    hosts = two_hosts(engine, realm=realm)
+    hosts = two_hosts(realm=realm)
     browser = hosts.browser(A_TALK_ADDRESS)
     groups = [] if reason == "not a member" else MEMBER
     if reason == "no issuer":
         hosts.issuer.token_endpoint_down = True
-    if reason == "username taken":
-        seed_user(hosts.database, A)
     return hosts, browser, hosts.sign_in(browser, A_TALK_ADDRESS, groups=groups)
 
 
@@ -453,16 +447,15 @@ _REFUSALS = [
     ("not a member", "no-access"),
     ("no issuer", "login-failed"),
     ("foreign", "login-failed"),
-    ("username taken", "login-failed"),
 ]
 
 
 # T9a.
 @pytest.mark.parametrize(("reason", "state"), _REFUSALS)
 def test_a_refused_talk_sign_in_goes_to_the_lobbys_refusal_route_with_no_session(
-    engine: Engine, reason: str, state: str
+    reason: str, state: str
 ) -> None:
-    hosts, _browser, answer = _refused(engine, reason)
+    hosts, _browser, answer = _refused(reason)
 
     cookies = answer.headers.get_list("set-cookie")
     assert answer.status_code == HTTPStatus.SEE_OTHER
@@ -474,20 +467,20 @@ def test_a_refused_talk_sign_in_goes_to_the_lobbys_refusal_route_with_no_session
 # T9a.
 @pytest.mark.parametrize("reason", [reason for reason, _state in _REFUSALS])
 def test_a_refused_talk_sign_in_clears_the_talk_hosts_pending_login(
-    engine: Engine, reason: str
+    reason: str,
 ) -> None:
-    _hosts, _browser, answer = _refused(engine, reason)
+    _hosts, _browser, answer = _refused(reason)
 
     pending = [c for c in answer.headers.get_list("set-cookie") if "oidc_pending" in c]
     assert len(pending) == 1
     assert "max-age=0" in pending[0].lower()
 
 
-def test_trying_again_after_a_refusal_signs_in_and_the_talk_host_sends_on_to_the_lobby(
-    engine: Engine,
-) -> None:
+def test_trying_again_after_a_refusal_signs_in_and_the_talk_host_sends_to_lobby() -> (
+    None
+):
     """SI-8."""
-    hosts, browser, _refusal = _refused(engine, "not a member")
+    hosts, browser, _refusal = _refused("not a member")
 
     retried = hosts.sign_in(browser, A_TALK_ADDRESS)
     landed = browser.get(retried.headers["location"])

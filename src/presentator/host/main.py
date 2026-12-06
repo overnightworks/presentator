@@ -14,10 +14,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI
-from starlette.routing import Host, Route, Router
+from starlette.routing import Router
 from starlette.types import ASGIApp
 from webauth.proxies import TrustedProxies
-from webauth.web_auth import IssuerCalls, WebAuth, web_auth_front
+from webauth.web_auth import IssuerCalls, WebAuth
 
 from presentator.adapters.identity import SystemClock
 from presentator.adapters.postgres.migrate import (
@@ -29,9 +29,10 @@ from presentator.adapters.postgres.migrate import (
 )
 from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.adapters.shared_redis import SharedRedis
-from presentator.api.auth import BACKCHANNEL_LOGOUT_PATH, AgentFront
+from presentator.api.auth import AgentFront
 from presentator.api.copresenter import CoPresenterSurface, OpenTalks
 from presentator.api.health import Stopping
+from presentator.api.host_routing import HostedApp, routed_by_host
 from presentator.api.lobby_shell import LobbyShell
 from presentator.api.talk import TalkParts, create_talk
 from presentator.application.deck_catalog import DeckCatalog
@@ -340,17 +341,7 @@ def main(
 def served_by_host(instance: Instance, settings: Settings) -> ASGIApp:
     """The app that answers each hostname, and one route for any other.
 
-    The `Host` header alone chooses: a request for a hostname this instance does
-    not serve, with a port or without, or with none, gets the router's 404 and a
-    socket is refused, so neither app ever answers under the other's name. The
-    one exception is the lobby's back-channel logout path: the identity provider
-    reaches it under the name of the network it shares with the instance, and
-    the signed Logout Token is its only control. Other methods on that path
-    answer 405. The talk hostname stays the talk app's alone, so the path is a
-    404 there. Nothing the caller sent builds a redirect.
-
-    webauth's front wraps the router, so the stacks behind it and the router's
-    own 404 and 405 name the client the trusted proxies resolve.
+    `routed_by_host` owns the routing.
 
     While the app runs, it polls the sources and sweeps the sessions; its end
     waits for a chore in flight, then closes the instance.
@@ -375,17 +366,11 @@ def served_by_host(instance: Instance, settings: Settings) -> ASGIApp:
             finally:
                 instance.close()
 
-    return web_auth_front(
-        Router(
-            routes=[
-                Host(str(urlsplit(settings.public_origin).hostname), instance.lobby),
-                Host(str(urlsplit(settings.talk_origin).hostname), instance.talk),
-                Route(BACKCHANNEL_LOGOUT_PATH, instance.lobby, methods=["POST"]),
-            ],
-            redirect_slashes=False,
-            lifespan=lifespan,
-        ),
+    return routed_by_host(
+        lobby=HostedApp(str(urlsplit(settings.public_origin).hostname), instance.lobby),
+        talk=HostedApp(str(urlsplit(settings.talk_origin).hostname), instance.talk),
         trusted_proxies=instance.trusted_proxies,
+        lifespan=lifespan,
     )
 
 

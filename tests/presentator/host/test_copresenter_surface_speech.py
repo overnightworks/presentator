@@ -21,7 +21,6 @@ from fastapi import WebSocket
 from fastapi.responses import JSONResponse
 from logline import REQUEST_EVENT, StepTimer, unit_trace
 from speech_client import wire
-from sqlalchemy import Engine
 from starlette.websockets import WebSocketDisconnect
 
 from presentator.api.auth import START_SIGN_IN_PATH
@@ -105,14 +104,12 @@ def _spoken_wavs(body: str) -> list[bytes]:
     ]
 
 
-def test_sentences_are_spoken_in_order_with_both_issued_tokens_and_the_wav_unchanged(
-    engine: Engine,
-) -> None:
+def test_sentences_are_spoken_in_order_with_both_tokens_and_the_wav_unchanged() -> None:
     service = FakeSpeechService()
     scenario = SpeechScenario(
         gateway=_say("Erster Satz. Zweiter Satz. Dritter."), service=service
     )
-    with a_speech_instance(engine, scenario) as instance:
+    with a_speech_instance(scenario) as instance:
         run = ask_over(instance)
 
     assert run.response.status_code == HTTPStatus.OK
@@ -130,16 +127,14 @@ def test_sentences_are_spoken_in_order_with_both_issued_tokens_and_the_wav_uncha
     assert run.events[-1] == "done"
 
 
-def test_a_speak_failure_keeps_what_was_spoken_and_ends_with_the_plain_error(
-    engine: Engine,
-) -> None:
+def test_a_speak_failure_keeps_what_was_spoken_and_ends_with_the_plain_error() -> None:
     service = FakeSpeechService(
         speak_answers=[a_chunked_wav, SPEAK_FAILURES["cut-body"]]
     )
     scenario = SpeechScenario(
         gateway=_say("Erster Satz. Zweiter Satz."), service=service
     )
-    with a_speech_instance(engine, scenario) as instance:
+    with a_speech_instance(scenario) as instance:
         run = ask_over(instance)
 
     assert run.response.status_code == HTTPStatus.OK
@@ -148,10 +143,8 @@ def test_a_speak_failure_keeps_what_was_spoken_and_ends_with_the_plain_error(
     assert run.error_payload() == _THE_PLAIN_ERROR
 
 
-def test_a_service_nobody_reaches_ends_the_ask_with_the_plain_error(
-    engine: Engine,
-) -> None:
-    with a_speech_instance(engine, SpeechScenario(peer=nobody_listens)) as instance:
+def test_a_service_nobody_reaches_ends_the_ask_with_the_plain_error() -> None:
+    with a_speech_instance(SpeechScenario(peer=nobody_listens)) as instance:
         run = ask_over(instance)
 
     assert run.response.status_code == HTTPStatus.OK
@@ -159,21 +152,21 @@ def test_a_service_nobody_reaches_ends_the_ask_with_the_plain_error(
     assert run.error_payload() == _THE_PLAIN_ERROR
 
 
-def test_a_speak_past_its_deadline_ends_with_the_plain_error(engine: Engine) -> None:
+def test_a_speak_past_its_deadline_ends_with_the_plain_error() -> None:
     scenario = SpeechScenario(bounded_calls_stall=True)
-    with a_speech_instance(engine, scenario) as instance:
+    with a_speech_instance(scenario) as instance:
         run = ask_over(instance)
 
     assert run.events[-1] == "error"
     assert run.error_payload() == _THE_PLAIN_ERROR
 
 
-def test_an_answer_ending_in_only_punctuation_speaks_the_rest_and_ends_in_a_plain_error(
-    engine: Engine,
-) -> None:
+def test_an_answer_ending_in_punctuation_only_speaks_the_rest_and_ends_in_error() -> (
+    None
+):
     service = FakeSpeechService()
     scenario = SpeechScenario(gateway=_say("Erster Satz. …"), service=service)
-    with a_speech_instance(engine, scenario) as instance:
+    with a_speech_instance(scenario) as instance:
         run = ask_over(instance)
 
     assert run.events.count("audio") == 1
@@ -183,10 +176,10 @@ def test_an_answer_ending_in_only_punctuation_speaks_the_rest_and_ends_in_a_plai
 
 
 def test_an_ask_writes_its_hops_and_its_answer_under_the_requests_trace(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     scenario = SpeechScenario(gateway=_say("Erster Satz. Zweiter."))
-    with a_speech_instance(engine, scenario) as instance:
+    with a_speech_instance(scenario) as instance:
         capsys.readouterr()
         with json_logged(capsys) as logged:
             response = instance.talk.post("/copresenter/ask", json=THE_ASKED_DECK)
@@ -211,11 +204,11 @@ def test_an_ask_writes_its_hops_and_its_answer_under_the_requests_trace(
 
 
 def test_a_failed_speech_call_ends_the_answer_as_a_warning_on_the_request_trace(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     service = FakeSpeechService(speak_answers=[SPEAK_FAILURES["cut-body"]])
     scenario = SpeechScenario(gateway=_say("Erster Satz."), service=service)
-    with a_speech_instance(engine, scenario) as instance:
+    with a_speech_instance(scenario) as instance:
         capsys.readouterr()
         with json_logged(capsys) as logged:
             instance.talk.post("/copresenter/ask", json=THE_ASKED_DECK)
@@ -244,14 +237,14 @@ def _one_turn_ended_by_silence(turn: str) -> Hear:
 
 
 def test_a_heard_and_answered_turn_gives_the_answer_start_figure(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     turn = f"00-{'3' * 32}-{'4' * 16}-01"
     scenario = SpeechScenario(
         gateway=_say("Erster Satz."),
         service=FakeSpeechService(realtime=_one_turn_ended_by_silence(turn)),
     )
-    with a_speech_instance(engine, scenario) as instance:
+    with a_speech_instance(scenario) as instance:
         capsys.readouterr()
         with json_logged(capsys) as logged:
             with instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket:
@@ -295,8 +288,8 @@ def _who_status(instance: SpeechInstance) -> HTTPStatus:
     return HTTPStatus(response.status_code)
 
 
-def test_who_says_a_ready_service_is_ready_to_hear(engine: Engine) -> None:
-    with a_speech_instance(engine) as instance:
+def test_who_says_a_ready_service_is_ready_to_hear() -> None:
+    with a_speech_instance() as instance:
         response, _logged = who_over(instance)
 
     assert response.status_code == HTTPStatus.OK
@@ -304,29 +297,27 @@ def test_who_says_a_ready_service_is_ready_to_hear(engine: Engine) -> None:
     assert speech["hearing"]["ready"] is True
 
 
-def test_who_says_hearing_still_loading_even_when_the_voice_is_not_ready(
-    engine: Engine,
-) -> None:
+def test_who_says_hearing_still_loading_even_when_the_voice_is_not_ready() -> None:
     body = a_health_document(hearing_ready=False, voice_ready=False)
     service = FakeSpeechService(health_answer=lambda: JSONResponse(body))
-    with a_speech_instance(engine, SpeechScenario(service=service)) as instance:
+    with a_speech_instance(SpeechScenario(service=service)) as instance:
         response, _logged = who_over(instance)
 
     assert response.status_code == HTTPStatus.OK
     assert response.json()["speech"]["hearing"]["ready"] is False
 
 
-def test_who_answers_503_for_a_health_that_cannot_say_ready(engine: Engine) -> None:
+def test_who_answers_503_for_a_health_that_cannot_say_ready() -> None:
     service = FakeSpeechService(health_answer=HEALTH_FAILURES["non-200-marked"])
-    with a_speech_instance(engine, SpeechScenario(service=service)) as instance:
+    with a_speech_instance(SpeechScenario(service=service)) as instance:
         status = _who_status(instance)
 
     assert status == HTTPStatus.SERVICE_UNAVAILABLE
 
 
-def test_who_answers_503_for_a_health_past_its_deadline(engine: Engine) -> None:
+def test_who_answers_503_for_a_health_past_its_deadline() -> None:
     scenario = SpeechScenario(bounded_calls_stall=True)
-    with a_speech_instance(engine, scenario) as instance:
+    with a_speech_instance(scenario) as instance:
         status = _who_status(instance)
 
     assert status == HTTPStatus.SERVICE_UNAVAILABLE
@@ -334,10 +325,10 @@ def test_who_answers_503_for_a_health_past_its_deadline(engine: Engine) -> None:
 
 @pytest.mark.parametrize("error", ["invalid_scope", "invalid_client"])
 def test_a_refused_workload_grant_ends_the_ask_in_503_before_any_stream(
-    engine: Engine, error: str
+    error: str,
 ) -> None:
     scenario = SpeechScenario(arrange=refusing_every_workload_grant(error))
-    with a_speech_instance(engine, scenario) as instance:
+    with a_speech_instance(scenario) as instance:
         run = ask_over(instance)
 
     assert run.response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
@@ -346,11 +337,11 @@ def test_a_refused_workload_grant_ends_the_ask_in_503_before_any_stream(
     assert run.response.json() == {"detail": "Co-presenter unavailable"}
 
 
-def test_one_ask_makes_two_refresh_grants_one_workload_grant_whatever_the_sentences(
-    engine: Engine,
-) -> None:
+def test_one_ask_makes_two_refresh_grants_one_workload_grant_whatever_the_lines() -> (
+    None
+):
     scenario = SpeechScenario(gateway=_say("Eins. Zwei. Drei."))
-    with a_speech_instance(engine, scenario) as instance:
+    with a_speech_instance(scenario) as instance:
         run = ask_over(instance)
 
     assert run.grants_since_sign_in == [
@@ -361,11 +352,9 @@ def test_one_ask_makes_two_refresh_grants_one_workload_grant_whatever_the_senten
     assert workload_scopes(instance.hosts.issuer) == [A_SPEECH_SCOPE]
 
 
-def test_an_ask_refused_at_the_groups_read_makes_no_workload_grant(
-    engine: Engine,
-) -> None:
+def test_an_ask_refused_at_the_groups_read_makes_no_workload_grant() -> None:
     scenario = SpeechScenario(arrange=the_refresh_token_is_revoked)
-    with a_speech_instance(engine, scenario) as instance:
+    with a_speech_instance(scenario) as instance:
         run = ask_over(instance)
 
     assert run.response.status_code == HTTPStatus.UNAUTHORIZED
@@ -403,9 +392,9 @@ def _raise_the_token_in_the_thread(_hosts: Hosts) -> None:
     ids=["revoked", "session-ended", "issuer-down", "thread-raises"],
 )
 def test_a_refusal_at_the_speech_read_answers_before_the_stream_and_frees_the_ticket(
-    engine: Engine, act: Callable[[Hosts], None], status: HTTPStatus, detail: str
+    act: Callable[[Hosts], None], status: HTTPStatus, detail: str
 ) -> None:
-    with a_speech_instance(engine) as instance:
+    with a_speech_instance() as instance:
         at_the_second_refresh(instance.hosts, act)
         run = ask_over(instance)
         spoken_by_then = len(instance.service.speak_requests)
@@ -419,9 +408,9 @@ def test_a_refusal_at_the_speech_read_answers_before_the_stream_and_frees_the_ti
 
 @pytest.mark.parametrize("scope", ["speech-scope-one", "another-speech-audience"])
 def test_both_hosts_sign_in_naming_exactly_the_configured_speech_scope(
-    engine: Engine, scope: str
+    scope: str,
 ) -> None:
-    with a_speech_instance(engine, SpeechScenario(speech_scope=scope)) as instance:
+    with a_speech_instance(SpeechScenario(speech_scope=scope)) as instance:
         lobby = instance.hosts.browser(A_BROWSERS_ADDRESS)
         talk = instance.hosts.browser(A_TALK_ADDRESS, headers=A_BROWSERS_HEADERS)
         locations = [
@@ -434,16 +423,16 @@ def test_both_hosts_sign_in_naming_exactly_the_configured_speech_scope(
         assert sorted(requested) == sorted(["openid", "profile", "groups", scope])
 
 
-def test_a_browser_that_leaves_mid_answer_starts_no_later_speak_and_frees_the_ticket(
-    engine: Engine,
-) -> None:
+def test_a_browser_leaving_mid_answer_starts_no_later_speak_and_frees_the_ticket() -> (
+    None
+):
     arrived = threading.Event()
     release = threading.Event()
     service = FakeSpeechService(speak_answers=[a_held_wav(arrived, release)])
     scenario = SpeechScenario(
         gateway=_say("Erster Satz. Zweiter Satz. Dritter."), service=service
     )
-    with a_speech_instance(engine, scenario) as instance:
+    with a_speech_instance(scenario) as instance:
         asyncio.run(ask_and_leave_at_the_first_speak(instance, arrived, release))
         spoken_when_it_left = len(service.speak_requests)
         again = ask_over(instance)
@@ -454,18 +443,16 @@ def test_a_browser_that_leaves_mid_answer_starts_no_later_speak_and_frees_the_ti
 
 @pytest.mark.parametrize("case", LEAK_ASKS)
 def test_an_ask_shows_no_marker_in_any_log_error_answer_or_stored_row(
-    engine: Engine, case: str
+    case: str,
 ) -> None:
-    with a_speech_instance(engine, LEAK_ASKS[case]()) as instance:
+    with a_speech_instance(LEAK_ASKS[case]()) as instance:
         run = ask_over(instance)
         assert_nothing_shows(instance, run.logged, response=run.response)
 
 
 @pytest.mark.parametrize("case", LEAK_HEALTH)
-def test_a_health_read_shows_no_marker_in_any_log_error_or_answer(
-    engine: Engine, case: str
-) -> None:
-    with a_speech_instance(engine, LEAK_HEALTH[case]()) as instance:
+def test_a_health_read_shows_no_marker_in_any_log_error_or_answer(case: str) -> None:
+    with a_speech_instance(LEAK_HEALTH[case]()) as instance:
         response, logged = who_over(instance)
         assert_nothing_shows(instance, logged, response=response)
 

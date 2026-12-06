@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import base64
 from contextlib import suppress
-from typing import TYPE_CHECKING, Any, Final, cast
+from typing import Any, Final, cast
 
 import pytest
 from agents.backend.fake_gateway import completion, tool_call, tool_round
@@ -32,8 +32,6 @@ from tests.support.talk_drive import (
 
 pytestmark = pytest.mark.integration
 
-if TYPE_CHECKING:
-    from sqlalchemy import Engine
 
 _POLICY_VIOLATION: Final = 1008
 _THREE_SENTENCES: Final = ("Eins.", "Zwei.", "Drei.")
@@ -112,9 +110,9 @@ _ONE_OF_EACH_KIND: Final = (
     ids=_ONE_OF_EACH_KIND,
 )
 def test_an_unreadable_up_frame_closes_1008_and_ends_the_hearing_refused(
-    engine: Engine, capsys: pytest.CaptureFixture[str], text: str
+    capsys: pytest.CaptureFixture[str], text: str
 ) -> None:
-    with json_logged(capsys) as logged, a_talk(engine) as talk:
+    with json_logged(capsys) as logged, a_talk() as talk:
         talk.say(A_LINE)
         talk.next_sound()
         talk.up_text(text)
@@ -131,10 +129,10 @@ def test_an_unreadable_up_frame_closes_1008_and_ends_the_hearing_refused(
     assert talk.instance.limiter.freed == [talk.session_id]
 
 
-def test_binary_frames_reach_the_service_unchanged_with_text_frames_between_them(
-    engine: Engine,
-) -> None:
-    with a_talk(engine) as talk:
+def test_binary_frames_reach_the_service_unchanged_with_text_frames_between_them() -> (
+    None
+):
+    with a_talk() as talk:
         talk.microphone(b"one")
         talk.shown(2)
         talk.microphone(b"two")
@@ -151,8 +149,8 @@ def test_binary_frames_reach_the_service_unchanged_with_text_frames_between_them
     ]
 
 
-def test_each_transcript_goes_down_as_one_heard_frame(engine: Engine) -> None:
-    with a_talk(engine) as talk:
+def test_each_transcript_goes_down_as_one_heard_frame() -> None:
+    with a_talk() as talk:
         talk.cues.send(a_delta("Hallo zu"))
         talk.say(A_LINE, language=wire.Language.EN)
 
@@ -171,10 +169,10 @@ def _act_lines(request: dict[str, Any]) -> list[dict[str, Any]]:
     return [line for line in lines_in(request) if line.get("act")]
 
 
-def test_a_shown_frame_enters_the_talk_as_one_act_line_and_the_same_slide_adds_none(
-    engine: Engine,
-) -> None:
-    with a_talk(engine) as talk:
+def test_a_shown_frame_enters_the_talk_as_one_act_line_and_the_same_slide_none() -> (
+    None
+):
+    with a_talk() as talk:
         talk.shown(2)
         talk.shown(2)
         talk.microphone()
@@ -192,12 +190,12 @@ def test_a_shown_frame_enters_the_talk_as_one_act_line_and_the_same_slide_adds_n
     assert _act_lines(second) == []
 
 
-def test_a_slide_the_model_shows_goes_down_as_a_slide_frame(engine: Engine) -> None:
+def test_a_slide_the_model_shows_goes_down_as_a_slide_frame() -> None:
     replies = (
         tool_round(tool_call("call-1", "show_slide", {"number": 3})),
         completion(SENTENCES[0]),
     )
-    with a_talk(engine, *replies) as talk:
+    with a_talk(*replies) as talk:
         talk.say(A_LINE)
 
         frames = talk.until("audio")
@@ -205,12 +203,12 @@ def test_a_slide_the_model_shows_goes_down_as_a_slide_frame(engine: Engine) -> N
     assert {"kind": "slide", "number": 3} in frames
 
 
-def test_a_failed_slide_move_goes_down_as_no_frame(engine: Engine) -> None:
+def test_a_failed_slide_move_goes_down_as_no_frame() -> None:
     replies = (
         tool_round(tool_call("call-1", "show_slide", {"number": 0})),
         completion(SENTENCES[0]),
     )
-    with a_talk(engine, *replies) as talk:
+    with a_talk(*replies) as talk:
         talk.say(A_LINE)
 
         frames = talk.until("audio")
@@ -218,10 +216,10 @@ def test_a_failed_slide_move_goes_down_as_no_frame(engine: Engine) -> None:
     assert "slide" not in [frame["kind"] for frame in frames]
 
 
-def test_a_refused_sound_ends_the_answer_and_the_next_line_still_wakes_a_decision(
-    engine: Engine,
-) -> None:
-    with a_talk(engine) as talk:
+def test_a_refused_sound_ends_the_answer_and_the_next_line_still_wakes_a_decision() -> (
+    None
+):
+    with a_talk() as talk:
         talk.say(A_LINE)
         first = talk.next_sound()
         talk.played(first["id"], "refused")
@@ -233,8 +231,8 @@ def test_a_refused_sound_ends_the_answer_and_the_next_line_still_wakes_a_decisio
     assert last_lines_of(talk) == [A_LINE, "Noch eine Zeile."]
 
 
-def test_a_played_frame_of_a_sound_never_sent_changes_nothing(engine: Engine) -> None:
-    with a_talk(engine) as talk:
+def test_a_played_frame_of_a_sound_never_sent_changes_nothing() -> None:
+    with a_talk() as talk:
         talk.say(A_LINE)
         first = talk.next_sound()
         talk.played(cast("int", first["id"]) + 41)
@@ -246,10 +244,10 @@ def test_a_played_frame_of_a_sound_never_sent_changes_nothing(engine: Engine) ->
     assert after["text"] == SENTENCES[0]
 
 
-def test_a_played_frame_of_a_sound_already_ended_changes_nothing_and_keeps_the_socket(
-    engine: Engine,
-) -> None:
-    with a_talk(engine, completion(" ".join(_THREE_SENTENCES))) as talk:
+def test_a_played_frame_of_an_ended_sound_changes_nothing_and_keeps_the_socket() -> (
+    None
+):
+    with a_talk(completion(" ".join(_THREE_SENTENCES))) as talk:
         talk.say(A_LINE)
         first = talk.play_through()
         second = talk.next_sound()
@@ -297,8 +295,8 @@ def test_a_played_report_while_no_sound_plays_leaves_the_next_sound_waiting() ->
     assert asyncio.run(report_then_play())
 
 
-def test_an_audio_frame_carries_the_sentence_and_its_sound(engine: Engine) -> None:
-    with a_talk(engine) as talk:
+def test_an_audio_frame_carries_the_sentence_and_its_sound() -> None:
+    with a_talk() as talk:
         talk.say(A_LINE)
 
         sound = talk.next_sound()

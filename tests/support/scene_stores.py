@@ -102,46 +102,66 @@ class _RememberingSessions(SingleProcessSessionStore):
         )
 
 
-def _revealed(token: SecretStr | None) -> str | None:
+def revealed(token: SecretStr | None) -> str | None:
     return None if token is None else token.get_secret_value()
 
 
 @dataclass(frozen=True, slots=True)
-class _RowsInMemory:
+class InMemoryRows:
     """The rows read back through the stores' ports, over what they were made for."""
 
     accounts: _RememberingAccounts
     sessions: _RememberingSessions
 
-    def _held_sessions(self) -> list[StoredSession]:
+    def held_sessions(self) -> list[StoredSession]:
+        """Every session the stores still hold."""
         loaded = (
             self.sessions.load(session_id) for session_id in self.sessions.session_ids
         )
         return [session for session in loaded if session is not None]
 
+    def held_accounts(self) -> list[StoredAccount]:
+        """Every account the stores still hold."""
+        made = (self.accounts.get(subject) for subject in self.accounts.subjects)
+        return [account for account in made if account is not None]
+
     def count(self, table: StoredTable) -> int:
         if table == "users":
-            return sum(
-                self.accounts.get(subject) is not None
-                for subject in self.accounts.subjects
-            )
-        return len(self._held_sessions())
+            return len(self.held_accounts())
+        return len(self.held_sessions())
 
     def refresh_tokens(self) -> list[str | None]:
-        return [_revealed(session.refresh_token) for session in self._held_sessions()]
+        return [revealed(session.refresh_token) for session in self.held_sessions()]
 
     def id_tokens(self) -> list[str | None]:
-        return [_revealed(session.id_token) for session in self._held_sessions()]
+        return [revealed(session.id_token) for session in self.held_sessions()]
 
 
-def in_memory_stores(audit: AuditSink) -> SceneStores:
+@dataclass(frozen=True, slots=True)
+class InMemoryStores:
+    """The stores of one process, and the rows held in them read back."""
+
+    stores: SceneStores
+    rows: InMemoryRows
+
+
+def held_in_memory(audit: AuditSink) -> InMemoryStores:
     """The stores of one process; a sign-in entry rolls back and defers its audit."""
     accounts = _RememberingAccounts()
     sessions = _RememberingSessions(accounts)
-    return SceneStores(
-        users=accounts,
-        sessions=sessions,
-        transaction=SingleProcessSignInTransaction(sessions, audit=audit),
-        rows=_RowsInMemory(accounts, sessions),
-        agent=A_PLAIN_AGENT_FRONT,
+    rows = InMemoryRows(accounts, sessions)
+    return InMemoryStores(
+        stores=SceneStores(
+            users=accounts,
+            sessions=sessions,
+            transaction=SingleProcessSignInTransaction(sessions, audit=audit),
+            rows=rows,
+            agent=A_PLAIN_AGENT_FRONT,
+        ),
+        rows=rows,
     )
+
+
+def in_memory_stores(audit: AuditSink) -> SceneStores:
+    """The stores of one process, as a scene runs over them."""
+    return held_in_memory(audit).stores

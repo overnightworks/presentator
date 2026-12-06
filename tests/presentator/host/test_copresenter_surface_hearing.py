@@ -12,7 +12,6 @@ import pytest
 from fastapi import WebSocket
 from speech_client import realtime_wire, wire
 from speech_client.relay import HOP_FRAME_BYTES, HopClose
-from sqlalchemy import Engine, text
 from starlette.websockets import WebSocketDisconnect
 from webauth.oidc import OidcRefusalReason, TokenRequest
 
@@ -47,6 +46,7 @@ from tests.support.speech_drive import (
     hear_and_record,
     recorded_logs,
     recording_logs,
+    stored_session_rows,
 )
 from tests.support.speech_leaks import LEAK_HEARINGS, refusing_every_workload_grant
 from tests.support.speech_service import (
@@ -165,11 +165,11 @@ def _closed_with(socket: WebSocketTestSession) -> WebSocketDisconnect:
 
 @pytest.mark.parametrize("case", HEARING_ENDS)
 def test_the_browser_gets_no_frame_and_the_close_the_service_ended_with(
-    engine: Engine, case: str
+    case: str,
 ) -> None:
     ending = HEARING_ENDS[case]
     service = FakeSpeechService(realtime=ending.hear())
-    with a_speech_instance(engine, SpeechScenario(service=service)) as instance:
+    with a_speech_instance(SpeechScenario(service=service)) as instance:
         heard = hear_and_record(instance)
 
     assert heard.frames == []
@@ -178,14 +178,12 @@ def test_the_browser_gets_no_frame_and_the_close_the_service_ended_with(
         assert _warnings(heard.logged) == []
 
 
-def test_a_final_transcript_carries_the_trace_of_the_turn_the_service_heard(
-    engine: Engine,
-) -> None:
+def test_a_final_transcript_carries_the_trace_of_the_turn_the_service_heard() -> None:
     turn = f"00-{'1' * 32}-{'2' * 16}-01"
     service = FakeSpeechService(
         realtime=sending(a_delta("Ha"), a_completed("Hallo.", traceparent=turn))
     )
-    with a_speech_instance(engine, SpeechScenario(service=service)) as instance:
+    with a_speech_instance(SpeechScenario(service=service)) as instance:
         heard = hear_and_record(instance)
 
     assert [frame["traceparent"] for frame in heard.frames] == [None, turn]
@@ -218,9 +216,9 @@ def test_a_final_transcript_carries_the_trace_of_the_turn_the_service_heard(
     ],
 )
 def test_a_service_that_answers_the_upgrade_off_the_wire_closes_the_browser_4502(
-    engine: Engine, peer: Served, reason: str, capsys: pytest.CaptureFixture[str]
+    peer: Served, reason: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    with a_speech_instance(engine, SpeechScenario(peer=peer)) as instance:
+    with a_speech_instance(SpeechScenario(peer=peer)) as instance:
         heard = hear_and_record(instance)
 
     assert heard.frames == []
@@ -233,10 +231,10 @@ def test_a_service_that_answers_the_upgrade_off_the_wire_closes_the_browser_4502
     "code", [wire.RefusalCode.FORBIDDEN, wire.RefusalCode.NOT_FOUND], ids=str
 )
 def test_a_refused_upgrade_logs_one_session_line_naming_its_refusal_status_and_code(
-    engine: Engine, code: wire.RefusalCode, capsys: pytest.CaptureFixture[str]
+    code: wire.RefusalCode, capsys: pytest.CaptureFixture[str]
 ) -> None:
     service = FakeSpeechService(realtime=refusing(code))
-    with a_speech_instance(engine, SpeechScenario(service=service)) as instance:
+    with a_speech_instance(SpeechScenario(service=service)) as instance:
         heard = hear_and_record(instance)
 
     session = _the_session_line(capsys)
@@ -248,12 +246,12 @@ def test_a_refused_upgrade_logs_one_session_line_naming_its_refusal_status_and_c
     assert heard.closed_with == HopClose.SERVICE_FAILED
 
 
-def test_a_redirect_from_the_service_is_not_followed(engine: Engine) -> None:
+def test_a_redirect_from_the_service_is_not_followed() -> None:
     elsewhere = FakeSpeechService()
     with a_served_origin(lambda: a_loopback_server(elsewhere.app())) as other:
         redirecting = denying(307, headers={"Location": f"{other}{wire.REALTIME_PATH}"})
         service = FakeSpeechService(realtime=redirecting)
-        with a_speech_instance(engine, SpeechScenario(service=service)) as instance:
+        with a_speech_instance(SpeechScenario(service=service)) as instance:
             heard = hear_and_record(instance)
 
     assert heard.closed_with == HopClose.SERVICE_FAILED
@@ -264,11 +262,11 @@ def test_a_redirect_from_the_service_is_not_followed(engine: Engine) -> None:
     "event", [a_failed_item(), an_error_event()], ids=lambda e: type(e).__name__
 )
 def test_a_failed_item_or_error_event_closes_the_browser_4502_and_the_service_socket(
-    engine: Engine, event: realtime_wire.ServerEvent, capsys: pytest.CaptureFixture[str]
+    event: realtime_wire.ServerEvent, capsys: pytest.CaptureFixture[str]
 ) -> None:
     service = FakeSpeechService()
     service.realtime = sending_then_reading(service, event)
-    with a_speech_instance(engine, SpeechScenario(service=service)) as instance:
+    with a_speech_instance(SpeechScenario(service=service)) as instance:
         heard = hear_and_record(instance)
         assert service.closed.wait(THREAD_WAIT_SECONDS)
 
@@ -282,11 +280,11 @@ def test_a_failed_item_or_error_event_closes_the_browser_4502_and_the_service_so
 
 @pytest.mark.parametrize("language", ["de", "en"])
 def test_the_upgrade_carries_the_issued_tokens_and_names_the_language_before_audio(
-    engine: Engine, language: str
+    language: str,
 ) -> None:
     service = FakeSpeechService()
     with (
-        a_speech_instance(engine, _reading_scenario(service)) as instance,
+        a_speech_instance(_reading_scenario(service)) as instance,
         instance.talk.websocket_connect(
             HEARING.replace("language=de", f"language={language}"), headers=ORIGIN
         ) as socket,
@@ -314,10 +312,10 @@ def test_the_upgrade_carries_the_issued_tokens_and_names_the_language_before_aud
 
 
 def test_a_language_the_wire_does_not_name_closes_4502_with_no_upgrade_and_a_refusal(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     service = FakeSpeechService()
-    with a_speech_instance(engine, _reading_scenario(service)) as instance:
+    with a_speech_instance(_reading_scenario(service)) as instance:
         heard = hear_and_record(instance, url=HEARING.replace("=de", "=fr"))
 
     assert heard.closed_with == HopClose.SERVICE_FAILED
@@ -327,11 +325,9 @@ def test_a_language_the_wire_does_not_name_closes_4502_with_no_upgrade_and_a_ref
     assert not service.upgrades
 
 
-def test_frames_sent_during_the_token_read_reach_the_service_in_order_once_it_opens(
-    engine: Engine,
-) -> None:
+def test_frames_sent_during_the_token_read_reach_the_service_in_order_on_open() -> None:
     service = FakeSpeechService()
-    with a_speech_instance(engine, _reading_scenario(service)) as instance:
+    with a_speech_instance(_reading_scenario(service)) as instance:
         entered, release = _held_at_the_workload_grant(instance.hosts)
         with instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket:
             assert entered.wait(THREAD_WAIT_SECONDS)
@@ -344,11 +340,11 @@ def test_frames_sent_during_the_token_read_reach_the_service_in_order_once_it_op
     assert _appended(service) == [b"first", b"second", b"third"]
 
 
-def test_a_logout_during_the_token_read_closes_1008_with_no_upgrade_and_no_audio(
-    engine: Engine,
-) -> None:
+def test_a_logout_during_the_token_read_closes_1008_with_no_upgrade_and_no_audio() -> (
+    None
+):
     service = FakeSpeechService()
-    with a_speech_instance(engine, _reading_scenario(service)) as instance:
+    with a_speech_instance(_reading_scenario(service)) as instance:
         entered, release = _held_at_the_workload_grant(instance.hosts)
         with instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket:
             socket.send_bytes(_THE_FIRST_FRAME)
@@ -367,11 +363,11 @@ def _ended_as(session: LogLine) -> tuple[object, object]:
 
 
 def test_a_sign_out_during_a_hearing_closes_the_browser_1000_and_the_service_socket(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     service = FakeSpeechService()
     with (
-        a_speech_instance(engine, _reading_scenario(service)) as instance,
+        a_speech_instance(_reading_scenario(service)) as instance,
         recording_logs() as logs,
         instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket,
     ):
@@ -394,10 +390,10 @@ def test_a_sign_out_during_a_hearing_closes_the_browser_1000_and_the_service_soc
 
 @pytest.mark.parametrize("error", ["invalid_scope", "invalid_client"])
 def test_a_refused_workload_grant_closes_4502_with_no_upgrade_and_logs_its_reason(
-    engine: Engine, error: str, capsys: pytest.CaptureFixture[str]
+    error: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     scenario = SpeechScenario(arrange=refusing_every_workload_grant(error))
-    with a_speech_instance(engine, scenario) as instance:
+    with a_speech_instance(scenario) as instance:
         heard = hear_and_record(instance)
     written = LoggedText(capsys).text
 
@@ -421,9 +417,9 @@ def test_a_refused_workload_grant_closes_4502_with_no_upgrade_and_logs_its_reaso
     ids=["revoked", "issuer-down", "thread-raises"],
 )
 def test_any_refused_token_read_closes_4502_with_no_upgrade(
-    engine: Engine, arrange: Callable[[Hosts], None]
+    arrange: Callable[[Hosts], None],
 ) -> None:
-    with a_speech_instance(engine, SpeechScenario(arrange=arrange)) as instance:
+    with a_speech_instance(SpeechScenario(arrange=arrange)) as instance:
         heard = hear_and_record(instance)
 
     assert heard.frames == []
@@ -440,7 +436,6 @@ def test_any_refused_token_read_closes_4502_with_no_upgrade(
     ids=["first-read", "reopening"],
 )
 def test_a_session_that_ends_as_the_hearing_reads_its_tokens_closes_1000(
-    engine: Engine,
     arrange: Callable[[Hosts], None],
     upgrades: int,
     endings: list[tuple[str, str]],
@@ -450,7 +445,7 @@ def test_a_session_that_ends_as_the_hearing_reads_its_tokens_closes_1000(
         realtime=one_after_another(draining(), sending(a_completed("Wieder da.")))
     )
     scenario = SpeechScenario(service=service, arrange=arrange)
-    with a_speech_instance(engine, scenario) as instance:
+    with a_speech_instance(scenario) as instance:
         heard = hear_and_record(instance)
 
     assert heard.closed_with == HopClose.NORMAL
@@ -458,13 +453,11 @@ def test_a_session_that_ends_as_the_hearing_reads_its_tokens_closes_1000(
     assert [_ended_as(line) for line in _session_lines(capsys)] == endings
 
 
-def test_a_hearings_lines_share_one_trace(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_a_hearings_lines_share_one_trace(capsys: pytest.CaptureFixture[str]) -> None:
     service = FakeSpeechService(
         realtime=one_after_another(draining(), sending(a_completed("Wieder da.")))
     )
-    with a_speech_instance(engine, SpeechScenario(service=service)) as instance:
+    with a_speech_instance(SpeechScenario(service=service)) as instance:
         hear_and_record(instance)
 
     lines = json.loads(_hearing_lines(capsys))
@@ -474,10 +467,8 @@ def test_a_hearings_lines_share_one_trace(
     assert None not in traces
 
 
-def test_one_hearing_makes_one_refresh_grant_and_one_workload_grant(
-    engine: Engine,
-) -> None:
-    with a_speech_instance(engine) as instance:
+def test_one_hearing_makes_one_refresh_grant_and_one_workload_grant() -> None:
+    with a_speech_instance() as instance:
         before = len(grant_types(instance.hosts.issuer))
         hear_and_record(instance)
         grants = grant_types(instance.hosts.issuer)[before:]
@@ -486,13 +477,11 @@ def test_one_hearing_makes_one_refresh_grant_and_one_workload_grant(
     assert workload_scopes(instance.hosts.issuer) == [A_SPEECH_SCOPE]
 
 
-def test_a_hearing_the_service_drained_reopens_on_tokens_granted_again(
-    engine: Engine,
-) -> None:
+def test_a_hearing_the_service_drained_reopens_on_tokens_granted_again() -> None:
     service = FakeSpeechService(
         realtime=one_after_another(draining(), sending(a_completed("Wieder da.")))
     )
-    with a_speech_instance(engine, SpeechScenario(service=service)) as instance:
+    with a_speech_instance(SpeechScenario(service=service)) as instance:
         before = len(grant_types(instance.hosts.issuer))
         heard = hear_and_record(instance)
         grants = grant_types(instance.hosts.issuer)[before:]
@@ -502,9 +491,9 @@ def test_a_hearing_the_service_drained_reopens_on_tokens_granted_again(
     assert grants == ["refresh_token", "client_credentials"] * len(service.upgrades)
 
 
-def test_a_second_hearing_the_service_finds_busy_closes_4429_on_the_second_only(
-    engine: Engine,
-) -> None:
+def test_a_second_hearing_the_service_finds_busy_closes_4429_on_the_second_only() -> (
+    None
+):
     service = FakeSpeechService()
     first = reading(service)
 
@@ -515,7 +504,7 @@ def test_a_second_hearing_the_service_finds_busy_closes_4429_on_the_second_only(
         await first(connection)
 
     service.realtime = realtime
-    with a_speech_instance(engine, SpeechScenario(service=service)) as instance:
+    with a_speech_instance(SpeechScenario(service=service)) as instance:
         second_browser = instance.hosts.browser_with_the_cookies_of(
             instance.talk, A_TALK_ADDRESS
         )
@@ -534,12 +523,10 @@ def test_a_second_hearing_the_service_finds_busy_closes_4429_on_the_second_only(
     assert _appended(service) == [_THE_FIRST_FRAME, b"still hearing"]
 
 
-def test_a_text_frame_closes_4400_and_no_more_audio_reaches_the_service(
-    engine: Engine,
-) -> None:
+def test_a_text_frame_closes_4400_and_no_more_audio_reaches_the_service() -> None:
     service = FakeSpeechService()
     with (
-        a_speech_instance(engine, _reading_scenario(service)) as instance,
+        a_speech_instance(_reading_scenario(service)) as instance,
         instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket,
     ):
         socket.send_bytes(_THE_FIRST_FRAME)
@@ -554,13 +541,13 @@ def test_a_text_frame_closes_4400_and_no_more_audio_reaches_the_service(
     assert _appended(service) == [_THE_FIRST_FRAME]
 
 
-def test_a_frame_over_the_hop_limit_closes_4413_and_one_at_the_limit_is_forwarded(
-    engine: Engine,
-) -> None:
+def test_a_frame_over_the_hop_limit_closes_4413_and_one_at_the_limit_is_forwarded() -> (
+    None
+):
     service = FakeSpeechService()
     at_the_limit = b"\0" * HOP_FRAME_BYTES
     with (
-        a_speech_instance(engine, _reading_scenario(service)) as instance,
+        a_speech_instance(_reading_scenario(service)) as instance,
         instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket,
     ):
         socket.send_bytes(at_the_limit)
@@ -574,12 +561,10 @@ def test_a_frame_over_the_hop_limit_closes_4413_and_one_at_the_limit_is_forwarde
     assert _appended(service) == [at_the_limit]
 
 
-def test_audio_held_past_the_limit_before_the_service_opens_closes_4507(
-    engine: Engine,
-) -> None:
+def test_audio_held_past_the_limit_before_the_service_opens_closes_4507() -> None:
     scenario = SpeechScenario(peer=never_answers)
     with (
-        a_speech_instance(engine, scenario) as instance,
+        a_speech_instance(scenario) as instance,
         instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket,
     ):
         for _ in range(_OVER_THE_HELD_LIMIT):
@@ -589,13 +574,13 @@ def test_audio_held_past_the_limit_before_the_service_opens_closes_4507(
     assert closed.code == HopClose.OVER_CAP
 
 
-def test_a_hearing_reaching_its_deadline_closes_4504(engine: Engine) -> None:
+def test_a_hearing_reaching_its_deadline_closes_4504() -> None:
     service = FakeSpeechService()
     service.realtime = reading(service)
     scenario = SpeechScenario(
         service=service, hearing_seconds=(_SHORT_SECONDS, THREAD_WAIT_SECONDS)
     )
-    with a_speech_instance(engine, scenario) as instance:
+    with a_speech_instance(scenario) as instance:
         heard = hear_and_record(instance)
 
     assert heard.closed_with == HopClose.PAST_DEADLINE
@@ -609,7 +594,7 @@ def test_a_hearing_reaching_its_deadline_closes_4504(engine: Engine) -> None:
     ],
 )
 def test_a_service_that_does_not_open_within_the_opening_bound_closes_4502(
-    engine: Engine, silence: Served | None, capsys: pytest.CaptureFixture[str]
+    silence: Served | None, capsys: pytest.CaptureFixture[str]
 ) -> None:
     service = FakeSpeechService(realtime=accept_and_stay_silent)
     scenario = SpeechScenario(
@@ -617,19 +602,19 @@ def test_a_service_that_does_not_open_within_the_opening_bound_closes_4502(
         peer=silence,
         hearing_seconds=(THREAD_WAIT_SECONDS, _SHORT_SECONDS),
     )
-    with a_speech_instance(engine, scenario) as instance:
+    with a_speech_instance(scenario) as instance:
         heard = hear_and_record(instance)
 
     assert heard.closed_with == HopClose.SERVICE_FAILED
     assert _the_session_line(capsys)["reason"] == "unreachable"
 
 
-def test_a_browser_that_sends_nothing_opens_one_upgrade_and_one_session_update(
-    engine: Engine,
-) -> None:
+def test_a_browser_that_sends_nothing_opens_one_upgrade_and_one_session_update() -> (
+    None
+):
     service = FakeSpeechService()
     with (
-        a_speech_instance(engine, _reading_scenario(service)) as instance,
+        a_speech_instance(_reading_scenario(service)) as instance,
         instance.talk.websocket_connect(HEARING, headers=ORIGIN),
     ):
         assert service.arrived.acquire(timeout=THREAD_WAIT_SECONDS)
@@ -640,12 +625,12 @@ def test_a_browser_that_sends_nothing_opens_one_upgrade_and_one_session_update(
 
 
 def test_a_browser_that_leaves_mid_hearing_closes_the_service_socket_quietly(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     service = FakeSpeechService()
     service.realtime = sending_then_reading(service)
     with (
-        a_speech_instance(engine, SpeechScenario(service=service)) as instance,
+        a_speech_instance(SpeechScenario(service=service)) as instance,
         recording_logs() as logs,
         instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket,
     ):
@@ -662,11 +647,11 @@ def test_a_browser_that_leaves_mid_hearing_closes_the_service_socket_quietly(
     assert _ended_as(_the_session_line(capsys)) == ("ok", "browser_left")
 
 
-def test_a_browser_that_leaves_during_the_token_read_sends_no_audio_and_logs_no_error(
-    engine: Engine,
-) -> None:
+def test_a_browser_leaving_during_the_token_read_sends_no_audio_and_logs_no_error() -> (
+    None
+):
     service = FakeSpeechService()
-    with a_speech_instance(engine, _reading_scenario(service)) as instance:
+    with a_speech_instance(_reading_scenario(service)) as instance:
         entered, release = _held_at_the_workload_grant(instance.hosts)
         with (
             recorded_logs() as logged,
@@ -675,22 +660,21 @@ def test_a_browser_that_leaves_during_the_token_read_sends_no_audio_and_logs_no_
             socket.send_bytes(_THE_FIRST_FRAME)
             assert entered.wait(THREAD_WAIT_SECONDS)
         release.set()
-        with instance.hosts.database.connect() as connection:
-            stored = connection.execute(text("SELECT * FROM sessions")).one()
+        (stored,) = stored_session_rows(instance.hosts)
         if service.upgrades:
             assert service.closed.wait(THREAD_WAIT_SECONDS)
 
-    assert ROTATED in stored
+    assert ROTATED in stored.values()
     assert _appended(service) == []
     assert not [record for record in logged if record.levelno >= logging.WARNING]
 
 
 @pytest.mark.parametrize("case", LEAK_HEARINGS)
 def test_a_hearing_shows_no_marker_in_any_log_frame_close_or_stored_row(
-    engine: Engine, case: str, capsys: pytest.CaptureFixture[str]
+    case: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     leak = LEAK_HEARINGS[case]
-    with a_speech_instance(engine, leak.scenario()) as instance:
+    with a_speech_instance(leak.scenario()) as instance:
         heard = hear_and_record(instance)
         assert heard.closed_with == leak.close
         assert_nothing_shows(
@@ -702,10 +686,10 @@ def test_a_hearing_shows_no_marker_in_any_log_frame_close_or_stored_row(
 
 
 def test_a_stalled_token_read_ended_by_logout_shows_no_marker(
-    engine: Engine, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     scenario = SpeechScenario(arrange=refusing_every_workload_grant(PLANTED))
-    with a_speech_instance(engine, scenario) as instance:
+    with a_speech_instance(scenario) as instance:
         entered, release = _held_at_the_workload_grant(instance.hosts)
         with (
             recorded_logs() as logged,
