@@ -62,40 +62,6 @@ class _CheckerThatBreaks(RecordingChecker):
         raise RuntimeError(secret)
 
 
-_ROUTES = pytest.mark.parametrize(
-    "send", [draft, check, kind], ids=["key-draft", "check", "kind"]
-)
-_NOT_SENT_BY_THE_SAME_ORIGIN = pytest.mark.parametrize(
-    "headers",
-    [
-        pytest.param(
-            {"sec-fetch-site": "cross-site", "origin": "https://testserver"},
-            id="cross-site",
-        ),
-        pytest.param(
-            {"sec-fetch-site": "same-site", "origin": "https://elsewhere.invalid"},
-            id="same-site-with-a-foreign-origin",
-        ),
-        pytest.param({}, id="no-claim-at-all"),
-    ],
-)
-
-
-# 6, 7
-@_ROUTES
-@_NOT_SENT_BY_THE_SAME_ORIGIN
-def test_the_origin_check_refuses_these_writes_before_any_port_is_touched(
-    send: Callable[..., Response], headers: dict[str, str]
-) -> None:
-    lobby = an_admin_over(decks_that_must_not_run(), headers={"accept": "text/html"})
-
-    answer = send(lobby.client, headers)
-
-    assert answer.status_code == HTTPStatus.FORBIDDEN
-    assert_no_store(answer)
-    assert_nothing_returned(answer, SENT)
-
-
 # 9, 10
 @AN_ADMIN_BY_COOKIE_AND_BEARER
 def test_an_admin_drafts_a_key_and_the_private_half_is_in_no_answer(

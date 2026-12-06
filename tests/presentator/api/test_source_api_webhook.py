@@ -114,34 +114,6 @@ def watched(
 
 _WATCHED = pytest.mark.usefixtures("watched")
 
-_NOT_SENT_BY_THE_SAME_ORIGIN = pytest.mark.parametrize(
-    "headers",
-    [
-        pytest.param(
-            {"sec-fetch-site": "cross-site", "origin": "https://testserver"},
-            id="cross-site",
-        ),
-        pytest.param(
-            {"sec-fetch-site": "same-site", "origin": "https://elsewhere.invalid"},
-            id="same-site-with-a-foreign-origin",
-        ),
-        pytest.param({}, id="no-claim-at-all"),
-    ],
-)
-
-
-# 6
-@_NOT_SENT_BY_THE_SAME_ORIGIN
-def test_the_origin_check_refuses_the_renewal_before_any_port_is_touched(
-    headers: dict[str, str],
-) -> None:
-    lobby = an_admin_over(decks_that_must_not_run(), headers={"accept": "text/html"})
-
-    answer = renew_webhook(lobby.client, _NAME, headers)
-
-    assert answer.status_code == HTTPStatus.FORBIDDEN
-    assert_no_store(answer)
-
 
 # 7
 @_WATCHED

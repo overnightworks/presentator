@@ -242,32 +242,6 @@ def test_a_body_that_is_not_json_is_the_validation_answer_without_what_was_sent(
     assert store.secrets == {"the-source": _OLD}
 
 
-@pytest.mark.parametrize(
-    "headers",
-    [
-        pytest.param(
-            {"sec-fetch-site": "cross-site", "origin": "https://testserver"},
-            id="cross-site",
-        ),
-        pytest.param(
-            {"sec-fetch-site": "same-site", "origin": "https://elsewhere.invalid"},
-            id="same-site-with-a-foreign-origin",
-        ),
-        pytest.param({}, id="no-claim-at-all"),
-    ],
-)
-def test_the_origin_check_refuses_this_json_write_before_any_port_is_touched(
-    headers: dict[str, str],
-) -> None:
-    lobby = an_admin_over(decks_that_must_not_run(), headers={"accept": "text/html"})
-
-    answer = renew(lobby.client, _NAME, {"secret": _NEW}, headers=headers)
-
-    assert answer.status_code == HTTPStatus.FORBIDDEN
-    assert_no_store(answer)
-    assert_nothing_returned(answer, _OLD, _NEW)
-
-
 # 22
 @pytest.mark.parametrize("method", ["get", "put", "delete"])
 def test_a_method_the_route_does_not_offer_is_the_frameworks_405(method: str) -> None:

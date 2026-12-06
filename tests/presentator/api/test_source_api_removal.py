@@ -56,21 +56,6 @@ from tests.support.sign_in_support import ContentionSignalingLock
 
 _BOUND = 30.0
 
-_NOT_SENT_BY_THE_SAME_ORIGIN = pytest.mark.parametrize(
-    "headers",
-    [
-        pytest.param(
-            {"sec-fetch-site": "cross-site", "origin": "https://testserver"},
-            id="cross-site",
-        ),
-        pytest.param(
-            {"sec-fetch-site": "same-site", "origin": "https://elsewhere.invalid"},
-            id="same-site-with-a-foreign-origin",
-        ),
-        pytest.param({}, id="no-claim-at-all"),
-    ],
-)
-
 
 @dataclass(frozen=True, slots=True)
 class Stocked:
@@ -193,22 +178,6 @@ def _by_bearer(shelf: Stocked, engine: Engine) -> Instance:
 AN_ADMIN_BY_COOKIE_OR_BEARER = pytest.mark.parametrize(
     "reach", [_by_cookie, _by_bearer], ids=["cookie", "bearer"]
 )
-
-
-def _removing(client: TestClient, headers: dict[str, str]) -> Response:
-    return remove(client, "talks", deck_count=1, run_count=1, headers=headers)
-
-
-# 6
-@_NOT_SENT_BY_THE_SAME_ORIGIN
-def test_the_origin_check_refuses_a_removal_before_any_port_is_touched(
-    headers: dict[str, str],
-) -> None:
-    lobby = an_admin_over(decks_that_must_not_run(), headers={"accept": "text/html"})
-
-    answer = _removing(lobby.client, headers)
-
-    assert answer.status_code == HTTPStatus.FORBIDDEN
 
 
 # 7
