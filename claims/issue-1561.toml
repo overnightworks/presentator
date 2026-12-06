@@ -3,6 +3,6 @@ agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
 role = "builder"
 base = "64b1e69f1ad88d81ed96b9d53893d6df774fab74"
 branch = "claude/issue-1561-catalog-through-own-decks"
-scope = ["src/presentator/application/copresenter.py", "src/presentator/application/deck_catalog.py", "src/presentator/application/own_decks.py", "src/presentator/host/deck_uses.py", "src/presentator/host/lobby_surface.py", "tests/presentator/application/test_deck_catalog.py", "tests/presentator/application/test_deck_catalog_owner.py", "tests/presentator/application/test_own_decks.py", "tests/support/lobby.py", "tests/support/lobby_app.py"]
+scope = ["src/presentator/application/copresenter.py", "src/presentator/application/deck_catalog.py", "src/presentator/application/own_decks.py", "src/presentator/host/deck_uses.py", "src/presentator/host/lobby_surface.py", "src/presentator/host/main.py", "tests/presentator/application/test_deck_catalog.py", "tests/presentator/application/test_deck_catalog_owner.py", "tests/presentator/application/test_own_decks.py", "tests/support/deck_owners.py", "tests/support/lobby.py", "tests/support/lobby_app.py"]
 opened_commit = "c1e2032f27261b62489a27d47e8b6e6174dc1ddd"
 whole_reason = "One ownership lookup moved into its owner: OwnDecks, the catalog that calls it, the composition that hands it over and their tests."
