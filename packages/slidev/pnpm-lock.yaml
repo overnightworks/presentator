@@ -243,8 +243,8 @@ importers:
         specifier: 1.4.5
         version: 1.4.5
       overnightworks-design:
-        specifier: https://github.com/overnightworks/design/releases/download/v0.48.0/overnightworks-design-0.48.0.tgz
-        version: https://github.com/overnightworks/design/releases/download/v0.48.0/overnightworks-design-0.48.0.tgz(svelte@5.59.2(@typescript-eslint/types@8.74.0))
+        specifier: https://github.com/overnightworks/design/releases/download/v0.48.1/overnightworks-design-0.48.1.tgz
+        version: https://github.com/overnightworks/design/releases/download/v0.48.1/overnightworks-design-0.48.1.tgz(svelte@5.59.2(@typescript-eslint/types@8.74.0))
       overnightworks-speech-browser:
         specifier: https://github.com/overnightworks/speech/releases/download/v0.22.0/overnightworks-speech-browser-0.22.0.tgz
         version: https://github.com/overnightworks/speech/releases/download/v0.22.0/overnightworks-speech-browser-0.22.0.tgz
@@ -3120,11 +3120,14 @@ packages:
     resolution: {integrity: sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g==}
     engines: {node: '>= 0.8.0'}
 
-  overnightworks-design@https://github.com/overnightworks/design/releases/download/v0.48.0/overnightworks-design-0.48.0.tgz:
-    resolution: {integrity: sha512-7+gwb2af4FxfAWfbmsYa7NNd6/dTFZPsZ2xln7s176m0tpORm6aRlLvFJRc0aFp+tEF7SG8rvGoujd9HNWt20Q==, tarball: https://github.com/overnightworks/design/releases/download/v0.48.0/overnightworks-design-0.48.0.tgz}
-    version: 0.48.0
+  overnightworks-design@https://github.com/overnightworks/design/releases/download/v0.48.1/overnightworks-design-0.48.1.tgz:
+    resolution: {integrity: sha512-T0YZlX3TiSyWfiwvaP6Q1nLnailihDBCTSSHt3SsFtGdKOqrD9Izq7qPI9TVRMYq0nfj8oz9MRwn4dJ7wARQSQ==, tarball: https://github.com/overnightworks/design/releases/download/v0.48.1/overnightworks-design-0.48.1.tgz}
+    version: 0.48.1
     peerDependencies:
       svelte: ^5.20.0
+    peerDependenciesMeta:
+      svelte:
+        optional: true
 
   overnightworks-speech-browser@https://github.com/overnightworks/speech/releases/download/v0.22.0/overnightworks-speech-browser-0.22.0.tgz:
     resolution: {integrity: sha512-kqiUwKffInAJxGeLxdzylGgW29ZPD7Zqv59ZwkG3t44J16eVzSbOhLA1LMnLt33katS8fF/DEYPu7AVbgYlpRQ==, tarball: https://github.com/overnightworks/speech/releases/download/v0.22.0/overnightworks-speech-browser-0.22.0.tgz}
@@ -5112,6 +5115,7 @@ snapshots:
   '@sveltejs/acorn-typescript@1.0.13(acorn@8.19.0)':
     dependencies:
       acorn: 8.19.0
+    optional: true
 
   '@types/babel-generator@6.25.8':
     dependencies:
@@ -5958,7 +5962,8 @@ snapshots:
 
   argparse@3.0.4: {}
 
-  aria-query@5.3.1: {}
+  aria-query@5.3.1:
+    optional: true
 
   assertion-error@2.0.1: {}
 
@@ -5979,7 +5984,8 @@ snapshots:
       '@babel/types': 8.1.0
       ast-kit: 3.0.1
 
-  axobject-query@4.1.0: {}
+  axobject-query@4.1.0:
+    optional: true
 
   balanced-match@4.0.4: {}
 
@@ -6103,7 +6109,8 @@ snapshots:
     dependencies:
       is-regexp: 3.1.0
 
-  clsx@2.1.1: {}
+  clsx@2.1.1:
+    optional: true
 
   codemirror-theme-vars@0.1.2: {}
 
@@ -6402,7 +6409,8 @@ snapshots:
 
   detect-libc@2.1.2: {}
 
-  devalue@6.0.4: {}
+  devalue@6.0.4:
+    optional: true
 
   devframe@1.2.6(cac@7.1.0)(srvx@1.0.8):
     dependencies:
@@ -6537,7 +6545,8 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  esm-env@1.2.2: {}
+  esm-env@1.2.2:
+    optional: true
 
   espree@11.2.0:
     dependencies:
@@ -6556,6 +6565,7 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
     optionalDependencies:
       '@typescript-eslint/types': 8.74.0
+    optional: true
 
   esrecurse@4.3.0:
     dependencies:
@@ -6820,6 +6830,7 @@ snapshots:
   is-reference@3.0.3:
     dependencies:
       '@types/estree': 1.0.10
+    optional: true
 
   is-regexp@3.1.0: {}
 
@@ -7017,7 +7028,8 @@ snapshots:
       pkg-types: 2.3.2
       quansync: 1.0.0
 
-  locate-character@3.0.0: {}
+  locate-character@3.0.0:
+    optional: true
 
   locate-path@6.0.0:
     dependencies:
@@ -7487,8 +7499,8 @@ snapshots:
       type-check: 0.4.0
       word-wrap: 1.2.5
 
-  overnightworks-design@https://github.com/overnightworks/design/releases/download/v0.48.0/overnightworks-design-0.48.0.tgz(svelte@5.59.2(@typescript-eslint/types@8.74.0)):
-    dependencies:
+  overnightworks-design@https://github.com/overnightworks/design/releases/download/v0.48.1/overnightworks-design-0.48.1.tgz(svelte@5.59.2(@typescript-eslint/types@8.74.0)):
+    optionalDependencies:
       svelte: 5.59.2(@typescript-eslint/types@8.74.0)
 
   overnightworks-speech-browser@https://github.com/overnightworks/speech/releases/download/v0.22.0/overnightworks-speech-browser-0.22.0.tgz: {}
@@ -7881,6 +7893,7 @@ snapshots:
       zimmerframe: 1.1.5
     transitivePeerDependencies:
       - '@typescript-eslint/types'
+    optional: true
 
   time-span@5.1.0:
     dependencies:
@@ -8438,7 +8451,8 @@ snapshots:
 
   zigpty@0.2.1: {}
 
-  zimmerframe@1.1.5: {}
+  zimmerframe@1.1.5:
+    optional: true
 
   zod@4.6.7: {}
 
