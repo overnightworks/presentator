@@ -1,8 +1,0 @@
-claim_id = "04f2909d915f4bbb9223e5abcd284833"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "4ec00007ceb9bb3ca670c4b3aa3ea6ce347b8296"
-branch = "claude/issue-1589-copresenter-flow-through-surface"
-scope = ["src/presentator/agent/backend.py", "src/presentator/host/copresenter_surface.py", "src/presentator/host/main.py", "tests/presentator/host/test_copresenter_surface_answer.py", "tests/presentator/host/test_copresenter_surface_limits.py", "tests/support/copresenter_hosts.py", "tests/support/copresenter_support.py", "tests/support/speech_drive.py"]
-opened_commit = "925a0a690d8be66401000b53dbc0920546b8dbe3"
-whole_reason = "One composition seam and its two hand-built test copies: the seam is useless without moving the copies, and the copies cannot go without the seam."
