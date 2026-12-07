@@ -8,7 +8,7 @@ from urllib.parse import quote
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.support.deck_page_support import a_build, a_deck_store
+from tests.support.deck_page_support import SLUG, a_build, a_deck_store
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_TALK_ADDRESS,
@@ -22,15 +22,14 @@ from tests.support.talk_support import a_talk_host, two_hosts
 
 pytestmark = pytest.mark.integration
 
-_SLUG: Final = "hello-deck"
-_PROJECTOR: Final = f"/deck/{_SLUG}/"
-_PRESENTER: Final = f"/deck/{_SLUG}/presenter/"
+_PROJECTOR: Final = f"/deck/{SLUG}/"
+_PRESENTER: Final = f"/deck/{SLUG}/presenter/"
 _ADDRESS: Final = "git@heimserver:decks.git"
 
 
 def _talk_host_on_a_built_deck(tmp_path: Path) -> tuple[TestClient, Path]:
     """A browser signed in at the talk host of a built deck, and its run directory."""
-    given, run = a_swapped_build(tmp_path, slug=_SLUG)
+    given, run = a_swapped_build(tmp_path, slug=SLUG)
     return two_hosts(given=given).signed_in_at(A_TALK_ADDRESS), run
 
 
@@ -164,6 +163,6 @@ def test_a_talk_whose_run_is_not_on_this_disk_answers_what_the_store_says(
     )
 
     talk = hosts.signed_in_at(A_TALK_ADDRESS).get(_PROJECTOR)
-    pdf = hosts.signed_in_at(A_BROWSERS_ADDRESS).get(f"/deck/{_SLUG}/pdf")
+    pdf = hosts.signed_in_at(A_BROWSERS_ADDRESS).get(f"/deck/{SLUG}/pdf")
 
     assert (talk.status_code, pdf.status_code) == (status, status)
