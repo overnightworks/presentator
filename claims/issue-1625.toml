@@ -1,0 +1,8 @@
+claim_id = "daf571e9a56b48eeb8dcebceb532e77a"
+agent = "Claude d8b43301-53bd-49dd-96a9-bd0b6d48dde4"
+role = "builder"
+base = "b5ed7a45d78dcb0d62f38d8e7c4d6298da47bc2e"
+branch = "claude/issue-1625-quality-v0-36-0"
+scope = [".github/dependabot.yml", ".github/workflows/ci.yml", ".github/workflows/code-scanning.yml", ".github/workflows/release.yml", "pyproject.toml", "quality/baseline.toml", "uv.lock"]
+opened_commit = "8e213eb996b4152c44d5159b719838ab367b202b"
+whole_reason = "One quality release is adopted once: its pins, the baseline table it frees and the two fleet-source forms it checks, or the gate stays red."
