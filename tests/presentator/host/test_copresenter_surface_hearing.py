@@ -359,7 +359,7 @@ def test_a_sign_out_during_a_hearing_closes_the_browser_1000_and_the_service_soc
         instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket,
     ):
         socket.send_bytes(FIRST_AUDIO)
-        the_session_of(service)
+        wait_for(lambda: service.sessions)
         delete_the_sessions(instance.hosts)
         _release_the_recheck(instance)
         closed = _closed_with(socket)
@@ -601,7 +601,7 @@ def test_a_browser_that_leaves_mid_hearing_closes_the_service_socket_quietly(
         instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket,
     ):
         socket.send_bytes(FIRST_AUDIO)
-        the_session_of(service)
+        wait_for(lambda: service.sessions)
         # A browser's close reaches the server as a disconnect; leaving the
         # block alone would cancel the app's task, which no server does.
         socket.close()
