@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Final
 import pytest
 from speech_client import wire
 from speech_client.outcomes import OverCap, PastDeadline
+from speech_client.wire import CallerTokens
 
 from presentator.adapters.speech import SpeechSpeaking
 from presentator.contracts.copresenter import (
@@ -100,7 +101,7 @@ def test_the_request_carries_both_tokens_in_the_clients_headers() -> None:
 
     (asked,) = fake.speech_requests
     sent = wire.token_headers(
-        workload_token=TOKENS.workload, person_token=TOKENS.person
+        CallerTokens(workload_token=TOKENS.workload, person_token=TOKENS.person)
     )
     for name, value in sent.items():
         assert asked.headers[name.lower()] == value

@@ -13,6 +13,7 @@ import pytest
 from speech_client import realtime_wire, wire
 from speech_client.relay import HOP_FRAME_BYTES, HopClose
 from speech_client.testing import RefusalAnswer, Say, SessionAnswer
+from speech_client.wire import CallerTokens
 from starlette.websockets import WebSocketDisconnect
 from webauth.oidc import OidcRefusalReason, TokenRequest
 
@@ -282,7 +283,9 @@ def test_the_upgrade_carries_the_issued_tokens_and_names_the_language_before_aud
         wait_for_client_events(service, 2)
 
     (upgrade,) = service.upgrades
-    issued = wire.token_headers(workload_token=WORKLOAD, person_token=ACCESS)
+    issued = wire.token_headers(
+        CallerTokens(workload_token=WORKLOAD, person_token=ACCESS)
+    )
     for name, value in issued.items():
         assert upgrade.headers[name.lower()] == value
     assert [urlsplit(upgrade.target).query for upgrade in service.upgrades] == [
