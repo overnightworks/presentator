@@ -24,6 +24,7 @@ from agents.backend.fake_gateway import (
     tool_call,
     tool_round,
 )
+from speech_client.testing import AudioAnswer
 from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
 from presentator.adapters.build_cache import BuildCache
@@ -67,12 +68,8 @@ from tests.support.instance_settings import A_GATEWAY_KEY
 from tests.support.lobby import NOW
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
 from tests.support.sign_in_support import grant_types
+from tests.support.speech_answers import AN_UNAVAILABLE_VOICE, a_speech_service
 from tests.support.speech_drive import stored_session_rows, without_the_lines_sub
-from tests.support.speech_service import (
-    SPEAK_FAILURES,
-    FakeSpeechService,
-    a_chunked_wav,
-)
 from tests.support.talk_support import B_DECK, A, Hosts
 
 if TYPE_CHECKING:
@@ -80,6 +77,8 @@ if TYPE_CHECKING:
         Callable,
     )
     from pathlib import Path
+
+    from speech_client.testing import FakeSpeechService
 
 from tests.support.leak_support import everything_shown
 from tests.support.log_lines import json_logged
@@ -237,7 +236,7 @@ def test_an_access_refusal_is_answered_before_the_gateway_is_called(
     assert run.response.status_code == status
     assert run.response.json() == {"detail": detail}
     assert run.gateway.requests == []
-    assert run.service.speak_requests == []
+    assert not run.service.speech_requests
     assert the_ticket_was_released(run)
 
 
@@ -327,7 +326,7 @@ def test_a_gateway_that_does_not_answer_ends_in_a_plain_error_and_never_in_done(
 
     assert run.events == ["error"]
     assert "reason" not in run.error_payload()
-    assert run.service.speak_requests == []
+    assert not run.service.speech_requests
     assert the_ticket_was_released(run)
 
 
@@ -355,7 +354,7 @@ def test_a_busy_gateway_or_a_spent_budget_ends_in_its_own_error_reason(
 
     assert run.events == ["error"]
     assert run.error_payload() == {"message": "the answer could not be spoken", **stop}
-    assert run.service.speak_requests == []
+    assert not run.service.speech_requests
     assert the_ticket_was_released(run)
 
 
@@ -369,9 +368,9 @@ def test_a_refused_connection_ends_in_a_plain_error() -> None:
 
 
 def _speaking_fails_at_the_second_sentence() -> FakeSpeechService:
-    return FakeSpeechService(
-        speak_answers=[a_chunked_wav, SPEAK_FAILURES["unavailable-voice"]]
-    )
+    service = a_speech_service()
+    service.answer_speech(AudioAnswer(), AN_UNAVAILABLE_VOICE)
+    return service
 
 
 def test_speech_failing_on_the_second_sentence_ends_after_the_first_in_error() -> None:

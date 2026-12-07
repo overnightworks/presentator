@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 import pytest
-from fastapi.responses import JSONResponse
 from speech_client import wire
 from speech_client.outcomes import PastDeadline
 
@@ -16,32 +15,34 @@ from presentator.contracts.copresenter import (
     CoPresenterUnavailableError,
 )
 from presentator.contracts.words import LANGUAGES, Language
+from tests.presentator.adapters.support.serving import RawPeer, a_closed_port_origin
 from tests.support.instance_settings import the_speech_voices
+from tests.support.leak_support import PLANTED
 from tests.support.log_lines import LoggedText, json_logged
-from tests.support.speech_service import (
+from tests.support.speech_answers import (
     HEALTH_FAILURES,
     MALFORMED_PEERS,
-    PLANTED,
-    FakeSpeechService,
-    RawPeer,
-    a_closed_port_origin,
-    a_health_document,
-    a_loopback_server,
+    UNEXPECTED_HEALTH_STATUS,
+    a_health,
+    a_service_with_health,
+    a_speech_service,
+    an_origin_of,
 )
 
 pytestmark = pytest.mark.integration
 
+if TYPE_CHECKING:
+    from speech_client.testing import FakeSpeechService
 
-def readiness_of(fake: FakeSpeechService) -> CoPresenterReadiness:
-    async def scenario() -> CoPresenterReadiness:
-        async with a_loopback_server(fake.app()) as origin:
-            return await SpeechHearing(origin, voices=the_speech_voices()).readiness()
 
-    return asyncio.run(scenario())
+def readiness_of(service: FakeSpeechService | RawPeer) -> CoPresenterReadiness:
+    with an_origin_of(service) as origin:
+        hearing = SpeechHearing(origin, voices=the_speech_voices())
+        return asyncio.run(hearing.readiness())
 
 
 def test_a_ready_service_is_ready_to_hear() -> None:
-    readiness = readiness_of(FakeSpeechService())
+    readiness = readiness_of(a_speech_service())
 
     assert readiness == CoPresenterReadiness(local_hearing_ready=True)
 
@@ -50,22 +51,19 @@ def test_a_ready_service_is_ready_to_hear() -> None:
 def test_hearing_still_loading_is_not_ready_whatever_the_voice_says(
     *, voice_ready: bool
 ) -> None:
-    body = a_health_document(hearing_ready=False, voice_ready=voice_ready)
-    fake = FakeSpeechService(health_answer=lambda: JSONResponse(body))
+    fake = a_service_with_health(a_health(hearing_ready=False, voice_ready=voice_ready))
 
     assert readiness_of(fake).local_hearing_ready is False
 
 
 def test_a_listed_voice_not_ready_yet_on_a_ready_service_is_available() -> None:
-    body = a_health_document(voice_ready=False, speaking_ready=True)
-    fake = FakeSpeechService(health_answer=lambda: JSONResponse(body))
+    fake = a_service_with_health(a_health(voice_ready=False, speaking_ready=True))
 
     assert readiness_of(fake).local_hearing_ready is True
 
 
 def test_a_listed_voice_on_a_service_in_its_start_load_is_unavailable() -> None:
-    body = a_health_document(voice_ready=False, speaking_ready=False)
-    fake = FakeSpeechService(health_answer=lambda: JSONResponse(body))
+    fake = a_service_with_health(a_health(voice_ready=False, speaking_ready=False))
 
     with pytest.raises(CoPresenterUnavailableError):
         readiness_of(fake)
@@ -77,10 +75,9 @@ def test_a_service_not_offering_the_voice_of_one_language_is_unavailable(
 ) -> None:
     voices = dict(the_speech_voices())
     del voices[language]
-    body = a_health_document(
-        voices_offered={str(voice): True for voice in voices.values()}
+    fake = a_service_with_health(
+        a_health(voices_offered=dict.fromkeys(voices.values(), True))
     )
-    fake = FakeSpeechService(health_answer=lambda: JSONResponse(body))
 
     with pytest.raises(CoPresenterUnavailableError):
         readiness_of(fake)
@@ -91,18 +88,19 @@ def test_one_languages_voice_not_ready_in_the_start_load_is_unavailable(
     language: Language,
 ) -> None:
     voices_offered = {
-        str(voice): voice != the_speech_voices()[language]
+        voice: voice != the_speech_voices()[language]
         for voice in the_speech_voices().values()
     }
-    body = a_health_document(voices_offered=voices_offered, speaking_ready=False)
-    fake = FakeSpeechService(health_answer=lambda: JSONResponse(body))
+    fake = a_service_with_health(
+        a_health(voices_offered=voices_offered, speaking_ready=False)
+    )
 
     with pytest.raises(CoPresenterUnavailableError):
         readiness_of(fake)
 
 
 def test_the_health_request_carries_no_credential() -> None:
-    fake = FakeSpeechService()
+    fake = a_speech_service()
 
     readiness_of(fake)
 
@@ -139,13 +137,11 @@ _READINESS_FAILURE_REASONS: Final[dict[str, str]] = {
 def test_every_answer_but_a_ready_health_is_unavailable(
     case: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    answer = HEALTH_FAILURES[case]
     reason = _READINESS_FAILURE_REASONS[case]
-    status = answer().status_code if reason == "unexpected_status" else None
-    fake = FakeSpeechService(health_answer=answer)
+    status = UNEXPECTED_HEALTH_STATUS if reason == "unexpected_status" else None
 
     with json_logged(capsys) as logged, pytest.raises(CoPresenterUnavailableError):
-        readiness_of(fake)
+        readiness_of(a_service_with_health(HEALTH_FAILURES[case]))
 
     assert the_readiness_failure(logged) == (reason, status)
 
@@ -190,10 +186,5 @@ def test_a_refused_connection_is_unavailable(
     ids=[*MALFORMED_PEERS, "body-cut-midway"],
 )
 def test_a_malformed_or_cut_answer_is_unavailable(answer: bytes) -> None:
-    async def scenario() -> None:
-        async with RawPeer(answer).serving() as origin:
-            await SpeechHearing(origin, voices=the_speech_voices()).readiness()
-
-    running = scenario()
     with pytest.raises(CoPresenterUnavailableError):
-        asyncio.run(running)
+        readiness_of(RawPeer(answer))

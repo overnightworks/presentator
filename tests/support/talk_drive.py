@@ -13,6 +13,7 @@ import pytest
 from agents.backend.fake_gateway import FakeGateway, Reply, completion
 from logline import StepTimer
 from speech_client import wire
+from speech_client.testing import Say, SessionAnswer
 from starlette.websockets import WebSocketDisconnect
 
 from presentator.contracts.copresenter import (
@@ -28,23 +29,24 @@ from tests.support.copresenter_hosts import (
 )
 from tests.support.deck_text_support import FakeDeckTexts
 from tests.support.lobby import A_TALK_SOCKET_ADDRESS
+from tests.support.speech_answers import a_completed, a_speech_service
 from tests.support.speech_drive import (
+    FIRST_AUDIO,
     ORIGIN,
     THREAD_WAIT_SECONDS,
     SpeechScenario,
     a_speech_instance,
-)
-from tests.support.speech_service import (
-    Cues,
-    FakeSpeechService,
-    a_completed,
-    accept_and_stay_silent,
+    client_events,
+    the_session_of,
+    wait_for,
+    wait_for_client_events,
 )
 from tests.support.talk_support import A_DECK
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
 
+    from speech_client.testing import ServedSession
     from starlette.testclient import WebSocketTestSession
 
     from tests.support.speech_drive import SpeechInstance
@@ -136,10 +138,10 @@ class TracedLimiter(SignalledLimiter):
 
 @dataclass(kw_only=True)
 class Talking:
-    """One open talk socket and the service's cues."""
+    """One open talk socket and the service's session with it."""
 
     socket: WebSocketTestSession
-    cues: Cues
+    session: ServedSession
     instance: SpeechInstance
 
     def say(
@@ -150,7 +152,9 @@ class Talking:
         traceparent: str | None = None,
     ) -> None:
         """The person finishes a line; the service tells the hearing."""
-        self.cues.send(a_completed(text, language=language, traceparent=traceparent))
+        self.session.play(
+            Say(a_completed(text, language=language, traceparent=traceparent))
+        )
 
     def frame(self) -> dict[str, object]:
         """The next frame down."""
@@ -241,13 +245,12 @@ class Talking:
         """Send this text up as the browser's message."""
         self.socket.send_text(text)
 
-    def microphone(self, sound: bytes = b"sound") -> None:
+    def microphone(self, sound: bytes = b"sound!") -> None:
         """Send a binary frame up; the messages before it are read once this returns."""
-        self.socket.send_bytes(sound)
         service = self.instance.service
-        assert service.arrived.acquire(timeout=THREAD_WAIT_SECONDS), (
-            f"the speech service got {len(service.events)} events, no microphone frame"
-        )
+        before = len(client_events(service))
+        self.socket.send_bytes(sound)
+        wait_for(lambda: len(client_events(service)) > before)
 
 
 @contextmanager
@@ -262,9 +265,7 @@ def a_talk(
 
     The gateway gives these replies, the last one repeating.
     """
-    cues = Cues()
-    service = FakeSpeechService()
-    service.realtime = cues.hear(service)
+    service = a_speech_service(SessionAnswer())
     scenario = SpeechScenario(
         service=service,
         gateway=lambda: FakeGateway(*(replies or (completion(TWO_SENTENCES),))),
@@ -278,15 +279,9 @@ def a_talk(
             f"{TALK}?deck={deck}&language=de", headers=ORIGIN
         ) as socket,
     ):
-        socket.send_bytes(b"first")
-        assert cues.connected.wait(THREAD_WAIT_SECONDS), (
-            "the speech service never opened"
-        )
-        for _ in range(2):
-            assert service.arrived.acquire(timeout=THREAD_WAIT_SECONDS), (
-                f"the speech service got {len(service.events)} of 2 client events"
-            )
-        yield Talking(socket=socket, cues=cues, instance=instance)
+        socket.send_bytes(FIRST_AUDIO)
+        wait_for_client_events(service, 2)
+        yield Talking(socket=socket, session=the_session_of(service), instance=instance)
 
 
 def last_lines_of(talking: Talking) -> list[str]:
@@ -315,8 +310,9 @@ def closed_at_open(url: str, *, texts: FakeDeckTexts | None = None) -> tuple[int
 
     The hearing stays open, so only the route's own refusal can end the talk.
     """
+    service = a_speech_service(SessionAnswer(opens=False))
     scenario = SpeechScenario(
-        service=FakeSpeechService(realtime=accept_and_stay_silent),
+        service=service,
         gateway=lambda: FakeGateway(completion(TWO_SENTENCES)),
         texts=texts or FakeDeckTexts(),
     )
