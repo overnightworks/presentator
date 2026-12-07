@@ -18,7 +18,7 @@ export function createMediaObservation(): MediaObservation {
 }
 
 // What a test sets on the page before it switches the AI on.
-type Fakes = {
+export type Fakes = {
   microphone: 'ready' | 'pending' | 'denied'
   worklet: 'ready' | 'failing'
   playback: 'resolve' | 'pending' | 'rejected' | 'second-fails-on-cue'
