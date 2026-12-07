@@ -1,0 +1,8 @@
+claim_id = "b54e86cea24b4c5980d9319b4c5b35fa"
+agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
+role = "builder"
+base = "bccbf5ce24fcf6675f0c0de5e22d61e9fb0a5584"
+branch = "claude/issue-1620-quality-v0-35"
+scope = [".github/workflows/ci.yml", ".github/workflows/code-scanning.yml", ".github/workflows/release.yml", "quality/baseline.toml", "quality/config.toml"]
+opened_commit = "bf1c6fff6053a4728a31de364631c711da130228"
+whole_reason = "One gate pin move: the pins, the configuration v0.35.0 requires and its measurement land together or the gate is red."
