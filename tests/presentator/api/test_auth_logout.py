@@ -6,7 +6,6 @@ from http.cookies import SimpleCookie
 from urllib.parse import urlsplit
 
 import pytest
-from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
 from presentator.api.auth import LOGIN_PATH, LOGOUT_PATH
 from presentator.contracts.words import SOURCE_LANGUAGE, Language, text
@@ -56,7 +55,7 @@ def test_logging_out_answers_the_page_that_posts_the_stored_hint_to_the_issuer(
     }
     assert scene.count("sessions") == 0
     assert _cleared_paths(answer.headers.get_list("set-cookie")) == {
-        DEFAULT_SESSION_COOKIE_NAME: "/",
+        scene.config.session_cookie_name: "/",
     }
 
 
@@ -65,7 +64,7 @@ def test_a_logout_without_a_session_cookie_posts_only_the_client_and_the_return_
 ) -> None:
     """With no stored hint the page has no `id_token_hint`."""
     scene.sign_in()
-    del scene.lobby.client.cookies[DEFAULT_SESSION_COOKIE_NAME]
+    del scene.lobby.client.cookies[scene.config.session_cookie_name]
 
     answer = scene.lobby.client.post(LOGOUT_PATH, headers=A_FORM)
 
@@ -149,11 +148,11 @@ def test_the_session_cookie_of_a_logged_out_browser_cannot_come_back(
     scene: Scene,
 ) -> None:
     scene.sign_in()
-    cookie = scene.lobby.client.cookies[DEFAULT_SESSION_COOKIE_NAME]
+    cookie = scene.lobby.client.cookies[scene.config.session_cookie_name]
 
     scene.lobby.client.post(LOGOUT_PATH, headers=A_FORM)
 
-    scene.lobby.client.cookies.set(DEFAULT_SESSION_COOKIE_NAME, cookie)
+    scene.lobby.client.cookies.set(scene.config.session_cookie_name, cookie)
     assert scene.lobby.client.get("/").status_code == HTTPStatus.FOUND
 
 

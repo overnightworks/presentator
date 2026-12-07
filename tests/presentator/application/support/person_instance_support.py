@@ -52,7 +52,7 @@ class Instance:
 
     def state(self) -> tuple[object, ...]:
         return (
-            self.users.held(),
+            tuple(self.users.get(person.id) for person in (THE_PERSON, ANOTHER)),
             tuple(
                 self.sessions.summaries_for_user(person.id)
                 for person in (THE_PERSON, ANOTHER)

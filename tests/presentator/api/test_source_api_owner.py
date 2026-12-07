@@ -6,7 +6,7 @@ from typing import Final
 
 import pytest
 from webauth.ports import AccountKind
-from webauth.single_process_stores import StoredAccount
+from webauth_testing.single_process_stores import StoredAccount
 
 from presentator.application.source_onboarding import SourceRefusal
 from tests.presentator.api.support.source_api_support import (

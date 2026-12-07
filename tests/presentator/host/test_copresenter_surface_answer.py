@@ -25,7 +25,6 @@ from agents.backend.fake_gateway import (
     tool_round,
 )
 from speech_client.testing import AudioAnswer
-from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
 from presentator.adapters.build_cache import BuildCache
 from presentator.adapters.deck_texts import BuiltDeckTexts
@@ -257,8 +256,9 @@ def test_a_doubled_session_cookie_is_refused_before_any_grant() -> None:
     """
     run = drive()
     grants = len(grant_types(run.hosts.issuer))
-    session = run.talk.cookies[DEFAULT_SESSION_COOKIE_NAME]
-    named = f"{DEFAULT_SESSION_COOKIE_NAME}={session}"
+    name = run.hosts.talk_config.session_cookie_name
+    session = run.talk.cookies[name]
+    named = f"{name}={session}"
 
     refused = run.talk.post(
         ASK,

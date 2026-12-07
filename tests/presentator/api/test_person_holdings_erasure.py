@@ -220,7 +220,7 @@ def test_a_token_the_configuration_admits_erases_the_person(
     )
 
     assert answer.status_code == HTTPStatus.OK
-    assert THE_PERSON.id not in scene.instance.users.held()
+    assert scene.instance.users.get(THE_PERSON.id) is None
 
 
 def test_an_admins_session_cookie_alone_gets_401_and_deletes_nothing() -> None:
@@ -250,9 +250,9 @@ def test_a_real_run_answers_the_kinds_a_dry_run_counted_and_a_repeat_reads_zero(
     assert real.status_code == HTTPStatus.OK
     assert real.json()["kinds"][0] == {"kind": "session", "count": 1}
     assert real.json()["kinds"] == preview.json()["kinds"]
-    assert THE_PERSON.id not in scene.instance.users.held()
+    assert scene.instance.users.get(THE_PERSON.id) is None
     assert scene.instance.sessions.summaries_for_user(THE_PERSON.id) == ()
-    assert ANOTHER.id in scene.instance.users.held()
+    assert scene.instance.users.get(ANOTHER.id) is not None
     assert {one["count"] for one in repeat.json()["kinds"]} == {0}
 
 
@@ -266,7 +266,7 @@ def test_an_unknown_subject_answers_zero_and_creates_no_row() -> None:
     assert answer.status_code == HTTPStatus.OK
     assert {one["count"] for one in answer.json()["kinds"]} == {0}
     assert scene.state() == before
-    assert set(scene.instance.users.held()) == {THE_PERSON.id, ANOTHER.id}
+    assert scene.instance.users.get("nobody-at-all") is None
 
 
 def test_a_running_build_answers_409_deletes_nothing_and_leaves_the_lock_free() -> None:
@@ -313,10 +313,10 @@ def test_a_mirror_that_cannot_go_answers_500_listing_it_and_a_repeat_finishes() 
         "mirrors": 1,
         "builds": 1,
     }
-    assert THE_PERSON.id in scene.instance.users.held()
+    assert scene.instance.users.get(THE_PERSON.id) is not None
     stuck.stuck = frozenset()
     assert scene.erase().status_code == HTTPStatus.OK
-    assert THE_PERSON.id not in scene.instance.users.held()
+    assert scene.instance.users.get(THE_PERSON.id) is None
     again = scene.erase(query="?dry_run=true").json()
     assert {one["count"] for one in again["kinds"]} == {0}
 
@@ -367,7 +367,7 @@ def test_a_store_that_keeps_the_runs_answers_500_with_no_directory() -> None:
 
     assert answer.status_code == HTTPStatus.INTERNAL_SERVER_ERROR
     assert answer.json()["leftover"] == []
-    assert THE_PERSON.id in scene.instance.users.held()
+    assert scene.instance.users.get(THE_PERSON.id) is not None
     scene.instance.fakes.builder.store_answers = True
     assert scene.erase().status_code == HTTPStatus.OK
 
@@ -383,7 +383,7 @@ def test_a_build_no_run_owns_answers_a_plain_500_without_a_leftover() -> None:
 
     assert answer.status_code == HTTPStatus.INTERNAL_SERVER_ERROR
     assert "leftover" not in answer.text
-    assert THE_PERSON.id in scene.instance.users.held()
+    assert scene.instance.users.get(THE_PERSON.id) is not None
     assert talk.slug in store.kept
     assert store.for_source("decks-id") == ()
     assert _lock_is_free(scene)
@@ -399,7 +399,7 @@ def test_a_removal_timed_out_by_another_process_answers_500_and_a_repeat_erases(
     sources_before = tuple(scene.instance.decks.refresh.sources.all())
 
     answer = scene.erase(query="?dry_run=false", raise_server_exceptions=False)
-    person_kept = THE_PERSON.id in scene.instance.users.held()
+    person_kept = scene.instance.users.get(THE_PERSON.id) is not None
     sources_kept = tuple(scene.instance.decks.refresh.sources.all())
     ownership.held_elsewhere = False
     repeat = scene.erase(query="?dry_run=false")
@@ -409,8 +409,8 @@ def test_a_removal_timed_out_by_another_process_answers_500_and_a_repeat_erases(
     assert person_kept
     assert sources_kept == sources_before
     assert repeat.status_code == HTTPStatus.OK
-    assert THE_PERSON.id not in scene.instance.users.held()
-    assert ANOTHER.id in scene.instance.users.held()
+    assert scene.instance.users.get(THE_PERSON.id) is None
+    assert scene.instance.users.get(ANOTHER.id) is not None
 
 
 def test_an_empty_setting_serves_no_such_route() -> None:

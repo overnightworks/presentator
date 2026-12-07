@@ -13,7 +13,6 @@ from urllib.parse import parse_qs
 
 import pytest
 from httpx2 import Response as BrowserAnswer
-from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 from webauth.ports import (
     AccountEventKind,
     AccountKind,
@@ -57,7 +56,7 @@ def test_a_member_signs_in_and_the_303_carries_every_cookie_the_sign_in_needs(
     assert answer.status_code == HTTPStatus.SEE_OTHER
     assert answer.headers["location"] == "/"
     lifetime = f"Max-Age={int(SESSION_LIFETIME.total_seconds())}"
-    session = _cookie(answer, DEFAULT_SESSION_COOKIE_NAME)
+    session = _cookie(answer, scene.config.session_cookie_name)
     assert lifetime in session
     assert "Secure" in session
     assert "HttpOnly" in session
@@ -176,8 +175,8 @@ def test_an_ordinary_answer_refreshes_no_cookie_and_a_later_sign_in_issues_fresh
     scene.lobby.client.post(LOGOUT_PATH)
     second = scene.sign_in()
 
-    assert _cookie(second, DEFAULT_SESSION_COOKIE_NAME) != _cookie(
-        first, DEFAULT_SESSION_COOKIE_NAME
+    assert _cookie(second, scene.config.session_cookie_name) != _cookie(
+        first, scene.config.session_cookie_name
     )
 
 
@@ -288,7 +287,7 @@ def test_log_out_on_the_no_access_page_asks_the_issuer_without_a_hint(
     assert 'name="post_logout_redirect_uri"' in answer.text
     assert "id_token_hint" not in answer.text
     assert scene.count("sessions") == 0
-    assert "Max-Age=0" in _cookie(answer, DEFAULT_SESSION_COOKIE_NAME)
+    assert "Max-Age=0" in _cookie(answer, scene.config.session_cookie_name)
 
 
 def test_a_member_who_left_the_group_is_refused_and_returns_to_the_same_account(

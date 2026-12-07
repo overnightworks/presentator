@@ -6,7 +6,6 @@ from urllib.parse import parse_qs, quote, urlencode, urlsplit
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 from webauth.middleware.security_headers import (
     CONTENT_TYPE_OPTIONS,
     FRAME_OPTIONS,
@@ -332,7 +331,8 @@ def test_the_talk_hosts_cookies_are_host_only_secure_and_its_session_is_lax(
     returned = hosts.sign_in(hosts.browser(A_TALK_ADDRESS), A_TALK_ADDRESS)
 
     cookies = returned.headers.get_list("set-cookie")
-    session = [c for c in cookies if c.startswith(f"{DEFAULT_SESSION_COOKIE_NAME}=")]
+    name = hosts.talk_config.session_cookie_name
+    session = [c for c in cookies if c.startswith(f"{name}=")]
     assert len(session) == 1
     assert "path=/;" in session[0].lower()
     assert "samesite=lax" in session[0].lower()
@@ -460,7 +460,8 @@ def test_a_refused_talk_sign_in_goes_to_the_lobbys_refusal_route_with_no_session
     cookies = answer.headers.get_list("set-cookie")
     assert answer.status_code == HTTPStatus.SEE_OTHER
     assert answer.headers["location"] == f"{A_BROWSERS_ADDRESS}/login/talk/{state}"
-    assert not any(c.startswith(f"{DEFAULT_SESSION_COOKIE_NAME}=") for c in cookies)
+    name = hosts.talk_config.session_cookie_name
+    assert not any(c.startswith(f"{name}=") for c in cookies)
     assert hosts.session_count() == 0
 
 
