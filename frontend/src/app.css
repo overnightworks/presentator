@@ -114,20 +114,29 @@ main {
 	padding: 24px 16px;
 }
 
-.decks {
+.decks,
+.sources {
 	width: 100%;
 	border-collapse: collapse;
 	background: var(--surface);
-	border: 1px solid var(--border);
+	/* A collapsed table border takes half its width out of the rows, which Firefox reports as overflow. */
+	box-shadow: 0 0 0 1px var(--border);
 }
 .decks th,
-.decks td {
+.decks td,
+.sources th,
+.sources td {
 	padding: 12px 16px;
 	text-align: left;
 	vertical-align: middle;
 	border-bottom: 1px solid var(--border);
 }
-.decks th {
+.decks tbody tr:last-child td,
+.sources tbody tr:last-child td {
+	border-bottom: none;
+}
+.decks th,
+.sources th {
 	background: var(--bg-deep);
 	font-size: 13px;
 	font-weight: 400;
@@ -136,7 +145,8 @@ main {
 .decks a {
 	overflow-wrap: anywhere;
 }
-.decks code {
+.decks code,
+.sources code {
 	display: block;
 }
 .decks .changed {
@@ -397,7 +407,7 @@ main {
 	.decks tbody {
 		display: block;
 	}
-	.decks tr {
+	.decks tbody tr {
 		display: grid;
 		grid-template-columns: 1fr auto;
 		gap: 4px 12px;

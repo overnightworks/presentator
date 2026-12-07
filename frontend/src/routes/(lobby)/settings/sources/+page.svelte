@@ -156,27 +156,7 @@
 	.toast {
 		margin-bottom: 16px;
 	}
-	.sources {
-		width: 100%;
-		border-collapse: collapse;
-		background: var(--surface);
-		border: 1px solid var(--border);
-	}
-	.sources th,
-	.sources td {
-		padding: 12px 16px;
-		text-align: left;
-		vertical-align: middle;
-		border-bottom: 1px solid var(--border);
-	}
-	.sources th {
-		background: var(--bg-deep);
-		font-size: 13px;
-		font-weight: 400;
-		color: var(--text-muted);
-	}
 	.sources code {
-		display: block;
 		overflow-wrap: anywhere;
 	}
 	.source a {
@@ -189,9 +169,6 @@
 	}
 	.fetched {
 		color: var(--text-muted);
-	}
-	.row-action {
-		text-align: right;
 	}
 	.row-action :global(.line) {
 		display: flex;
@@ -210,7 +187,7 @@
 		.sources tbody {
 			display: block;
 		}
-		.sources tr {
+		.sources tbody tr {
 			display: grid;
 			grid-template-columns: 1fr auto auto;
 			align-items: center;

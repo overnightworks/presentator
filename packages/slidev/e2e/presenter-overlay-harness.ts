@@ -14,6 +14,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest'
 import { words as germanWords } from '../words/de'
 import { words as englishWords } from '../words/en'
 import { closeFrame, frame, hasCloseFrame } from './websocket-frames'
+import { createMediaObservation, installMediaFakes } from './media-fakes'
 
 const run = promisify(execFile)
 const repositoryRoot = fileURLToPath(new URL('../../..', import.meta.url))
@@ -61,13 +62,6 @@ export type AnswerMode =
   | 'ends-without-done'
   | 'session-ends'
   | keyof typeof REFUSED_REQUESTS
-
-type MediaObservation = {
-  microphoneOpened: boolean
-  trackStopped: boolean
-  playbackStarted: boolean
-  playbackPaused: boolean
-}
 
 // What a test sets for its scenario; every test starts from these values.
 function createScenario() {
@@ -501,144 +495,6 @@ export function endHearings(code: number) {
   }
 }
 
-export function createMediaObservation(): MediaObservation {
-  return {
-    microphoneOpened: false,
-    trackStopped: false,
-    playbackStarted: false,
-    playbackPaused: false,
-  }
-}
-
-async function installMediaFakes(page: Page) {
-  await page.addInitScript(() => {
-    const report = (event: string) => {
-      navigator.sendBeacon(`/observations/${event}`)
-    }
-    // What a test sets on the page before it switches the AI on.
-    const fakes = {
-      microphone: 'ready' as 'ready' | 'pending' | 'denied',
-      worklet: 'ready' as 'ready' | 'failing',
-      playback: 'resolve' as 'resolve' | 'pending' | 'rejected' | 'second-fails-on-cue',
-      // Whether the browser lets the page create an AudioContext from now on.
-      audioContext: 'ready' as 'ready' | 'refused',
-      played: [] as { onended: (() => void) | null }[],
-      // Set once the second sound's decode waits; the test rejects that decode with it.
-      failSecond: null as (() => void) | null,
-      releaseMicrophone: () => {},
-      endPlayback: () => fakes.played.splice(0).forEach((source) => source.onended?.()),
-    }
-    Object.assign(window, { __fakes: fakes })
-    let decodeCalls = 0
-    const newTrack = () => ({
-      readyState: 'live',
-      addEventListener() {},
-      removeEventListener() {},
-      stop() {
-        this.readyState = 'ended'
-        report('track-stopped')
-      },
-    })
-    const microphones = window as unknown as { __microphonesRequested: number }
-    microphones.__microphonesRequested = 0
-    Object.defineProperty(navigator, 'mediaDevices', {
-      value: {
-        getUserMedia: async () => {
-          microphones.__microphonesRequested += 1
-          if (fakes.microphone === 'denied') throw new DOMException('denied', 'NotAllowedError')
-          if (fakes.microphone === 'pending') {
-            await new Promise<void>((release) => { fakes.releaseMicrophone = release })
-          }
-          report('microphone-opened')
-          const track = newTrack()
-          return { getTracks: () => [track], getAudioTracks: () => [track] }
-        },
-      },
-      configurable: true,
-    })
-    const RealAudioContext = window.AudioContext
-    const contextOrigin = performance.now()
-    class FakeContext {
-      constructor() {
-        if (fakes.audioContext === 'refused') throw new DOMException('no audio output', 'NotSupportedError')
-      }
-      state = 'running'
-      sampleRate = 48000
-      baseLatency = 0
-      get currentTime() { return (performance.now() - contextOrigin) / 1000 }
-      audioWorklet = {
-        // Real, not faked: this is the one call the page's own CSP governs
-        // (`script-src 'self'`), so delegating to a real, unconnected
-        // `AudioContext`'s real `audioWorklet` proves the same-origin URL the
-        // component names actually loads under that policy. Everything past
-        // this point stays fake, because the component's own media graph
-        // never has to be real for these tests to drive it.
-        addModule: (moduleUrl: string) => (fakes.worklet === 'failing'
-          ? Promise.reject(new Error('worklet failed to load'))
-          : new RealAudioContext().audioWorklet.addModule(moduleUrl)),
-      }
-      destination = {}
-      createMediaStreamSource() { return { connect: () => undefined, disconnect: () => undefined } }
-      createGain() {
-        const gain = {
-          value: 1,
-          cancelScheduledValues: () => gain,
-          setValueAtTime: () => gain,
-          linearRampToValueAtTime: () => gain,
-        }
-        return { gain, connect: () => undefined }
-      }
-      decodeAudioData() {
-        if (fakes.playback === 'pending') return new Promise<object>(() => undefined)
-        if (fakes.playback === 'rejected') return Promise.reject(new DOMException('undecodable', 'EncodingError'))
-        decodeCalls += 1
-        if (fakes.playback === 'second-fails-on-cue' && decodeCalls === 2) {
-          return new Promise<object>((_resolve, reject) => {
-            fakes.failSecond = () => reject(new DOMException('undecodable', 'EncodingError'))
-          })
-        }
-        return Promise.resolve({ duration: 1 })
-      }
-      createBufferSource() {
-        const source = {
-          onended: null as (() => void) | null,
-          connect: () => undefined,
-          start() {
-            fakes.played.push(source)
-            report('playback-started')
-          },
-          stop() {
-            const index = fakes.played.indexOf(source)
-            if (index >= 0) fakes.played.splice(index, 1)
-            report('playback-paused')
-            // A stopped AudioBufferSourceNode fires `ended`, which the player waits for.
-            queueMicrotask(() => source.onended?.())
-          },
-        }
-        return source
-      }
-      close() { return Promise.resolve() }
-    }
-    window.AudioContext = FakeContext as unknown as typeof AudioContext
-    window.MediaStream = class {} as unknown as typeof MediaStream
-    window.AudioWorkletNode = class {
-      port = { onmessage: null }
-      disconnect() {}
-    } as unknown as typeof AudioWorkletNode
-    const counter = window as unknown as { __speechRecognitionsBuilt: number }
-    counter.__speechRecognitionsBuilt = 0
-    class CountedSpeechRecognition {
-      constructor() { counter.__speechRecognitionsBuilt += 1 }
-      start() {}
-      stop() {}
-    }
-    Object.assign(window, {
-      SpeechRecognition: CountedSpeechRecognition,
-      webkitSpeechRecognition: CountedSpeechRecognition,
-    })
-  })
-}
-
 // Records every violation for the shared `afterEach` to judge: none is
 // tolerated, so a page this built talk
 // serves never silently drifts from what `script-src 'self'` and the rest of
@@ -704,9 +560,10 @@ export async function openPresenterAt(
   path: string,
   width: number,
   prepare: (page: Page) => Promise<void> = async () => undefined,
+  height = 900,
 ) {
   const browser = await launchBrowser()
-  const page = await browser.newPage({ viewport: { width, height: 900 } })
+  const page = await browser.newPage({ viewport: { width, height } })
   page.setDefaultTimeout(5_000)
   await installCspGuard(page)
   await installCoverageReport(page)
@@ -729,9 +586,10 @@ export async function openPageIn(
   url: string,
   width: number,
   prepare: (page: Page) => Promise<void> = async () => undefined,
+  height = 900,
 ) {
   const page = await context.newPage()
-  await page.setViewportSize({ width, height: 900 })
+  await page.setViewportSize({ width, height })
   page.setDefaultTimeout(5_000)
   await installCspGuard(page)
   await installCoverageReport(page)
@@ -756,8 +614,8 @@ export async function freezePage(page: Page) {
   }
 }
 
-export async function openPresenter(width: number, colorScheme: 'light' | 'dark' = 'light') {
-  return openPresenterAt(state.origin, '/presenter/1', width, (prepared) => prepared.emulateMedia({ colorScheme }))
+export async function openPresenter(width: number, colorScheme: 'light' | 'dark' = 'light', height = 900) {
+  return openPresenterAt(state.origin, '/presenter/1', width, (prepared) => prepared.emulateMedia({ colorScheme }), height)
 }
 
 
