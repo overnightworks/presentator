@@ -3,6 +3,6 @@ agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
 role = "builder"
 base = "052339050473539b5ef60323ffd2e97dda987ad8"
 branch = "claude/issue-1624-speech-fake-to-kit"
-scope = ["tests/presentator/adapters/support/serving.py", "tests/presentator/adapters/test_speech_health.py", "tests/presentator/adapters/test_speech_hearing.py", "tests/presentator/adapters/test_speech_speaking.py", "tests/presentator/host", "tests/support/copresenter_hosts.py", "tests/support/hearing_endings.py", "tests/support/leak_support.py", "tests/support/speech_answers.py", "tests/support/speech_drive.py", "tests/support/speech_leaks.py", "tests/support/speech_service.py", "tests/support/talk_drive.py"]
+scope = ["pyproject.toml", "tests/presentator/adapters/support/serving.py", "tests/presentator/adapters/test_speech_health.py", "tests/presentator/adapters/test_speech_hearing.py", "tests/presentator/adapters/test_speech_speaking.py", "tests/presentator/host", "tests/support/copresenter_hosts.py", "tests/support/hearing_endings.py", "tests/support/leak_support.py", "tests/support/speech_answers.py", "tests/support/speech_drive.py", "tests/support/speech_leaks.py", "tests/support/speech_service.py", "tests/support/talk_drive.py", "uv.lock"]
 opened_commit = "6cd159601b01b3ea47453c27d17127a2f2a90d36"
 whole_reason = "One fake gives way to speech's kit: every user of it moves in one change, or the two fakes live side by side."
