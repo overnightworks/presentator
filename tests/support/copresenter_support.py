@@ -51,6 +51,7 @@ from tests.support.lobby import (
     a_crowd,
 )
 from tests.support.lobby_app import a_browser_at, a_talk_app
+from tests.support.talk_support import Hosts, two_hosts
 
 if TYPE_CHECKING:
     from collections.abc import (
@@ -365,6 +366,22 @@ def a_copresenter_talk_host(
         headers=A_BROWSERS_HEADERS,
     )
     return browser, private, people.clock
+
+
+def two_hosts_with_a_copresenter(
+    delay: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> tuple[Hosts, PrivateFakes]:
+    """Both hosts, the talk host serving the co-presenter over private fakes."""
+    private = PrivateFakes()
+    surface = CoPresenterSurface(
+        use=a_use(private, the_admins_decks()),
+        limiter=FakeAskLimiter(),
+        browser_origin=TALK_ORIGIN,
+        deadline_seconds=AN_ANSWER_DEADLINE_SECONDS,
+        delay=delay,
+    )
+    hosts = two_hosts(copresenter=lambda _store, _sessions, _auth: surface)
+    return hosts, private
 
 
 def ask(client: TestClient, body: Mapping[str, object] = QUESTION) -> Response:

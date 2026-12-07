@@ -40,11 +40,8 @@ from tests.support.copresenter_support import (
     AN_ANSWER_DEADLINE_SECONDS,
     ASK,
     SPOKEN_QUESTION,
-    TALK_ORIGIN,
     NoTalks,
     PrivateFakes,
-    a_use,
-    the_admins_decks,
 )
 from tests.support.deck_text_support import A_DECK_TEXT
 from tests.support.instance_settings import an_agent_config
@@ -79,22 +76,6 @@ if TYPE_CHECKING:
         DeckTexts,
         PersonAccess,
     )
-
-
-def two_hosts_with_a_copresenter(
-    delay: Callable[[float], Awaitable[None]] = asyncio.sleep,
-) -> tuple[Hosts, PrivateFakes]:
-    """Both hosts, the talk host serving the co-presenter over private fakes."""
-    private = PrivateFakes()
-    surface = CoPresenterSurface(
-        use=a_use(private, the_admins_decks()),
-        limiter=FakeAskLimiter(),
-        browser_origin=TALK_ORIGIN,
-        deadline_seconds=AN_ANSWER_DEADLINE_SECONDS,
-        delay=delay,
-    )
-    hosts = two_hosts(copresenter=lambda _store, _sessions, _auth: surface)
-    return hosts, private
 
 
 type Gateway = FakeGateway | HeldTransport | RefusingTransport
