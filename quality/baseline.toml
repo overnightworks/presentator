@@ -4,10 +4,6 @@
 "createOverlayDeckServer" = 17
 "startServer" = 41
 
-[file_lines]
-"tests/presentator/adapters/test_builds.py" = 1039
-"tests/presentator/adapters/test_decks.py" = 1161
-
 [function_lines."packages/slidev/e2e/presenter-overlay-harness.ts"]
 "createOverlayDeckServer" = 68
 "startServer" = 175
