@@ -23,11 +23,13 @@ from tests.support.speech_answers import (
     AN_UNAVAILABLE_REFUSAL,
     a_speech_service,
 )
+from tests.support.speech_drive import SpeechScenario, a_good_gateway
 
 if TYPE_CHECKING:
-    from speech_client.testing import FakeSpeechService
+    from collections.abc import Callable
 
     from tests.presentator.adapters.support.serving import Served
+    from tests.support.copresenter_hosts import Gateway
     from tests.support.speech_answers import UpgradeAnswer
 
 
@@ -94,9 +96,13 @@ class Ending:
     answers: tuple[UpgradeAnswer, ...] = ()
     peer: Served | None = None
 
-    def service(self) -> FakeSpeechService:
-        """The kit's fake, answering the upgrades as this ending does."""
-        return a_speech_service(*self.answers)
+    def scenario(
+        self, gateway: Callable[[], Gateway] = a_good_gateway
+    ) -> SpeechScenario:
+        """The scenario that ends the hearing as this ending does."""
+        if self.peer is not None:
+            return SpeechScenario(gateway=gateway, peer=self.peer)
+        return SpeechScenario(gateway=gateway, service=a_speech_service(*self.answers))
 
 
 HEARING_ENDS: Final[dict[str, Ending]] = {

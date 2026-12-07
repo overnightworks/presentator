@@ -80,7 +80,6 @@ pytestmark = pytest.mark.integration
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from speech_client.testing import FakeSpeechService
     from starlette.testclient import WebSocketTestSession
 
     from tests.presentator.adapters.support.serving import Served
@@ -88,7 +87,6 @@ if TYPE_CHECKING:
 
 _POLICY_VIOLATION = 1008
 _SHORT_SECONDS = 0.5
-_THE_FIRST_FRAME = FIRST_AUDIO
 _SESSION_ENDED = "hearing_session.ended"
 _OVER_THE_HELD_LIMIT = (2 * 1024 * 1024) // HOP_FRAME_BYTES + 2
 
@@ -125,11 +123,6 @@ def _hearing_lines(capsys: pytest.CaptureFixture[str]) -> str:
     )
 
 
-def _reading_scenario(service: FakeSpeechService) -> SpeechScenario:
-    service.answer_upgrades(SessionAnswer())
-    return SpeechScenario(service=service)
-
-
 def _release_the_recheck(instance: SpeechInstance) -> None:
     assert instance.deadline.started.wait(THREAD_WAIT_SECONDS)
     instance.deadline.release_first()
@@ -163,12 +156,7 @@ def test_the_browser_gets_no_frame_and_the_close_the_service_ended_with(
     case: str,
 ) -> None:
     ending = HEARING_ENDS[case]
-    scenario = (
-        SpeechScenario(service=ending.service())
-        if ending.peer is None
-        else SpeechScenario(peer=ending.peer)
-    )
-    with a_speech_instance(scenario) as instance:
+    with a_speech_instance(ending.scenario()) as instance:
         heard = hear_and_record(instance)
 
     assert heard.frames == []
@@ -283,14 +271,14 @@ def test_a_failed_item_or_error_event_closes_the_browser_4502_and_the_service_so
 def test_the_upgrade_carries_the_issued_tokens_and_names_the_language_before_audio(
     language: str,
 ) -> None:
-    service = a_speech_service()
+    service = a_speech_service(SessionAnswer())
     with (
-        a_speech_instance(_reading_scenario(service)) as instance,
+        a_speech_instance(SpeechScenario(service=service)) as instance,
         instance.talk.websocket_connect(
             HEARING.replace("language=de", f"language={language}"), headers=ORIGIN
         ) as socket,
     ):
-        socket.send_bytes(_THE_FIRST_FRAME)
+        socket.send_bytes(FIRST_AUDIO)
         wait_for_client_events(service, 2)
 
     (upgrade,) = service.upgrades
@@ -314,8 +302,8 @@ def test_the_upgrade_carries_the_issued_tokens_and_names_the_language_before_aud
 def test_a_language_the_wire_does_not_name_closes_4502_with_no_upgrade_and_a_refusal(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    service = a_speech_service()
-    with a_speech_instance(_reading_scenario(service)) as instance:
+    service = a_speech_service(SessionAnswer())
+    with a_speech_instance(SpeechScenario(service=service)) as instance:
         heard = hear_and_record(instance, url=HEARING.replace("=de", "=fr"))
 
     assert heard.closed_with == HopClose.SERVICE_FAILED
@@ -326,8 +314,8 @@ def test_a_language_the_wire_does_not_name_closes_4502_with_no_upgrade_and_a_ref
 
 
 def test_frames_sent_during_the_token_read_reach_the_service_in_order_on_open() -> None:
-    service = a_speech_service()
-    with a_speech_instance(_reading_scenario(service)) as instance:
+    service = a_speech_service(SessionAnswer())
+    with a_speech_instance(SpeechScenario(service=service)) as instance:
         entered, release = _held_at_the_workload_grant(instance.hosts)
         with instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket:
             assert entered.wait(THREAD_WAIT_SECONDS)
@@ -342,11 +330,11 @@ def test_frames_sent_during_the_token_read_reach_the_service_in_order_on_open() 
 def test_a_logout_during_the_token_read_closes_1008_with_no_upgrade_and_no_audio() -> (
     None
 ):
-    service = a_speech_service()
-    with a_speech_instance(_reading_scenario(service)) as instance:
+    service = a_speech_service(SessionAnswer())
+    with a_speech_instance(SpeechScenario(service=service)) as instance:
         entered, release = _held_at_the_workload_grant(instance.hosts)
         with instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket:
-            socket.send_bytes(_THE_FIRST_FRAME)
+            socket.send_bytes(FIRST_AUDIO)
             assert entered.wait(THREAD_WAIT_SECONDS)
             delete_the_sessions(instance.hosts)
             _release_the_recheck(instance)
@@ -364,13 +352,13 @@ def _ended_as(session: LogLine) -> tuple[object, object]:
 def test_a_sign_out_during_a_hearing_closes_the_browser_1000_and_the_service_socket(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    service = a_speech_service()
+    service = a_speech_service(SessionAnswer())
     with (
-        a_speech_instance(_reading_scenario(service)) as instance,
+        a_speech_instance(SpeechScenario(service=service)) as instance,
         recording_logs() as logs,
         instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket,
     ):
-        socket.send_bytes(_THE_FIRST_FRAME)
+        socket.send_bytes(FIRST_AUDIO)
         the_session_of(service)
         delete_the_sessions(instance.hosts)
         _release_the_recheck(instance)
@@ -493,7 +481,7 @@ def test_a_second_hearing_the_service_finds_busy_closes_4429_on_the_second_only(
             instance.talk, A_TALK_ADDRESS
         )
         with instance.talk.websocket_connect(HEARING, headers=ORIGIN) as one:
-            one.send_bytes(_THE_FIRST_FRAME)
+            one.send_bytes(FIRST_AUDIO)
             wait_for_client_events(service, 2)
             with second_browser.websocket_connect(HEARING, headers=ORIGIN) as two:
                 two.send_bytes(b"second")
@@ -502,16 +490,16 @@ def test_a_second_hearing_the_service_finds_busy_closes_4429_on_the_second_only(
             wait_for_client_events(service, 3)
 
     assert second.code == HopClose.BUSY
-    assert appended_audio(service) == [_THE_FIRST_FRAME, b"still hearing."]
+    assert appended_audio(service) == [FIRST_AUDIO, b"still hearing."]
 
 
 def test_a_text_frame_closes_4400_and_no_more_audio_reaches_the_service() -> None:
-    service = a_speech_service()
+    service = a_speech_service(SessionAnswer())
     with (
-        a_speech_instance(_reading_scenario(service)) as instance,
+        a_speech_instance(SpeechScenario(service=service)) as instance,
         instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket,
     ):
-        socket.send_bytes(_THE_FIRST_FRAME)
+        socket.send_bytes(FIRST_AUDIO)
         wait_for_client_events(service, 2)
         socket.send_text("not pcm")
         socket.send_bytes(b"after the text")
@@ -519,16 +507,16 @@ def test_a_text_frame_closes_4400_and_no_more_audio_reaches_the_service() -> Non
         wait_for(lambda: the_session_of(service).closed)
 
     assert closed.code == HopClose.TEXT_FRAME
-    assert appended_audio(service) == [_THE_FIRST_FRAME]
+    assert appended_audio(service) == [FIRST_AUDIO]
 
 
 def test_a_frame_over_the_hop_limit_closes_4413_and_one_at_the_limit_is_forwarded() -> (
     None
 ):
-    service = a_speech_service()
+    service = a_speech_service(SessionAnswer())
     at_the_limit = b"\0" * HOP_FRAME_BYTES
     with (
-        a_speech_instance(_reading_scenario(service)) as instance,
+        a_speech_instance(SpeechScenario(service=service)) as instance,
         instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket,
     ):
         socket.send_bytes(at_the_limit)
@@ -591,9 +579,9 @@ def test_a_service_that_does_not_open_within_the_opening_bound_closes_4502(
 def test_a_browser_that_sends_nothing_opens_one_upgrade_and_one_session_update() -> (
     None
 ):
-    service = a_speech_service()
+    service = a_speech_service(SessionAnswer())
     with (
-        a_speech_instance(_reading_scenario(service)) as instance,
+        a_speech_instance(SpeechScenario(service=service)) as instance,
         instance.talk.websocket_connect(HEARING, headers=ORIGIN),
     ):
         wait_for_client_events(service, 1)
@@ -612,7 +600,7 @@ def test_a_browser_that_leaves_mid_hearing_closes_the_service_socket_quietly(
         recording_logs() as logs,
         instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket,
     ):
-        socket.send_bytes(_THE_FIRST_FRAME)
+        socket.send_bytes(FIRST_AUDIO)
         the_session_of(service)
         # A browser's close reaches the server as a disconnect; leaving the
         # block alone would cancel the app's task, which no server does.
@@ -628,14 +616,14 @@ def test_a_browser_that_leaves_mid_hearing_closes_the_service_socket_quietly(
 def test_a_browser_leaving_during_the_token_read_sends_no_audio_and_logs_no_error() -> (
     None
 ):
-    service = a_speech_service()
-    with a_speech_instance(_reading_scenario(service)) as instance:
+    service = a_speech_service(SessionAnswer())
+    with a_speech_instance(SpeechScenario(service=service)) as instance:
         entered, release = _held_at_the_workload_grant(instance.hosts)
         with (
             recorded_logs() as logged,
             instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket,
         ):
-            socket.send_bytes(_THE_FIRST_FRAME)
+            socket.send_bytes(FIRST_AUDIO)
             assert entered.wait(THREAD_WAIT_SECONDS)
         release.set()
         (stored,) = stored_session_rows(instance.hosts)

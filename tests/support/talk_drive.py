@@ -265,8 +265,7 @@ def a_talk(
 
     The gateway gives these replies, the last one repeating.
     """
-    service = a_speech_service()
-    service.answer_upgrades(SessionAnswer())
+    service = a_speech_service(SessionAnswer())
     scenario = SpeechScenario(
         service=service,
         gateway=lambda: FakeGateway(*(replies or (completion(TWO_SENTENCES),))),
@@ -311,8 +310,7 @@ def closed_at_open(url: str, *, texts: FakeDeckTexts | None = None) -> tuple[int
 
     The hearing stays open, so only the route's own refusal can end the talk.
     """
-    service = a_speech_service()
-    service.answer_upgrades(SessionAnswer(opens=False))
+    service = a_speech_service(SessionAnswer(opens=False))
     scenario = SpeechScenario(
         service=service,
         gateway=lambda: FakeGateway(completion(TWO_SENTENCES)),

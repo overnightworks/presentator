@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-from http import HTTPStatus
 from typing import TYPE_CHECKING, Final
 
 import pytest
@@ -23,6 +22,7 @@ from tests.support.log_lines import LoggedText, json_logged
 from tests.support.speech_answers import (
     HEALTH_FAILURES,
     MALFORMED_PEERS,
+    UNEXPECTED_HEALTH_STATUS,
     a_health,
     a_service_with_health,
     a_speech_service,
@@ -138,7 +138,7 @@ def test_every_answer_but_a_ready_health_is_unavailable(
     case: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     reason = _READINESS_FAILURE_REASONS[case]
-    status = HTTPStatus.SERVICE_UNAVAILABLE if reason == "unexpected_status" else None
+    status = UNEXPECTED_HEALTH_STATUS if reason == "unexpected_status" else None
 
     with json_logged(capsys) as logged, pytest.raises(CoPresenterUnavailableError):
         readiness_of(a_service_with_health(HEALTH_FAILURES[case]))

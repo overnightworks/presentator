@@ -100,9 +100,7 @@ def _with_peer(peer: Served) -> Callable[[], SpeechScenario]:
 
 
 def _with_ending(ending: Ending) -> Callable[[], SpeechScenario]:
-    if ending.peer is not None:
-        return _with_peer(ending.peer)
-    return _with_service(ending.service)
+    return lambda: ending.scenario(the_marked_answer)
 
 
 def _arranged(arrange: Callable[[Hosts], None]) -> Callable[[], SpeechScenario]:

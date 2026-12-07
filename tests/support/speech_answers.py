@@ -229,9 +229,12 @@ SPEAK_FAILURES: Final[dict[str, SpeakAnswer]] = {
     "past-the-cap": _past_the_speak_cap(),
 }
 
+UNEXPECTED_HEALTH_STATUS: Final = HTTPStatus.SERVICE_UNAVAILABLE
+"""The status the marked non-200 health answer carries."""
+
 HEALTH_FAILURES: Final[dict[str, HealthAnswer]] = {
     "non-200-marked": a_raw_answer(
-        HTTPStatus.SERVICE_UNAVAILABLE,
+        UNEXPECTED_HEALTH_STATUS,
         json.dumps({"message": PLANTED}).encode(),
         _JSON,
         *_MARKED_HEADERS,

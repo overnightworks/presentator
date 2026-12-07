@@ -59,7 +59,7 @@ from tests.support.sign_in_support import (
     hands_out_the_refresh_token,
     the_package_refusal_description,
 )
-from tests.support.speech_answers import a_speech_service
+from tests.support.speech_answers import a_speech_service, an_origin_of
 from tests.support.talk_support import A, Hosts, two_hosts
 
 if TYPE_CHECKING:
@@ -242,8 +242,8 @@ def _stand_in_for(
 def _origin_of(scenario: SpeechScenario) -> Generator[str]:
     """The origin the scenario's peer or else its fake service is served at."""
     if scenario.peer is None:
-        with scenario.service:
-            yield scenario.service.origin
+        with an_origin_of(scenario.service) as origin:
+            yield origin
     else:
         with a_served_origin(scenario.peer) as origin:
             yield origin

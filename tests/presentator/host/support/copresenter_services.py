@@ -12,7 +12,7 @@ from typing import Any, Final
 from agents.backend.fake_gateway import completion
 from fastapi import FastAPI, Request
 from fastapi.responses import StreamingResponse
-from speech_client.testing import FakeSpeechService, Say, SessionAnswer, TakeAudio
+from speech_client.testing import Say, SessionAnswer, TakeAudio
 from starlette.responses import Response
 from wsproto import ConnectionType, WSConnection
 from wsproto.events import (
@@ -31,7 +31,7 @@ from tests.presentator.adapters.support.serving import (
     a_served_origin,
 )
 from tests.presentator.host.support.app_process import REFRESH_TOKEN_VARIABLE
-from tests.support.speech_answers import a_completed
+from tests.support.speech_answers import a_completed, a_speech_service
 
 _SECONDS: Final = 30
 _ANSWER: Final = "Ein Satz."
@@ -71,8 +71,7 @@ def a_gateway_and_a_speech_service(gateway: HeldGateway) -> Generator[dict[str, 
 
     The speech service answers the first audio of each hearing with an utterance.
     """
-    service = FakeSpeechService()
-    service.answer_upgrades(SessionAnswer(TakeAudio(1), Say(a_completed("Hallo"))))
+    service = a_speech_service(SessionAnswer(TakeAudio(1), Say(a_completed("Hallo"))))
     with (
         a_served_origin(lambda: a_loopback_server(gateway.app())) as gateway_origin,
         service,
