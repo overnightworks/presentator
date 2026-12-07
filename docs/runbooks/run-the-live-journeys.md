@@ -21,9 +21,7 @@ asks or talks. Without a ready deck of the test person it ends with exit 3.
 Each journey counts the requests of every round and waits after a round until
 its requests fit half of the lobby's per-address budget (the policy the lobby
 passes to webauth, read from `LOBBY_RATE_LIMIT`), so the person's other
-requests keep room and the rounds stay within half the budget. A round waits
-until its requests fit that half, so a 120 s span holds fewer rounds than
-back-to-back looping would. A wait that would end past the span ends the run.
+requests keep room; a wait that would end past the span ends the run.
 Both journeys are `live`-marked tests under `tests/e2e/live`; CI collects them
 and never runs them.
 
@@ -34,7 +32,7 @@ failed, 3 when the test person owns no ready deck (the talk journey), and a
 non-zero exit with no round run when `--origin` or
 `--storage-state` is missing (mise's exit 1) or the state names no readable file
 (exit 4). Its output is codes and counts only, such as
-`rounds=32 failed=0` (the talk's adds `reconnected=<count>`), or the failing steps as `step=status` counts. The JUnit
+`rounds=<count> failed=0` (the talk's adds `reconnected=<count>`), or the failing steps as `step=status` counts. The JUnit
 report lands in the git-ignored `reports/`; a failed run carries the same line
 as its failure message, so a run through live-check, which keeps only the exit
 code and `reports/live-journeys.xml`, still names its rounds and failing steps.
