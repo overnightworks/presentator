@@ -669,8 +669,8 @@ voice = [
 
 [[package]]
 name = "overnightworks-design"
-version = "0.48.0"
-source = { git = "https://github.com/overnightworks/design?rev=v0.48.0#bde0ce874fee2e1502d36e16ba14874bbe90a82e" }
+version = "0.48.1"
+source = { git = "https://github.com/overnightworks/design?rev=v0.48.1#e52352bb70bda6611eac32357fc893a6b5d86f8a" }
 
 [package.optional-dependencies]
 catalogs = [
@@ -750,7 +750,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "coverage", specifier = "==7.17.5" },
-    { name = "overnightworks-design", extras = ["catalogs"], git = "https://github.com/overnightworks/design?rev=v0.48.0" },
+    { name = "overnightworks-design", extras = ["catalogs"], git = "https://github.com/overnightworks/design?rev=v0.48.1" },
     { name = "overnightworks-webauth-testing", git = "https://github.com/overnightworks/webauth?subdirectory=packages%2Ftesting&rev=v0.57.0" },
     { name = "pypdf", specifier = "==7.2.0" },
     { name = "pyright", specifier = "==1.1.414" },
