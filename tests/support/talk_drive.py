@@ -245,7 +245,7 @@ class Talking:
         """Send this text up as the browser's message."""
         self.socket.send_text(text)
 
-    def microphone(self, sound: bytes = b"sounds.") -> None:
+    def microphone(self, sound: bytes = b"sound!") -> None:
         """Send a binary frame up; the messages before it are read once this returns."""
         service = self.instance.service
         before = len(client_events(service))

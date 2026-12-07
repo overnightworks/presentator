@@ -193,17 +193,11 @@ def test_a_sentence_the_wire_cannot_carry_is_one_chain_free_unavailable_error(
 ) -> None:
     fake = a_speech_service()
 
-    async def scenario() -> None:
-        await SpeechSpeaking(fake.origin, voices=the_speech_voices()).speak(
-            "…", "de", TOKENS
-        )
-
-    with (
-        fake,
-        json_logged(capsys) as logged,
-        pytest.raises(CoPresenterUnavailableError) as refused,
-    ):
-        asyncio.run(scenario())
+    with fake, json_logged(capsys) as logged:
+        speaking = SpeechSpeaking(fake.origin, voices=the_speech_voices())
+        running = speaking.speak("…", "de", TOKENS)
+        with pytest.raises(CoPresenterUnavailableError) as refused:
+            asyncio.run(running)
 
     assert (refused.value.__cause__, refused.value.__context__) == (None, None)
     assert not fake.speech_requests
