@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import copy
 import json
 import logging
 import re
-import threading
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Final, cast
@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 
 from logline.testing import configured
 from speech_client.outcomes import PastDeadline
+from speech_client.testing import wait_until
 from starlette.websockets import WebSocketDisconnect
 
 from presentator.adapters.speech import (
@@ -23,6 +24,7 @@ from presentator.adapters.speech import (
 )
 from presentator.api.health import Stopping
 from presentator.application.copresenter import CoPresenterUse
+from tests.presentator.adapters.support.serving import RawPeer, a_served_origin
 from tests.support.copresenter_hosts import (
     A_DECK_WORDS,
     ACCESS,
@@ -49,7 +51,7 @@ from tests.support.copresenter_support import (
 from tests.support.deck_text_support import FakeDeckTexts
 from tests.support.failing_hearing import hearing_failing_on
 from tests.support.instance_settings import the_speech_voices
-from tests.support.leak_support import everything_shown
+from tests.support.leak_support import PLANTED, everything_shown
 from tests.support.lobby import A_BROWSERS_HEADERS, A_SPEECH_SCOPE, A_TALK_ADDRESS
 from tests.support.scene_stores import revealed
 from tests.support.sign_in_support import (
@@ -57,13 +59,7 @@ from tests.support.sign_in_support import (
     hands_out_the_refresh_token,
     the_package_refusal_description,
 )
-from tests.support.speech_service import (
-    PLANTED,
-    FakeSpeechService,
-    Served,
-    a_loopback_server,
-    a_served_origin,
-)
+from tests.support.speech_answers import a_speech_service, an_origin_of
 from tests.support.talk_support import A, Hosts, two_hosts
 
 if TYPE_CHECKING:
@@ -76,7 +72,10 @@ if TYPE_CHECKING:
 
     from fastapi.testclient import TestClient
     from httpx2 import Response
+    from speech_client.testing import FakeSpeechService, ServedSession
     from starlette.types import Message, Scope
+
+    from tests.presentator.adapters.support.serving import Served
 
 
 # The HTTP clients stay as logline's `configure` leaves them: it caps them below
@@ -91,6 +90,7 @@ _WIDE_OPEN_LOGGERS = (
 )
 WORKLOAD = "workload-token-MARKER"
 THREAD_WAIT_SECONDS: Final = 10
+FIRST_AUDIO: Final = b"first."
 DRAIN_SECONDS: Final = 7.0
 ORIGIN: Final = {"origin": A_TALK_ADDRESS}
 ANSWER_SENTENCES: Final = ("Antwort-MARKER eins.", "Antwort-MARKER zwei.")
@@ -104,12 +104,47 @@ _ACCOUNT_ID_COLUMN: Final = "account_id"
 _A_JWT_STARTS: Final = "eyJ"
 
 
+def wait_for(condition: Callable[[], object]) -> None:
+    """Wait until the condition holds, as long as a thread of a test may take."""
+    wait_until(condition, timeout_seconds=THREAD_WAIT_SECONDS)
+
+
+def the_session_of(service: FakeSpeechService) -> ServedSession:
+    """The first session the service accepts, once it does."""
+    wait_for(lambda: service.sessions)
+    return service.sessions[0]
+
+
+def client_events(service: FakeSpeechService) -> list[dict[str, object]]:
+    """Every event the clients sent so far, session by session, in order."""
+    return [
+        json.loads(frame) for session in service.sessions for frame in session.frames
+    ]
+
+
+def wait_for_client_events(
+    service: FakeSpeechService, count: int
+) -> list[dict[str, object]]:
+    """The events the clients sent, once there are at least `count` of them."""
+    wait_for(lambda: len(client_events(service)) >= count)
+    return client_events(service)
+
+
+def appended_audio(service: FakeSpeechService) -> list[bytes]:
+    """The audio the clients appended, in order."""
+    return [
+        base64.b64decode(str(event["audio"]))
+        for event in client_events(service)
+        if event["type"] == "input_audio_buffer.append"
+    ]
+
+
 @dataclass(frozen=True, kw_only=True)
 class SpeechScenario:
     """What differs from a good instance: one factor at a time."""
 
     gateway: Callable[[], Gateway] = a_good_gateway
-    service: FakeSpeechService = field(default_factory=FakeSpeechService)
+    service: FakeSpeechService = field(default_factory=a_speech_service)
     refresh_token: str | None = REFRESH
     arrange: Callable[[Hosts], None] = nothing_happens
     peer: Served | None = None
@@ -123,6 +158,16 @@ class SpeechScenario:
     """The hearing raises an unexpected error instead of handing on this line."""
     drain_seconds: float = DRAIN_SECONDS
     """How long a stopping pod lets a decision run, on the instance's clock."""
+
+
+def scenario_over(
+    service: FakeSpeechService | RawPeer,
+    gateway: Callable[[], Gateway] = a_good_gateway,
+) -> SpeechScenario:
+    """The scenario whose speech service is the fake, or whose peer is the raw one."""
+    if isinstance(service, RawPeer):
+        return SpeechScenario(gateway=gateway, peer=service.serving)
+    return SpeechScenario(gateway=gateway, service=service)
 
 
 @dataclass(kw_only=True)
@@ -194,6 +239,17 @@ def _stand_in_for(
 
 
 @contextmanager
+def _origin_of(scenario: SpeechScenario) -> Generator[str]:
+    """The origin the scenario's peer or else its fake service is served at."""
+    if scenario.peer is None:
+        with an_origin_of(scenario.service) as origin:
+            yield origin
+    else:
+        with a_served_origin(scenario.peer) as origin:
+            yield origin
+
+
+@contextmanager
 def a_speech_instance(
     scenario: SpeechScenario | None = None,
 ) -> Generator[SpeechInstance]:
@@ -204,8 +260,7 @@ def a_speech_instance(
     stopping = Stopping()
     gateway = scenario.gateway()
     errors: list[BaseException] = []
-    serving = scenario.peer or (lambda: a_loopback_server(scenario.service.app()))
-    with a_served_origin(serving) as origin:
+    with _origin_of(scenario) as origin:
         hosts = two_hosts(
             copresenter=a_surface_factory(
                 SurfaceFakes(
@@ -295,7 +350,7 @@ def hear_and_record(
     instance: SpeechInstance,
     *,
     url: str = HEARING,
-    audio: Sequence[bytes] = (b"first",),
+    audio: Sequence[bytes] = (FIRST_AUDIO,),
 ) -> Heard:
     """One hearing until the server closes it; every frame and every log record."""
     frames: list[dict[str, object]] = []
@@ -485,9 +540,8 @@ def _asked_scope(instance: SpeechInstance) -> Scope:
     }
 
 
-async def ask_and_leave_at_the_first_speak(
-    instance: SpeechInstance, arrived: threading.Event, release: threading.Event
-) -> None:
+async def ask_and_leave_at_the_first_speak(instance: SpeechInstance) -> None:
+    """Ask, leave once the service holds the first speak, then let it go."""
     messages: list[Message] = [
         {"type": "http.request", "body": json.dumps(THE_ASKED_DECK).encode()}
     ]
@@ -495,11 +549,11 @@ async def ask_and_leave_at_the_first_speak(
     async def receive() -> Message:
         if messages:
             return messages.pop(0)
-        await asyncio.to_thread(arrived.wait, THREAD_WAIT_SECONDS)
+        await asyncio.to_thread(wait_for, lambda: instance.service.speech_requests)
         return {"type": "http.disconnect"}
 
     await asyncio.wait_for(
         instance.hosts.router(_asked_scope(instance), receive, drop_every_message),
         timeout=THREAD_WAIT_SECONDS,
     )
-    release.set()
+    instance.service.release()

@@ -49,11 +49,7 @@ from tests.support.lobby import (
 )
 from tests.support.sign_in_support import ADMIN as ADMIN_GROUPS
 from tests.support.sign_in_support import grant_types, hands_out_the_refresh_token
-from tests.support.speech_service import (
-    FakeSpeechService,
-    a_loopback_server,
-    a_served_origin,
-)
+from tests.support.speech_answers import a_speech_service
 from tests.support.talk_support import A_DECK as A_TALKED_DECK
 from tests.support.talk_support import A, Hosts, SurfaceFactory, two_hosts
 
@@ -69,6 +65,7 @@ if TYPE_CHECKING:
 
     from fastapi.testclient import TestClient
     from httpx2 import Response
+    from speech_client.testing import FakeSpeechService
     from webauth.oidc import TokenRequest
     from webauth.ports import SessionRecordStore
     from webauth.web_auth import WebAuth
@@ -427,7 +424,7 @@ class Scenario:
     before_ask: Callable[[Hosts], None] = nothing_happens
     texts: DeckTexts | None = None
     delay: Callable[[Gateway, Hosts, float], Awaitable[None]] | None = None
-    service: Callable[[], FakeSpeechService] = FakeSpeechService
+    service: Callable[[], FakeSpeechService] = a_speech_service
     body: Mapping[str, object] = field(default_factory=lambda: dict(THE_ASKED_DECK))
     sources: list[Source] | None = None
     arrange: Callable[[Hosts], None] = nothing_happens
@@ -455,11 +452,11 @@ def drive(scenario: Scenario = Scenario()) -> Run:
         else:
             await scenario.delay(gateway, hosts_made[0], seconds)
 
-    with a_served_origin(lambda: a_loopback_server(service.app())) as origin:
+    with service:
         hosts = two_hosts(
             copresenter=a_surface_factory(
                 SurfaceFakes(
-                    settings=settings_over(origin),
+                    settings=settings_over(service.origin),
                     gateway=gateway,
                     limiter=limiter,
                     delay=wait,

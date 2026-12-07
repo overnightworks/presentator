@@ -10,9 +10,9 @@ from dataclasses import dataclass, field
 from typing import Any, Final
 
 from agents.backend.fake_gateway import completion
-from fastapi import FastAPI, Request, WebSocket
+from fastapi import FastAPI, Request
 from fastapi.responses import StreamingResponse
-from speech_client import realtime_wire
+from speech_client.testing import Say, SessionAnswer, TakeAudio
 from starlette.responses import Response
 from wsproto import ConnectionType, WSConnection
 from wsproto.events import (
@@ -26,13 +26,12 @@ from wsproto.events import (
     Request as UpgradeRequest,
 )
 
-from tests.presentator.host.support.app_process import REFRESH_TOKEN_VARIABLE
-from tests.support.speech_service import (
-    FakeSpeechService,
-    a_completed,
+from tests.presentator.adapters.support.serving import (
     a_loopback_server,
     a_served_origin,
 )
+from tests.presentator.host.support.app_process import REFRESH_TOKEN_VARIABLE
+from tests.support.speech_answers import a_completed, a_speech_service
 
 _SECONDS: Final = 30
 _ANSWER: Final = "Ein Satz."
@@ -66,35 +65,20 @@ class HeldGateway:
         return StreamingResponse(events(), media_type="text/event-stream")
 
 
-async def _hears_what_is_said(socket_to_browser: WebSocket) -> None:
-    """Take the first audio of each hearing, answer it with a finished utterance."""
-    await socket_to_browser.accept()
-    await socket_to_browser.send_text(
-        realtime_wire.SessionCreated(
-            session=realtime_wire.TranscriptionSession(type="transcription")
-        ).model_dump_json()
-    )
-    await socket_to_browser.receive()
-    await socket_to_browser.receive()
-    await socket_to_browser.send_text(a_completed("Hallo").model_dump_json())
-    while (await socket_to_browser.receive())["type"] != "websocket.disconnect":
-        pass
-
-
 @contextmanager
 def a_gateway_and_a_speech_service(gateway: HeldGateway) -> Generator[dict[str, str]]:
-    """The environment that points an app at both, served for the block."""
+    """The environment that points an app at both, served for the block.
+
+    The speech service answers the first audio of each hearing with an utterance.
+    """
+    service = a_speech_service(SessionAnswer(TakeAudio(1), Say(a_completed("Hallo"))))
     with (
         a_served_origin(lambda: a_loopback_server(gateway.app())) as gateway_origin,
-        a_served_origin(
-            lambda: a_loopback_server(
-                FakeSpeechService(realtime=_hears_what_is_said).app()
-            )
-        ) as speech_origin,
+        service,
     ):
         yield {
             "PRESENTATOR_AGENT__GATEWAY__ORIGIN": gateway_origin,
-            "PRESENTATOR_SPEECH_SERVICE": speech_origin,
+            "PRESENTATOR_SPEECH_SERVICE": service.origin,
             REFRESH_TOKEN_VARIABLE: "a-refresh-token",
         }
 

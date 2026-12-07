@@ -6,6 +6,7 @@ from http import HTTPStatus
 from typing import Final
 
 import pytest
+from speech_client.testing import Close
 
 from tests.support.talk_drive import A_LINE, HeldByAnotherPod, a_talk
 
@@ -47,7 +48,7 @@ def test_the_lease_is_free_after_the_service_closed_the_hearing() -> None:
     with a_talk() as talk:
         talk.say(A_LINE)
         talk.next_sound()
-        talk.cues.close()
+        talk.session.play(Close())
 
         closed_with = talk.until_closed()
 

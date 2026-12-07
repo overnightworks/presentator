@@ -9,6 +9,7 @@ import anyio
 import pytest
 from agents.backend.fake_gateway import Reply, completion
 from speech_client import wire
+from speech_client.testing import AudioAnswer, Close
 from starlette.websockets import WebSocketDisconnect
 
 from presentator.api.copresenter import GENERIC_ANSWER_FAILURE
@@ -23,7 +24,7 @@ from tests.support.copresenter_support import TALK_ORIGIN, a_copresenter_talk_ho
 from tests.support.deck_text_support import A_DECK_TEXT, FakeDeckTexts
 from tests.support.failing_hearing import HearingFaultError
 from tests.support.log_lines import events_of, json_logged
-from tests.support.speech_service import a_refusal
+from tests.support.speech_answers import AN_UNAVAILABLE_REFUSAL
 from tests.support.talk_drive import (
     A_LINE,
     SENTENCES,
@@ -228,9 +229,9 @@ def test_a_line_heard_in_english_is_spoken_in_english() -> None:
         talk.say("Hello everyone.", language=wire.Language.EN)
         talk.next_sound()
 
-        (spoken, *_) = talk.instance.service.speak_requests
+        (spoken, *_) = talk.instance.service.speech_requests
 
-        assert json.loads(spoken.body)["language"] == "en"
+        assert spoken.request.language == wire.Language.EN
 
 
 def test_a_session_that_ends_while_a_sound_plays_stops_it_and_closes_in_order(
@@ -297,7 +298,7 @@ def test_a_deck_without_readable_words_closes_1011_and_asks_nothing(
 
 def test_a_talk_whose_hearing_ends_with_nothing_heard_closes_in_order() -> None:
     with a_talk() as talk:
-        talk.cues.close()
+        talk.session.play(Close())
 
         closed_with = talk.until_closed()
 
@@ -330,9 +331,7 @@ def test_a_speech_outage_ends_the_answer_and_the_next_line_still_wakes_a_decisio
     None
 ):
     with a_talk() as talk:
-        talk.instance.service.speak_answers.append(
-            a_refusal(wire.RefusalCode.UNAVAILABLE)
-        )
+        talk.instance.service.answer_speech(AN_UNAVAILABLE_REFUSAL, AudioAnswer())
         talk.say(A_LINE)
         talk.say("Noch eine Zeile.")
 

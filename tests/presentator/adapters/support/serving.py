@@ -3,15 +3,27 @@
 from __future__ import annotations
 
 import asyncio
+import re
 import socket
-from contextlib import suppress
+import threading
+from contextlib import (
+    AbstractAsyncContextManager,
+    asynccontextmanager,
+    contextmanager,
+    suppress,
+)
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, override
 
 import uvicorn
 from wsproto.utilities import LocalProtocolError
 
 if TYPE_CHECKING:
+    from collections.abc import AsyncGenerator, Callable, Generator
+
     from fastapi import FastAPI
+
+type Served = Callable[[], AbstractAsyncContextManager[str]]
 
 
 def loopback_listener() -> socket.socket:
@@ -75,3 +87,114 @@ class Serving:
         self._task.cancel()
         with suppress(asyncio.CancelledError):
             await self._task
+
+
+@asynccontextmanager
+async def a_loopback_server(app: FastAPI) -> AsyncGenerator[str]:
+    """Serve `app` on a loopback port for the block; yield its origin."""
+    listener = loopback_listener()
+    origin = origin_of(listener)
+    async with Serving(app, listener):
+        yield origin
+
+
+@contextmanager
+def a_served_origin(serving: Served) -> Generator[str]:
+    """Run `serving` from a thread of its own, for a caller with a loop of its own."""
+    ready = threading.Event()
+    served: list[str] = []
+    failed: list[BaseException] = []
+    stops: list[Callable[[], object]] = []
+
+    async def serve() -> None:
+        stop = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        stops.append(lambda: loop.call_soon_threadsafe(stop.set))
+        async with serving() as origin:
+            served.append(origin)
+            ready.set()
+            await stop.wait()
+
+    def run() -> None:
+        try:
+            asyncio.run(serve())
+        except BaseException as error:
+            failed.append(error)
+            ready.set()
+            raise
+
+    thread = threading.Thread(target=run, daemon=True)
+    thread.start()
+    ready.wait(10)
+    try:
+        assert served, failed
+        yield served[0]
+    finally:
+        stops[0]()
+        thread.join(10)
+
+
+def _content_length_of(head: bytes) -> int:
+    matched = re.search(rb"content-length: *(\d+)", head, re.IGNORECASE)
+    return int(matched[1]) if matched else 0
+
+
+@dataclass(frozen=True, slots=True)
+class RawPeer:
+    """Answers whatever bytes a scenario gives on every connection, then closes."""
+
+    answer: bytes
+
+    async def _serve(
+        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
+        # The whole request is read first, so closing cannot reset the client's
+        # socket before it has taken the answer.
+        head = await reader.readuntil(b"\r\n\r\n")
+        await reader.readexactly(_content_length_of(head))
+        writer.write(self.answer)
+        await writer.drain()
+        writer.close()
+
+    @asynccontextmanager
+    async def serving(self) -> AsyncGenerator[str]:
+        """Serve for the block; yield the origin a client reaches it at."""
+        listener = loopback_listener()
+        origin = origin_of(listener)
+        listener.listen()
+        listener.settimeout(0.0)
+        server = await asyncio.start_server(self._serve, sock=listener)
+        async with server:
+            yield origin
+
+
+@asynccontextmanager
+async def nobody_listens() -> AsyncGenerator[str]:
+    """Yield an origin nothing listens on, in a server's place."""
+    yield a_closed_port_origin()
+
+
+@asynccontextmanager
+async def never_answers() -> AsyncGenerator[str]:
+    """Yield an origin that takes connections and requests and never answers."""
+
+    async def hold(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        # Reading to the end lets the server close once the client has gone.
+        await reader.read()
+        writer.close()
+
+    listener = loopback_listener()
+    origin = origin_of(listener)
+    listener.listen()
+    listener.settimeout(0.0)
+    server = await asyncio.start_server(hold, sock=listener)
+    async with server:
+        yield origin
+
+
+def a_closed_port_origin() -> str:
+    """An origin nothing listens on."""
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
+        probe.bind(("127.0.0.1", 0))
+        host, port = probe.getsockname()
+    return f"http://{host}:{port}"

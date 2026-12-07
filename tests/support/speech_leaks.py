@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Final
 
 from agents.backend.fake_gateway import FakeGateway, completion
 from speech_client.relay import HopClose
 
+from tests.presentator.adapters.support.serving import RawPeer, nobody_listens
 from tests.support.copresenter_hosts import (
     Gateway,
     the_refresh_token_is_revoked,
@@ -15,38 +17,41 @@ from tests.support.copresenter_hosts import (
     the_session_ends_during_the_grant,
     the_token_thread_fails,
 )
-from tests.support.hearing_endings import HEARING_ENDS
+from tests.support.hearing_endings import HEARING_ENDS, Ending
+from tests.support.leak_support import PLANTED
 from tests.support.sign_in_support import refusing_workload_grants_as_the_package_does
+from tests.support.speech_answers import (
+    DRAINING,
+    HEALTH_FAILURES,
+    MALFORMED_PEERS,
+    SPEAK_FAILURES,
+    HealthAnswer,
+    SpeakAnswer,
+    a_completed,
+    a_delta,
+    a_marked_busy_at_the_upgrade,
+    a_marked_denial,
+    a_marked_error_event,
+    a_marked_failed_item,
+    a_service_speaking,
+    a_service_with_health,
+    a_speech_service,
+    sending_after_the_first_audio,
+)
 from tests.support.speech_drive import (
     ANSWER_SENTENCES,
     HEARD_WORDS,
     SpeechScenario,
-)
-from tests.support.speech_service import (
-    HEALTH_FAILURES,
-    MALFORMED_PEERS,
-    PLANTED,
-    SPEAK_FAILURES,
-    Answer,
-    FakeSpeechService,
-    Hear,
-    RawPeer,
-    Served,
-    a_completed,
-    a_delta,
-    a_marked_error_event,
-    a_marked_failed_item,
-    after_the_first_audio,
-    busy_at_the_upgrade,
-    denying,
-    draining,
-    nobody_listens,
-    one_after_another,
+    scenario_over,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from speech_client.testing import FakeSpeechService
+
+    from tests.presentator.adapters.support.serving import Served
+    from tests.support.speech_answers import UpgradeAnswer
     from tests.support.talk_support import Hosts
 
 
@@ -65,33 +70,37 @@ def refusing_as_the_package_does(hosts: Hosts) -> None:
     refusing_workload_grants_as_the_package_does(hosts.issuer)
 
 
-def _hearing_the_words() -> Hear:
+def _hearing_the_words() -> UpgradeAnswer:
     first, second = HEARD_WORDS
-    return after_the_first_audio(
+    return sending_after_the_first_audio(
         a_delta(first), a_delta(second), a_completed(f"{first} {second}")
     )
 
 
 def _with_service(
-    service: Callable[[], FakeSpeechService],
+    service: Callable[[], FakeSpeechService | RawPeer],
 ) -> Callable[[], SpeechScenario]:
-    return lambda: SpeechScenario(gateway=the_marked_answer, service=service())
+    return lambda: scenario_over(service(), the_marked_answer)
 
 
-def _with_speak_answer(answer: Answer) -> Callable[[], SpeechScenario]:
-    return _with_service(lambda: FakeSpeechService(speak_answers=[answer]))
+def _with_speak_answer(answer: SpeakAnswer) -> Callable[[], SpeechScenario]:
+    return _with_service(lambda: a_service_speaking(answer))
 
 
-def _with_realtime(realtime: Callable[[], Hear]) -> Callable[[], SpeechScenario]:
-    return _with_service(lambda: FakeSpeechService(realtime=realtime()))
+def _with_upgrades(*answers: UpgradeAnswer) -> Callable[[], SpeechScenario]:
+    return _with_service(lambda: a_speech_service(*answers))
 
 
-def _with_health_answer(answer: Answer) -> Callable[[], SpeechScenario]:
-    return _with_service(lambda: FakeSpeechService(health_answer=answer))
+def _with_health_answer(answer: HealthAnswer) -> Callable[[], SpeechScenario]:
+    return _with_service(lambda: a_service_with_health(answer))
 
 
 def _with_peer(peer: Served) -> Callable[[], SpeechScenario]:
     return lambda: SpeechScenario(gateway=the_marked_answer, peer=peer)
+
+
+def _with_ending(ending: Ending) -> Callable[[], SpeechScenario]:
+    return lambda: ending.scenario(the_marked_answer)
 
 
 def _arranged(arrange: Callable[[Hosts], None]) -> Callable[[], SpeechScenario]:
@@ -159,32 +168,36 @@ def _failing(
 
 
 LEAK_HEARINGS: Final[dict[str, LeakHearing]] = {
-    "good": LeakHearing(_with_realtime(_hearing_the_words), HopClose.NORMAL),
+    "good": LeakHearing(_with_upgrades(_hearing_the_words()), HopClose.NORMAL),
     **_failing(
         {
-            "marked-error-event": _with_realtime(
-                lambda: after_the_first_audio(a_marked_error_event())
+            "marked-error-event": _with_upgrades(
+                sending_after_the_first_audio(a_marked_error_event())
             ),
-            "marked-failed-then-error": _with_realtime(
-                lambda: after_the_first_audio(
+            "marked-failed-then-error": _with_upgrades(
+                sending_after_the_first_audio(
                     a_marked_failed_item(), a_marked_error_event()
                 )
             ),
         }
     ),
     **{
-        name: LeakHearing(_with_realtime(end.hear), end.close)
+        name: LeakHearing(_with_ending(end), end.close)
         for name, end in HEARING_ENDS.items()
     },
     "busy-marked": LeakHearing(
-        _with_realtime(lambda: busy_at_the_upgrade(marked=True)), HopClose.BUSY
+        _with_service(a_marked_busy_at_the_upgrade), HopClose.BUSY
     ),
     **_failing(
         {
-            f"denied-{status}": _with_realtime(
-                lambda status=status: denying(status, marked=True)
+            f"denied-{status.value}": _with_service(
+                lambda status=status: a_marked_denial(status)
             )
-            for status in (401, 403, 503)
+            for status in (
+                HTTPStatus.UNAUTHORIZED,
+                HTTPStatus.FORBIDDEN,
+                HTTPStatus.SERVICE_UNAVAILABLE,
+            )
         }
     ),
     **_failing(_malformed_peer_cases()),
@@ -196,9 +209,7 @@ LEAK_HEARINGS: Final[dict[str, LeakHearing]] = {
     "session-ends-at-the-reopening": LeakHearing(
         lambda: SpeechScenario(
             gateway=the_marked_answer,
-            service=FakeSpeechService(
-                realtime=one_after_another(draining(), _hearing_the_words())
-            ),
+            service=a_speech_service(DRAINING, _hearing_the_words()),
             arrange=the_session_ends_at_the_reopening,
         ),
         HopClose.NORMAL,

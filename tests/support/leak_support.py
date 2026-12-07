@@ -3,7 +3,9 @@
 import logging
 import traceback
 from collections.abc import Callable, Iterable, Mapping
-from typing import cast
+from typing import Final, cast
+
+PLANTED: Final = "planted-MARKER"
 
 
 def everything_shown(
