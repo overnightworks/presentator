@@ -1,8 +1,0 @@
-claim_id = "fc01566be75e42ed979a5d72029a2668"
-agent = "Claude d8b43301-53bd-49dd-96a9-bd0b6d48dde4"
-role = "builder"
-base = "5edca68578c1c2677539b169349039bb35d70543"
-branch = "claude/issue-1642-speech-client-0-32-0"
-scope = ["pyproject.toml", "tests/presentator/adapters/test_speech_speaking.py", "tests/presentator/host/test_copresenter_surface_hearing.py", "uv.lock"]
-opened_commit = "090980b4053617d90b154a2433cb7f3949c3c266"
-whole_reason = "One pin move and the two test calls its breaking change reaches."
