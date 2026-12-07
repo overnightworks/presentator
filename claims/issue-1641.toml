@@ -1,8 +1,0 @@
-claim_id = "dd8c20c7e736422e96da91a2c6ab4a80"
-agent = "Claude d8b43301-53bd-49dd-96a9-bd0b6d48dde4"
-role = "builder"
-base = "22903747848a4befacbf63479b735cbbda491c7b"
-branch = "claude/issue-1641-webauth-v0-58-0"
-scope = ["pyproject.toml", "tests/presentator", "tests/support", "uv.lock"]
-opened_commit = "d605c1e0d361f56f884e1e5abd4816cca76a4f32"
-whole_reason = "One webauth pin move: the import path, the cookie-name reads and the fake's private reads change together in every user, or the suite runs against two webauth versions."
