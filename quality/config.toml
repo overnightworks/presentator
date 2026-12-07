@@ -2,12 +2,6 @@
 mandatory_jobs = ["Python: architecture, lint, types", "Python: tests", "Frontend: lint, types, tests, deck build", "Lobby: lint, types, tests, drive", "Coverage report", "Container image", "Build worker: k3d pod"]
 
 [[gate.loosened]]
-what = "adapter import baseline removed"
-item = "#1615"
-date = 2026-12-07
-reason = "no test module imports an adapter any more: the last four api modules lose their adapter imports and their real-build and gateway cases run in the adapters and host layers, so the counted exception ends and the check imports rule holds every core test to no adapter"
-
-[[gate.loosened]]
 what = 'mandatory job "Co-presenter: lint, tests" removed'
 item = "#477"
 date = 2026-10-24
