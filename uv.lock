@@ -736,7 +736,7 @@ requires-dist = [
     { name = "httpx2", specifier = "==2.16.2" },
     { name = "overnightworks-agents", extras = ["backend", "mcp-server", "voice"], git = "https://github.com/overnightworks/agents?rev=v0.101.0" },
     { name = "overnightworks-logline", git = "https://github.com/overnightworks/logline?rev=v1.15.0" },
-    { name = "overnightworks-speech-client", git = "https://github.com/overnightworks/speech?subdirectory=packages%2Fclient&rev=v0.30.0" },
+    { name = "overnightworks-speech-client", git = "https://github.com/overnightworks/speech?subdirectory=packages%2Fclient&rev=v0.31.0" },
     { name = "overnightworks-tandem", git = "https://github.com/overnightworks/tandem?rev=v0.17.0" },
     { name = "overnightworks-webauth", extras = ["postgres", "redis"], git = "https://github.com/overnightworks/webauth?rev=v0.57.0" },
     { name = "psycopg", extras = ["binary"], specifier = "==3.3.9" },
@@ -767,8 +767,8 @@ dev = [
 
 [[package]]
 name = "overnightworks-speech-client"
-version = "0.30.0"
-source = { git = "https://github.com/overnightworks/speech?subdirectory=packages%2Fclient&rev=v0.30.0#ac660cab3e11b29b2f2a8c61701ead1041475445" }
+version = "0.31.0"
+source = { git = "https://github.com/overnightworks/speech?subdirectory=packages%2Fclient&rev=v0.31.0#19f1f95b800cc8bf2e451d5c7bf2045119a9705d" }
 dependencies = [
     { name = "overnightworks-logline" },
     { name = "pydantic" },
