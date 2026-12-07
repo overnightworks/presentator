@@ -1,0 +1,8 @@
+claim_id = "93f43e23d95447a4bd7e81e8d7ef5d04"
+agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
+role = "builder"
+base = "052339050473539b5ef60323ffd2e97dda987ad8"
+branch = "claude/issue-1616-design-0-48-table-border"
+scope = ["frontend/package.json", "frontend/pnpm-lock.yaml", "frontend/src/app.css", "frontend/src/lib/words", "frontend/src/routes/(lobby)/settings/sources/+page.svelte", "packages/slidev/package.json", "packages/slidev/pnpm-lock.yaml", "packages/slidev/words", "pyproject.toml", "src/presentator/contracts/words.py", "uv.lock"]
+opened_commit = "0b4dec3049d523aeaa86cd235f72b39d2afdfb1b"
+whole_reason = "One design pin move and the stopgap it ends."
