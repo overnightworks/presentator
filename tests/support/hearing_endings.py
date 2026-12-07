@@ -3,30 +3,72 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
-from speech_client import wire
+from fastapi import FastAPI, WebSocket
+from speech_client import realtime_wire, wire
 from speech_client.relay import HopClose
-
-from tests.support.speech_service import (
-    AN_ITEM,
-    PLANTED,
-    Hear,
-    after_the_first_audio,
-    crashing_after_the_first_audio,
-    one_after_another,
-    refusing,
+from speech_client.testing import (
+    Close,
+    Drop,
+    SessionAnswer,
+    TakeAudio,
 )
 
+from tests.presentator.adapters.support.serving import a_loopback_server
+from tests.support.leak_support import PLANTED
+from tests.support.speech_answers import (
+    AN_ITEM,
+    AN_UNAVAILABLE_REFUSAL,
+    a_speech_service,
+)
 
-def _marked_frames_the_parser_refuses() -> dict[str, Hear]:
+if TYPE_CHECKING:
+    from speech_client.testing import FakeSpeechService
+
+    from tests.presentator.adapters.support.serving import Served
+    from tests.support.speech_answers import UpgradeAnswer
+
+
+def _cut_after_the_first_audio(cut: Close | Drop) -> tuple[UpgradeAnswer, ...]:
+    """A session cut after its first audio, and an upgrade the service then refuses."""
+    return (
+        SessionAnswer(TakeAudio(1), cut),
+        AN_UNAVAILABLE_REFUSAL,
+    )
+
+
+def _raw_text_frame_service(text: str) -> Served:
+    """A service that, after the first audio, sends `text` as one frame and closes.
+
+    The kit's fake says only frames the wire allows; this remnant of the former
+    fake says one it does not, until the kit can.
+    """
+    app = FastAPI()
+
+    async def realtime(socket_to_browser: WebSocket) -> None:
+        await socket_to_browser.accept()
+        await socket_to_browser.send_text(
+            realtime_wire.SessionCreated(
+                session=realtime_wire.TranscriptionSession(type="transcription")
+            ).model_dump_json()
+        )
+        await socket_to_browser.receive()
+        await socket_to_browser.receive()
+        await socket_to_browser.send_text(text)
+        await socket_to_browser.close()
+
+    app.add_api_websocket_route(wire.REALTIME_PATH, realtime)
+    return lambda: a_loopback_server(app)
+
+
+def _marked_frames_the_parser_refuses() -> dict[str, Served]:
     return {
-        "unknown-event": after_the_first_audio(
+        "unknown-event": _raw_text_frame_service(
             json.dumps({"type": "unknown.event", "event_id": PLANTED})
         ),
-        "invalid-payload": after_the_first_audio(
+        "invalid-payload": _raw_text_frame_service(
             json.dumps(
                 {
                     "type": "conversation.item.input_audio_transcription.delta",
@@ -36,7 +78,7 @@ def _marked_frames_the_parser_refuses() -> dict[str, Hear]:
                 }
             )
         ),
-        "non-json-frame": after_the_first_audio(f"not json at all {PLANTED}"),
+        "non-json-frame": _raw_text_frame_service(f"not json at all {PLANTED}"),
     }
 
 
@@ -44,41 +86,35 @@ def _marked_frames_the_parser_refuses() -> dict[str, Hear]:
 class Ending:
     """How a service ends a hearing, and how the browser's hearing closes.
 
-    `hear` builds the service's handler anew for each scenario: a handler that
-    steps through upgrades keeps that state to one scenario.
+    `answers` are what the kit's fake answers the upgrades with; a `peer` serves
+    instead where the kit's fake cannot.
     """
 
-    hear: Callable[[], Hear]
     close: HopClose
+    answers: tuple[UpgradeAnswer, ...] = ()
+    peer: Served | None = None
 
-
-def _refusing_after(cut: Callable[[], Hear]) -> Callable[[], Hear]:
-    """A session cut after its first audio, and an upgrade the service then refuses."""
-    return lambda: one_after_another(cut(), refusing(wire.RefusalCode.UNAVAILABLE))
+    def service(self) -> FakeSpeechService:
+        """The kit's fake, answering the upgrades as this ending does."""
+        return a_speech_service(*self.answers)
 
 
 HEARING_ENDS: Final[dict[str, Ending]] = {
     "closes-1000": Ending(
-        lambda: after_the_first_audio(close_code=1000, close_reason=PLANTED),
-        HopClose.NORMAL,
+        HopClose.NORMAL, (SessionAnswer(TakeAudio(1), Close(reason=PLANTED)),)
     ),
     **{
         f"closes-{code}": Ending(
-            _refusing_after(
-                lambda code=code: after_the_first_audio(
-                    close_code=code, close_reason=PLANTED
-                )
-            ),
             HopClose.SERVICE_FAILED,
+            _cut_after_the_first_audio(Close(code, PLANTED)),
         )
         for code in (1009, 1011, 1013)
     },
     "peer-crashes-mid-session": Ending(
-        _refusing_after(crashing_after_the_first_audio),
-        HopClose.SERVICE_FAILED,
+        HopClose.SERVICE_FAILED, _cut_after_the_first_audio(Drop())
     ),
     **{
-        name: Ending(lambda hear=hear: hear, HopClose.SERVICE_FAILED)
-        for name, hear in _marked_frames_the_parser_refuses().items()
+        name: Ending(HopClose.SERVICE_FAILED, peer=peer)
+        for name, peer in _marked_frames_the_parser_refuses().items()
     },
 }

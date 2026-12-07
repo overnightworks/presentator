@@ -10,6 +10,7 @@ from typing import Any, Final, cast
 import pytest
 from agents.backend.fake_gateway import completion, tool_call, tool_round
 from speech_client import wire
+from speech_client.testing import Say
 
 from presentator.api.copresenter_talk import (
     PlayedFrame,
@@ -20,7 +21,8 @@ from presentator.api.copresenter_talk import (
 )
 from presentator.contracts.copresenter import Audio, UnreadableTalkMessageError
 from tests.support.log_lines import events_of, json_logged
-from tests.support.speech_service import a_delta
+from tests.support.speech_answers import a_delta
+from tests.support.speech_drive import appended_audio
 from tests.support.talk_drive import (
     A_LINE,
     SENTENCES,
@@ -133,25 +135,18 @@ def test_binary_frames_reach_the_service_unchanged_with_text_frames_between_them
     None
 ):
     with a_talk() as talk:
-        talk.microphone(b"one")
+        talk.microphone(b"one!")
         talk.shown(2)
-        talk.microphone(b"two")
+        talk.microphone(b"two!")
 
-        audio = [
-            event["audio"]
-            for event in talk.instance.service.events
-            if event["type"] == "input_audio_buffer.append"
-        ]
+        audio = appended_audio(talk.instance.service)
 
-    assert audio[-2:] == [
-        base64.b64encode(b"one").decode("ascii"),
-        base64.b64encode(b"two").decode("ascii"),
-    ]
+    assert audio[-2:] == [b"one!", b"two!"]
 
 
 def test_each_transcript_goes_down_as_one_heard_frame() -> None:
     with a_talk() as talk:
-        talk.cues.send(a_delta("Hallo zu"))
+        talk.session.play(Say(a_delta("Hallo zu")))
         talk.say(A_LINE, language=wire.Language.EN)
 
         interim, final = talk.frame(), talk.frame()

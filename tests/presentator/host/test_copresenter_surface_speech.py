@@ -9,7 +9,6 @@ import logging
 import re
 import subprocess
 import sys
-import threading
 from http import HTTPStatus
 from pathlib import Path
 from typing import TYPE_CHECKING, Final
@@ -17,13 +16,13 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from agents.backend.fake_gateway import FakeGateway, completion
-from fastapi import WebSocket
-from fastapi.responses import JSONResponse
 from logline import REQUEST_EVENT, StepTimer, unit_trace
 from speech_client import wire
+from speech_client.testing import AudioAnswer
 from starlette.websockets import WebSocketDisconnect
 
 from presentator.api.auth import START_SIGN_IN_PATH
+from tests.presentator.adapters.support.serving import nobody_listens
 from tests.support.copresenter_hosts import (
     ACCESS,
     ROTATED,
@@ -33,7 +32,7 @@ from tests.support.copresenter_hosts import (
     the_token_endpoint_goes_down,
 )
 from tests.support.copresenter_support import HEARING
-from tests.support.leak_support import everything_shown
+from tests.support.leak_support import PLANTED, everything_shown
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_BROWSERS_HEADERS,
@@ -42,7 +41,18 @@ from tests.support.lobby import (
 )
 from tests.support.log_lines import LogLine, json_logged
 from tests.support.sign_in_support import workload_scopes
+from tests.support.speech_answers import (
+    A_CUT_WAV,
+    A_WAV,
+    HEALTH_FAILURES,
+    a_completed,
+    a_health,
+    a_service_with_health,
+    a_speech_service,
+    sending,
+)
 from tests.support.speech_drive import (
+    FIRST_AUDIO,
     ORIGIN,
     THE_ASKED_DECK,
     WORKLOAD,
@@ -52,6 +62,7 @@ from tests.support.speech_drive import (
     ask_and_leave_at_the_first_speak,
     ask_over,
     assert_nothing_shows,
+    scenario_over,
     who_over,
     without_the_lines_sub,
 )
@@ -59,20 +70,6 @@ from tests.support.speech_leaks import (
     LEAK_ASKS,
     LEAK_HEALTH,
     refusing_every_workload_grant,
-)
-from tests.support.speech_service import (
-    A_WAV,
-    HEALTH_FAILURES,
-    PLANTED,
-    SPEAK_FAILURES,
-    FakeSpeechService,
-    Hear,
-    a_chunked_wav,
-    a_completed,
-    a_health_document,
-    a_held_wav,
-    nobody_listens,
-    sending,
 )
 from tests.support.talk_support import A, Hosts
 
@@ -105,7 +102,7 @@ def _spoken_wavs(body: str) -> list[bytes]:
 
 
 def test_sentences_are_spoken_in_order_with_both_tokens_and_the_wav_unchanged() -> None:
-    service = FakeSpeechService()
+    service = a_speech_service()
     scenario = SpeechScenario(
         gateway=_say("Erster Satz. Zweiter Satz. Dritter."), service=service
     )
@@ -113,14 +110,12 @@ def test_sentences_are_spoken_in_order_with_both_tokens_and_the_wav_unchanged() 
         run = ask_over(instance)
 
     assert run.response.status_code == HTTPStatus.OK
-    assert [
-        json.loads(request.body)["input"] for request in service.speak_requests
-    ] == [
+    assert [asked.request.input for asked in service.speech_requests] == [
         "Erster Satz.",
         "Zweiter Satz.",
         "Dritter.",
     ]
-    for request in service.speak_requests:
+    for request in service.speech_requests:
         assert request.headers["authorization"] == f"Bearer {ACCESS}"
         assert request.headers[wire.WORKLOAD_TOKEN_HEADER.lower()] == WORKLOAD
     assert _spoken_wavs(run.response.text) == [A_WAV] * THREE_SENTENCES
@@ -128,9 +123,8 @@ def test_sentences_are_spoken_in_order_with_both_tokens_and_the_wav_unchanged() 
 
 
 def test_a_speak_failure_keeps_what_was_spoken_and_ends_with_the_plain_error() -> None:
-    service = FakeSpeechService(
-        speak_answers=[a_chunked_wav, SPEAK_FAILURES["cut-body"]]
-    )
+    service = a_speech_service()
+    service.answer_speech(AudioAnswer(), A_CUT_WAV)
     scenario = SpeechScenario(
         gateway=_say("Erster Satz. Zweiter Satz."), service=service
     )
@@ -164,13 +158,13 @@ def test_a_speak_past_its_deadline_ends_with_the_plain_error() -> None:
 def test_an_answer_ending_in_punctuation_only_speaks_the_rest_and_ends_in_error() -> (
     None
 ):
-    service = FakeSpeechService()
+    service = a_speech_service()
     scenario = SpeechScenario(gateway=_say("Erster Satz. …"), service=service)
     with a_speech_instance(scenario) as instance:
         run = ask_over(instance)
 
     assert run.events.count("audio") == 1
-    assert len(service.speak_requests) == 1
+    assert len(service.speech_requests) == 1
     assert run.error_payload() == _THE_PLAIN_ERROR
     assert "…" not in everything_shown(run.logged, instance.errors)
 
@@ -206,7 +200,8 @@ def test_an_ask_writes_its_hops_and_its_answer_under_the_requests_trace(
 def test_a_failed_speech_call_ends_the_answer_as_a_warning_on_the_request_trace(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    service = FakeSpeechService(speak_answers=[SPEAK_FAILURES["cut-body"]])
+    service = a_speech_service()
+    service.answer_speech(A_CUT_WAV)
     scenario = SpeechScenario(gateway=_say("Erster Satz."), service=service)
     with a_speech_instance(scenario) as instance:
         capsys.readouterr()
@@ -224,31 +219,23 @@ def test_a_failed_speech_call_ends_the_answer_as_a_warning_on_the_request_trace(
     assert spoken["trace_id"] == answer["trace_id"] == request["trace_id"]
 
 
-def _one_turn_ended_by_silence(turn: str) -> Hear:
-    """The service's side of one turn: its wait line in the turn's trace, its final."""
-    send_the_final = sending(a_completed("Hallo.", traceparent=turn))
-
-    async def realtime(socket_to_browser: WebSocket) -> None:
-        with unit_trace(turn):
-            StepTimer("turn_end_wait.ended", logging.getLogger("speech_service")).end()
-        await send_the_final(socket_to_browser)
-
-    return realtime
-
-
 def test_a_heard_and_answered_turn_gives_the_answer_start_figure(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     turn = f"00-{'3' * 32}-{'4' * 16}-01"
     scenario = SpeechScenario(
         gateway=_say("Erster Satz."),
-        service=FakeSpeechService(realtime=_one_turn_ended_by_silence(turn)),
+        service=a_speech_service(sending(a_completed("Hallo.", traceparent=turn))),
     )
     with a_speech_instance(scenario) as instance:
         capsys.readouterr()
         with json_logged(capsys) as logged:
             with instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket:
-                socket.send_bytes(b"first")
+                with unit_trace(turn):
+                    StepTimer(
+                        "turn_end_wait.ended", logging.getLogger("speech_service")
+                    ).end()
+                socket.send_bytes(FIRST_AUDIO)
                 (final,) = [
                     frame for frame in _frames_until_closed(socket) if frame["final"]
                 ]
@@ -298,9 +285,8 @@ def test_who_says_a_ready_service_is_ready_to_hear() -> None:
 
 
 def test_who_says_hearing_still_loading_even_when_the_voice_is_not_ready() -> None:
-    body = a_health_document(hearing_ready=False, voice_ready=False)
-    service = FakeSpeechService(health_answer=lambda: JSONResponse(body))
-    with a_speech_instance(SpeechScenario(service=service)) as instance:
+    service = a_service_with_health(a_health(hearing_ready=False, voice_ready=False))
+    with a_speech_instance(scenario_over(service)) as instance:
         response, _logged = who_over(instance)
 
     assert response.status_code == HTTPStatus.OK
@@ -308,8 +294,8 @@ def test_who_says_hearing_still_loading_even_when_the_voice_is_not_ready() -> No
 
 
 def test_who_answers_503_for_a_health_that_cannot_say_ready() -> None:
-    service = FakeSpeechService(health_answer=HEALTH_FAILURES["non-200-marked"])
-    with a_speech_instance(SpeechScenario(service=service)) as instance:
+    service = a_service_with_health(HEALTH_FAILURES["non-200-marked"])
+    with a_speech_instance(scenario_over(service)) as instance:
         status = _who_status(instance)
 
     assert status == HTTPStatus.SERVICE_UNAVAILABLE
@@ -332,7 +318,7 @@ def test_a_refused_workload_grant_ends_the_ask_in_503_before_any_stream(
         run = ask_over(instance)
 
     assert run.response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
-    assert not instance.service.speak_requests
+    assert not instance.service.speech_requests
     assert PLANTED not in everything_shown(run.logged, instance.errors)
     assert run.response.json() == {"detail": "Co-presenter unavailable"}
 
@@ -397,7 +383,7 @@ def test_a_refusal_at_the_speech_read_answers_before_the_stream_and_frees_the_ti
     with a_speech_instance() as instance:
         at_the_second_refresh(instance.hosts, act)
         run = ask_over(instance)
-        spoken_by_then = len(instance.service.speak_requests)
+        spoken_by_then = len(instance.service.speech_requests)
         again = ask_over(instance)
 
     assert run.response.status_code == status
@@ -426,15 +412,14 @@ def test_both_hosts_sign_in_naming_exactly_the_configured_speech_scope(
 def test_a_browser_leaving_mid_answer_starts_no_later_speak_and_frees_the_ticket() -> (
     None
 ):
-    arrived = threading.Event()
-    release = threading.Event()
-    service = FakeSpeechService(speak_answers=[a_held_wav(arrived, release)])
+    service = a_speech_service()
+    service.answer_speech(AudioAnswer(held_before=0), AudioAnswer())
     scenario = SpeechScenario(
         gateway=_say("Erster Satz. Zweiter Satz. Dritter."), service=service
     )
     with a_speech_instance(scenario) as instance:
-        asyncio.run(ask_and_leave_at_the_first_speak(instance, arrived, release))
-        spoken_when_it_left = len(service.speak_requests)
+        asyncio.run(ask_and_leave_at_the_first_speak(instance))
+        spoken_when_it_left = len(service.speech_requests)
         again = ask_over(instance)
 
     assert spoken_when_it_left == 1

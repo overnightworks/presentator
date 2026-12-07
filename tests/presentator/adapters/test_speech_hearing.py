@@ -9,6 +9,12 @@ from typing import TYPE_CHECKING
 import pytest
 from speech_client import realtime_wire, wire
 from speech_client.relay import HOP_FRAME_BYTES, HopClose
+from speech_client.testing import (
+    Say,
+    SessionAnswer,
+    UpgradeAsked,
+    wait_until,
+)
 
 from presentator.adapters.speech import SpeechHearing
 from presentator.contracts.copresenter import (
@@ -20,28 +26,24 @@ from presentator.contracts.words import LANGUAGES, Language
 from presentator.ports.copresenter import Hearing
 from tests.support.instance_settings import the_speech_voices
 from tests.support.log_lines import events_of, json_logged
-from tests.support.speech_service import (
+from tests.support.speech_answers import (
     AN_ITEM,
-    FakeSpeechService,
-    Hear,
-    RecordedRequest,
+    DRAINING,
     a_completed,
     a_delta,
     a_failed_item,
-    a_loopback_server,
-    accept_and_hold,
+    a_speech_service,
     an_error_event,
     busy_at_the_upgrade,
-    draining,
-    one_after_another,
     sending,
-    sending_then_reading,
 )
 
 pytestmark = pytest.mark.integration
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+
+    from speech_client.testing import FakeSpeechService, RefusalAnswer
 
 
 @dataclass
@@ -65,9 +67,6 @@ class MintedTokens:
         )
 
 
-_CLOSE_WAIT_SECONDS = 10
-
-
 @dataclass
 class ASilentBrowser:
     """A browser socket that sends its queued frames, then nothing.
@@ -89,21 +88,20 @@ class ASilentBrowser:
 
 
 async def _heard_through(
-    realtime: Hear,
+    *answers: SessionAnswer | RefusalAnswer,
     browser: ASilentBrowser | None = None,
     tokens: MintedTokens | None = None,
     fake: FakeSpeechService | None = None,
 ) -> tuple[list[HearingTranscript], ASilentBrowser]:
-    fake = fake or FakeSpeechService()
-    fake.realtime = realtime
+    fake = fake or a_speech_service(*answers)
     browser = browser or ASilentBrowser()
     transcripts: list[HearingTranscript] = []
 
     async def heard(transcript: HearingTranscript) -> None:
         transcripts.append(transcript)
 
-    async with a_loopback_server(fake.app()) as origin:
-        await SpeechHearing(origin, voices=the_speech_voices()).relay(
+    with fake:
+        await SpeechHearing(fake.origin, voices=the_speech_voices()).relay(
             Hearing(
                 browser=browser,
                 language="de",
@@ -219,7 +217,7 @@ def test_a_frame_that_breaks_the_hop_rules_closes_the_browser_with_one_warning(
     browser = ASilentBrowser(sends=[frame])
 
     with json_logged(capsys) as logged:
-        asyncio.run(_heard_through(accept_and_hold, browser))
+        asyncio.run(_heard_through(browser=browser))
 
     assert browser.closed_with == [close]
     (session,) = events_of(logged, "hearing_session.ended")
@@ -236,16 +234,15 @@ class _CallerFaultError(Exception):
 
 
 def test_a_fault_of_the_caller_passes_through_and_closes_the_service_side() -> None:
-    fake = FakeSpeechService()
-    fake.realtime = sending_then_reading(fake, a_delta("Ha"))
+    fake = a_speech_service(SessionAnswer(Say(a_delta("Ha"))))
 
-    async def scenario() -> list[str]:
+    async def scenario() -> list[bool]:
         async def heard(transcript: HearingTranscript) -> None:
             del transcript
             raise _CallerFaultError
 
-        async with a_loopback_server(fake.app()) as origin:
-            hearing = SpeechHearing(origin, voices=the_speech_voices())
+        with fake:
+            hearing = SpeechHearing(fake.origin, voices=the_speech_voices())
             relaying = hearing.relay(
                 Hearing(
                     browser=ASilentBrowser(),
@@ -257,10 +254,13 @@ def test_a_fault_of_the_caller_passes_through_and_closes_the_service_side() -> N
             )
             with pytest.raises(_CallerFaultError):
                 await relaying
-            assert await asyncio.to_thread(fake.closed.wait, _CLOSE_WAIT_SECONDS)
-            return fake.closes
+            await asyncio.to_thread(
+                wait_until,
+                lambda: fake.sessions and all(one.closed for one in fake.sessions),
+            )
+            return [one.closed for one in fake.sessions]
 
-    assert asyncio.run(scenario()) == ["closed"]
+    assert asyncio.run(scenario()) == [True]
 
 
 def test_a_fault_of_the_token_source_fails_the_pending_opening_and_passes_through(
@@ -281,7 +281,7 @@ def test_a_fault_of_the_token_source_fails_the_pending_opening_and_passes_throug
     assert session["outcome"] == "failed"
 
 
-def _presented(upgrade: RecordedRequest) -> tuple[str, str]:
+def _presented(upgrade: UpgradeAsked) -> tuple[str, str]:
     headers = upgrade.headers
     return headers[wire.WORKLOAD_TOKEN_HEADER.lower()], headers[
         wire.AUTHORIZATION_HEADER.lower()
@@ -289,15 +289,10 @@ def _presented(upgrade: RecordedRequest) -> tuple[str, str]:
 
 
 def test_each_opening_presents_the_tokens_its_source_minted_for_it() -> None:
-    fake = FakeSpeechService()
+    fake = a_speech_service(DRAINING, DRAINING, sending(a_completed("Wieder da.")))
     tokens = MintedTokens()
-    realtime = one_after_another(
-        draining(), draining(), sending(a_completed("Wieder da."))
-    )
 
-    transcripts, browser = asyncio.run(
-        _heard_through(realtime, tokens=tokens, fake=fake)
-    )
+    transcripts, browser = asyncio.run(_heard_through(tokens=tokens, fake=fake))
 
     assert transcripts == [_final("Wieder da.")]
     assert browser.closed_with == [HopClose.NORMAL]
@@ -309,10 +304,8 @@ def test_each_opening_presents_the_tokens_its_source_minted_for_it() -> None:
 def test_a_hearing_writes_one_session_line_and_one_line_per_opening(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    realtime = one_after_another(draining(), sending(a_completed("Wieder da.")))
-
     with json_logged(capsys) as logged:
-        asyncio.run(_heard_through(realtime))
+        asyncio.run(_heard_through(DRAINING, sending(a_completed("Wieder da."))))
 
     (session,) = events_of(logged, "hearing_session.ended")
     assert (
@@ -336,7 +329,7 @@ def test_a_hearing_the_service_never_reopens_fails_after_each_attempt_fails(
 ) -> None:
     with json_logged(capsys) as logged:
         transcripts, browser = asyncio.run(
-            _heard_through(one_after_another(draining(), busy_at_the_upgrade()))
+            _heard_through(DRAINING, busy_at_the_upgrade())
         )
 
     assert transcripts == []
@@ -364,15 +357,11 @@ def test_tokens_that_cannot_be_read_end_the_hearing_as_a_service_failure(
     failing_call: int,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    fake = FakeSpeechService()
+    fake = a_speech_service(DRAINING, sending(a_completed("Nie gehört.")))
 
     with json_logged(capsys) as logged:
         transcripts, browser = asyncio.run(
-            _heard_through(
-                one_after_another(draining(), sending(a_completed("Nie gehört."))),
-                tokens=MintedTokens(failing_call=failing_call),
-                fake=fake,
-            )
+            _heard_through(tokens=MintedTokens(failing_call=failing_call), fake=fake)
         )
 
     assert transcripts == []

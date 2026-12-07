@@ -12,11 +12,11 @@ from typing import TYPE_CHECKING, Final
 import pytest
 from agents.backend.fake_gateway import completion, tool_call, tool_round
 from logline import StepTimer, unit_trace
-from speech_client import wire
+from speech_client.testing import AudioAnswer
 
 from presentator.api.copresenter import SILENT_ANSWER, AnswerFailure
 from tests.support.log_lines import events_of, json_logged
-from tests.support.speech_service import a_refusal
+from tests.support.speech_answers import AN_UNAVAILABLE_REFUSAL
 from tests.support.talk_drive import (
     A_LINE,
     SENTENCES,
@@ -129,9 +129,7 @@ def test_an_answer_never_spoken_ends_failed_unspoken_and_the_next_line_still_wak
 ) -> None:
     with json_logged(capsys) as logged, a_talk() as talk:
         if speech_outage:
-            talk.instance.service.speak_answers.append(
-                a_refusal(wire.RefusalCode.UNAVAILABLE)
-            )
+            talk.instance.service.answer_speech(AN_UNAVAILABLE_REFUSAL, AudioAnswer())
         talk.say(A_LINE, traceparent=_A_TURN)
         if not speech_outage:
             talk.played(talk.next_sound()["id"], "refused")

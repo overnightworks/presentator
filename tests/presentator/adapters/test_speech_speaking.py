@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 from typing import TYPE_CHECKING, Final
 
 import pytest
@@ -16,17 +15,17 @@ from presentator.contracts.copresenter import (
     SpeechTokens,
 )
 from presentator.contracts.words import LANGUAGES, Language
+from tests.presentator.adapters.support.serving import RawPeer, a_closed_port_origin
 from tests.support.instance_settings import the_speech_voices
+from tests.support.leak_support import PLANTED
 from tests.support.log_lines import json_logged
-from tests.support.speech_service import (
+from tests.support.speech_answers import (
     A_WAV,
     MALFORMED_PEERS,
-    PLANTED,
     SPEAK_FAILURES,
-    FakeSpeechService,
-    RawPeer,
-    a_closed_port_origin,
-    a_loopback_server,
+    a_service_speaking,
+    a_speech_service,
+    an_origin_of,
 )
 
 pytestmark = pytest.mark.integration
@@ -35,79 +34,76 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from speech_client.speak import SpeakOutcome
+    from speech_client.testing import FakeSpeechService
 
 TOKENS = SpeechTokens(person="person-token-MARKER", workload="workload-token-MARKER")
 SENTENCE = "Ein Satz, bitte."
 
 
 def speak_against(
-    fake: FakeSpeechService,
+    service: FakeSpeechService | RawPeer,
     language: Language = "de",
     voices: Mapping[Language, wire.VoiceId] | None = None,
 ) -> bytes:
-    async def scenario() -> bytes:
-        async with a_loopback_server(fake.app()) as origin:
-            return await SpeechSpeaking(
-                origin, voices=voices or the_speech_voices()
-            ).speak(SENTENCE, language, TOKENS)
-
-    return asyncio.run(scenario())
+    with an_origin_of(service) as origin:
+        speaking = SpeechSpeaking(origin, voices=voices or the_speech_voices())
+        return asyncio.run(speaking.speak(SENTENCE, language, TOKENS))
 
 
 def test_the_audio_passes_through_unchanged() -> None:
-    assert speak_against(FakeSpeechService()) == A_WAV
+    assert speak_against(a_speech_service()) == A_WAV
 
 
 def test_the_request_names_the_format_and_exactly_the_sentence() -> None:
-    fake = FakeSpeechService()
+    fake = a_speech_service()
 
     speak_against(fake)
 
-    (request,) = fake.speak_requests
-    body = json.loads(request.body)
-    assert body["response_format"] == wire.ResponseFormat.WAV.value
-    assert body["input"] == SENTENCE
+    (asked,) = fake.speech_requests
+    assert asked.request.response_format is wire.ResponseFormat.WAV
+    assert asked.request.input == SENTENCE
 
 
 @pytest.mark.parametrize("language", list(LANGUAGES))
 def test_the_request_names_the_voice_of_the_answers_language_and_that_language(
     language: Language,
 ) -> None:
-    fake = FakeSpeechService()
+    fake = a_speech_service()
 
     speak_against(fake, language)
 
-    (request,) = fake.speak_requests
-    body = json.loads(request.body)
-    assert body["voice"] == the_speech_voices()[language]
-    assert body["language"] == language
+    (asked,) = fake.speech_requests
+    assert asked.request.voice == the_speech_voices()[language]
+    assert asked.request.language == language
 
 
 @pytest.mark.parametrize("language", list(LANGUAGES))
 def test_a_voice_of_several_languages_speaks_the_answers_language(
     language: Language,
 ) -> None:
-    fake = FakeSpeechService()
+    fake = a_speech_service()
     voices = dict.fromkeys(LANGUAGES, wire.VoiceId.RYAN)
 
     assert speak_against(fake, language, voices) == A_WAV
 
-    (request,) = fake.speak_requests
-    body = json.loads(request.body)
-    assert (body["voice"], body["language"]) == (wire.VoiceId.RYAN, language)
+    (asked,) = fake.speech_requests
+    assert (asked.request.voice, asked.request.language) == (
+        wire.VoiceId.RYAN,
+        language,
+    )
 
 
 def test_the_request_carries_both_tokens_in_the_clients_headers() -> None:
-    fake = FakeSpeechService()
+    fake = a_speech_service()
 
     speak_against(fake)
 
-    (request,) = fake.speak_requests
+    (asked,) = fake.speech_requests
     sent = wire.token_headers(
         workload_token=TOKENS.workload, person_token=TOKENS.person
     )
     for name, value in sent.items():
-        assert request.headers[name.lower()] == value
+        assert asked.headers[name.lower()] == value
 
 
 _REFUSED: Final = ("failed", "refused", "error")
@@ -140,10 +136,10 @@ def test_the_table_of_speak_failure_lines_names_every_failure() -> None:
 def test_every_refusal_or_broken_answer_is_unavailable(
     case: str, expected: tuple[str, str, str], capsys: pytest.CaptureFixture[str]
 ) -> None:
-    fake = FakeSpeechService(speak_answers=[SPEAK_FAILURES[case]])
+    service = a_service_speaking(SPEAK_FAILURES[case])
 
     with json_logged(capsys) as logged, pytest.raises(CoPresenterUnavailableError):
-        speak_against(fake)
+        speak_against(service)
 
     (line,) = [one for one in logged.lines if one["event"] == "speak.ended"]
     actual = (line["outcome"], line["reason"], line["level"])
@@ -172,15 +168,8 @@ def test_a_language_outside_the_offered_ones_is_a_fault_of_its_sender() -> None:
 
 @pytest.mark.parametrize("case", MALFORMED_PEERS)
 def test_a_malformed_answer_is_unavailable(case: str) -> None:
-    async def scenario() -> None:
-        async with RawPeer(MALFORMED_PEERS[case]).serving() as origin:
-            await SpeechSpeaking(origin, voices=the_speech_voices()).speak(
-                SENTENCE, "de", TOKENS
-            )
-
-    running = scenario()
     with pytest.raises(CoPresenterUnavailableError):
-        asyncio.run(running)
+        speak_against(RawPeer(MALFORMED_PEERS[case]))
 
 
 @pytest.mark.parametrize("outcome", [PastDeadline(), OverCap()], ids=repr)
@@ -202,23 +191,22 @@ def test_a_speak_the_client_ended_at_its_own_bound_is_unavailable(
 def test_a_sentence_the_wire_cannot_carry_is_one_chain_free_unavailable_error(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    fake = FakeSpeechService()
+    fake = a_speech_service()
 
     async def scenario() -> None:
-        async with a_loopback_server(fake.app()) as origin:
-            await SpeechSpeaking(origin, voices=the_speech_voices()).speak(
-                "…", "de", TOKENS
-            )
+        await SpeechSpeaking(fake.origin, voices=the_speech_voices()).speak(
+            "…", "de", TOKENS
+        )
 
-    running = scenario()
     with (
+        fake,
         json_logged(capsys) as logged,
         pytest.raises(CoPresenterUnavailableError) as refused,
     ):
-        asyncio.run(running)
+        asyncio.run(scenario())
 
     assert (refused.value.__cause__, refused.value.__context__) == (None, None)
-    assert not fake.speak_requests
+    assert not fake.speech_requests
     (line,) = [one for one in logged.lines if one["event"] == "speak.ended"]
     assert (line["event"], line["reason"]) == ("speak.ended", "sentence_unsendable")
     assert "…" not in logged.text
