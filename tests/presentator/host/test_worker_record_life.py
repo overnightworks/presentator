@@ -11,6 +11,7 @@ import pytest
 
 from presentator.host import worker
 from presentator.host.worker_serving import (
+    REPLY_SECONDS,
     UPLOAD_SECONDS,
     LifeEnd,
     hand_over,
@@ -45,26 +46,48 @@ def test_the_watchdog_is_re_armed_before_the_record_is_sealed_and_passed_unread(
 
 UPLOAD_WAIT = 1
 STEP_WAIT = 2
+SENDER_WAIT = 3
 
 CONSUMERS = {
-    "the re-arm": {"arm_takes": 0.3},
-    "the seal": {"seal_takes": 0.4},
-    "the upload child's spawn": {"upload_spawn_takes": 0.35},
-    "the upload child's gate check": {"inspection_takes": 0.5},
-    "the upload child's release": {"release_takes": 0.25},
+    "the re-arm": (UPLOAD_WAIT, UPLOAD_SECONDS, {"arm_takes": 0.3}),
+    "the seal": (UPLOAD_WAIT, UPLOAD_SECONDS, {"seal_takes": 0.4}),
+    "the upload child's spawn": (
+        UPLOAD_WAIT,
+        UPLOAD_SECONDS,
+        {"upload_spawn_takes": 0.35},
+    ),
+    "the upload child's gate check": (
+        UPLOAD_WAIT,
+        UPLOAD_SECONDS,
+        {"inspection_takes": 0.5},
+    ),
+    "the upload child's release": (
+        UPLOAD_WAIT,
+        UPLOAD_SECONDS,
+        {"release_takes": 0.25},
+    ),
+    "the sender's spawn": (SENDER_WAIT, REPLY_SECONDS, {"send_spawn_takes": 0.35}),
+    "the sender's gate check": (SENDER_WAIT, REPLY_SECONDS, {"inspection_takes": 0.5}),
+    "the sender's release": (SENDER_WAIT, REPLY_SECONDS, {"release_takes": 0.25}),
 }
 
 
-@pytest.mark.parametrize("consumed", CONSUMERS.values(), ids=CONSUMERS.keys())
-def test_the_upload_wait_is_what_remains_of_the_budget_taken_at_the_accepted_exit(
-    connection: socket.socket, listener: socket.socket, consumed: dict[str, float]
+@pytest.mark.parametrize(
+    ("wait_index", "budget", "consumed"), CONSUMERS.values(), ids=CONSUMERS.keys()
+)
+def test_a_phase_wait_is_what_remains_of_its_budget_after_setup(
+    connection: socket.socket,
+    listener: socket.socket,
+    wait_index: int,
+    budget: float,
+    consumed: dict[str, float],
 ) -> None:
     life = accepted_life(**consumed)
 
     hand_over(connection, life.serving(), ACCEPT_TIME, listener=listener)
 
     [taken] = consumed.values()
-    assert life.budgets_waited[UPLOAD_WAIT] == pytest.approx(UPLOAD_SECONDS - taken)
+    assert life.budgets_waited[wait_index] == pytest.approx(budget - taken)
 
 
 def test_an_upload_budget_spent_before_the_spawn_prevents_the_spawn(

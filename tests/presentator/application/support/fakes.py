@@ -533,7 +533,29 @@ class FakeDeckStore:
 
 
 @dataclass
-class HeldDeckFolders:
+class HeldGate:
+    """A gate a test opens and closes, so overlapping calls are visible."""
+
+    entered: threading.Event = field(default_factory=threading.Event)
+    release: threading.Event = field(default_factory=threading.Event)
+    calls: int = 0
+    at_once: int = 0
+    inside: int = 0
+    counting: threading.Lock = field(default_factory=threading.Lock)
+
+    def pass_through(self) -> None:
+        with self.counting:
+            self.calls += 1
+            self.inside += 1
+            self.at_once = max(self.at_once, self.inside)
+        self.entered.set()
+        self.release.wait(PATIENCE.total_seconds())
+        with self.counting:
+            self.inside -= 1
+
+
+@dataclass
+class HeldDeckFolders(HeldGate):
     """A mirror read a test opens and closes, so overlapping reads are visible.
 
     Every read waits for the test to release it, and the double counts how many
@@ -541,19 +563,13 @@ class HeldDeckFolders:
     """
 
     found: tuple[DeckFolder, ...] = ()
-    entered: threading.Event = field(default_factory=threading.Event)
-    release: threading.Event = field(default_factory=threading.Event)
-    reads: int = 0
-    at_once: int = 0
-    inside: int = 0
-    counting: threading.Lock = field(default_factory=threading.Lock)
+
+    @property
+    def reads(self) -> int:
+        return self.calls
 
     def folders(self, source: Source) -> SourcePoll:
-        self._enter()
-        self.entered.set()
-        self.release.wait(PATIENCE.total_seconds())
-        with self.counting:
-            self.inside -= 1
+        self.pass_through()
         return SourcePoll(folders=self.found, commit=_A_FETCHED_COMMIT, failure=None)
 
     def forget(self, source: Source) -> PurePosixPath | None:
@@ -562,12 +578,6 @@ class HeldDeckFolders:
 
     def forget_all_but(self, sources: Iterable[Source]) -> None:
         del sources
-
-    def _enter(self) -> None:
-        with self.counting:
-            self.reads += 1
-            self.inside += 1
-            self.at_once = max(self.at_once, self.inside)
 
 
 def split_after_terminators(text: str) -> tuple[str, ...]:
