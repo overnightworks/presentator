@@ -153,9 +153,8 @@ deck. Without a bearer the cookie session and its CSRF check decide.
 
 **Proof.** A test sits at the layer that owns the behaviour: pure logic runs with fakes at the
 ports, an adapter against a temporary real dependency, routes through the real app in `TestClient`.
-The core is `application`, `ports`, `contracts` and `api`; their tests import no adapter except the
-modules marked `imports_adapter`, which `quality/baseline.toml` counts, and a test module that
-reaches an adapter carries `integration`.
+The core is `application`, `ports`, `contracts` and `api`; their tests import no adapter, and a test
+module that reaches an adapter carries `integration`.
 A delegated agent proves a person's flow at a surface; a leak fails the run.
 
 ## 6. Constraints and reasons

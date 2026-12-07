@@ -61,7 +61,6 @@ addopts = "--strict-config --strict-markers --import-mode=importlib --durations=
 markers = [
   "live: journeys of the lobby and the talk that platform's live-check runs against a live origin (mise run live:journeys), never in CI",
   "integration: a test module that reaches an adapter",
-  "imports_adapter: a core test module that still reaches an adapter, counted in quality/baseline.toml",
 ]
 pythonpath = ["."]
 testpaths = ["tests"]

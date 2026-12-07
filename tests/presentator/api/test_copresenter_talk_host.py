@@ -14,7 +14,6 @@ from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.contracts.models import Role, User
 from tests.presentator.application.support.fakes import FakeDeckStore
-from tests.support.copresenter_hosts import two_hosts_with_a_copresenter
 from tests.support.copresenter_support import (
     HEARING,
     POLICY_VIOLATION,
@@ -23,6 +22,7 @@ from tests.support.copresenter_support import (
     ManualDeadline,
     PrivateFakes,
     a_copresenter_talk_host,
+    two_hosts_with_a_copresenter,
     who,
 )
 from tests.support.lobby import (
@@ -35,8 +35,6 @@ from tests.support.lobby import (
     hand_cookies_to,
 )
 from tests.support.talk_support import A_DECK, MEMBER, A, Hosts, two_hosts
-
-pytestmark = pytest.mark.imports_adapter
 
 if TYPE_CHECKING:
     from fastapi.testclient import TestClient

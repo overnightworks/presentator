@@ -8,7 +8,6 @@ from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
-from httpx2 import Response
 
 from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.contracts.decks import (
@@ -23,6 +22,7 @@ from tests.support.deck_page_support import (
     a_build,
     a_builder_serving,
     a_deck_store,
+    assert_the_app_under_not_found,
 )
 from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
@@ -35,10 +35,7 @@ from tests.support.lobby import (
     a_configured_source,
 )
 from tests.support.lobby_app import a_lobby, a_signed_in_lobby
-from tests.support.swapped_build import a_swapped_build
-from tests.support.talk_support import ONLY_THIS_TEST_WROTE_IT, a_talk_host, two_hosts
-
-pytestmark = pytest.mark.imports_adapter
+from tests.support.talk_support import a_talk_host, two_hosts
 
 _ADDRESS: Final = "git@heimserver:decks.git"
 _PAGE: Final = f"/deck/{SLUG}"
@@ -47,17 +44,6 @@ _PRESENTER: Final = f"/deck/{SLUG}/presenter/"
 _PDF: Final = f"/deck/{SLUG}/pdf"
 _PDF_TYPE: Final = "application/pdf"
 _SAVED_AS: Final = f'attachment; filename="{SLUG}.pdf"'
-_A_BROWSER: Final = {"accept": "text/html"}
-_NO_SUCH_ADDRESS: Final = "/no-such-page"
-
-
-def assert_the_app_under_not_found(client: TestClient, answer: Response) -> None:
-    """The answer is the lobby app's own shell, refused, and hands over no file."""
-    shell = client.get(_NO_SUCH_ADDRESS, headers=_A_BROWSER)
-    assert answer.status_code == HTTPStatus.NOT_FOUND
-    assert answer.headers["content-type"].startswith("text/html")
-    assert "content-disposition" not in answer.headers
-    assert answer.content == shell.content
 
 
 @pytest.fixture
@@ -263,65 +249,6 @@ def test_a_deck_address_answers_the_login_to_anyone_who_is_not_signed_in(
     assert refused.status_code == HTTPStatus.FOUND
     assert refused.headers["location"] == login_redirect
     assert TITLE not in refused.text
-
-
-def a_secret_a_link_may_point_at(tmp_path: Path) -> Path:
-    """A directory holding the secret under every name a build file has."""
-    secret = tmp_path / "secret"
-    secret.mkdir()
-    for name in ("deck.pdf", "app.js", "index.html"):
-        (secret / name).write_text(ONLY_THIS_TEST_WROTE_IT, encoding="utf-8")
-    return secret
-
-
-@pytest.mark.parametrize(
-    ("replaced", "host", "address"),
-    [
-        ("deck.pdf", A_BROWSERS_ADDRESS, _PDF),
-        ("talk/assets/app.js", A_TALK_ADDRESS, f"{_PROJECTOR}assets/app.js"),
-        ("talk/assets", A_TALK_ADDRESS, f"{_PROJECTOR}assets/app.js"),
-        ("talk", A_TALK_ADDRESS, f"{_PROJECTOR}assets/app.js"),
-        ("talk/index.html", A_TALK_ADDRESS, _PRESENTER),
-    ],
-    ids=["the pdf", "an asset", "a directory on the way", "the talk", "the page"],
-)
-def test_a_link_laid_after_the_build_was_adopted_delivers_no_byte_of_its_target(
-    tmp_path: Path,
-    replaced: str,
-    host: str,
-    address: str,
-) -> None:
-    given, run = a_swapped_build(tmp_path, slug=SLUG)
-    signed_in = two_hosts(given=given).signed_in_at(host)
-    secret = a_secret_a_link_may_point_at(tmp_path)
-    target = run / replaced
-    if target.is_dir():
-        shutil.rmtree(target)
-        target.symlink_to(secret)
-    else:
-        target.unlink()
-        target.symlink_to(secret / target.name)
-
-    refused = signed_in.get(address)
-
-    assert ONLY_THIS_TEST_WROTE_IT not in refused.text
-    assert refused.headers["content-type"] != _PDF_TYPE
-    if replaced.startswith("talk/assets"):
-        assert refused.status_code == HTTPStatus.NOT_FOUND
-        assert refused.json() == {"detail": HTTPStatus.NOT_FOUND.phrase}
-
-
-def test_a_pdf_replaced_by_a_link_answers_as_if_it_were_missing(
-    tmp_path: Path,
-) -> None:
-    given, run = a_swapped_build(tmp_path, slug=SLUG)
-    signed_in = two_hosts(given=given).signed_in_at(A_BROWSERS_ADDRESS)
-    (run / "deck.pdf").unlink()
-    (run / "deck.pdf").symlink_to(a_secret_a_link_may_point_at(tmp_path) / "deck.pdf")
-
-    refused = signed_in.get(_PDF)
-
-    assert_the_app_under_not_found(signed_in, refused)
 
 
 def test_a_deck_removed_by_reconciliation_answers_not_found_until_it_returns() -> None:
