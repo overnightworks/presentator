@@ -1,0 +1,7 @@
+claim_id = "f56dfab19c7047108a0435aa6ccc7b79"
+agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
+role = "builder"
+base = "bccbf5ce24fcf6675f0c0de5e22d61e9fb0a5584"
+branch = "claude/issue-1617-one-fakes-type"
+scope = ["packages/slidev/e2e/media-fakes.ts", "packages/slidev/e2e/room-notice.browser.spec.ts"]
+opened_commit = "1cb4992cd69c629384d549fafba7db7e121c63dc"
