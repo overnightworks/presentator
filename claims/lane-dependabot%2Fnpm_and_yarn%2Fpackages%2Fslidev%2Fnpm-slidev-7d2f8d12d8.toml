@@ -1,7 +1,0 @@
-claim_id = "c0b06a3c5f2d4235bfda8cc6bcbdbf18"
-agent = "Claude d8b43301-53bd-49dd-96a9-bd0b6d48dde4"
-role = "builder"
-base = "4ea7062a0253cc997e54ac40674da3a432fb192c"
-branch = "dependabot/npm_and_yarn/packages/slidev/npm-slidev-7d2f8d12d8"
-scope = ["packages/slidev/package.json", "packages/slidev/pnpm-lock.yaml"]
-opened_commit = "8ccaac0c4afb2afaf310af559291ce55de8d2ea5"
