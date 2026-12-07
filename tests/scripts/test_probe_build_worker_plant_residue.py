@@ -15,7 +15,7 @@ def test_a_plant_that_cannot_change_identity_exits_1_without_running_the_command
     tmp_path: Path,
 ) -> None:
     ran = tmp_path / "ran"
-    planted = subprocess.run(  # noqa: S603
+    planted = subprocess.run(
         (sys.executable, "-I", "-", "process", "1:1", "touch", str(ran)),
         input=PLANTER.read_text(),
         capture_output=True,
