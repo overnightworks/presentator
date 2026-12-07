@@ -1,8 +1,0 @@
-claim_id = "b7416789632a438fb54fdf8a84a932b1"
-agent = "antigravity-e7a98c23"
-role = "builder"
-base = "22903747848a4befacbf63479b735cbbda491c7b"
-branch = "antigravity-e7a98c23/issue-1643-clear-test-twins"
-scope = ["quality/baseline.toml", "tests/presentator/adapters/test_sentences.py", "tests/presentator/adapters/test_speech_speaking.py", "tests/presentator/host/test_config_realm.py", "tests/presentator/host/test_main.py", "tests/presentator/host/test_worker_mounts.py", "tests/scripts/test_probe_build_worker_k3d_web.py"]
-opened_commit = "cbd9af3a74d1afc181013caf015fafb465d38bef"
-whole_reason = "All six test modules carrying same-file test_twins entries and their cleared baseline entries move together to bring test twins to zero in one landing."
