@@ -1,23 +1,6 @@
 # Measured by `quality check --fix`. Entries only ever go down.
 
-[function_lines."tests/presentator/adapters/test_decks.py"]
-"test_renewing_an_ssh_deploy_key_replaces_only_that_sources_encrypted_pair" = 64
-
-[clones."tests/presentator/adapters/support/build_worker_support.py"]
-tree_of = [["tests/presentator/adapters/test_build_wire_walk.py", "tree_of"]]
-
-[clones."tests/presentator/api/test_source_api_check.py"]
-test_a_malformed_check_is_the_validation_answer_without_what_was_sent = [["tests/presentator/api/test_source_api_create.py", "test_a_malformed_create_is_the_validation_answer_without_what_was_sent"]]
-
-[clones."tests/presentator/application/support/fakes.py"]
-"HeldDeckFolders._enter" = [["tests/presentator/host/test_polling.py", "HeldRefresh._enter"]]
-
-[clones."tests/presentator/host/test_worker_entries_chain.py"]
-sandbox = [["tests/presentator/host/test_worker_upload_chain.py", "sandbox"]]
-test_a_nested_upload_over_a_controller_gets_status_built_talk_entries_end_and_eof = [["tests/presentator/host/test_worker_reply_chain.py", "test_a_valid_upload_over_a_controller_gets_status_built_talk_entries_end_and_eof"]]
-
-[clones."tests/presentator/host/test_worker_record_life.py"]
-test_the_upload_wait_is_what_remains_of_the_budget_taken_at_the_accepted_exit = [["tests/presentator/host/test_worker_reply.py", "test_the_sender_wait_is_what_remains_of_the_reply_budget"]]
+[clones]
 
 [adapter_imports]
 

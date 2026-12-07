@@ -9,13 +9,11 @@ import pytest
 from presentator.host import worker_serving
 from presentator.host.worker_serving import LifeEnd
 from presentator.host.worker_wire import WireExit
-from tests.presentator.host.support.controller_life import controller_life
 from tests.presentator.host.support.worker_life import (
     PATH,
     LifeScenario,
     run_life,
 )
-from tests.support import step_support
 from tests.support import worker_support as support
 from tests.support.worker_chain import SLEEPER, WAIT_SECONDS, ChainSpawn
 
@@ -39,22 +37,6 @@ time.sleep(120)
 def sandbox(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     monkeypatch.setenv("PATH", PATH)
     return tmp_path
-
-
-def test_a_valid_upload_over_a_controller_gets_status_built_talk_entries_end_and_eof(
-    volume: Path, tmp_path: Path
-) -> None:
-    life = controller_life(volume, tmp_path, support.VALID_STEP + support.END)
-
-    assert life.reply == (
-        support.STATUS
-        + support.OUTCOME_BUILT
-        + support.talk_entries(step_support.TALK_INDEX)
-    )
-    assert life.exit_status == 0
-    assert life.roles == ["idle", "upload", "step", "send"]
-    assert life.announced_pid == life.step_pid
-    assert not life.present_after_exit
 
 
 def test_the_deck_a_fake_sender_sees_is_0755_and_its_exit_sent_ends_the_life_consumed(

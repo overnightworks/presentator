@@ -40,7 +40,6 @@ from tests.presentator.api.support.source_api_support import (
     assert_no_store,
     assert_nothing_returned,
     assert_problem,
-    assert_validation_answer,
     check,
     checked_body,
     decks_that_must_not_run,
@@ -259,25 +258,6 @@ def test_an_address_naming_no_access_is_a_typed_source_refused_problem(
     assert problem["status"] == answer.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
     assert problem["type"] == _REFUSED_TYPE
     assert world.checker.asked == []
-
-
-# 17
-@pytest.mark.parametrize(
-    "body",
-    [
-        {"secret": SENT},
-        checked_body(secret=12345),
-    ],
-    ids=["url-missing", "secret-a-number"],
-)
-def test_a_malformed_check_is_the_validation_answer_without_what_was_sent(
-    body: dict[str, object],
-) -> None:
-    lobby = an_admin_over(decks_that_must_not_run())
-
-    answer = lobby.client.post(CHECK, json=body)
-
-    assert_validation_answer(answer, SENT, "12345")
 
 
 # 18

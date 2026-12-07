@@ -4,7 +4,7 @@ import os
 import socket
 import stat
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
 
@@ -67,16 +67,6 @@ CAPPED_UPLOADS = {
 }
 
 
-@pytest.fixture
-def sandbox(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Iterator[Path]:
-    monkeypatch.setenv("PATH", PATH)
-    previous = os.umask(CONTROLLER_UMASK)
-    try:
-        yield tmp_path
-    finally:
-        os.umask(previous)
-
-
 def modes_below(deck: Path) -> dict[str, tuple[int, int]]:
     return {
         str(path.relative_to(deck)): (
@@ -88,15 +78,19 @@ def modes_below(deck: Path) -> dict[str, tuple[int, int]]:
 
 
 def test_a_nested_upload_through_the_real_roles_is_stored_0755_and_0644(
-    sandbox: Path,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    deck = sandbox / "deck"
-
-    life = run_life(
-        support.VALID_STEP + NESTED_UPLOAD,
-        ChainSpawn(programs={"send": [EXITING_SENT]}),
-        LifeScenario(work=sandbox),
-    )
+    monkeypatch.setenv("PATH", PATH)
+    deck = tmp_path / "deck"
+    previous = os.umask(CONTROLLER_UMASK)
+    try:
+        life = run_life(
+            support.VALID_STEP + NESTED_UPLOAD,
+            ChainSpawn(programs={"send": [EXITING_SENT]}),
+            LifeScenario(work=tmp_path),
+        )
+    finally:
+        os.umask(previous)
 
     assert life.life_end == LifeEnd.CONSUMED
     assert modes_below(deck) == {
@@ -171,10 +165,17 @@ def assert_refused_upload_closes(
     assert [line.split()[1] for line in lines] == ["idle", "upload"]
 
 
-def test_a_nested_upload_over_a_controller_gets_status_built_talk_entries_end_and_eof(
-    volume: Path, tmp_path: Path
+@pytest.mark.parametrize(
+    "upload",
+    [
+        pytest.param(support.END, id="end-only upload"),
+        pytest.param(NESTED_UPLOAD, id="nested upload"),
+    ],
+)
+def test_a_valid_upload_over_a_controller_gets_status_built_talk_entries_end_and_eof(
+    volume: Path, tmp_path: Path, upload: bytes
 ) -> None:
-    life = controller_life(volume, tmp_path, support.VALID_STEP + NESTED_UPLOAD)
+    life = controller_life(volume, tmp_path, support.VALID_STEP + upload)
 
     assert life.reply == (
         support.STATUS
