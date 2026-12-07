@@ -170,6 +170,7 @@ def test_an_unknown_subject_answers_zero_and_creates_nothing() -> None:
     assert counts(dry) == _NOTHING
     assert counts(real) == _NOTHING
     assert instance.state() == before
+    assert instance.users.get("nobody-at-all") is None
 
 
 def test_a_person_owning_no_source_is_erased_without_waiting_for_a_refresh() -> None:

@@ -266,8 +266,7 @@ def test_an_unknown_subject_answers_zero_and_creates_no_row() -> None:
     assert answer.status_code == HTTPStatus.OK
     assert {one["count"] for one in answer.json()["kinds"]} == {0}
     assert scene.state() == before
-    assert scene.instance.users.get(THE_PERSON.id) is not None
-    assert scene.instance.users.get(ANOTHER.id) is not None
+    assert scene.instance.users.get("nobody-at-all") is None
 
 
 def test_a_running_build_answers_409_deletes_nothing_and_leaves_the_lock_free() -> None:
