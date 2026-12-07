@@ -1,5 +1,5 @@
 claim_id = "d51769d9fbd9465c86f218b94afe8854"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
+agent = "Claude d8b43301-53bd-49dd-96a9-bd0b6d48dde4"
 role = "builder"
 base = "052339050473539b5ef60323ffd2e97dda987ad8"
 branch = "claude/issue-1624-speech-fake-to-kit"
