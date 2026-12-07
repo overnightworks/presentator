@@ -13,11 +13,11 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from presentator.agent.backend import GatewayAnswerer, copresenter_gateway
 from presentator.api.copresenter import (
     CoPresenterSurface,
     add_copresenter_routes,
 )
+from presentator.application.copresenter import CoPresenterUse
 from presentator.contracts.models import Role, User
 from tests.presentator.agent.support.transports import HeldTransport
 from tests.presentator.application.support.ask_leases import (
@@ -27,8 +27,13 @@ from tests.presentator.application.support.ask_leases import (
 from tests.presentator.application.support.fakes import (
     FakeDeckStore,
     FrozenClock,
+    RecordingAudit,
 )
-from tests.support.copresenter_hosts import RecordingLimiter
+from tests.support.copresenter_hosts import (
+    RecordingLimiter,
+    SurfaceFakes,
+    a_surface_factory,
+)
 from tests.support.copresenter_support import (
     A_DECK,
     AN_ANSWER_DEADLINE_SECONDS,
@@ -36,6 +41,7 @@ from tests.support.copresenter_support import (
     QUESTION,
     SPOKEN_QUESTION,
     TALK_ORIGIN,
+    FakePersonAccess,
     PrivateFakes,
     a_copresenter_talk_host,
     a_use,
@@ -44,8 +50,9 @@ from tests.support.copresenter_support import (
     receive_then_wait_forever,
     the_admins_decks,
 )
-from tests.support.instance_settings import an_agent_config
-from tests.support.lobby import A_TALK_ADDRESS, ADMIN, NOW, a_relying_party
+from tests.support.instance_settings import a_settings
+from tests.support.lobby import A_TALK_ADDRESS, ADMIN, NOW, a_talk_auth
+from tests.support.scene_stores import held_in_memory
 
 pytestmark = pytest.mark.integration
 
@@ -129,27 +136,37 @@ async def _ask_and_disconnect_before_the_body_is_sent(app: ASGIApp) -> None:
     await app(scope, receive, send)
 
 
+def _with_the_admission_answering_for_the_session(
+    use: CoPresenterUse,
+) -> CoPresenterUse:
+    """The routes' admission is a fixed session, which holds no stored session."""
+    return replace(use, person_access=FakePersonAccess())
+
+
 def _a_hanging_app(
     gateway: HeldTransport,
     limiter: AskLimiter,
     admission: Callable[[object], FixedSession | None],
-    fakes: PrivateFakes | None = None,
     decks: FakeDeckStore | None = None,
 ) -> FastAPI:
     app = FastAPI()
+    sessions = held_in_memory(RecordingAudit()).stores.sessions
+    surface = a_surface_factory(
+        SurfaceFakes(
+            settings=a_settings(),
+            gateway=gateway,
+            limiter=limiter,
+            delay=asyncio.sleep,
+            errors=[],
+            stand_in=_with_the_admission_answering_for_the_session,
+        )
+    )
     add_copresenter_routes(
         app,
-        surface=CoPresenterSurface(
-            use=replace(
-                a_use(fakes or PrivateFakes(), decks or the_admins_decks()),
-                answers=GatewayAnswerer(
-                    copresenter_gateway(an_agent_config(), transport=gateway),
-                    a_relying_party(FrozenClock(instant=NOW)),
-                ),
-            ),
-            limiter=limiter,
-            browser_origin=A_TALK_ADDRESS,
-            deadline_seconds=AN_ANSWER_DEADLINE_SECONDS,
+        surface=surface(
+            decks or the_admins_decks(),
+            sessions,
+            a_talk_auth(FrozenClock(instant=NOW), sessions=sessions),
         ),
         admission=admission,
     )
@@ -197,8 +214,7 @@ def test_the_auth_and_deck_lookup_of_the_admission_run_off_the_event_loop_thread
 
     gateway = HeldTransport()
     decks = _DecksReadOnThreads(kept=the_admins_decks().kept)
-    fakes = PrivateFakes()
-    app = _a_hanging_app(gateway, FakeAskLimiter(), admission, fakes, decks)
+    app = _a_hanging_app(gateway, FakeAskLimiter(), admission, decks)
 
     asyncio.run(_ask_and_leave_while_the_gateway_holds(app, gateway))
 
