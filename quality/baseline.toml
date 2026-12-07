@@ -2,8 +2,6 @@
 
 [clones]
 
-[adapter_imports]
-
 [test_twins]
 "tests/conftest.py" = { helpers = 1 }
 "tests/presentator/adapters/test_build_wire_walk.py" = { helpers = 1 }
