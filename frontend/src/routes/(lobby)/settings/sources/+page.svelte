@@ -156,31 +156,7 @@
 	.toast {
 		margin-bottom: 16px;
 	}
-	.sources {
-		width: 100%;
-		border-collapse: collapse;
-		background: var(--surface);
-		/* A collapsed table border takes half its width out of the rows, which Firefox reports as overflow. */
-		box-shadow: 0 0 0 1px var(--border);
-	}
-	.sources th,
-	.sources td {
-		padding: 12px 16px;
-		text-align: left;
-		vertical-align: middle;
-		border-bottom: 1px solid var(--border);
-	}
-	.sources tbody tr:last-child td {
-		border-bottom: none;
-	}
-	.sources th {
-		background: var(--bg-deep);
-		font-size: 13px;
-		font-weight: 400;
-		color: var(--text-muted);
-	}
 	.sources code {
-		display: block;
 		overflow-wrap: anywhere;
 	}
 	.source a {
