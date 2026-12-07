@@ -704,9 +704,10 @@ export async function openPresenterAt(
   path: string,
   width: number,
   prepare: (page: Page) => Promise<void> = async () => undefined,
+  height = 900,
 ) {
   const browser = await launchBrowser()
-  const page = await browser.newPage({ viewport: { width, height: 900 } })
+  const page = await browser.newPage({ viewport: { width, height } })
   page.setDefaultTimeout(5_000)
   await installCspGuard(page)
   await installCoverageReport(page)
@@ -729,9 +730,10 @@ export async function openPageIn(
   url: string,
   width: number,
   prepare: (page: Page) => Promise<void> = async () => undefined,
+  height = 900,
 ) {
   const page = await context.newPage()
-  await page.setViewportSize({ width, height: 900 })
+  await page.setViewportSize({ width, height })
   page.setDefaultTimeout(5_000)
   await installCspGuard(page)
   await installCoverageReport(page)
@@ -756,8 +758,8 @@ export async function freezePage(page: Page) {
   }
 }
 
-export async function openPresenter(width: number, colorScheme: 'light' | 'dark' = 'light') {
-  return openPresenterAt(state.origin, '/presenter/1', width, (prepared) => prepared.emulateMedia({ colorScheme }))
+export async function openPresenter(width: number, colorScheme: 'light' | 'dark' = 'light', height = 900) {
+  return openPresenterAt(state.origin, '/presenter/1', width, (prepared) => prepared.emulateMedia({ colorScheme }), height)
 }
 
 

@@ -19,7 +19,7 @@ vi.setConfig({ testTimeout: 90_000 })
 // The render pass: every overlay surface that shows words, in each catalog
 // language, at the kit's standard sizes.
 const LANGUAGES = ['de', 'en'] as const
-const CASES = LANGUAGES.flatMap((language) => standardSizes.map(({ width }) => ({ language, width })))
+const CASES = LANGUAGES.flatMap((language) => standardSizes.map(({ width, height }) => ({ language, width, height })))
 type Language = (typeof LANGUAGES)[number]
 
 const otherLanguage = (language: Language): Language => (language === 'de' ? 'en' : 'de')
@@ -68,10 +68,10 @@ async function expectRendersWell(page: Page, root: string, language: Language, e
 
 // The controls follow the account's language; the deck's is the other one,
 // so that a room notice or a control in the wrong language shows.
-async function inControls(language: Language, width: number, expectedWord: string, show: (page: Page) => Promise<void>) {
+async function inControls(language: Language, width: number, height: number, expectedWord: string, show: (page: Page) => Promise<void>) {
   state.interfaceLanguage = language
   state.whoLanguage = otherLanguage(language)
-  const { browser, page } = await openPresenter(width)
+  const { browser, page } = await openPresenter(width, 'light', height)
   try {
     await page.locator(`${CONTROLS_ROOT}[aria-label]`).waitFor({ state: 'visible' })
     await show(page)
@@ -85,12 +85,12 @@ const switchOn = (page: Page, language: Language) =>
   page.getByRole('switch', { name: wordsOf[language]['controls.switch'] }).click()
 
 describe('the overlay render pass', () => {
-  it.each(CASES)('shows the idle controls in $language at $width px without cut-off or unworded text', async ({ language, width }) => {
-    await inControls(language, width, wordsOf[language]['controls.presenterOff'], async () => undefined)
+  it.each(CASES)('shows the idle controls in $language at $width px without cut-off or unworded text', async ({ language, width, height }) => {
+    await inControls(language, width, height, wordsOf[language]['controls.presenterOff'], async () => undefined)
   })
 
-  it.each(CASES)('shows the listening panel in $language at $width px without cut-off or unworded text', async ({ language, width }) => {
-    await inControls(language, width, wordsOf[language]['controls.presenterOn'], async (page) => {
+  it.each(CASES)('shows the listening panel in $language at $width px without cut-off or unworded text', async ({ language, width, height }) => {
+    await inControls(language, width, height, wordsOf[language]['controls.presenterOn'], async (page) => {
       await switchOn(page, language)
       await page.locator(`${CONTROLS_ROOT} .panel .heard`).waitFor({ state: 'visible' })
     })
@@ -117,10 +117,10 @@ describe('the overlay render pass', () => {
     }
   })
 
-  it.each(CASES)('shows a fault with a number in $language at $width px without cut-off or unworded text', async ({ language, width }) => {
+  it.each(CASES)('shows a fault with a number in $language at $width px without cut-off or unworded text', async ({ language, width, height }) => {
     state.answerMode = 'error-event'
     state.errorEvent = { reason: 'busy', retry_after_s: 7 }
-    await inControls(language, width, wordsOf[language]['controls.busyIn']({ seconds: '7' }), async (page) => {
+    await inControls(language, width, height, wordsOf[language]['controls.busyIn']({ seconds: '7' }), async (page) => {
       await switchOn(page, language)
       const fault = page.locator(`${CONTROLS_ROOT} .fault`)
       await fault.waitFor({ state: 'visible' })
@@ -137,14 +137,14 @@ describe('the overlay render pass', () => {
   ] as const
   it.each(NOTICES.flatMap((notice) => CASES.map((shown) => ({ ...notice, ...shown }))))(
     'shows the $notice room notice in $language at $width px without cut-off or unworded text',
-    async ({ notice, projected, heardOnConnect, language, width }) => {
+    async ({ notice, projected, heardOnConnect, language, width, height }) => {
       state.whoLanguage = language
       state.interfaceLanguage = otherLanguage(language)
       state.heardOnConnect = heardOnConnect
       const { browser, context } = await openRoomBrowser()
       try {
-        const presenter = await openPageIn(context, `${state.origin}/presenter/1`, width)
-        const projector = await openPageIn(context, `${state.origin}/1`, width)
+        const presenter = await openPageIn(context, `${state.origin}/presenter/1`, width, undefined, height)
+        const projector = await openPageIn(context, `${state.origin}/1`, width, undefined, height)
         await switchOn(presenter, otherLanguage(language))
         const window = projected ? projector : presenter
         await window.locator(`[data-room-notice="${notice}"]`).waitFor({ state: 'visible', timeout: 15_000 })
