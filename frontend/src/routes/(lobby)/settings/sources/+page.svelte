@@ -170,9 +170,6 @@
 	.fetched {
 		color: var(--text-muted);
 	}
-	.row-action {
-		text-align: right;
-	}
 	.row-action :global(.line) {
 		display: flex;
 		justify-content: flex-end;
