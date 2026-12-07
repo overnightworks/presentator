@@ -11,7 +11,7 @@ from collections import Counter
 import pytest
 from playwright.sync_api import BrowserContext, Page
 
-from tests.support.live_rounds import load_page, read, report, run_rounds
+from tests.support.live_rounds import RequestTally, load_page, read, report, run_rounds
 from tests.support.live_talk import Talk, found_talk
 
 pytestmark = pytest.mark.live
@@ -56,12 +56,14 @@ class _Hearing:
         return self.open(name)
 
 
-def _round(context: BrowserContext, talk: Talk, hearing: _Hearing) -> Counter[str]:
-    failures = load_page(context, "deck-lobby", talk.lobby_page)
-    failures.update(read(context, "deck", talk.lobby_view))
-    failures.update(load_page(context, "deck-talk", talk.page))
-    failures.update(read(context, "session", talk.session))
-    failures.update(read(context, "who", talk.who))
+def _round(
+    context: BrowserContext, tally: RequestTally, talk: Talk, hearing: _Hearing
+) -> Counter[str]:
+    failures = load_page(context, tally, "deck-lobby", talk.lobby_page)
+    failures.update(read(context, tally, "deck", talk.lobby_view))
+    failures.update(load_page(context, tally, "deck-talk", talk.page))
+    failures.update(read(context, tally, "session", talk.session))
+    failures.update(read(context, tally, "who", talk.who))
     failures.update(hearing.hold("hear"))
     return failures
 
@@ -69,12 +71,15 @@ def _round(context: BrowserContext, talk: Talk, hearing: _Hearing) -> Counter[st
 def test_talk_holds_round_after_round(
     context: BrowserContext, origin: str, loop_span: int
 ) -> None:
-    talk = found_talk(context, origin)
+    tally = RequestTally()
+    talk = found_talk(context, tally, origin)
     page = context.new_page()
     page.goto(talk.page, wait_until="networkidle")
     hearing = _Hearing(page, talk.hearing)
     opened = hearing.open("hear")
     if opened:
         report(0, opened)
-    rounds, failures = run_rounds(lambda: _round(context, talk, hearing), loop_span)
+    rounds, failures = run_rounds(
+        lambda: _round(context, tally, talk, hearing), loop_span, tally
+    )
     report(rounds, failures, note=f"reconnected={hearing.reconnects}")

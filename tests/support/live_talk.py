@@ -7,7 +7,7 @@ import pytest
 from playwright.sync_api import APIResponse, BrowserContext
 from webauth.sign_in_routes import SignInPaths
 
-from tests.support.live_rounds import UNANSWERED, answer, fail_run
+from tests.support.live_rounds import UNANSWERED, RequestTally, answer, fail_run
 
 PRECONDITION_MISSING_EXIT = 3
 _READY = "ready"
@@ -28,8 +28,10 @@ class Talk:
         self.hearing = "/copresenter/hear"
 
 
-def _succeeded(context: BrowserContext, name: str, url: str) -> APIResponse:
-    reply = answer(context, url)
+def _succeeded(
+    context: BrowserContext, tally: RequestTally, name: str, url: str
+) -> APIResponse:
+    reply = answer(context, tally, url)
     if reply is None or not reply.ok:
         fail_run(
             0, Counter([f"{name}={UNANSWERED if reply is None else reply.status}"])
@@ -37,12 +39,12 @@ def _succeeded(context: BrowserContext, name: str, url: str) -> APIResponse:
     return reply
 
 
-def found_talk(context: BrowserContext, origin: str) -> Talk:
+def found_talk(context: BrowserContext, tally: RequestTally, origin: str) -> Talk:
     """Find the person's first ready deck; end the run naming a missing one.
 
     An address that answers no success fails the run with its step and status.
     """
-    listed = _succeeded(context, "decks", origin + "/api/decks")
+    listed = _succeeded(context, tally, "decks", origin + "/api/decks")
     ready = [deck for deck in listed.json()["decks"] if deck["state"] == _READY]
     if not ready:
         pytest.exit(
@@ -50,5 +52,5 @@ def found_talk(context: BrowserContext, origin: str) -> Talk:
             returncode=PRECONDITION_MISSING_EXIT,
         )
     slug = ready[0]["slug"]
-    view = _succeeded(context, "deck", f"{origin}/api/decks/{slug}")
+    view = _succeeded(context, tally, "deck", f"{origin}/api/decks/{slug}")
     return Talk(origin, slug, view.json()["talk"])

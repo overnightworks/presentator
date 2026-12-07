@@ -18,7 +18,11 @@ and on the talk host (`/deck/<slug>/`), loading every file, and reads
 It holds one hearing open on `/copresenter/hear`, sending no audio, and reopens
 it when a rollout closes it with 1012 ([CP-16](../co-presenter.md)). It never
 asks or talks. Without a ready deck of the test person it ends with exit 3.
-Both journeys are `live`-marked tests under `tests/e2e/live`; CI collects them
+Each journey counts the requests of every round and waits after a round until
+its requests fit half of the lobby's per-address budget (the policy the lobby
+passes to webauth, read from `LOBBY_RATE_LIMIT`), so the person's other
+requests keep room and a run never trips the limit itself; a span of 120 seconds
+holds fewer rounds than the budget alone would allow. Both journeys are `live`-marked tests under `tests/e2e/live`; CI collects them
 and never runs them.
 
 ## Check
@@ -29,7 +33,9 @@ non-zero exit with no round run when `--origin` or
 `--storage-state` is missing (mise's exit 1) or the state names no readable file
 (exit 4). Its output is codes and counts only, such as
 `rounds=32 failed=0` (the talk's adds `reconnected=<count>`), or the failing steps as `step=status` counts. The JUnit
-report lands in the git-ignored `reports/`.
+report lands in the git-ignored `reports/`; a failed run carries the same line
+as its failure message, so a run through live-check, which keeps only the exit
+code and `reports/live-journeys.xml`, still names its rounds and failing steps.
 
 ## Fix
 
