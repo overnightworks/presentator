@@ -1,0 +1,7 @@
+claim_id = "970ab38ffd624a64b9c88f82c99f5474"
+agent = "antigravity-e7a98c23"
+role = "builder"
+base = "e89b04ea0f8eabae5e6b1c527fb05280a47132bb"
+branch = "antigravity-e7a98c23/issue-1638-clear-overlay-harness-size"
+scope = ["packages/slidev/e2e/presenter-overlay-harness.ts", "quality/baseline.toml"]
+opened_commit = "b6577825fec1ff2eac76e2390750f0a8ecadfa99"
