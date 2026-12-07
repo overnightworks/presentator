@@ -1,13 +1,5 @@
 # Measured by `quality check --fix`. Entries only ever go down.
 
-[ccn."packages/slidev/e2e/presenter-overlay-harness.ts"]
-"createOverlayDeckServer" = 17
-"startServer" = 41
-
-[function_lines."packages/slidev/e2e/presenter-overlay-harness.ts"]
-"createOverlayDeckServer" = 68
-"startServer" = 175
-
 [clones]
 
 [adapter_imports]
