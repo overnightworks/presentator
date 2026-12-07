@@ -7,18 +7,21 @@ from collections.abc import Awaitable, Callable
 from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Final
+from typing import Final, Protocol
 
+from webauth.ports import SessionRecordStore
 from webauth.web_auth import WebAuth
 
-from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.adapters.sentences import split_sentences
 from presentator.adapters.session_access import SessionAccess
-from presentator.adapters.shared_redis import SharedRedis
 from presentator.adapters.speech import SpeechHearing, SpeechSpeaking
-from presentator.agent.backend import GatewayAnswerer, copresenter_gateway
+from presentator.agent.backend import (
+    GatewayAnswerer,
+    GatewayTransport,
+    copresenter_gateway,
+)
 from presentator.agent.voice_loop import VoiceLoopTalks
-from presentator.api.copresenter import CoPresenterSurface
+from presentator.api.copresenter import CoPresenterSurface, Delay
 from presentator.api.health import Stopping
 from presentator.application.copresenter import CoPresenterUse
 from presentator.host.config import Settings
@@ -30,16 +33,24 @@ from presentator.ports.decks import DeckStore, SourceStore
 ASK_LEASE_MARGIN_SECONDS: Final = 30
 
 
+class AskLeases(Protocol):
+    """Where the ask lease is held, across every pod."""
+
+    def ask_limiter(self, *, lasts: timedelta) -> AskLimiter:
+        """The lease of one answer per session, lapsing after `lasts`."""
+        ...
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SurfaceOwners:
     """The owners the composition root hands the co-presenter surface."""
 
-    sessions: PostgresSessions
+    sessions: SessionRecordStore
     decks: DeckStore
     sources: SourceStore
     web_auth: WebAuth
     texts: DeckTexts
-    redis: SharedRedis
+    ask_leases: AskLeases
     stopping: Stopping
 
 
@@ -51,21 +62,29 @@ class BuiltCoPresenter:
     aclose: Callable[[], Awaitable[None]]
 
 
-def copresenter_surface(settings: Settings, owners: SurfaceOwners) -> BuiltCoPresenter:
+def copresenter_surface(
+    settings: Settings,
+    owners: SurfaceOwners,
+    *,
+    delay: Delay,
+    gateway_transport: GatewayTransport | None = None,
+) -> BuiltCoPresenter:
     """What only a signed-in admin may reach at the talk host: the gateway's answers.
 
     The surface holds two gateway backends, one for answers and one for talks;
-    `aclose` closes each once, after the last turn has ended.
+    `aclose` closes each once, after the last turn has ended. `delay` is the clock
+    the session re-check and the answer's deadline wait on; no transport means the
+    gateway client's own.
     """
     sessions = owners.sessions
     decks = owners.decks
     web_auth = owners.web_auth
     texts = owners.texts
-    redis = owners.redis
+    ask_leases = owners.ask_leases
     stopping = owners.stopping
     agent = settings.agent.configured(settings.realm.ai_group)
-    answering_backend = copresenter_gateway(agent)
-    talking_backend = copresenter_gateway(agent)
+    answering_backend = copresenter_gateway(agent, transport=gateway_transport)
+    talking_backend = copresenter_gateway(agent, transport=gateway_transport)
     answers = GatewayAnswerer(answering_backend, web_auth.relying_party)
 
     async def aclose() -> None:
@@ -94,17 +113,18 @@ def copresenter_surface(settings: Settings, owners: SurfaceOwners) -> BuiltCoPre
                 speech_scope=settings.realm.speech_scope,
             ),
         ),
-        limiter=ask_limiter_of(redis, deadline_seconds=answers.deadline_seconds),
+        limiter=ask_limiter_of(ask_leases, deadline_seconds=answers.deadline_seconds),
         browser_origin=settings.talk_origin,
         deadline_seconds=answers.deadline_seconds,
+        delay=delay,
         stopping=stopping,
         drain_seconds=settings.talk_drain_seconds,
     )
     return BuiltCoPresenter(surface=surface, aclose=aclose)
 
 
-def ask_limiter_of(redis: SharedRedis, *, deadline_seconds: float) -> AskLimiter:
+def ask_limiter_of(leases: AskLeases, *, deadline_seconds: float) -> AskLimiter:
     """The ask lease: the answer's deadline plus a margin, never renewed."""
-    return redis.ask_limiter(
+    return leases.ask_limiter(
         lasts=timedelta(seconds=deadline_seconds + ASK_LEASE_MARGIN_SECONDS)
     )

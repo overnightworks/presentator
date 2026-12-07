@@ -260,13 +260,10 @@ class FakeSpeaking:
     """Speaks every sentence as the same WAV header, and remembers what it spoke."""
 
     spoken: list[tuple[str, str]] = field(default_factory=list[tuple[str, str]])
-    fails_at: int | None = None
     spoken_with: list[SpeechTokens] = field(default_factory=list[SpeechTokens])
 
     async def speak(self, text: str, language: str, tokens: SpeechTokens) -> bytes:
         self.spoken_with.append(tokens)
-        if self.fails_at == len(self.spoken):
-            raise CoPresenterUnavailableError
         self.spoken.append((text, language))
         return b"RIFF"
 

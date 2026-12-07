@@ -9,7 +9,7 @@ import logging
 import re
 import threading
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Final, cast
 from urllib.parse import urlsplit
 
@@ -17,21 +17,12 @@ from logline.testing import configured
 from speech_client.outcomes import PastDeadline
 from starlette.websockets import WebSocketDisconnect
 
-from presentator.adapters.sentences import split_sentences
-from presentator.adapters.session_access import SessionAccess
 from presentator.adapters.speech import (
     SpeechHearing,
     SpeechSpeaking,
 )
-from presentator.agent.backend import GatewayAnswerer, copresenter_gateway
-from presentator.agent.voice_loop import VoiceLoopTalks
-from presentator.api.copresenter import CoPresenterSurface
 from presentator.api.health import Stopping
 from presentator.application.copresenter import CoPresenterUse
-from presentator.contracts.copresenter import (
-    SpeechTokens,
-)
-from tests.presentator.application.support.fakes import FakeSourceStore
 from tests.support.copresenter_hosts import (
     A_DECK_WORDS,
     ACCESS,
@@ -43,23 +34,21 @@ from tests.support.copresenter_hosts import (
     RecordingLimiter,
     RecordingLogs,
     Run,
-    WitnessedAccess,
-    WitnessedAnswers,
+    SurfaceFakes,
     a_good_gateway,
+    a_surface_factory,
     nothing_happens,
+    settings_over,
 )
 from tests.support.copresenter_support import (
-    A_SOURCE,
-    AN_ANSWER_DEADLINE_SECONDS,
     HEARING,
     SPOKEN_QUESTION,
     ManualDeadline,
-    PrivateFakes,
     drop_every_message,
 )
 from tests.support.deck_text_support import FakeDeckTexts
 from tests.support.failing_hearing import hearing_failing_on
-from tests.support.instance_settings import an_agent_config, the_speech_voices
+from tests.support.instance_settings import the_speech_voices
 from tests.support.leak_support import everything_shown
 from tests.support.lobby import A_BROWSERS_HEADERS, A_SPEECH_SCOPE, A_TALK_ADDRESS
 from tests.support.scene_stores import revealed
@@ -88,16 +77,7 @@ if TYPE_CHECKING:
     from fastapi.testclient import TestClient
     from httpx2 import Response
     from starlette.types import Message, Scope
-    from webauth.ports import SessionRecordStore
-    from webauth.web_auth import WebAuth
 
-    from presentator.contracts.copresenter import (
-        CoPresenterReadiness,
-        CoPresenterUnavailableError,
-    )
-    from presentator.ports.copresenter import Hearing, HearingSocket, Speaking
-    from presentator.ports.copresenter import SpeechHearing as SpeechHearingPort
-    from tests.presentator.application.support.fakes import FakeDeckStore
 
 # The HTTP clients stay as logline's `configure` leaves them: it caps them below
 # the INFO lines that carry a response's headers.
@@ -165,7 +145,7 @@ class SpeechInstance:
             response,
             self.hosts,
             self.gateway,
-            PrivateFakes(),
+            self.service,
             self.talk,
             self.limiter,
             logged,
@@ -178,145 +158,39 @@ def _past_deadline(*_args: object, **_kwargs: object) -> PastDeadline:
     return PastDeadline()
 
 
-class WitnessedSpeaking:
-    """The real speaking, keeping every error it lets out for the leak check."""
-
-    def __init__(self, speaking: Speaking, errors: list[BaseException]) -> None:
-        """Wrap this speaking."""
-        self._speaking = speaking
-        self._errors = errors
-
-    async def speak(self, text: str, language: str, tokens: SpeechTokens) -> bytes:
-        try:
-            return await self._speaking.speak(text, language, tokens)
-        except BaseException as error:
-            self._errors.append(error)
-            raise
-
-
-class WitnessedSpeech:
-    """The real hearing and readiness, keeping every error they let out."""
-
-    def __init__(self, speech: SpeechHearingPort, errors: list[BaseException]) -> None:
-        """Wrap this hearing."""
-        self._speech = speech
-        self._errors = errors
-
-    async def readiness(self) -> CoPresenterReadiness:
-        try:
-            return await self._speech.readiness()
-        except BaseException as error:
-            self._errors.append(error)
-            raise
-
-    async def relay(self, hearing: Hearing) -> None:
-        try:
-            await self._speech.relay(hearing)
-        except BaseException as error:
-            self._errors.append(error)
-            raise
-
-    async def refuse(
-        self, browser: HearingSocket, unavailable: CoPresenterUnavailableError
-    ) -> None:
-        try:
-            await self._speech.refuse(browser, unavailable)
-        except BaseException as error:
-            self._errors.append(error)
-            raise
-
-
-def _real_speech_adapters(
+def _stand_in_for(
     origin: str, scenario: SpeechScenario
-) -> tuple[SpeechHearing, SpeechSpeaking]:
-    if scenario.bounded_calls_stall:
-        return (
-            SpeechHearing(
-                origin, voices=the_speech_voices(), bounded_health_fetch=_past_deadline
-            ),
-            SpeechSpeaking(
-                origin, voices=the_speech_voices(), bounded_speak=_past_deadline
-            ),
-        )
-    if scenario.hearing_seconds is not None:
-        deadline, opening = scenario.hearing_seconds
-        return (
-            SpeechHearing(
-                origin,
-                voices=the_speech_voices(),
-                hearing_deadline_seconds=deadline,
-                opening_seconds=opening,
-            ),
-            SpeechSpeaking(origin, voices=the_speech_voices()),
-        )
-    return (
-        SpeechHearing(origin, voices=the_speech_voices()),
-        SpeechSpeaking(origin, voices=the_speech_voices()),
-    )
+) -> Callable[[CoPresenterUse], CoPresenterUse]:
+    """The adapters a scenario stalls or shortens, and a hearing that breaks."""
+    voices = the_speech_voices()
 
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _Witnesses:
-    """What an instance's surface lets a test see or hold back."""
-
-    gateway: Gateway
-    limiter: RecordingLimiter
-    deadline: ManualDeadline
-    errors: list[BaseException]
-    stopping: Stopping
-
-
-def a_surface_over(
-    adapters: tuple[SpeechHearingPort, SpeechSpeaking],
-    scenario: SpeechScenario,
-    witnesses: _Witnesses,
-) -> Callable[[FakeDeckStore, SessionRecordStore, WebAuth], CoPresenterSurface]:
-    """The talk host's surface over the real speech adapters and session access."""
-    hearing, speaking = adapters
-    gateway = witnesses.gateway
-    errors = witnesses.errors
-
-    def surface(
-        store: FakeDeckStore, sessions: SessionRecordStore, auth: WebAuth
-    ) -> CoPresenterSurface:
-        return CoPresenterSurface(
-            use=CoPresenterUse(
-                answers=WitnessedAnswers(
-                    GatewayAnswerer(
-                        copresenter_gateway(an_agent_config(), transport=gateway),
-                        auth.relying_party,
-                    ),
-                    errors,
+    def stand_in(use: CoPresenterUse) -> CoPresenterUse:
+        if scenario.bounded_calls_stall:
+            use = replace(
+                use,
+                speech=SpeechHearing(
+                    origin, voices=voices, bounded_health_fetch=_past_deadline
                 ),
-                speech=WitnessedSpeech(hearing, errors),
-                decks=store,
-                sources=FakeSourceStore(sources=[A_SOURCE]),
-                texts=scenario.texts,
-                boundaries=split_sentences,
-                speaking=WitnessedSpeaking(speaking, errors),
-                talks=VoiceLoopTalks(
-                    copresenter_gateway(an_agent_config(), transport=gateway),
-                    auth.relying_party,
+                speaking=SpeechSpeaking(
+                    origin, voices=voices, bounded_speak=_past_deadline
                 ),
-                person_access=WitnessedAccess(
-                    SessionAccess(
-                        auth.relying_party,
-                        sessions,
-                        auth.config,
-                        speech_scope=scenario.speech_scope,
-                    ),
-                    errors,
+            )
+        elif scenario.hearing_seconds is not None:
+            deadline, opening = scenario.hearing_seconds
+            use = replace(
+                use,
+                speech=SpeechHearing(
+                    origin,
+                    voices=voices,
+                    hearing_deadline_seconds=deadline,
+                    opening_seconds=opening,
                 ),
-            ),
-            limiter=witnesses.limiter,
-            browser_origin=A_TALK_ADDRESS,
-            deadline_seconds=AN_ANSWER_DEADLINE_SECONDS,
-            delay=witnesses.deadline.wait,
-            stopping=witnesses.stopping,
-            drain_seconds=scenario.drain_seconds,
+            )
+        return replace(
+            use, speech=hearing_failing_on(use.speech, scenario.hearing_fails_on_line)
         )
 
-    return surface
+    return stand_in
 
 
 @contextmanager
@@ -332,21 +206,22 @@ def a_speech_instance(
     errors: list[BaseException] = []
     serving = scenario.peer or (lambda: a_loopback_server(scenario.service.app()))
     with a_served_origin(serving) as origin:
-        hearing, speaking = _real_speech_adapters(origin, scenario)
         hosts = two_hosts(
-            copresenter=a_surface_over(
-                (
-                    hearing_failing_on(hearing, scenario.hearing_fails_on_line),
-                    speaking,
-                ),
-                scenario,
-                _Witnesses(
+            copresenter=a_surface_factory(
+                SurfaceFakes(
+                    settings=settings_over(
+                        origin,
+                        drain_seconds=scenario.drain_seconds,
+                        speech_scope=scenario.speech_scope,
+                    ),
                     gateway=gateway,
                     limiter=limiter,
-                    deadline=deadline,
+                    delay=deadline.wait,
                     errors=errors,
                     stopping=stopping,
-                ),
+                    texts=scenario.texts,
+                    stand_in=_stand_in_for(origin, scenario),
+                )
             ),
             speech_scope=scenario.speech_scope,
         )

@@ -61,6 +61,8 @@ if TYPE_CHECKING:
     from agents.config import AgentConfig
     from webauth.oidc import OidcRelyingParty
 
+type GatewayTransport = httpx2.AsyncBaseTransport
+
 _LOGGER = logging.getLogger(__name__)
 COPRESENTER_AGENT_FILE: Final = (
     Path(__file__).parent.parent / "agents" / "copresenter.md"
@@ -373,7 +375,7 @@ def _refuse(stopped: TurnStopped) -> NoReturn:
 
 
 def copresenter_gateway(
-    config: AgentConfig, *, transport: httpx2.AsyncBaseTransport | None = None
+    config: AgentConfig, *, transport: GatewayTransport | None = None
 ) -> HeldAgentBackend:
     """The backend over the gateway the configuration names, with the slide tool."""
     return GatewayBackend(config, tools=[SHOW_SLIDE], transport=transport)

@@ -225,9 +225,10 @@ def _copresenter(
             sources=stores.sources,
             web_auth=web_auth,
             texts=deck_uses.texts,
-            redis=inputs.redis,
+            ask_leases=inputs.redis,
             stopping=inputs.stopping,
         ),
+        delay=asyncio.sleep,
     )
 
 
