@@ -2,7 +2,7 @@
 # /usr/bin:/bin and LANG, so every tool the task needs is pinned here.
 # CI's setup-uv action fails when this uv differs from the Dockerfile's.
 [tools]
-uv = "0.13.12"
+uv = "0.13.13"
 
 # The checkout is the caller's to prepare (the locked sync and the Chromium
 # install, docs/runbooks/run-the-live-journeys.md), so the task syncs nothing.
