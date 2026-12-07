@@ -1,0 +1,8 @@
+claim_id = "41e8e0ce975b473587c53b4e72942697"
+agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
+role = "builder"
+base = "a1ea758c6873d9309362e3d01b3446da48ae5143"
+branch = "claude/issue-1615-adapters-leave-the-last-api-tests"
+scope = ["docs/ARCHITECTURE.md", "pyproject.toml", "quality/baseline.toml", "tests/presentator/adapters", "tests/presentator/api", "tests/presentator/host", "tests/support/copresenter_hosts.py", "tests/support/copresenter_support.py", "tests/support/deck_page_support.py", "tests/support/run_objects.py", "tests/support/swapped_build.py", "tests/support/talk_support.py"]
+opened_commit = "8c613a67c3201f0f015fa7fdbe0ae62e56c61766"
+whole_reason = "The last slice of #1585: the four modules, the support they reach through and the exception's three owners (baseline table, marker registration, ARCHITECTURE sentence) end together."
