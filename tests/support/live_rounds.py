@@ -126,11 +126,12 @@ def run_rounds(
         finished = time.monotonic()
         if failures or finished >= deadline:
             return rounds, failures
-        time.sleep(
-            pause_seconds(
-                tally.requests - requests_before, finished - started, _LOBBY_BUDGET
-            )
+        pause = pause_seconds(
+            tally.requests - requests_before, finished - started, _LOBBY_BUDGET
         )
+        if finished + pause >= deadline:
+            return rounds, failures
+        time.sleep(pause)
 
 
 def _counts(rounds: int, failures: Counter[str], note: str) -> str:

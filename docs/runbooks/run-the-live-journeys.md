@@ -21,8 +21,10 @@ asks or talks. Without a ready deck of the test person it ends with exit 3.
 Each journey counts the requests of every round and waits after a round until
 its requests fit half of the lobby's per-address budget (the policy the lobby
 passes to webauth, read from `LOBBY_RATE_LIMIT`), so the person's other
-requests keep room and a run never trips the limit itself; a span of 120 seconds
-holds fewer rounds than the budget alone would allow. Both journeys are `live`-marked tests under `tests/e2e/live`; CI collects them
+requests keep room and the rounds stay within half the budget. A round waits
+until its requests fit that half, so a 120 s span holds fewer rounds than
+back-to-back looping would. A wait that would end past the span ends the run.
+Both journeys are `live`-marked tests under `tests/e2e/live`; CI collects them
 and never runs them.
 
 ## Check
