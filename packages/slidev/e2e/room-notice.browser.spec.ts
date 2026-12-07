@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { words as wordsDe } from '../words/de'
 import { words as wordsEn } from '../words/en'
+import type { Fakes } from './media-fakes'
 import {
   buildAddonDeck,
   closeBrowser,
@@ -34,15 +35,6 @@ const PILL = {
   en: { listening: wordsEn['roomNotice.listening'], answering: wordsEn['roomNotice.answering'] },
 }
 
-type Fakes = {
-  microphone: 'ready' | 'pending' | 'denied'
-  worklet: 'ready' | 'failing'
-  playback: 'resolve' | 'pending' | 'rejected' | 'second-fails-on-cue'
-  audioContext: 'ready' | 'refused'
-  failSecond: (() => void) | null
-  releaseMicrophone: () => void
-  endPlayback: () => void
-}
 type Notice = { phase: string, text: string } | null
 type TimelineEntry = { at: number, phase: string | null }
 type Probed = Window & { __fakes: Fakes, __timeline: TimelineEntry[], __roomMessages: { phase: string, at: number }[] }
