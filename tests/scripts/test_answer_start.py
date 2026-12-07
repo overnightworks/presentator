@@ -133,7 +133,7 @@ def test_the_command_reads_a_file_or_stdin_skips_other_text_and_fails_without_a_
     )
 
     joined_status = read.main([str(joined)])
-    unjoined = subprocess.run(  # noqa: S603 - the interpreter and this repository's own script
+    unjoined = subprocess.run(
         [sys.executable, str(read.__file__)],
         input=answer("b", asked_at_ms=0),
         capture_output=True,

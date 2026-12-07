@@ -57,7 +57,7 @@ def _joined_turn_logs() -> tuple[str, str]:
 
 def _figure(*lines: str) -> str:
     """What `answer_start.py` prints for the lines."""
-    read = subprocess.run(  # noqa: S603 - the interpreter and this repository's own script
+    read = subprocess.run(
         [sys.executable, str(_SCRIPTS / "answer_start.py")],
         input="\n".join(lines),
         capture_output=True,
@@ -93,7 +93,7 @@ def run_live(
         (tmp_path / "speech").write_text(speech)
         monkeypatch.setenv("FAKE_K3S_FAILS", k3s_fails)
         monkeypatch.setenv("FAKE_UV_EXTRA_ARGUMENTS", read_arguments)
-        return subprocess.run(  # noqa: S603 - this repository's own script
+        return subprocess.run(
             [str(_COMMAND), *arguments],
             capture_output=True,
             text=True,
