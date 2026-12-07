@@ -17,7 +17,7 @@ def _read(tmp_path: Path, dockerfile: str) -> subprocess.CompletedProcess[str]:
     scripts.mkdir()
     shutil.copy(_SCRIPT, scripts / _SCRIPT.name)
     (tmp_path / "Dockerfile").write_text(dockerfile)
-    return subprocess.run(  # noqa: S603
+    return subprocess.run(
         [str(scripts / _SCRIPT.name)],
         capture_output=True,
         text=True,
