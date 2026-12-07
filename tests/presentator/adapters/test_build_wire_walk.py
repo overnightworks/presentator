@@ -24,6 +24,7 @@ from presentator.adapters.build_wire import (
     send_tree_reply,
 )
 from presentator.contracts.decks import StepKind
+from tests.presentator.adapters.support.build_worker_support import tree_of
 from tests.support import worker_support as support
 
 pytestmark = pytest.mark.integration
@@ -314,13 +315,6 @@ def received_into_an_empty_directory(entries: bytes, destination: Path) -> None:
         os.close(deck)
         sender.join()
         reading_end.close()
-
-
-def tree_of(root: Path) -> dict[str, bytes | None]:
-    return {
-        str(path.relative_to(root)): path.read_bytes() if path.is_file() else None
-        for path in sorted(root.rglob("*"))
-    }
 
 
 def test_a_nested_build_is_sent_in_byte_order_and_received_as_the_same_tree(

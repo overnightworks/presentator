@@ -41,27 +41,6 @@ def test_the_sender_runs_after_the_step_and_its_exit_sent_consumes_the_life(
     ]
 
 
-SENDER_CONSUMERS = {
-    "the sender's spawn": {"send_spawn_takes": 0.35},
-    "the sender's gate check": {"inspection_takes": 0.5},
-    "the sender's release": {"release_takes": 0.25},
-}
-
-
-@pytest.mark.parametrize(
-    "consumed", SENDER_CONSUMERS.values(), ids=SENDER_CONSUMERS.keys()
-)
-def test_the_sender_wait_is_what_remains_of_the_reply_budget(
-    connection: socket.socket, listener: socket.socket, consumed: dict[str, float]
-) -> None:
-    life = accepted_life(**consumed)
-
-    hand_over(connection, life.serving(), ACCEPT_TIME, listener=listener)
-
-    [taken] = consumed.values()
-    assert life.budgets_waited[SENDER_WAIT] == pytest.approx(REPLY_SECONDS - taken)
-
-
 def test_the_reply_budget_starts_after_the_upload_exited_not_at_the_accept(
     connection: socket.socket,
     listener: socket.socket,

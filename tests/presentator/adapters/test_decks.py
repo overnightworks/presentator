@@ -529,6 +529,25 @@ def test_adding_an_ssh_source_stores_its_public_key_in_clear(engine: Engine) -> 
     assert sources.all()[0].public_key == _A_PUBLIC_KEY
 
 
+def _deploy_key_rows(
+    database: Engine,
+) -> tuple[dict[str, tuple[bytes, str | None]], dict[str, tuple[str, bytes]]]:
+    with database.begin() as cursor:
+        sources = {
+            str(row[0]): (bytes(row[1]), None if row[2] is None else str(row[2]))
+            for row in cursor.exec_driver_sql(
+                "SELECT id, encrypted_secret, ssh_public_key FROM sources ORDER BY id",
+            ).fetchall()
+        }
+        drafts = {
+            str(row[0]): (str(row[1]), bytes(row[2]))
+            for row in cursor.exec_driver_sql(
+                "SELECT id, public_key, encrypted_private_key FROM source_key_drafts",
+            ).fetchall()
+        }
+    return sources, drafts
+
+
 def test_renewing_an_ssh_deploy_key_replaces_only_that_sources_encrypted_pair(
     engine: Engine,
 ) -> None:
@@ -550,49 +569,20 @@ def test_renewing_an_ssh_deploy_key_replaces_only_that_sources_encrypted_pair(
         public_key="ssh-ed25519 AAAAreplacement presentator",
     )
     sources = replace(sources, new_key_pair=lambda: pair)
-    with database.begin() as cursor:
-        target_before = cursor.exec_driver_sql(
-            "SELECT encrypted_secret, ssh_public_key FROM sources WHERE id = %s",
-            (target.id,),
-        ).fetchone()
-        neighbour_before = cursor.exec_driver_sql(
-            "SELECT encrypted_secret, ssh_public_key FROM sources WHERE id = %s",
-            (neighbour.id,),
-        ).fetchone()
-        draft_before = cursor.exec_driver_sql(
-            "SELECT public_key, encrypted_private_key FROM source_key_drafts "
-            "WHERE id = %s",
-            (draft.id,),
-        ).fetchone()
+    sources_before, drafts_before = _deploy_key_rows(database)
 
     assert sources.renew_deploy_key(target.id)
 
-    with database.begin() as cursor:
-        target_after = cursor.exec_driver_sql(
-            "SELECT encrypted_secret, ssh_public_key FROM sources WHERE id = %s",
-            (target.id,),
-        ).fetchone()
-        neighbour_after = cursor.exec_driver_sql(
-            "SELECT encrypted_secret, ssh_public_key FROM sources WHERE id = %s",
-            (neighbour.id,),
-        ).fetchone()
-        draft_after = cursor.exec_driver_sql(
-            "SELECT public_key, encrypted_private_key FROM source_key_drafts "
-            "WHERE id = %s",
-            (draft.id,),
-        ).fetchone()
-
-    assert target_before is not None
-    assert target_after is not None
-    assert target_after[0] != target_before[0]
-    assert pair.private_key.encode() not in target_after[0]
-    assert target_after[1] == pair.public_key
+    sources_after, drafts_after = _deploy_key_rows(database)
+    assert sources_after[target.id][0] != sources_before[target.id][0]
+    assert pair.private_key.encode() not in sources_after[target.id][0]
+    assert sources_after[target.id][1] == pair.public_key
     assert (
         a_resolver(database).resolve(CredentialReference(name=target.id))
         == pair.private_key
     )
-    assert neighbour_after == neighbour_before
-    assert draft_after == draft_before
+    assert sources_after[neighbour.id] == sources_before[neighbour.id]
+    assert drafts_after[draft.id] == drafts_before[draft.id]
 
 
 def test_a_deploy_key_preparation_failure_keeps_every_source_and_draft(
@@ -613,15 +603,7 @@ def test_a_deploy_key_preparation_failure_keeps_every_source_and_draft(
     assert target is not None
     assert neighbour is not None
     a_key_drafts_store(database).mint(OWNER.id, at=PUSHED_AT)
-    with database.begin() as cursor:
-        before = (
-            cursor.exec_driver_sql(
-                "SELECT id, encrypted_secret, ssh_public_key FROM sources ORDER BY id",
-            ).fetchall(),
-            cursor.exec_driver_sql(
-                "SELECT id, public_key, encrypted_private_key FROM source_key_drafts",
-            ).fetchall(),
-        )
+    before = _deploy_key_rows(database)
 
     def fail_to_generate() -> DeployKeyPair:
         message = "key generation failed"
@@ -632,16 +614,7 @@ def test_a_deploy_key_preparation_failure_keeps_every_source_and_draft(
     with pytest.raises(RuntimeError, match="key generation failed"):
         sources.renew_deploy_key(target.id)
 
-    with database.begin() as cursor:
-        after = (
-            cursor.exec_driver_sql(
-                "SELECT id, encrypted_secret, ssh_public_key FROM sources ORDER BY id",
-            ).fetchall(),
-            cursor.exec_driver_sql(
-                "SELECT id, public_key, encrypted_private_key FROM source_key_drafts",
-            ).fetchall(),
-        )
-    assert after == before
+    assert _deploy_key_rows(database) == before
 
 
 def test_a_deploy_key_update_failure_keeps_every_source_and_draft(
@@ -662,15 +635,7 @@ def test_a_deploy_key_update_failure_keeps_every_source_and_draft(
     assert target is not None
     assert neighbour is not None
     draft = a_key_drafts_store(database).mint(OWNER.id, at=PUSHED_AT)
-    with database.begin() as cursor:
-        before = (
-            cursor.exec_driver_sql(
-                "SELECT id, encrypted_secret, ssh_public_key FROM sources ORDER BY id",
-            ).fetchall(),
-            cursor.exec_driver_sql(
-                "SELECT id, public_key, encrypted_private_key FROM source_key_drafts",
-            ).fetchall(),
-        )
+    before = _deploy_key_rows(database)
     with database.begin() as cursor:
         cursor.exec_driver_sql(
             "CREATE FUNCTION reject_deploy_key_replacement() RETURNS trigger"
@@ -686,16 +651,7 @@ def test_a_deploy_key_update_failure_keeps_every_source_and_draft(
     with pytest.raises(DBAPIError, match="deploy key write refused"):
         sources.renew_deploy_key(target.id)
 
-    with database.begin() as cursor:
-        after = (
-            cursor.exec_driver_sql(
-                "SELECT id, encrypted_secret, ssh_public_key FROM sources ORDER BY id",
-            ).fetchall(),
-            cursor.exec_driver_sql(
-                "SELECT id, public_key, encrypted_private_key FROM source_key_drafts",
-            ).fetchall(),
-        )
-    assert after == before
+    assert _deploy_key_rows(database) == before
     assert draft.id
 
 

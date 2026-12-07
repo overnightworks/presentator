@@ -364,22 +364,31 @@ def test_a_store_that_rejects_the_row_makes_no_source_and_keeps_no_secret() -> N
     assert store.hashes == {}
 
 
-# 18
+# 17, 18
 @pytest.mark.parametrize(
-    "body",
+    ("path", "body"),
     [
-        {"name": _NAME, "secret": SENT, "fingerprint": "x"},
-        {"name": _NAME, "url": HTTPS, "secret": SENT},
-        checked_body(name=_NAME, fingerprint=_NO_PROOF, secret=12345),
+        (CHECK, {"secret": SENT}),
+        (CHECK, checked_body(secret=12345)),
+        (LIST, {"name": _NAME, "secret": SENT, "fingerprint": "x"}),
+        (LIST, {"name": _NAME, "url": HTTPS, "secret": SENT}),
+        (LIST, checked_body(name=_NAME, fingerprint=_NO_PROOF, secret=12345)),
     ],
-    ids=["url-missing", "fingerprint-missing", "secret-a-number"],
+    ids=[
+        "check-url-missing",
+        "check-secret-a-number",
+        "create-url-missing",
+        "create-fingerprint-missing",
+        "create-secret-a-number",
+    ],
 )
-def test_a_malformed_create_is_the_validation_answer_without_what_was_sent(
+def test_a_malformed_check_or_create_is_the_validation_answer_without_what_was_sent(
+    path: str,
     body: dict[str, object],
 ) -> None:
     lobby = an_admin_over(decks_that_must_not_run())
 
-    answer = lobby.client.post(LIST, json=body)
+    answer = lobby.client.post(path, json=body)
 
     assert_validation_answer(answer, SENT, "12345")
 
