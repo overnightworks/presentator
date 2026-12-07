@@ -3,7 +3,6 @@
 from http import HTTPStatus
 
 import pytest
-from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
 from presentator.api.auth import LOGOUT_PATH
 from tests.support.leak_support import everything_shown
@@ -66,7 +65,7 @@ def test_a_refresh_token_outside_printable_ascii_fails_the_login_with_no_session
     assert page.status_code == HTTPStatus.SEE_OTHER
     assert page.headers["location"] == "/login/login-failed"
     assert scene.count("sessions") == 0
-    assert DEFAULT_SESSION_COOKIE_NAME not in " ".join(cookie_names(page))
+    assert scene.config.session_cookie_name not in " ".join(cookie_names(page))
 
 
 def test_a_refresh_token_with_a_space_is_printable_ascii_and_is_stored(

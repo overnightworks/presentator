@@ -13,12 +13,11 @@ import pytest
 from fastapi import Request, Response
 from fastapi.testclient import TestClient
 from starlette.types import Scope
-from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 from webauth.middleware.security_headers import (
     REFERRER_POLICY,
     STRICT_TRANSPORT_SECURITY,
 )
-from webauth.single_process_stores import StoredSession
+from webauth_testing.single_process_stores import StoredSession
 
 from presentator.api.admission import gated_person
 from presentator.api.auth import PERMISSIONS_POLICY, START_SIGN_IN_PATH
@@ -125,7 +124,7 @@ def test_a_json_call_without_a_live_session_is_refused_without_a_redirect(
     if cookie == "ended":
         signed_in_lobby.people.sessions.delete_for_user(account_id_of(USERNAME))
     elif cookie == "forged":
-        client.cookies.set(DEFAULT_SESSION_COOKIE_NAME, "forged")
+        client.cookies.set(signed_in_lobby.config.session_cookie_name, "forged")
     else:
         client.cookies.clear()
 

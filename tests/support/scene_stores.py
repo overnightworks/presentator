@@ -13,7 +13,7 @@ from webauth.ports import (
     SignInTransaction,
     SubjectUserStore,
 )
-from webauth.single_process_stores import (
+from webauth_testing.single_process_stores import (
     SingleProcessAccountStore,
     SingleProcessSessionStore,
     SingleProcessSignInTransaction,

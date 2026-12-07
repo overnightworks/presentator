@@ -8,10 +8,7 @@ import pytest
 from fastapi import Response
 from fastapi.testclient import TestClient
 from httpx2 import Response as BrowserAnswer
-from webauth.cookies import (
-    DEFAULT_SESSION_COOKIE_NAME,
-    MAX_SESSION_COOKIE_CHARS,
-)
+from webauth.cookies import MAX_SESSION_COOKIE_CHARS
 from webauth.middleware.security_headers import (
     CONTENT_TYPE_OPTIONS,
     FRAME_OPTIONS,
@@ -200,12 +197,13 @@ def test_a_cookie_the_library_cannot_read_leads_to_the_login_without_a_store_rea
     Two same-named cookies are refused rather than one of them picked, and a
     forged or oversized one never reaches the session store.
     """
-    genuine = signed_in_lobby.client.cookies[DEFAULT_SESSION_COOKIE_NAME]
-    named = f"{DEFAULT_SESSION_COOKIE_NAME}={genuine}"
+    name = signed_in_lobby.config.session_cookie_name
+    genuine = signed_in_lobby.client.cookies[name]
+    named = f"{name}={genuine}"
     cookie = {
         "doubled": f"{named}; {named}",
-        "forged": f"{DEFAULT_SESSION_COOKIE_NAME}={genuine[:-1]}x",
-        "oversized": f"{DEFAULT_SESSION_COOKIE_NAME}={'a' * MAX_SESSION_COOKIE_CHARS}b",
+        "forged": f"{name}={genuine[:-1]}x",
+        "oversized": f"{name}={'a' * MAX_SESSION_COOKIE_CHARS}b",
     }[unusable_cookie]
 
     answer = signed_in_lobby.client.get("/", headers={"cookie": cookie})
@@ -244,7 +242,7 @@ def test_a_password_posted_to_the_login_signs_nobody_in(lobby: Lobby) -> None:
     )
 
     assert refused.status_code == HTTPStatus.NOT_FOUND
-    assert DEFAULT_SESSION_COOKIE_NAME not in lobby.client.cookies
+    assert lobby.config.session_cookie_name not in lobby.client.cookies
 
 
 def test_a_login_survives_a_ninety_minute_talk(signed_in_lobby: Lobby) -> None:

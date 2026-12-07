@@ -7,7 +7,6 @@ from http import HTTPStatus
 from typing import TYPE_CHECKING
 
 import pytest
-from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
 from presentator.contracts.copresenter import DeckText
 from presentator.contracts.models import Role
@@ -152,13 +151,13 @@ def test_a_signed_out_asker_is_refused_and_leaves_the_session_free() -> None:
     lobby, private, _clock = a_copresenter_talk_host()
 
     lobby.sign_in(role=Role.ADMIN)
-    session = lobby.client.cookies[DEFAULT_SESSION_COOKIE_NAME]
-    lobby.client.cookies.delete(DEFAULT_SESSION_COOKIE_NAME)
+    session = lobby.client.cookies[lobby.config.session_cookie_name]
+    lobby.client.cookies.delete(lobby.config.session_cookie_name)
 
     refused = lobby.client.post(
         "/copresenter/ask", json=QUESTION, headers={"accept": "*/*"}
     )
-    lobby.client.cookies.set(DEFAULT_SESSION_COOKIE_NAME, session)
+    lobby.client.cookies.set(lobby.config.session_cookie_name, session)
 
     assert refused.status_code == HTTPStatus.UNAUTHORIZED
     assert private.answers.messages == []

@@ -15,7 +15,6 @@ from httpx2 import Response
 from sqlalchemy import Engine, text
 from starlette.types import ASGIApp
 from webauth.config import installed_web_auth_config
-from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
 from presentator.adapters.build_runs import ARRIVING_PREFIX
 from presentator.adapters.postgres.deck_store import PostgresDeckStore
@@ -245,13 +244,15 @@ def test_a_removed_build_key_in_the_env_file_of_a_direct_run_refuses_to_start(
 def test_the_real_stack_keeps_a_seeded_person_in_until_they_sign_out(
     engine: Engine,
 ) -> None:
-    real_lobby = signed_in(engine, a_real_instance())
+    instance = a_real_instance()
+    real_lobby = signed_in(engine, instance)
     assert signed_in_username(real_lobby) == _PERSON
 
-    signed_in_cookie = real_lobby.cookies[DEFAULT_SESSION_COOKIE_NAME]
+    name = installed_web_auth_config(instance.lobby).session_cookie_name
+    signed_in_cookie = real_lobby.cookies[name]
     assert real_lobby.post("/logout").status_code == HTTPStatus.OK
 
-    real_lobby.cookies.set(DEFAULT_SESSION_COOKIE_NAME, signed_in_cookie)
+    real_lobby.cookies.set(name, signed_in_cookie)
     assert real_lobby.get("/").status_code == HTTPStatus.FOUND
 
 

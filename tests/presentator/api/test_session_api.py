@@ -5,7 +5,6 @@ from http import HTTPStatus
 
 import pytest
 from fastapi.testclient import TestClient
-from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
 from presentator.api.auth import LOGOUT_PATH, START_SIGN_IN_PATH
 from presentator.api.session_api import SessionView
@@ -209,7 +208,7 @@ def test_an_unknown_ended_or_expired_session_is_nobody_not_an_error(
     elif cookie == "expired":
         lobby.clock.advance(SESSION_LIFETIME + timedelta(seconds=1))
     else:
-        lobby.client.cookies.set(DEFAULT_SESSION_COOKIE_NAME, cookie)
+        lobby.client.cookies.set(lobby.config.session_cookie_name, cookie)
 
     answer = lobby.client.get(_SESSION)
 

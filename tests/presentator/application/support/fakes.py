@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 from webauth.ports import AccountEvent, AccountKind
-from webauth.single_process_stores import (
+from webauth_testing.single_process_stores import (
     SingleProcessAccountStore,
     SingleProcessSessionStore,
     StoredAccount,
@@ -59,13 +59,7 @@ class FakeAccounts(SingleProcessAccountStore):
 
     def erase(self, user_id: str) -> None:
         """Drop the account and, as the foreign key does, every session it holds."""
-        with self._tables.guard:
-            self._tables.accounts.pop(user_id, None)
-            self._tables.remove_sessions_of(user_id)
-
-    def held(self) -> dict[str, StoredAccount]:
-        with self._tables.guard:
-            return dict(self._tables.accounts)
+        self.remove(user_id)
 
 
 def _lobby_user(account: StoredAccount) -> User:
@@ -86,12 +80,6 @@ class FakeUserStore:
     def get(self, user_id: str) -> User | None:
         account = self.accounts.get(user_id)
         return None if account is None else _lobby_user(account)
-
-    def held(self) -> dict[str, User]:
-        return {
-            user_id: _lobby_user(account)
-            for user_id, account in self.accounts.held().items()
-        }
 
     def delete_account(self, user_id: str) -> None:
         self.accounts.erase(user_id)

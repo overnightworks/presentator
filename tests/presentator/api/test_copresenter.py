@@ -14,8 +14,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from speech_client.relay import HopClose
 from starlette.websockets import WebSocketDisconnect
-from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
-from webauth.single_process_stores import StoredSession
+from webauth_testing.single_process_stores import StoredSession
 
 from presentator.api.copresenter import (
     CoPresenterSurface,
@@ -66,7 +65,7 @@ def test_signed_out_and_forged_sessions_never_reach_the_private_service() -> Non
     client = lobby.client
 
     signed_out = client.get("/copresenter/who", headers={"accept": "application/json"})
-    client.cookies.set(DEFAULT_SESSION_COOKIE_NAME, "forged")
+    client.cookies.set(lobby.config.session_cookie_name, "forged")
     forged = client.get("/copresenter/who", headers={"accept": "application/json"})
 
     assert signed_out.status_code == HTTPStatus.UNAUTHORIZED
@@ -77,7 +76,7 @@ def test_signed_out_and_forged_sessions_never_reach_the_private_service() -> Non
         if cookie is None:
             client.cookies.clear()
         else:
-            client.cookies.set(DEFAULT_SESSION_COOKIE_NAME, cookie)
+            client.cookies.set(lobby.config.session_cookie_name, cookie)
         with (
             pytest.raises(WebSocketDisconnect) as refused,
             client.websocket_connect(
@@ -181,7 +180,8 @@ def test_a_running_hearing_keeps_going_when_its_person_changes_role() -> None:
 
 
 def _demote(users: FakeUserStore) -> None:
-    (admin,) = users.held().values()
+    admin = users.get(account_id_of(USERNAME))
+    assert admin is not None
     users.add(replace(admin, role=Role.USER))
 
 
@@ -402,16 +402,17 @@ def test_a_hearing_without_a_language_is_heard_in_the_source_language() -> None:
 
 def test_a_browser_that_leaves_while_a_transcript_is_sent_ends_the_hearing() -> None:
     lobby, private, _clock = a_copresenter_talk_host()
-    client = lobby.client
     lobby.sign_in()
 
-    asyncio.run(_send_hearing_event_to_a_disconnected_browser(client))
+    asyncio.run(_send_hearing_event_to_a_disconnected_browser(lobby))
 
     assert private.speech.hearing.frames == [b"pcm"]
     assert private.speech.hearing.closed == 1
 
 
-async def _send_hearing_event_to_a_disconnected_browser(client: TestClient) -> None:
+async def _send_hearing_event_to_a_disconnected_browser(lobby: Lobby) -> None:
+    client = lobby.client
+    name = lobby.config.session_cookie_name
     messages: list[Message] = [
         {"type": "websocket.connect"},
         {"type": "websocket.receive", "bytes": b"pcm"},
@@ -439,7 +440,7 @@ async def _send_hearing_event_to_a_disconnected_browser(client: TestClient) -> N
             (b"origin", TALK_ORIGIN.encode()),
             (
                 b"cookie",
-                f"{DEFAULT_SESSION_COOKIE_NAME}={client.cookies[DEFAULT_SESSION_COOKIE_NAME]}".encode(),
+                f"{name}={client.cookies[name]}".encode(),
             ),
         ],
         "client": ("testclient", 50000),

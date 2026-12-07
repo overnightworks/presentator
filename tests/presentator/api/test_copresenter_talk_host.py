@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING
 
 import pytest
 from starlette.websockets import WebSocketDisconnect
-from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 
 from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.contracts.models import Role, User
@@ -29,6 +28,7 @@ from tests.support.lobby import (
     A_BROWSERS_ADDRESS,
     A_TALK_ADDRESS,
     A_TALK_SOCKET_ADDRESS,
+    ADMIN,
     USERNAME,
     a_signed_in_session,
     a_web_auth,
@@ -217,7 +217,7 @@ def test_the_lobbys_session_cookie_does_not_sign_in_at_the_talk_host() -> None:
     talk.people.users.add(admin)
     session = a_signed_in_session(talk.people.sessions, a_web_auth(clock), admin.id)
     hand_cookies_to(talk.client, session.cookies)
-    assert DEFAULT_SESSION_COOKIE_NAME in talk.client.cookies
+    assert talk.config.session_cookie_name in talk.client.cookies
 
     answer = who(talk.client, headers=_JSON)
 
@@ -232,9 +232,8 @@ def test_a_sign_in_at_the_talk_host_sets_no_csrf_cookie() -> None:
     returned = hosts.sign_in(hosts.browser(A_TALK_ADDRESS), A_TALK_ADDRESS)
 
     cookies = returned.headers.get_list("set-cookie")
-    assert any(
-        cookie.startswith(f"{DEFAULT_SESSION_COOKIE_NAME}=") for cookie in cookies
-    )
+    name = hosts.talk_config.session_cookie_name
+    assert any(cookie.startswith(f"{name}=") for cookie in cookies)
     assert not any("csrf" in cookie.lower() for cookie in cookies)
 
 
@@ -242,7 +241,8 @@ def test_an_admin_demoted_while_signed_in_is_still_answered() -> None:
     """CP-4: a role change does not end the answer."""
     talk, private, _clock = a_copresenter_talk_host()
     talk.sign_in(role=Role.ADMIN)
-    (admin,) = talk.people.users.held().values()
+    admin = talk.people.users.get(ADMIN)
+    assert admin is not None
     talk.people.users.add(replace(admin, role=Role.USER))
 
     answer = who(talk.client, headers=_JSON)

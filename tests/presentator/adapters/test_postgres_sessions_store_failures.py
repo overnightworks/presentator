@@ -9,7 +9,6 @@ import pytest
 from pydantic import SecretStr
 from sqlalchemy import Engine
 from sqlalchemy.exc import OperationalError
-from webauth.cookies import DEFAULT_SESSION_COOKIE_NAME
 from webauth.ports import AccountEventKind, SessionRecord
 
 from presentator.api.auth import LOGOUT_PATH
@@ -126,7 +125,7 @@ def test_a_store_failure_inside_the_callback_leaves_no_account_no_session_and_no
     failed = scene.sign_in(browser)
 
     assert failed.status_code == HTTPStatus.SERVICE_UNAVAILABLE
-    assert DEFAULT_SESSION_COOKIE_NAME not in cookie_names(failed)
+    assert scene.config.session_cookie_name not in cookie_names(failed)
     assert (scene.count("users"), scene.count("sessions")) == (0, 0)
     assert scene.audit.events == []
     retried = scene.sign_in(browser)
