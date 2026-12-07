@@ -1,0 +1,7 @@
+claim_id = "1c0f144501be4793b9c282c62580f700"
+agent = "antigravity-e7a98c23"
+role = "builder"
+base = "bfe2036f887488b49efecf74e524690979f2a41c"
+branch = "antigravity-e7a98c23/issue-1630-clear-spent-loosened"
+scope = ["quality/config.toml"]
+opened_commit = "73c6f1718ce85da8e47efc1a35ba7728651b36ed"
