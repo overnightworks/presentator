@@ -1,7 +1,0 @@
-claim_id = "6b5b491eac0a4545949977cdf5cf4981"
-agent = "Claude 533abf80-b6c5-4d13-b6e1-3a0d392ee30a"
-role = "builder"
-base = "ab1c0ac25760525af0fa3dec777f65dd40835789"
-branch = "claude/issue-1623-speech-client-0-30"
-scope = ["pyproject.toml", "uv.lock"]
-opened_commit = "6bad1a8443d0aa960cf0d3c319dab8fe286afc8f"
