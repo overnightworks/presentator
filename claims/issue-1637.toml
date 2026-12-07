@@ -1,8 +1,0 @@
-claim_id = "a894f66b25414262a75d9957c02ac694"
-agent = "antigravity-e7a98c23"
-role = "builder"
-base = "e89b04ea0f8eabae5e6b1c527fb05280a47132bb"
-branch = "antigravity-e7a98c23/issue-1637-clear-clones-and-py-size"
-scope = ["quality/baseline.toml", "tests/presentator/adapters/support/build_worker_support.py", "tests/presentator/adapters/test_build_wire_walk.py", "tests/presentator/adapters/test_decks.py", "tests/presentator/api/test_source_api_check.py", "tests/presentator/api/test_source_api_create.py", "tests/presentator/application/support/fakes.py", "tests/presentator/host/test_polling.py", "tests/presentator/host/test_worker_entries_chain.py", "tests/presentator/host/test_worker_record_life.py", "tests/presentator/host/test_worker_reply.py", "tests/presentator/host/test_worker_reply_chain.py", "tests/presentator/host/test_worker_upload_chain.py"]
-opened_commit = "0699bd170496695ac3c472ad45b6da9cfcd4100d"
-whole_reason = "The six clone pairs, the one Python size entry and the emptied baseline entries move together so quality check debt stays clean in one landing."
