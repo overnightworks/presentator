@@ -10,7 +10,6 @@
 
 [function_lines."packages/slidev/e2e/presenter-overlay-harness.ts"]
 "createOverlayDeckServer" = 68
-"installMediaFakes" = 128
 "startServer" = 175
 
 [function_lines."tests/presentator/adapters/test_decks.py"]
