@@ -7,8 +7,9 @@
 # Node is the base because the toolchain's version is the narrow one (the
 # engines field of packages/slidev/package.json); uv brings the Python that
 # .python-version names. Every image named here is held by digest, because a
-# tag is a name its owner may move. uv's tag is read from the `uv` stage by CI
-# (.github/actions/setup-uv), so the image and CI run one uv.
+# tag is a name its owner may move. uv's tag is read from the `uv` stage by
+# scripts/read_uv_version for CI (.github/actions/setup-uv) and mise.toml, so the
+# image, CI and local runs use one uv.
 #
 # The runtime user's uid is named by number in the final USER, because a pod
 # with runAsNonRoot can verify a number but not a name.

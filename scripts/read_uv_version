@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Print the uv tag the Dockerfile's `FROM ghcr.io/astral-sh/uv:<tag> AS uv` line pins.
+# That line is uv's one version owner: CI's setup-uv action and mise.toml read it here.
+set -euo pipefail
+
+dockerfile="$(dirname -- "${BASH_SOURCE[0]}")/../Dockerfile"
+if [[ $# -gt 1 ]]; then
+  echo "usage: scripts/read_uv_version [Dockerfile]" >&2
+  exit 2
+fi
+dockerfile=${1:-$dockerfile}
+
+tag=$(sed -n 's|^FROM ghcr\.io/astral-sh/uv:\([^@ ]*\).* AS uv$|\1|p' "$dockerfile")
+if [[ -z $tag ]]; then
+  echo "$dockerfile has no 'FROM ghcr.io/astral-sh/uv:<tag> AS uv' line" >&2
+  exit 1
+fi
+printf '%s\n' "$tag"

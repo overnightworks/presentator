@@ -1,8 +1,9 @@
 # Platform's live-check runs `live:journeys` with only HOME, a PATH of
-# /usr/bin:/bin and LANG, so every tool the task needs is pinned here.
-# CI's setup-uv action fails when this uv differs from the Dockerfile's.
+# /usr/bin:/bin and LANG, so every tool the task needs is named here.
+# uv's version is the Dockerfile's, read by the script that CI's setup-uv
+# action calls too, so a uv bump is one edit.
 [tools]
-uv = "0.13.13"
+uv = "{{ exec(command='scripts/read_uv_version') | trim }}"
 
 # The checkout is the caller's to prepare (the locked sync and the Chromium
 # install, docs/runbooks/run-the-live-journeys.md), so the task syncs nothing.
