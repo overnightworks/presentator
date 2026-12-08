@@ -29,6 +29,9 @@ updates:
       default-days: 7
       exclude:
         - "overnightworks-*"
+    ignore:
+      # speech tags its app releases in the client's `v` stream, so its pin moves through speech's work item (quality's fleet-pin standard)
+      - dependency-name: "overnightworks-speech-client"
     groups:
       # the fleet pins are git tags under [tool.uv.sources], so a name taken on PyPI later does not reach them
       # Dependabot ranks a group without patterns above one with patterns, so the catch-all group excludes the names its specific group takes
