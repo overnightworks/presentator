@@ -3,6 +3,6 @@ agent = "Claude d8b43301-53bd-49dd-96a9-bd0b6d48dde4"
 role = "builder"
 base = "529c3d5948a8f6a1ea4be8dc5ed7661cfca2af22"
 branch = "claude/issue-1648-design-v0-49-0"
-scope = ["frontend/package.json", "frontend/pnpm-lock.yaml", "frontend/src/lib/words", "packages/slidev/package.json", "packages/slidev/pnpm-lock.yaml", "packages/slidev/words", "pyproject.toml", "src/presentator/contracts/words.py", "uv.lock"]
+scope = ["frontend/package.json", "frontend/pnpm-lock.yaml", "frontend/src/lib/words", "packages/slidev/package.json", "packages/slidev/pnpm-lock.yaml", "packages/slidev/words", "pyproject.toml", "src/presentator/contracts/words.py", "tests/support/vulture_allowlist.py", "uv.lock"]
 opened_commit = "90b4cc3b4ead7d03094095737ac3524af181658e"
 whole_reason = "One design release is pinned once in each manifest with its lockfile, and the words it generates change with it."
