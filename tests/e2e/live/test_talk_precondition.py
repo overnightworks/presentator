@@ -6,7 +6,9 @@ from typing import cast
 import pytest
 from playwright.sync_api import BrowserContext, Error
 
-from tests.support.live_talk import PRECONDITION_MISSING_EXIT, found_talk
+from presentator.contracts.decks import DeckState
+from tests.support.live_rounds import RequestTally
+from tests.support.live_talk import PreconditionMissing, deck_counts, found_talk
 
 _OK = 200
 
@@ -63,13 +65,36 @@ def test_a_failing_answer_fails_the_run_not_the_precondition(
 ) -> None:
     browser_context = _Context(replies).as_browser_context()
     with pytest.raises(pytest.fail.Exception):
-        found_talk(browser_context, "https://lobby.example")
+        found_talk(browser_context, RequestTally(), "https://lobby.example")
     assert printed_count in capsys.readouterr().out
 
 
-def test_a_list_without_a_ready_deck_exits_with_the_precondition_code() -> None:
+@pytest.mark.parametrize(
+    ("decks", "counts"),
+    [
+        pytest.param([], "decks=0", id="no-deck"),
+        pytest.param(
+            [{"state": DeckState.BUILDING}], "decks=1 building=1", id="building"
+        ),
+        pytest.param(
+            [
+                {"state": DeckState.FAILED},
+                {"state": DeckState.NEVER_BUILT},
+                {"state": DeckState.FAILED},
+            ],
+            "decks=3 failed=2 never-built=1",
+            id="failed-and-never-built",
+        ),
+    ],
+)
+def test_the_counts_name_the_states_of_the_decks(
+    decks: list[dict[str, str]], counts: str
+) -> None:
+    assert deck_counts(decks) == counts
+
+
+def test_a_list_without_a_ready_deck_fails_with_its_counts_for_exit_3() -> None:
     context = _Context([_reply(200, {"decks": [{"state": "building", "slug": "a"}]})])
     browser_context = context.as_browser_context()
-    with pytest.raises(pytest.exit.Exception) as exit_info:
-        found_talk(browser_context, "https://lobby.example")
-    assert exit_info.value.returncode == PRECONDITION_MISSING_EXIT
+    with pytest.raises(PreconditionMissing, match="decks=1 building=1"):
+        found_talk(browser_context, RequestTally(), "https://lobby.example")
