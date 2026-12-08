@@ -9,7 +9,7 @@ requires-python = ">=3.14"
 license = "MIT"
 dependencies = [
     "alembic==1.20.1",
-    "boto3==1.44.15",
+    "boto3==1.44.16",
     "cryptography==50.0.2",
     "fastapi==0.165.0",
     "httpx2==2.17.0",
