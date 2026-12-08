@@ -17,6 +17,8 @@ updates:
         patterns:
           - "overnightworks/quality*"
       actions:
+        exclude-patterns:
+          - "overnightworks/quality*"
         update-types: [minor, patch]
   - package-ecosystem: uv
     directory: /
@@ -29,10 +31,13 @@ updates:
         - "overnightworks-*"
     groups:
       # the fleet pins are git tags under [tool.uv.sources], so a name taken on PyPI later does not reach them
+      # Dependabot ranks a group without patterns above one with patterns, so the catch-all group excludes the names its specific group takes
       fleet:
         patterns:
           - "overnightworks-*"
       uv-root:
+        exclude-patterns:
+          - "overnightworks-*"
         update-types: [minor, patch]
   - package-ecosystem: npm
     directory: /packages/slidev
