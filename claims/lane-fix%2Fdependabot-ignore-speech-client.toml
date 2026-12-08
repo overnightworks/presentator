@@ -1,7 +1,0 @@
-claim_id = "fc0e620471c945a5b9f0df06bf28e282"
-agent = "Claude d8b43301-53bd-49dd-96a9-bd0b6d48dde4"
-role = "builder"
-base = "0bca188406d8c782855140a01a20e489c6a661c1"
-branch = "fix/dependabot-ignore-speech-client"
-scope = [".github/dependabot.yml"]
-opened_commit = "f3150c2c2a968d56ad5b5132277a6fec1deb9ca7"
