@@ -6,6 +6,7 @@ from typing import cast
 import pytest
 from playwright.sync_api import BrowserContext, Error
 
+from presentator.contracts.decks import DeckState
 from tests.support.live_rounds import RequestTally
 from tests.support.live_talk import PreconditionMissing, deck_counts, found_talk
 
@@ -72,9 +73,15 @@ def test_a_failing_answer_fails_the_run_not_the_precondition(
     ("decks", "counts"),
     [
         pytest.param([], "decks=0", id="no-deck"),
-        pytest.param([{"state": "building"}], "decks=1 building=1", id="building"),
         pytest.param(
-            [{"state": "failed"}, {"state": "never-built"}, {"state": "failed"}],
+            [{"state": DeckState.BUILDING}], "decks=1 building=1", id="building"
+        ),
+        pytest.param(
+            [
+                {"state": DeckState.FAILED},
+                {"state": DeckState.NEVER_BUILT},
+                {"state": DeckState.FAILED},
+            ],
             "decks=3 failed=2 never-built=1",
             id="failed-and-never-built",
         ),
