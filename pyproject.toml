@@ -9,15 +9,15 @@ requires-python = ">=3.14"
 license = "MIT"
 dependencies = [
     "alembic==1.20.1",
-    "boto3==1.44.13",
+    "boto3==1.44.15",
     "cryptography==50.0.2",
     "fastapi==0.165.0",
-    "httpx2==2.16.2",
-    "overnightworks-agents[backend,mcp-server,voice] @ git+https://github.com/overnightworks/agents@v0.101.0",
-    "overnightworks-logline @ git+https://github.com/overnightworks/logline@v1.15.0",
-    "overnightworks-speech-client @ git+https://github.com/overnightworks/speech@v0.32.0#subdirectory=packages/client",
-    "overnightworks-tandem @ git+https://github.com/overnightworks/tandem@v0.17.0",
-    "overnightworks-webauth[postgres,redis] @ git+https://github.com/overnightworks/webauth@v0.58.0",
+    "httpx2==2.17.0",
+    "overnightworks-agents[backend,mcp-server,voice]",
+    "overnightworks-logline",
+    "overnightworks-speech-client",
+    "overnightworks-tandem",
+    "overnightworks-webauth[postgres,redis]",
     "psycopg[binary]==3.3.9",
     "pydantic-settings==2.16.3",
     "sqlalchemy==2.1.9",
@@ -32,9 +32,9 @@ presentator-worker = "presentator.host.console:presentator_worker"
 
 [dependency-groups]
 dev = [
-    "coverage==7.17.5",
-    "overnightworks-design[catalogs] @ git+https://github.com/overnightworks/design@v0.48.1",
-    "overnightworks-webauth-testing @ git+https://github.com/overnightworks/webauth@v0.58.0#subdirectory=packages/testing",
+    "coverage==7.18.0",
+    "overnightworks-design[catalogs]",
+    "overnightworks-webauth-testing",
     "pypdf==7.2.0",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
@@ -44,7 +44,7 @@ dev = [
     "pyright==1.1.414",
     "ruamel-yaml==0.19.1",
     "ruff==0.17.6",
-    "types-boto3-lite[s3]==1.44.13",
+    "types-boto3-lite[s3]==1.44.15",
     "vulture==2.16",
 ]
 
@@ -505,3 +505,12 @@ source_modules = [
 forbidden_modules = ["speech_client"]
 as_packages = true
 allow_indirect_imports = true
+
+[tool.uv.sources]
+overnightworks-agents = { git = "https://github.com/overnightworks/agents", tag = "v0.101.0" }
+overnightworks-design = { git = "https://github.com/overnightworks/design", tag = "v0.49.0" }
+overnightworks-logline = { git = "https://github.com/overnightworks/logline", tag = "v1.19.0" }
+overnightworks-speech-client = { git = "https://github.com/overnightworks/speech", tag = "v0.32.0", subdirectory = "packages/client" }
+overnightworks-tandem = { git = "https://github.com/overnightworks/tandem", tag = "v0.20.0" }
+overnightworks-webauth = { git = "https://github.com/overnightworks/webauth", tag = "v0.58.0" }
+overnightworks-webauth-testing = { git = "https://github.com/overnightworks/webauth", tag = "v0.58.0", subdirectory = "packages/testing" }

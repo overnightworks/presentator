@@ -21,15 +21,19 @@ updates:
   - package-ecosystem: uv
     directory: /
     schedule:
-      interval: weekly
+      interval: cron
+      cronjob: "0 5 * * *"
     cooldown:
       default-days: 7
+      exclude:
+        - "overnightworks-*"
     groups:
+      # the fleet pins are git tags under [tool.uv.sources], so a name taken on PyPI later does not reach them
+      fleet:
+        patterns:
+          - "overnightworks-*"
       uv-root:
         update-types: [minor, patch]
-    ignore:
-      # Dependabot looks a direct git reference up on PyPI by name, so a name taken there later could propose a package against the git pin
-      - dependency-name: "overnightworks-*"
   - package-ecosystem: npm
     directory: /packages/slidev
     schedule:
