@@ -7,10 +7,14 @@ import pytest
 from playwright.sync_api import APIResponse, BrowserContext
 from webauth.sign_in_routes import SignInPaths
 
+from presentator.contracts.decks import DeckState
 from tests.support.live_rounds import UNANSWERED, RequestTally, answer, fail_run
 
 PRECONDITION_MISSING_EXIT = 3
-_READY = "ready"
+
+
+class PreconditionMissing(pytest.fail.Exception):
+    """The test person lacks what the journey needs; the run ends with its exit code."""
 
 
 class Talk:
@@ -39,18 +43,27 @@ def _succeeded(
     return reply
 
 
+def deck_counts(decks: list[dict[str, str]]) -> str:
+    """The person's decks as codes and counts: the total, then each state present."""
+    states = Counter(deck["state"] for deck in decks)
+    present = [f"{state.value}={states[state]}" for state in DeckState if states[state]]
+    return " ".join([f"decks={len(decks)}", *present])
+
+
 def found_talk(context: BrowserContext, tally: RequestTally, origin: str) -> Talk:
-    """Find the person's first ready deck; end the run naming a missing one.
+    """Find the person's first ready deck; fail the run, exit 3, naming the decks.
 
     An address that answers no success fails the run with its step and status.
     """
     listed = _succeeded(context, tally, "decks", origin + "/api/decks")
-    ready = [deck for deck in listed.json()["decks"] if deck["state"] == _READY]
+    decks = listed.json()["decks"]
+    ready = [deck for deck in decks if deck["state"] == DeckState.READY]
     if not ready:
-        pytest.exit(
-            "the test person owns no ready deck: an admin creates a source it owns",
-            returncode=PRECONDITION_MISSING_EXIT,
+        message = (
+            f"{deck_counts(decks)} the test person owns no ready deck: "
+            "an admin creates a source it owns"
         )
+        raise PreconditionMissing(message, pytrace=False)
     slug = ready[0]["slug"]
     view = _succeeded(context, tally, "deck", f"{origin}/api/decks/{slug}")
     return Talk(origin, slug, view.json()["talk"])

@@ -2,9 +2,12 @@
 
 import json
 import os
+from collections.abc import Generator
 from pathlib import Path
 
 import pytest
+
+from tests.support.live_talk import PRECONDITION_MISSING_EXIT, PreconditionMissing
 
 DEFAULT_LOOP_SPAN_SECONDS = 120
 USAGE_ERROR = pytest.ExitCode.USAGE_ERROR
@@ -23,6 +26,25 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         default=DEFAULT_LOOP_SPAN_SECONDS,
         help="seconds a journey keeps starting rounds",
     )
+
+
+_MISSING = pytest.StashKey[bool]()
+
+
+@pytest.hookimpl(wrapper=True)
+def pytest_runtest_makereport(
+    item: pytest.Item, call: pytest.CallInfo[None]
+) -> Generator[None, pytest.TestReport, pytest.TestReport]:
+    """Remember a missing precondition; its report still carries the message."""
+    if call.excinfo and call.excinfo.errisinstance(PreconditionMissing):
+        item.config.stash[_MISSING] = True
+    return (yield)
+
+
+def pytest_sessionfinish(session: pytest.Session) -> None:
+    """End a run whose precondition is missing with its own exit code."""
+    if session.config.stash.get(_MISSING, False):
+        session.exitstatus = PRECONDITION_MISSING_EXIT
 
 
 def pytest_collection_finish(session: pytest.Session) -> None:
