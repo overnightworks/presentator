@@ -1,0 +1,7 @@
+claim_id = "88247abcf2ef4c6681d8250a04b14126"
+agent = "Claude 47a69218-f164-4d56-8c67-64725d8a9136"
+role = "builder"
+base = "8a9d67631499a40dffcc8fa492a4e47ba9d92161"
+branch = "dependabot/docker/docker-832f07c2e4"
+scope = ["Dockerfile"]
+opened_commit = "1c6e46431f11d7ec5ea1d0db96c0a0036b292177"
