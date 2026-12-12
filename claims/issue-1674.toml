@@ -1,0 +1,7 @@
+claim_id = "d76a7712cea84e59bc7d436f0855a36f"
+agent = "Claude 47a69218-f164-4d56-8c67-64725d8a9136"
+role = "builder"
+base = "024d402c2e7f2a514dbe4718b24afb29e6b2248b"
+branch = "claude/issue-1674-overlay-takes-speech-browser-v0-32-0"
+scope = ["packages/slidev/package.json", "packages/slidev/pnpm-lock.yaml"]
+opened_commit = "b8dbc2b1ea289cf3acfa9a0cab7d862157491e67"
