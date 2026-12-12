@@ -1,0 +1,7 @@
+claim_id = "e25f15cb54054dfeb4933c2ead2170b5"
+agent = "Claude 47a69218-f164-4d56-8c67-64725d8a9136"
+role = "builder"
+base = "024d402c2e7f2a514dbe4718b24afb29e6b2248b"
+branch = "claude/issue-1671-presentator-takes-agents-0-108-0-the-mcp"
+scope = ["pyproject.toml", "src/presentator/agent/mcp.py", "uv.lock"]
+opened_commit = "fd2c0b5c596031a86200b6e9a901b1e31c5b5aa2"
