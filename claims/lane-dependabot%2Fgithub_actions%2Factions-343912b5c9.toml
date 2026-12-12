@@ -1,7 +1,0 @@
-claim_id = "13f02cb7414a4c7eb57f28a83769db0e"
-agent = "Claude 47a69218-f164-4d56-8c67-64725d8a9136"
-role = "builder"
-base = "94ce1218b6eae5af680b327e97c082c1c897d8f0"
-branch = "dependabot/github_actions/actions-343912b5c9"
-scope = [".github/actions/setup-uv/action.yml", ".github/workflows/ci.yml"]
-opened_commit = "0062f16af3f1d46b0209bb1ae79c97668fa45d1d"
