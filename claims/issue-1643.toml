@@ -1,0 +1,8 @@
+claim_id = "13926d3be7d3458d99b977d4a4cc4a2d"
+agent = "Claude 47a69218-f164-4d56-8c67-64725d8a9136"
+role = "builder"
+base = "df3bd49d651c6db549a2c6eba20c76d2c45b9554"
+branch = "claude/issue-1643-clear-test-twins"
+scope = ["quality/baseline.toml", "tests/presentator/adapters/test_sentences.py", "tests/presentator/adapters/test_speech_speaking.py", "tests/presentator/api/test_source_api_gate.py", "tests/presentator/api/test_source_api_webhook.py", "tests/presentator/host/test_config_realm.py", "tests/presentator/host/test_main.py", "tests/presentator/host/test_worker_mounts.py", "tests/scripts/test_probe_build_worker_k3d_web.py"]
+opened_commit = "53ceb58290d099171e15d70b0bf3ac533516e1b7"
+whole_reason = "The six test modules carrying same-file test_twins entries and their cleared baseline entries move together to bring test twins to zero in one landing."
