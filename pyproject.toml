@@ -9,18 +9,18 @@ requires-python = ">=3.14"
 license = "MIT"
 dependencies = [
     "alembic==1.20.1",
-    "boto3==1.44.15",
+    "boto3==1.44.19",
     "cryptography==50.0.2",
-    "fastapi==0.165.0",
-    "httpx2==2.17.0",
+    "fastapi==0.165.1",
+    "httpx2==2.18.0",
     "overnightworks-agents[backend,mcp-server,voice]",
     "overnightworks-logline",
     "overnightworks-speech-client",
     "overnightworks-tandem",
     "overnightworks-webauth[postgres,redis]",
     "psycopg[binary]==3.3.9",
-    "pydantic-settings==2.16.3",
-    "sqlalchemy==2.1.9",
+    "pydantic-settings==2.16.4",
+    "sqlalchemy==2.1.10",
     "syntok==1.4.4",
     "uvicorn==0.55.0",
     "wsproto==1.3.2",
@@ -44,7 +44,7 @@ dev = [
     "pyright==1.1.414",
     "ruamel-yaml==0.19.1",
     "ruff==0.17.6",
-    "types-boto3-lite[s3]==1.44.15",
+    "types-boto3-lite[s3]==1.44.19",
     "vulture==2.16",
 ]
 
