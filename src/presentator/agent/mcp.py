@@ -12,7 +12,8 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
-from agents.mcp_server import McpPersonFront, RouteTools, route_tools
+from agents.mcp_server.person import McpPersonFront
+from agents.mcp_server.routes import RouteTools, route_tools
 from agents.mcp_wire import MCP_ENDPOINT_PATH
 from agents.tools import Principal
 from fastapi import FastAPI
