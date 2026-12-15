@@ -1,7 +1,0 @@
-claim_id = "0801ba48cb734e68846206b124985593"
-agent = "Claude 2719be38-d429-4d7b-abb8-b58015adc6d1"
-role = "builder"
-base = "40161dee0a6458b53ea236f78331a48891bf95bc"
-branch = "claude/issue-1703-fixed-token-still-opens"
-scope = ["tests/presentator/adapters/test_secrets.py"]
-opened_commit = "d1369192b142135bb31eaa8d2fe03b07a03804fc"
