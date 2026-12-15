@@ -170,10 +170,12 @@ def test_a_failed_run_names_its_error_type_and_carries_no_traceback(
     with json_logged(capsys) as logged:
         assert asyncio.run(run_into_the_first_failure())
 
+    # The loop may already have run on to the recovery line.
     (failed,) = [
         line
         for line in logged.lines
         if line.get("chore") == ChoreCode.SESSION_SWEEP.value
+        and line.get("outcome") == "failed"
     ]
     assert failed["error_type"] == ChoreBrokeError.__name__
     assert "exception" not in failed
