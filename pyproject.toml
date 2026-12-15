@@ -97,6 +97,7 @@ stubPath = "src/presentator/host/stubs"
 # fleet standard names them; only the server's Python module needs a path.
 [tool.design-catalogs]
 python = "src/presentator/contracts/words.py"
+templates = true
 
 [tool.vulture]
 paths = ["src", "tests/support/vulture_allowlist.py"]
@@ -507,7 +508,7 @@ allow_indirect_imports = true
 
 [tool.uv.sources]
 overnightworks-agents = { git = "https://github.com/overnightworks/agents", tag = "v0.108.0" }
-overnightworks-design = { git = "https://github.com/overnightworks/design", tag = "v0.49.0" }
+overnightworks-design = { git = "https://github.com/overnightworks/design", tag = "v0.51.0" }
 overnightworks-logline = { git = "https://github.com/overnightworks/logline", tag = "v1.21.0" }
 overnightworks-speech-client = { git = "https://github.com/overnightworks/speech", tag = "v0.32.0", subdirectory = "packages/client" }
 overnightworks-tandem = { git = "https://github.com/overnightworks/tandem", tag = "v0.20.0" }

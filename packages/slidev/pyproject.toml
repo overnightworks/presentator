@@ -1,3 +1,4 @@
 [tool.design-catalogs]
 catalogs = "catalogs"
 typescript = "words"
+templates = true
