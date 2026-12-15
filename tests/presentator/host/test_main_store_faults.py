@@ -7,7 +7,7 @@ from pathlib import Path
 
 import psycopg
 import pytest
-from logline.testing import configured, parse_lines
+from logline.testing import LogStream, configured
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
@@ -60,11 +60,7 @@ class _Commands:
 
         assert ended.value.code == _FAILED
         assert not written.err
-        (failed,) = [
-            one
-            for one in parse_lines(written.out)
-            if one["event"] == ServerEvent.PROCESS_FAILED
-        ]
+        (failed,) = LogStream(written.out).events(ServerEvent.PROCESS_FAILED)
         assert failed["level"] == "error"
         return _Ended(failed, written.out)
 

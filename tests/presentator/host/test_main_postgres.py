@@ -49,8 +49,8 @@ def test_a_database_that_does_not_answer_ends_the_starts_connection_step_failed(
 
     (connection,) = [
         one
-        for one in logged.all()
-        if one["event"] == "store_connection.ended" and one["kind"] == "postgres"
+        for one in logged.events("store_connection.ended")
+        if one["kind"] == "postgres"
     ]
     assert (connection["outcome"], connection["reason"]) == ("failed", "not_answering")
 

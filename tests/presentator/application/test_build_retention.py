@@ -49,11 +49,7 @@ _A_DECK = "kundenfeedback"
 
 def refusals_in(logged: LogStream) -> list[object]:
     """The reasons of the `build_retention.refused` lines written so far."""
-    return [
-        line["reason"]
-        for line in logged.all()
-        if line["event"] == "build_retention.refused"
-    ]
+    return [line["reason"] for line in logged.events("build_retention.refused")]
 
 
 def swept(

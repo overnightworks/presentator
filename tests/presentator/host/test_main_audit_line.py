@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 from fastapi import FastAPI
-from logline.testing import parse_lines
+from logline.testing import LogStream
 from webauth.ports import AccountEvent, AccountEventKind
 
 from presentator.adapters.audit import LoggingAuditSink
@@ -45,10 +45,6 @@ def test_an_audit_record_reaches_stdout_as_json_after_the_hosts_logging_setup(
         )
     )
 
-    (audit,) = [
-        line
-        for line in parse_lines(capsys.readouterr().out)
-        if line["event"] == "account_event.recorded"
-    ]
+    (audit,) = LogStream(capsys.readouterr().out).events("account_event.recorded")
     assert audit["service"] == "presentator"
     assert audit["level"] == "info"

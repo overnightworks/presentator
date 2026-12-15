@@ -6,7 +6,7 @@ from pathlib import Path
 from threading import Barrier
 
 import pytest
-from logline.testing import parse_lines
+from logline.testing import LogStream, parse_lines
 from sqlalchemy import text
 
 from presentator.host.lifecycle import ServerEvent
@@ -118,9 +118,7 @@ def test_an_admin_opening_add_at_both_processes_at_once_is_given_one_draft_key(
 
 def _start_failure(output: str) -> object:
     """The reason of the one line a refused start ends in; any other text fails."""
-    (line,) = [
-        one for one in parse_lines(output) if one["event"] == ServerEvent.PROCESS_FAILED
-    ]
+    (line,) = LogStream(output).events(ServerEvent.PROCESS_FAILED)
     return line["reason"]
 
 
