@@ -32,6 +32,13 @@ _ANOTHER_INSTANCE_KEY = "the key another instance carries"
 _THE_RAW_INSTANCE_KEY = _INSTANCE_KEY.encode()
 _WHAT_THE_GIT_HOST_EXPECTS = "the read-only words only this test made up"
 _LONGEST_GUESSABLE = 32
+# Written by an earlier release from the two values above, so a key-derivation
+# or library change that breaks stored credentials fails here.
+_TOKEN_STORED_BY_AN_EARLIER_RELEASE = (
+    b"gAAAAABrIU9c6EkybNQSpYrWH-gwJaJFRPFmL7e5rTXTHWjB3CzeXmwyKNIH"
+    b"r6oL0TimpawKx0AC7UDTKJALgQ7TI7l5Y1ccnzeZwV5QlPF4j_WyKOEDR3Ma"
+    b"WvARi1uRbCs_42rS5hZe"
+)
 
 
 def test_a_secret_comes_back_out_of_the_box_it_went_into() -> None:
@@ -40,6 +47,14 @@ def test_a_secret_comes_back_out_of_the_box_it_went_into() -> None:
     stored = box.encrypt(_WHAT_THE_GIT_HOST_EXPECTS)
 
     assert box.decrypt(stored) == _WHAT_THE_GIT_HOST_EXPECTS
+
+
+def test_a_credential_stored_by_an_earlier_release_still_opens() -> None:
+    box = secret_box(_INSTANCE_KEY)
+
+    assert (
+        box.decrypt(_TOKEN_STORED_BY_AN_EARLIER_RELEASE) == _WHAT_THE_GIT_HOST_EXPECTS
+    )
 
 
 def test_what_the_box_wrote_down_is_not_the_secret() -> None:
