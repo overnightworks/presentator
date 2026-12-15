@@ -87,3 +87,8 @@ def _failed_state_of(reason: SourceRunFailure | None) -> SourceState:
 def source_named(sources: SourceStore, name: str) -> Source | None:
     """The stored source that answers to this name, if this instance has one."""
     return next((item for item in sources.all() if item.name == name), None)
+
+
+def source_of(sources: SourceStore, deck: Deck) -> Source | None:
+    """The stored source this deck came from, never another's."""
+    return next((item for item in sources.all() if item.id == deck.source_id), None)
