@@ -18,6 +18,7 @@ from errno import ELOOP
 from pathlib import Path, PurePosixPath
 
 import pytest
+from logline.testing import captured
 
 from presentator.adapters import build_tree
 from presentator.adapters.build_wire import MAXIMUM_ENTRIES
@@ -47,7 +48,6 @@ from tests.presentator.adapters.support.build_support import (
 from tests.presentator.adapters.support.build_support import (
     builds_ready_for,
     builds_under,
-    lines_of,
     on_this_machine,
     the_error_line,
     what_it_built,
@@ -60,7 +60,6 @@ from tests.support.git_remote import (
     a_path_carrying,
     with_the_program,
 )
-from tests.support.log_lines import json_logged
 
 pytestmark = pytest.mark.integration
 
@@ -493,7 +492,6 @@ def test_a_build_that_did_not_finish_says_why_and_leaves_nothing_to_point_at(
     remote: GitRemote,
     machine: pytest.MonkeyPatch,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
     toolchain: tuple[str, timedelta, str | None, str],
 ) -> None:
     script, bound, said, reason = toolchain
@@ -503,23 +501,23 @@ def test_a_build_that_did_not_finish_says_why_and_leaves_nothing_to_point_at(
     builds = builds_ready_for(
         tmp_path, source, toolchain=on_this_machine(tmp_path, bound=bound)
     )
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         built = builds.build(a_deck(remote), source=source)
 
     assert built == BuildFailure.said(said)
     assert list(builds.builds.iterdir()) == []
-    (step,) = lines_of(logged, "build_step.ended")
+    (step,) = logged.events("build_step.ended")
     assert (step["step"], step["outcome"], step["reason"]) == (
         "build",
         "failed",
         reason,
     )
     assert step["level"] == "warning"
-    (ended,) = lines_of(logged, "deck_build.ended")
+    (ended,) = logged.events("deck_build.ended")
     assert ended["outcome"] == "failed"
-    assert not [one for one in logged.lines if one["level"] == "error"]
-    assert EXAMPLE_SLUG not in logged.text
-    assert _WHAT_A_FAILING_TOOLCHAIN_SAID not in logged.text
+    assert not [one for one in logged.all() if one["level"] == "error"]
+    assert EXAMPLE_SLUG not in logged.text()
+    assert _WHAT_A_FAILING_TOOLCHAIN_SAID not in logged.text()
 
 
 def test_a_step_that_stopped_talking_but_not_running_is_given_up_on_too(
@@ -607,13 +605,12 @@ def test_without_a_toolchain_on_the_machine_there_is_no_build(
     source: Source,
     machine: pytest.MonkeyPatch,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     builds = builds_ready_for(tmp_path, source)
     deck = a_deck(remote)
     machine.setenv("PATH", a_path_carrying())
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         built = builds.build(deck, source=source)
 
     # What the operating system says names paths of this host, so no line
@@ -621,11 +618,11 @@ def test_without_a_toolchain_on_the_machine_there_is_no_build(
     assert built == BuildFailure.without_words()
     step = the_error_line(logged)
     assert step["event"] == "build_step.ended"
-    (build,) = lines_of(logged, "deck_build.ended")
+    (build,) = logged.events("deck_build.ended")
     assert (build["outcome"], build["level"]) == ("failed", "warning")
     assert step["reason"] == build["reason"] == "toolchain_unavailable"
-    assert EXAMPLE_SLUG not in logged.text
-    assert _TOOLCHAIN_PROGRAM not in logged.text
+    assert EXAMPLE_SLUG not in logged.text()
+    assert _TOOLCHAIN_PROGRAM not in logged.text()
 
 
 def test_a_commit_the_mirror_cannot_read_the_deck_at_builds_nothing(
@@ -633,11 +630,10 @@ def test_a_commit_the_mirror_cannot_read_the_deck_at_builds_nothing(
     source: Source,
     machine: pytest.MonkeyPatch,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     with_the_toolchain(machine, tmp_path, _A_TOOLCHAIN_THAT_BUILDS)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         built = builds_ready_for(tmp_path, source).build(
             a_deck(remote, slug="never-pushed"),
             source=source,
@@ -648,7 +644,7 @@ def test_a_commit_the_mirror_cannot_read_the_deck_at_builds_nothing(
     assert built == BuildFailure.without_words()
     line = the_error_line(logged)
     assert (line["event"], line["reason"]) == ("deck_build.ended", "unreadable_deck")
-    assert "never-pushed" not in logged.text
+    assert "never-pushed" not in logged.text()
 
 
 @pytest.mark.parametrize(
@@ -673,7 +669,6 @@ def test_a_build_that_leaves_a_link_on_the_way_to_an_artefact_is_not_held(
     machine: pytest.MonkeyPatch,
     tmp_path: Path,
     planted: str,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A deck's own build may write links; none of them is ever adopted.
 
@@ -692,12 +687,12 @@ def test_a_build_that_leaves_a_link_on_the_way_to_an_artefact_is_not_held(
     )
     builds = builds_ready_for(tmp_path, source := a_source(remote))
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         built = builds.build(a_deck(remote), source=source)
 
     assert built == BuildFailure.without_words()
     assert builds.cache.store.names() == frozenset()
-    (ended,) = lines_of(logged, "deck_build.ended")
+    (ended,) = logged.events("deck_build.ended")
     assert (ended["outcome"], ended["level"]) == ("failed", "warning")
 
 
@@ -706,7 +701,6 @@ def test_a_talk_larger_than_a_build_may_leave_is_refused_with_that_reason(
     source: Source,
     machine: pytest.MonkeyPatch,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     # No watch may see a half-written file: the final check adds up what was left.
     with_the_toolchain(
@@ -725,7 +719,7 @@ def test_a_talk_larger_than_a_build_may_leave_is_refused_with_that_reason(
         accounted_every=timedelta(hours=1),
     )
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         built = builds.build(a_deck(remote), source=source)
 
     assert built == BuildFailure(
@@ -734,13 +728,13 @@ def test_a_talk_larger_than_a_build_may_leave_is_refused_with_that_reason(
         allowed_megabytes=_ONE_MEGABYTE_LEFT,
     )
     assert list(builds.builds.iterdir()) == []
-    (ended,) = lines_of(logged, "deck_build.ended")
+    (ended,) = logged.events("deck_build.ended")
     assert (ended["outcome"], ended["reason"], ended["level"]) == (
         "refused",
         BuildFailureReason.OUTPUT_MEGABYTES,
         "info",
     )
-    *_, last_step = lines_of(logged, "build_step.ended")
+    *_, last_step = logged.events("build_step.ended")
     assert last_step["written_megabytes"] == _MEGABYTES_A_GREEDY_BUILD_WRITES
 
 
@@ -749,27 +743,26 @@ def test_a_build_that_delivers_writes_one_line_per_step_and_one_for_the_build(
     source: Source,
     machine: pytest.MonkeyPatch,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     with_the_toolchain(machine, tmp_path, _A_TOOLCHAIN_THAT_BUILDS)
     builds = builds_ready_for(tmp_path, source)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         built = builds.build(a_deck(remote), source=source)
 
     assert isinstance(built, Artefacts)
-    steps = lines_of(logged, "build_step.ended")
+    steps = logged.events("build_step.ended")
     assert [(one["step"], one["outcome"]) for one in steps] == [
         ("build", "ok"),
         ("export", "ok"),
     ]
-    (ended,) = lines_of(logged, "deck_build.ended")
+    (ended,) = logged.events("deck_build.ended")
     assert ended["outcome"] == "ok"
     assert steps[-1]["entry_count"] == len(list(built.directory.parent.rglob("*")))
     assert all(one["deck_id"] == ended["deck_id"] for one in steps)
     assert isinstance(ended["duration_ms"], float)
-    assert EXAMPLE_SLUG not in logged.text
-    assert str(tmp_path) not in logged.text
+    assert EXAMPLE_SLUG not in logged.text()
+    assert str(tmp_path) not in logged.text()
 
 
 def test_a_build_that_has_written_too_much_is_stopped_where_it_stands(
@@ -834,19 +827,18 @@ def test_a_talk_that_cannot_be_added_up_in_time_is_refused_without_words(
     source: Source,
     machine: pytest.MonkeyPatch,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     with_the_toolchain(machine, tmp_path, _A_TOOLCHAIN_THAT_BUILDS)
     builds = builds_ready_for(tmp_path, source)
     builds = replace(builds, adding_up_within=_NO_BUDGET_AT_ALL)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         built = builds.build(a_deck(remote), source=source)
 
     # What this host could not do is nothing a deck's author could act on.
     assert built == BuildFailure.without_words()
     assert the_error_line(logged)["reason"] == "adding_up_timed_out"
-    assert EXAMPLE_SLUG not in logged.text
+    assert EXAMPLE_SLUG not in logged.text()
     assert list(builds.builds.iterdir()) == []
 
 
@@ -855,18 +847,17 @@ def test_a_talk_holding_something_this_server_cannot_read_is_refused(
     source: Source,
     machine: pytest.MonkeyPatch,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     with_the_toolchain(machine, tmp_path, _A_TOOLCHAIN_THAT_CLOSES_WHAT_IT_BUILT)
     builds = builds_ready_for(tmp_path, source)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         built = builds.build(a_deck(remote), source=source)
 
     # An entry nobody can read is a talk nobody added up, never a talk of none.
     assert built == BuildFailure.without_words()
     assert the_error_line(logged)["reason"] == "unaccountable"
-    assert EXAMPLE_SLUG not in logged.text
+    assert EXAMPLE_SLUG not in logged.text()
     assert list(builds.builds.iterdir()) == []
 
 
@@ -947,15 +938,14 @@ def test_a_run_that_could_not_be_taken_away_is_logged_and_answered_as_its_volume
     source: Source,
     machine: pytest.MonkeyPatch,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     with_the_toolchain(machine, tmp_path, _A_TOOLCHAIN_THAT_CLOSES_THE_ROOT)
     builds = builds_ready_for(tmp_path, source)
 
-    with _opened_again_afterwards(builds.builds), json_logged(capsys) as logged:
+    with _opened_again_afterwards(builds.builds), captured("test") as logged:
         built = builds.build(a_deck(remote), source=source)
         (left,) = builds.builds.iterdir()
-        stayed = lines_of(logged, "build_run_removal.refused")
+        stayed = logged.events("build_run_removal.refused")
         named = builds.remove(BuildRun(left.name))
 
     assert isinstance(built, BuildFailure)
@@ -978,7 +968,6 @@ def test_a_talk_that_is_gone_by_the_time_it_is_added_up_is_refused(
     source: Source,
     machine: pytest.MonkeyPatch,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     # The step keeps running after taking its own output away, so only a
     # watch taken while it is still going catches it gone: a machine is
@@ -986,14 +975,14 @@ def test_a_talk_that_is_gone_by_the_time_it_is_added_up_is_refused(
     with_the_toolchain(machine, tmp_path, _A_TOOLCHAIN_THAT_TAKES_ITS_OWN_TALK_AWAY)
     builds = builds_ready_for(tmp_path, source, accounted_every=_WATCHED_OFTEN)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         built = builds.build(a_deck(remote), source=source)
 
     # A build that took its own talk away left nothing to add up and nothing
     # to deliver; what was written is not guessed at.
     assert built == BuildFailure.without_words()
     assert the_error_line(logged)["reason"] == "unaccountable"
-    assert EXAMPLE_SLUG not in logged.text
+    assert EXAMPLE_SLUG not in logged.text()
 
 
 def test_a_run_that_took_itself_away_leaves_the_next_build_nothing_to_do(
@@ -1016,7 +1005,6 @@ def test_a_name_that_is_no_longer_a_directory_when_it_is_opened_is_refused(
     source: Source,
     machine: pytest.MonkeyPatch,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     # A build turning one of its own directories into a link between the
     # moment it is read and the moment it is opened cannot be arranged on
@@ -1029,11 +1017,11 @@ def test_a_name_that_is_no_longer_a_directory_when_it_is_opened_is_refused(
     with_the_toolchain(machine, tmp_path, _A_TOOLCHAIN_THAT_BUILDS)
     builds = builds_ready_for(tmp_path, source)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         built = builds.build(a_deck(remote), source=source)
 
     # Refused, and never followed: nothing of this machine was added up.
     assert built == BuildFailure.without_words()
     assert the_error_line(logged)["reason"] == "unaccountable"
-    assert EXAMPLE_SLUG not in logged.text
+    assert EXAMPLE_SLUG not in logged.text()
     assert list(builds.builds.iterdir()) == []

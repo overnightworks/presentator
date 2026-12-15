@@ -5,6 +5,7 @@ import stat
 from pathlib import Path
 
 import pytest
+from logline.testing import captured
 
 from presentator.adapters.build_runs import (
     listed_runs,
@@ -18,7 +19,6 @@ from tests.presentator.adapters.support.person_postgres_support import (
     PostgresInstance,
     an_instance_with_both_people_on_postgres,
 )
-from tests.support.log_lines import json_logged
 
 pytestmark = pytest.mark.integration
 
@@ -40,7 +40,7 @@ def root(tmp_path: Path) -> Path:
 
 
 def test_only_real_runs_are_listed_and_everything_else_is_left_alone(
-    root: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    root: Path, tmp_path: Path
 ) -> None:
     """#505 matrix: foreign file and directory in the root, symlinked run."""
     a_run(root, "real")
@@ -51,11 +51,11 @@ def test_only_real_runs_are_listed_and_everything_else_is_left_alone(
     (root / "linked-out").mkdir()
     (root / "linked-out" / "out").symlink_to(tmp_path)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         assert listed_runs(root) == {"real"}
-    (strays,) = logged.lines
+    (strays,) = logged.all()
     assert (strays["event"], strays["stray_count"]) == ("build_root_strays.found", 4)
-    assert "no-output" not in logged.text
+    assert "no-output" not in logged.text()
     assert sorted(path.name for path in root.iterdir()) == [
         "a-file",
         "linked-out",
@@ -94,33 +94,29 @@ def test_a_removal_that_stopped_halfway_is_finished_by_the_next_attempt(
     assert not (root / "halfway").exists()
 
 
-def test_a_root_that_cannot_be_listed_lists_nothing_at_all(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_a_root_that_cannot_be_listed_lists_nothing_at_all(tmp_path: Path) -> None:
     """Root unlisted."""
     a_file = tmp_path / "a-file"
     a_file.write_text("no directory", encoding="utf-8")
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         assert listed_runs(a_file) is None
 
-    (line,) = logged.lines
+    (line,) = logged.all()
     assert (line["event"], line["reason"], line["error_type"]) == (
         "build_root_listing.refused",
         "unlistable",
         "NotADirectoryError",
     )
-    assert "a-file" not in logged.text
+    assert "a-file" not in logged.text()
 
 
-def test_a_root_never_made_lists_no_run_and_refuses_nothing(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_a_root_never_made_lists_no_run_and_refuses_nothing(tmp_path: Path) -> None:
     """Root missing."""
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         assert listed_runs(tmp_path / "missing") == frozenset()
 
-    assert logged.lines == []
+    assert logged.all() == []
 
 
 def test_removing_a_run_takes_its_whole_directory_even_where_a_deck_closed_it(
@@ -159,18 +155,17 @@ def test_a_removal_that_stops_halfway_leaves_no_directory_closed_to_others(
 
 def test_a_run_that_cannot_be_looked_at_is_not_reported_gone(
     root: Path,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """#505 invariant: a removal that could not be confirmed is not believed."""
     a_run(root, "unseen")
     root.chmod(0o600)
     try:
-        with json_logged(capsys) as logged:
+        with captured("test") as logged:
             assert not taken_away(root / "unseen")
     finally:
         root.chmod(0o700)
 
-    (line,) = logged.lines
+    (line,) = logged.all()
     assert (line["event"], line["reason"], line["run_id"]) == (
         "build_run_removal.refused",
         "stayed",
@@ -208,20 +203,18 @@ def test_removing_leaves_the_other_runs_alone(root: Path) -> None:
     assert listed_runs(root) == {"other"}
 
 
-def test_removing_refuses_a_directory_that_is_not_shaped_like_a_run(
-    root: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_removing_refuses_a_directory_that_is_not_shaped_like_a_run(root: Path) -> None:
     """#505 invariant: remove refuses a foreign directory."""
     (root / "foreign").mkdir()
     (root / "foreign" / "keep").write_text("x", encoding="utf-8")
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         assert not removed_run(root, "foreign")
 
     assert (root / "foreign" / "keep").exists()
-    (line,) = logged.lines
+    (line,) = logged.all()
     assert (line["event"], line["reason"]) == ("build_run_removal.refused", "not_a_run")
-    assert "foreign" not in logged.text
+    assert "foreign" not in logged.text()
 
 
 def test_removing_a_link_to_a_run_leaves_the_directory_it_points_at(

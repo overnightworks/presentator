@@ -6,18 +6,13 @@ from pathlib import Path
 
 import pytest
 from logline.standard import EVENT_NAME_PATTERN
+from logline.testing import LogLine, captured, parse_lines
 from pydantic import SecretStr
 
 from presentator.adapters.shared_redis import SharedRedis
 from presentator.host.lifecycle import ServerEvent
 from presentator.host.store_connection import reach_redis
 from tests.presentator.host.support.app_processes import App, serving_apps
-from tests.support.log_lines import (
-    LogLine,
-    json_lines,
-    json_lines_among,
-    json_logged,
-)
 from tests.support.redis import NOTHING_LISTENS_HERE
 
 pytestmark = pytest.mark.integration
@@ -41,7 +36,9 @@ def app(
 
 
 def _lifecycle(output: str) -> list[LogLine]:
-    return [one for one in json_lines_among(output) if one["event"] in _LIFECYCLE]
+    return [
+        one for one in parse_lines(output, strict=False) if one["event"] in _LIFECYCLE
+    ]
 
 
 def test_a_served_process_writes_start_one_line_per_store_ready_and_stop(
@@ -71,7 +68,7 @@ def test_a_served_process_writes_only_json_and_no_free_text_line_of_uvicorn(
     app: App,
 ) -> None:
     app.process.send_signal(signal.SIGTERM)
-    lines = json_lines(app.output_after_exit())
+    lines = parse_lines(app.output_after_exit())
 
     uvicorn_events = [
         str(one["event"]) for one in lines if str(one["logger"]).startswith("uvicorn")
@@ -89,20 +86,20 @@ def test_no_line_of_a_served_process_carries_a_store_address(app: App) -> None:
     assert "postgresql://" not in output
 
 
-def test_a_redis_that_does_not_answer_writes_one_failed_line_and_names_no_address(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_redis_that_does_not_answer_writes_one_failed_line_and_names_no_address() -> (
+    None
+):
     redis = SharedRedis(
         NOTHING_LISTENS_HERE.replace("redis://", f"redis://:{_A_PASSWORD}@"),
         SecretStr(_A_PASSWORD),
     )
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         reach_redis(redis)
     redis.close()
 
-    (line,) = logged.lines
+    (line,) = logged.all()
     assert (line["kind"], line["outcome"]) == ("redis", "failed")
     assert (line["reason"], line["level"]) == ("not_answering", "warning")
-    assert _A_PASSWORD not in logged.text
-    assert "127.0.0.1" not in logged.text
+    assert _A_PASSWORD not in logged.text()
+    assert "127.0.0.1" not in logged.text()

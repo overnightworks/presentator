@@ -9,6 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from logline.testing import captured
 
 from presentator.adapters.build_wire import MAXIMUM_ENTRIES, RefusalLimit
 from presentator.adapters.build_worker import exchange_with_worker
@@ -37,7 +38,6 @@ from tests.presentator.adapters.support.build_worker_support import (
     tree_of,
 )
 from tests.support import worker_support as support
-from tests.support.log_lines import json_logged
 
 pytestmark = pytest.mark.integration
 
@@ -175,7 +175,7 @@ def test_a_receiver_that_runs_out_of_space_fails_without_a_reason(
 
 
 def test_a_staging_that_cannot_be_removed_leaves_the_result_and_logs_the_fault(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
 ) -> None:
     """Cell B8."""
     step = a_step(tmp_path)
@@ -183,14 +183,14 @@ def test_a_staging_that_cannot_be_removed_leaves_the_result_and_logs_the_fault(
     def failing_to_remove(_staged: Path) -> None:
         raise OSError(errno.EBUSY, "device or resource busy")
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         result = exchanged_with(step, BUILT_TALK, failing_to_remove)
 
     assert result is None
     assert (
         step.place.here / OUTPUT_DIRECTORY / TALK_DIRECTORY / "index.html"
     ).read_bytes() == INDEX
-    (line,) = logged.lines
+    (line,) = logged.all()
     assert (line["event"], line["level"], line["reason"], line["error_type"]) == (
         "build_staging_removal.refused",
         "warning",
@@ -260,7 +260,6 @@ def test_a_staging_left_over_from_before_is_a_fault_and_is_not_removed(
 )
 def test_a_refused_or_failed_reply_is_the_reason_the_deck_page_words(
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
     reply: bytes,
     failure: BuildFailure,
     ended: tuple[str, str | None, str],
@@ -268,7 +267,7 @@ def test_a_refused_or_failed_reply_is_the_reason_the_deck_page_words(
     """Cell B9."""
     step = a_step(tmp_path)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         assert exchanged_with(step, reply) == failure
         line = ended_line(step, logged)
 
@@ -276,4 +275,4 @@ def test_a_refused_or_failed_reply_is_the_reason_the_deck_page_words(
     outcome, reason, level = ended
     assert (line["outcome"], line["level"]) == (outcome, level)
     assert line["reason"] == (reason or failure.reason.value)
-    assert failure.text is None or failure.text not in logged.text
+    assert failure.text is None or failure.text not in logged.text()

@@ -1,16 +1,15 @@
 """A talk and the policy around it name no host but this origin."""
 
-import logging
 import re
 from http import HTTPStatus
 from typing import Final
 
 import pytest
+from logline.testing import LogStream
 
 from presentator.api.talk import talk_content_security_policy
 from presentator.contracts.decks import DECK_PATH, talk_address
 from tests.support.lobby import A_TALK_ADDRESS, a_content_security_policy
-from tests.support.log_lines import request_lines
 from tests.support.talk_support import A_DECK, A, two_hosts
 
 # Outside `form-action`, a source names no host when it is 'self', 'none',
@@ -87,28 +86,24 @@ def test_a_built_talk_page_points_only_at_its_own_origin(page_name: str) -> None
 
 
 def test_a_built_talks_request_line_names_the_deck_address_never_the_file(
-    json_logging: None, caplog: pytest.LogCaptureFixture
+    captured_log: LogStream,
 ) -> None:
-    del json_logging
-    caplog.set_level(logging.INFO)
     talk_host = two_hosts().signed_in_at(A_TALK_ADDRESS)
 
     talk_host.get(talk_address(A_DECK) + "404.html")
-    (line,) = request_lines(caplog)
+    (line,) = captured_log.request_lines()
 
     assert line["route"] == f"{DECK_PATH}/{{slug}}"
     assert line["sub"] == A.id
 
 
 def test_a_refused_talk_request_writes_its_request_line_with_the_client_and_no_person(
-    json_logging: None, caplog: pytest.LogCaptureFixture
+    captured_log: LogStream,
 ) -> None:
-    del json_logging
-    caplog.set_level(logging.INFO)
     signed_out = two_hosts().browser(A_TALK_ADDRESS)
 
     answer = signed_out.get(talk_address(A_DECK))
-    (line,) = request_lines(caplog)
+    (line,) = captured_log.request_lines()
 
     assert answer.status_code == HTTPStatus.FOUND
     assert line["status"] == HTTPStatus.FOUND

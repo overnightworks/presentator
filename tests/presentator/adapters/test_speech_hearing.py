@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 import pytest
+from logline.testing import captured
 from speech_client import realtime_wire, wire
 from speech_client.relay import HOP_FRAME_BYTES, HopClose
 from speech_client.testing import (
@@ -25,7 +26,6 @@ from presentator.contracts.copresenter import (
 from presentator.contracts.words import LANGUAGES, Language
 from presentator.ports.copresenter import Hearing
 from tests.support.instance_settings import the_speech_voices
-from tests.support.log_lines import events_of, json_logged
 from tests.support.speech_answers import (
     AN_ITEM,
     DRAINING,
@@ -212,15 +212,14 @@ def test_a_failed_item_or_error_event_ends_the_hearing_as_a_service_failure(
 def test_a_frame_that_breaks_the_hop_rules_closes_the_browser_with_one_warning(
     frame: dict[str, object],
     close: HopClose,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     browser = ASilentBrowser(sends=[frame])
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         asyncio.run(_heard_through(browser=browser))
 
     assert browser.closed_with == [close]
-    (session,) = events_of(logged, "hearing_session.ended")
+    (session,) = logged.events("hearing_session.ended")
     assert (
         session["outcome"],
         session["reason"],
@@ -263,21 +262,21 @@ def test_a_fault_of_the_caller_passes_through_and_closes_the_service_side() -> N
     assert asyncio.run(scenario()) == [True]
 
 
-def test_a_fault_of_the_token_source_fails_the_pending_opening_and_passes_through(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_fault_of_the_token_source_fails_the_pending_opening_and_passes_through() -> (
+    None
+):
     tokens = MintedTokens(failing_call=1, fails_with=_CallerFaultError)
     hearing = _heard_through(sending(a_completed("Nie gehört.")), tokens=tokens)
 
-    with json_logged(capsys) as logged, pytest.raises(_CallerFaultError):
+    with captured("test") as logged, pytest.raises(_CallerFaultError):
         asyncio.run(hearing)
 
-    (opening,) = events_of(logged, "hearing_opening.ended")
+    (opening,) = logged.events("hearing_opening.ended")
     assert (opening["outcome"], opening["error_type"]) == (
         "failed",
         _CallerFaultError.__name__,
     )
-    (session,) = events_of(logged, "hearing_session.ended")
+    (session,) = logged.events("hearing_session.ended")
     assert session["outcome"] == "failed"
 
 
@@ -301,13 +300,11 @@ def test_each_opening_presents_the_tokens_its_source_minted_for_it() -> None:
     ]
 
 
-def test_a_hearing_writes_one_session_line_and_one_line_per_opening(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with json_logged(capsys) as logged:
+def test_a_hearing_writes_one_session_line_and_one_line_per_opening() -> None:
+    with captured("test") as logged:
         asyncio.run(_heard_through(DRAINING, sending(a_completed("Wieder da."))))
 
-    (session,) = events_of(logged, "hearing_session.ended")
+    (session,) = logged.events("hearing_session.ended")
     assert (
         session["outcome"],
         session["ending"],
@@ -315,26 +312,24 @@ def test_a_hearing_writes_one_session_line_and_one_line_per_opening(
         session["utterances"],
     ) == ("ok", "closed", 2, 1)
     assert isinstance(session["duration_ms"], int | float)
-    openings = events_of(logged, "hearing_opening.ended")
+    openings = logged.events("hearing_opening.ended")
     assert [(line["attempt"], line["outcome"]) for line in openings] == [
         (1, "ok"),
         (2, "ok"),
     ]
     assert (openings[1]["cause"], openings[1]["level"]) == ("drain", "info")
-    assert "Wieder da." not in logged.text
+    assert "Wieder da." not in logged.text()
 
 
-def test_a_hearing_the_service_never_reopens_fails_after_each_attempt_fails(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with json_logged(capsys) as logged:
+def test_a_hearing_the_service_never_reopens_fails_after_each_attempt_fails() -> None:
+    with captured("test") as logged:
         transcripts, browser = asyncio.run(
             _heard_through(DRAINING, busy_at_the_upgrade())
         )
 
     assert transcripts == []
     assert browser.closed_with == [HopClose.SERVICE_FAILED]
-    openings = events_of(logged, "hearing_opening.ended")
+    openings = logged.events("hearing_opening.ended")
     assert openings[0]["outcome"] == "ok"
     assert {(line["reason"], line["level"]) for line in openings[1:-1]} == {
         ("attempt_failed", "warning")
@@ -343,7 +338,7 @@ def test_a_hearing_the_service_never_reopens_fails_after_each_attempt_fails(
         "reconnect_failed",
         "warning",
     )
-    (session,) = events_of(logged, "hearing_session.ended")
+    (session,) = logged.events("hearing_session.ended")
     assert (
         session["outcome"],
         session["reason"],
@@ -355,11 +350,10 @@ def test_a_hearing_the_service_never_reopens_fails_after_each_attempt_fails(
 @pytest.mark.parametrize("failing_call", [1, 2], ids=["first-opening", "reopening"])
 def test_tokens_that_cannot_be_read_end_the_hearing_as_a_service_failure(
     failing_call: int,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     fake = a_speech_service(DRAINING, sending(a_completed("Nie gehört.")))
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         transcripts, browser = asyncio.run(
             _heard_through(tokens=MintedTokens(failing_call=failing_call), fake=fake)
         )
@@ -367,12 +361,12 @@ def test_tokens_that_cannot_be_read_end_the_hearing_as_a_service_failure(
     assert transcripts == []
     assert browser.closed_with == [HopClose.SERVICE_FAILED]
     assert len(fake.upgrades) == failing_call - 1
-    (session,) = events_of(logged, "hearing_session.ended")
+    (session,) = logged.events("hearing_session.ended")
     assert (session["outcome"], session["reason"], session["level"]) == (
         "failed",
         "tokens_unavailable",
         "warning",
     )
     for minted in map(MintedTokens.pair, (1, 2)):
-        assert minted.person not in logged.text
-        assert minted.workload not in logged.text
+        assert minted.person not in logged.text()
+        assert minted.workload not in logged.text()

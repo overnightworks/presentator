@@ -7,6 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from logline.testing import captured
 
 from presentator.adapters.build_wire import (
     HELLO_VERSION,
@@ -50,7 +51,6 @@ from tests.presentator.adapters.support.build_worker_support import (
     tree_of,
 )
 from tests.support import worker_support as support
-from tests.support.log_lines import json_logged
 
 pytestmark = pytest.mark.integration
 
@@ -166,14 +166,13 @@ def closing_inside_its_challenge(
 def test_a_step_the_worker_never_answered_is_unavailable_and_names_the_fault(
     volume: Path,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
     script: Script | None,
     fault: Fault,
 ) -> None:
     """Nothing before the STATUS says anything about a deck."""
     step = a_step(tmp_path)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         if script is None:
             result = toolchain(volume).ran(step)
         else:
@@ -186,11 +185,11 @@ def test_a_step_the_worker_never_answered_is_unavailable_and_names_the_fault(
 
 
 def test_a_worker_closing_after_the_status_is_logged_as_the_connection_ending(
-    volume: Path, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    volume: Path, tmp_path: Path
 ) -> None:
     step = a_step(tmp_path)
     with (
-        json_logged(capsys) as logged,
+        captured("test") as logged,
         fake_worker(volume, answering(nothing_to_reply), accepts=1),
     ):
         toolchain(volume).ran(step)
@@ -354,7 +353,6 @@ def a_deck_with_a_deep_path(deck: Path) -> None:
 def test_a_deck_over_a_limit_or_breaking_a_rule_says_so_and_connects_to_nothing(
     volume: Path,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
     make: Callable[[Path], None],
     failure: BuildFailure,
 ) -> None:
@@ -364,7 +362,7 @@ def test_a_deck_over_a_limit_or_breaking_a_rule_says_so_and_connects_to_nothing(
     connections: list[None] = []
 
     with (
-        json_logged(capsys) as logged,
+        captured("test") as logged,
         fake_worker(volume, counting(connections, hanging_up)),
     ):
         result = toolchain(volume).ran(step)

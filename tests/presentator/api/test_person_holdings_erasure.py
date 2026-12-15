@@ -9,6 +9,7 @@ from http import HTTPStatus
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
+from logline.testing import parse_lines
 from webauth.people import PEOPLE_PATH_PREFIX
 from webauth.testing import FakeIssuer
 
@@ -47,7 +48,6 @@ from tests.support.lobby_app import (
     a_talk_app,
     behind_the_front,
 )
-from tests.support.log_lines import json_lines
 from tests.support.sign_in_support import AccessTokenClaims, an_access_token, an_issuer
 
 pytestmark = pytest.mark.usefixtures("redis_environment")
@@ -460,6 +460,6 @@ def test_the_server_logs_no_request_path(
 
     assert [
         line["event"]
-        for line in json_lines(capsys.readouterr().out)
+        for line in parse_lines(capsys.readouterr().out)
         if line["logger"] == "uvicorn.error"
     ] == ["uvicorn.unknown_record"]

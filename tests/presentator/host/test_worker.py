@@ -8,6 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from logline.testing import LogStream
 
 from presentator.host import worker, worker_self_check
 from presentator.host.lifecycle import ServerEvent, ServerReason, StopLine
@@ -46,7 +47,6 @@ from tests.presentator.host.support.worker_boundary import (
     boundary_over,
 )
 from tests.presentator.host.support.worker_lines import refusal_reasons
-from tests.support.log_lines import LoggedText, events_of
 
 pytestmark = pytest.mark.integration
 
@@ -260,7 +260,7 @@ def test_start_serves_the_port_and_key_file_bounded_by_the_settings() -> None:
 
 
 def test_refusal_exits_two_and_logs_the_predicate_without_environment_values(
-    logged: LoggedText,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     snapshot = with_fields(
         pid=7, environment_keys=frozenset({"PRESENTATOR_SECRET_KEY"})
@@ -270,8 +270,9 @@ def test_refusal_exits_two_and_logs_the_predicate_without_environment_values(
         worker.main(["--check"], boundary_over(snapshot, []))
         == worker.REFUSAL_EXIT_STATUS
     )
+    logged = LogStream(capsys.readouterr().out)
     assert refusal_reasons(logged) == [Predicate.ENVIRONMENT]
-    assert "PRESENTATOR_SECRET_KEY" not in logged.text
+    assert "PRESENTATOR_SECRET_KEY" not in logged.text()
 
 
 def test_start_up_makes_the_process_non_dumpable_before_reading_anything() -> None:
@@ -319,7 +320,7 @@ def test_a_start_refused_for_alone_or_scratch_never_loads_settings_or_serves(
     ["PRESENTATOR_BUILD_TIMEOUT_SECONDS", "PRESENTATOR_BUILD_OUTPUT_MEGABYTES"],
 )
 def test_an_invalid_setting_refuses_as_the_web_does_and_never_writes_its_value(
-    logged: LoggedText, monkeypatch: pytest.MonkeyPatch, variable: str
+    capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, variable: str
 ) -> None:
     events: list[str] = []
     monkeypatch.setenv(variable, "unique-bad-value-4711")
@@ -333,19 +334,21 @@ def test_an_invalid_setting_refuses_as_the_web_does_and_never_writes_its_value(
 
     assert status == worker.REFUSAL_EXIT_STATUS
     assert events[-1] == "settings"
+    logged = LogStream(capsys.readouterr().out)
     assert refusal_reasons(logged) == [ServerReason.CONFIGURATION_REFUSED]
-    (refused,) = events_of(logged, ServerEvent.PROCESS_FAILED)
+    (refused,) = logged.events(ServerEvent.PROCESS_FAILED)
     assert refused["setting"] == variable
-    assert "unique-bad-value-4711" not in logged.text
+    assert "unique-bad-value-4711" not in logged.text()
 
 
 @pytest.mark.parametrize("arguments", [SERVE, CHECK])
 def test_a_serving_start_writes_process_started_and_a_check_does_not(
-    logged: LoggedText, arguments: list[str]
+    capsys: pytest.CaptureFixture[str], arguments: list[str]
 ) -> None:
     worker.main(arguments, boundary_over(sealed_snapshot(), []))
 
-    started = events_of(logged, "process.started")
+    logged = LogStream(capsys.readouterr().out)
+    started = logged.events("process.started")
     assert [line["service"] for line in started] == (
         [worker.SERVICE_NAME] if arguments == SERVE else []
     )
@@ -580,7 +583,7 @@ REFUSED_FACTS = {
 def test_a_failing_or_unreadable_fact_refuses_through_main_naming_its_predicate(
     sealed_root: Path,
     monkeypatch: pytest.MonkeyPatch,
-    logged: LoggedText,
+    capsys: pytest.CaptureFixture[str],
     arrange: Callable[[Path, pytest.MonkeyPatch], None],
     refused: Predicate,
 ) -> None:
@@ -594,6 +597,7 @@ def test_a_failing_or_unreadable_fact_refuses_through_main_naming_its_predicate(
     )
 
     assert worker.main(["--check"], boundary) == worker.REFUSAL_EXIT_STATUS
+    logged = LogStream(capsys.readouterr().out)
     assert refusal_reasons(logged) == [refused]
 
 

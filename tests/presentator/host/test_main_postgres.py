@@ -5,13 +5,13 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from logline.testing import LogStream
 from sqlalchemy import inspect, text
 
 from presentator.adapters.postgres.migrate import DatabaseRefusedError
 from presentator.host import main
 from presentator.host.config import load_settings
 from tests.support.lobby import A_BROWSERS_ADDRESS, A_BROWSERS_HEADERS, A_TALK_ADDRESS
-from tests.support.log_lines import json_logged
 from tests.support.postgres import NO_DATABASE_HERE, engine_on, point_at
 from tests.support.redis import relay_in_front_of
 
@@ -43,13 +43,14 @@ def test_a_database_that_does_not_answer_ends_the_starts_connection_step_failed(
     point_at(environment, NO_DATABASE_HERE, tmp_path)
     environment.setenv("PRESENTATOR_REDIS_URL", redis_url)
 
-    with json_logged(capsys) as logged, pytest.raises(SystemExit):
+    with pytest.raises(SystemExit):
         main.main([])
+    logged = LogStream(capsys.readouterr().out)
 
     (connection,) = [
         one
-        for one in logged.lines
-        if one["event"] == "store_connection.ended" and one["kind"] == "postgres"
+        for one in logged.events("store_connection.ended")
+        if one["kind"] == "postgres"
     ]
     assert (connection["outcome"], connection["reason"]) == ("failed", "not_answering")
 

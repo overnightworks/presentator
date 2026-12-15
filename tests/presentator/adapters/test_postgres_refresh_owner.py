@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from logline.testing import LogLine, LogStream, captured
 from sqlalchemy import Engine, text
 from sqlalchemy.exc import DBAPIError
 
@@ -42,7 +43,6 @@ from tests.presentator.application.support.decks_support import (
 from tests.presentator.application.support.fakes import FakeDeckStore
 from tests.support.deck_source_support import a_build, a_deck
 from tests.support.lobby import INSTANCE_KEY
-from tests.support.log_lines import LoggedText, LogLine, json_logged
 from tests.support.postgres import (
     end_connections_holding,
     engine_on,
@@ -104,8 +104,8 @@ def _until(accepted: Callable[[], bool]) -> None:
         time.sleep(0.02)
 
 
-def _let_go_lines(logged: LoggedText) -> list[LogLine]:
-    return [one for one in logged.lines if one["event"] == "refresh_lock.let_go"]
+def _let_go_lines(logged: LogStream) -> list[LogLine]:
+    return logged.events("refresh_lock.let_go")
 
 
 def _holds(owner: PostgresRefreshOwnership) -> bool:
@@ -226,11 +226,10 @@ def test_a_holder_writes_while_it_holds_and_nothing_once_it_let_go(
 def test_a_bump_blocked_by_a_stale_transaction_gives_up_at_its_bound_and_succeeds_later(
     engine: Engine,
     owners: Callable[..., PostgresRefreshOwnership],
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     owner = owners()
 
-    with engine.connect() as stale, json_logged(capsys) as logged:
+    with engine.connect() as stale, captured("test") as logged:
         stale.execute(text("SELECT epoch FROM refresh_owner FOR SHARE"))
         held_while_blocked = _holds(owner)
         lock_free_after_giving_up = _the_refresh_lock_is_free(engine)
@@ -273,11 +272,10 @@ def test_a_dead_connection_is_replaced_and_announces_the_toolchain_again(
 def test_a_holder_whose_connection_ended_leaves_its_block_without_failing(
     engine: Engine,
     owners: Callable[..., PostgresRefreshOwnership],
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     owner = owners()
 
-    with json_logged(capsys) as logged, owner.try_hold() as held:
+    with captured("test") as logged, owner.try_hold() as held:
         end_connections_holding(engine, LockClass.REFRESH)
         _until(lambda: _the_refresh_lock_is_free(engine))
 

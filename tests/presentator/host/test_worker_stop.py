@@ -1,6 +1,5 @@
 """A stop signal ends the build worker in its one stop line, wherever it lands."""
 
-import json
 import os
 import signal
 import subprocess
@@ -8,10 +7,10 @@ import sys
 from pathlib import Path
 
 import pytest
+from logline.testing import parse_lines
 
 from presentator.host.lifecycle import ServerEvent
 from tests.presentator.host.support.worker_process import Phase
-from tests.support.log_lines import json_lines
 from tests.support.two_processes import HOST_PROCESS_SECONDS
 
 pytestmark = pytest.mark.integration
@@ -26,7 +25,8 @@ def _read_until(process: subprocess.Popen[str], event: str) -> list[str]:
     read: list[str] = []
     for line in process.stdout:
         read.append(line)
-        if json.loads(line)["event"] == event:
+        (parsed,) = parse_lines(line)
+        if parsed["event"] == event:
             return read
     pytest.fail(f"the worker ended before {event}")
 
@@ -57,7 +57,7 @@ def test_a_stop_signal_ends_the_worker_in_its_stop_line_alone(
         finally:
             process.kill()
 
-    events = [line["event"] for line in json_lines("".join(before) + after)]
+    events = [line["event"] for line in parse_lines("".join(before) + after)]
     # The signal's default action, which a shell or a container runtime reports
     # as 128 plus the signal's number.
     assert process.returncode == -stop_signal

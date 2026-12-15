@@ -5,6 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from logline.testing import LogStream
 
 from presentator.host import worker
 from presentator.host.worker import Boundary
@@ -28,7 +29,6 @@ from tests.presentator.host.support.worker_boundary import (
     boundary_over,
 )
 from tests.presentator.host.support.worker_lines import refusal_reasons
-from tests.support.log_lines import LoggedText
 
 pytestmark = pytest.mark.integration
 
@@ -190,12 +190,13 @@ def test_a_start_lowers_the_limit_before_the_snapshot_is_read(
 @pytest.mark.parametrize("failure", [OSError("denied"), ValueError("not allowed")])
 @pytest.mark.parametrize("arguments", [SERVE, CHECK])
 def test_a_failed_lowering_refuses_the_start_before_the_snapshot_is_read(
-    logged: LoggedText, failure: Exception, arguments: list[str]
+    capsys: pytest.CaptureFixture[str], failure: Exception, arguments: list[str]
 ) -> None:
     events: list[str] = []
 
     status = worker.main(arguments, recording_boundary(events, failure))
 
     assert status == worker.REFUSAL_EXIT_STATUS
+    logged = LogStream(capsys.readouterr().out)
     assert refusal_reasons(logged) == [BOUND]
     assert events == ["prctl", "umask", "lower"]

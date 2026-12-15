@@ -6,7 +6,6 @@ calls with a bearer alone.
 """
 
 import json
-import logging
 from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from datetime import timedelta
@@ -16,6 +15,7 @@ from typing import Any
 import pytest
 from agents.mcp_wire import MCP_ENDPOINT_PATH, PROTOCOL_VERSION
 from fastapi.testclient import TestClient
+from logline.testing import LogStream
 from mcp_types import UNSUPPORTED_PROTOCOL_VERSION
 from sqlalchemy import Engine
 from webauth.people import PEOPLE_PATH_PREFIX
@@ -44,7 +44,6 @@ from tests.presentator.agent.support.mcp_world import (
 from tests.support.instance_settings import A_REALM, a_settings
 from tests.support.lobby import A_BROWSERS_ADDRESS, A_TALK_ADDRESS, AN_ISSUER, a_crowd
 from tests.support.lobby_app import a_talk_app
-from tests.support.log_lines import request_lines
 from tests.support.sign_in_support import ADMIN, MEMBER
 
 pytestmark = pytest.mark.integration
@@ -538,16 +537,14 @@ def test_the_served_router_runs_the_front_for_the_lobby_it_serves(
 
 
 def test_the_served_request_line_names_the_bearers_person_and_the_route_of_the_front(
-    engine: Engine, json_logging: None, caplog: pytest.LogCaptureFixture
+    engine: Engine, captured_log: LogStream
 ) -> None:
-    del json_logging
-    caplog.set_level(logging.INFO)
     with a_world(engine, entering_the_lifespan=False) as world:
         with the_served_lobby(world) as lobby:
             post_mcp(lobby, world.bearer(), "tools/list")
             lobby.get(DECK_LIST_PATH, headers={**world.bearer(), **World.JSON})
 
-        lines = {line["route"]: line for line in request_lines(caplog)}
+        lines = {line["route"]: line for line in captured_log.request_lines()}
         assert lines[MCP_ENDPOINT_PATH]["sub"] == World.FELIX
         assert lines[DECK_LIST_PATH]["sub"] == World.FELIX
 

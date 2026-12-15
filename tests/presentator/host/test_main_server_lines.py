@@ -12,6 +12,7 @@ from importlib.resources import files
 from typing import override
 
 import pytest
+from logline.testing import LogLine, LogStream, captured
 from starlette.types import Receive, Scope, Send
 from uvicorn.config import STARTUP_FAILURE
 
@@ -20,7 +21,6 @@ from presentator.api.health import Stopping
 from presentator.host import main
 from presentator.host.lifecycle import StopLine
 from presentator.host.stopping_server import StoppingServer, served_config
-from tests.support.log_lines import LoggedText, LogLine, events_of, json_logged
 
 pytestmark = pytest.mark.integration
 
@@ -177,31 +177,30 @@ def _codes(line: LogLine) -> LogLine:
     ],
 )
 def test_a_served_request_uvicorn_reports_is_one_coded_event_without_its_query(
-    capsys: pytest.CaptureFixture[str],
     data: bytes,
     event: str,
     values: dict[str, str],
     *,
     carries_traceback: bool,
 ) -> None:
-    with json_logged(capsys) as logged, _serving_in_a_thread(_App()) as server:
+    with captured("test") as logged, _serving_in_a_thread(_App()) as server:
         _sent(server, data)
 
-    (line,) = events_of(logged, event)
+    (line,) = logged.events(event)
     codes = {"level": line["level"], **_codes(line)}
     assert codes == values
     assert ("exception" in line) == carries_traceback
-    assert not events_of(logged, "uvicorn.unknown_record")
-    assert _QUERY not in logged.text
+    assert not logged.events("uvicorn.unknown_record")
+    assert _QUERY not in logged.text()
 
 
-def test_a_graceful_stop_with_an_open_connection_writes_one_coded_waiting_line(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_graceful_stop_with_an_open_connection_writes_one_coded_waiting_line() -> (
+    None
+):
     app = _App()
     waiting_line = _EventSeen("server_shutdown.waiting")
     uvicorn_logger = logging.getLogger("uvicorn.error")
-    with json_logged(capsys) as logged, _serving_in_a_thread(app) as server:
+    with captured("test") as logged, _serving_in_a_thread(app) as server:
         uvicorn_logger.addHandler(waiting_line)
         try:
             with _connected(server) as open_connection:
@@ -214,12 +213,12 @@ def test_a_graceful_stop_with_an_open_connection_writes_one_coded_waiting_line(
 
     (line,) = [
         one
-        for one in events_of(logged, "server_shutdown.waiting")
+        for one in logged.events("server_shutdown.waiting")
         if one.get("reason") == "connections"
     ]
     assert (line["level"], _codes(line)) == ("info", {"reason": "connections"})
-    assert not events_of(logged, "uvicorn.unknown_record")
-    assert _QUERY not in logged.text
+    assert not logged.events("uvicorn.unknown_record")
+    assert _QUERY not in logged.text()
 
 
 @pytest.mark.usefixtures("served_database")
@@ -228,7 +227,10 @@ def test_a_graceful_stop_with_an_open_connection_writes_one_coded_waiting_line(
     [(_LOOPBACK, "port_taken"), (_AN_ADDRESS_NOT_HERE, "os_error")],
 )
 def test_a_start_that_cannot_listen_ends_in_one_coded_bind_line_and_no_ready_line(
-    environment: pytest.MonkeyPatch, logged: LoggedText, host: str, reason: str
+    environment: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    host: str,
+    reason: str,
 ) -> None:
     with closing(socket.socket()) as holder:
         holder.bind((_LOOPBACK, 0))
@@ -241,10 +243,11 @@ def test_a_start_that_cannot_listen_ends_in_one_coded_bind_line_and_no_ready_lin
             main.main([])
 
     assert ended.value.code == STARTUP_FAILURE
-    (failed,) = events_of(logged, "server_bind.failed")
+    logged = LogStream(capsys.readouterr().out)
+    (failed,) = logged.events("server_bind.failed")
     codes = {key: value for key, value in failed.items() if key not in _base_keys()}
     assert codes == {"reason": reason, "error_type": OSError.__name__}
     assert failed["level"] == "error"
-    assert not events_of(logged, "process.ready")
-    assert host not in logged.text
-    assert f":{port}" not in logged.text
+    assert not logged.events("process.ready")
+    assert host not in logged.text()
+    assert f":{port}" not in logged.text()

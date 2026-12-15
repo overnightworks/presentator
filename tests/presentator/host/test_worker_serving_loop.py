@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import NoReturn
 
 import pytest
+from logline.testing import LogStream, captured
 
 from presentator.adapters import build_wire
 from presentator.host import worker, worker_self_check, worker_serving
@@ -18,7 +19,6 @@ from presentator.host.worker_serving import HEADER_SECONDS, LifeEnd
 from presentator.host.worker_termination import SWEEP_SECONDS, SweepEffects, sweep
 from presentator.host.worker_wire import WireExit
 from tests.presentator.host.support.sealed_snapshot import sealed_snapshot, with_fields
-from tests.support.log_lines import LoggedText, events_of, json_logged
 from tests.support.step_support import ADMITTING_PATH, STEP_LEG
 from tests.support.worker_accept_support import (
     accept_from,
@@ -111,19 +111,18 @@ class RefusedHello:
 
     life: ScriptedLife
     after_the_refusal: bytes
-    logged: LoggedText
+    logged: LogStream
 
 
 def refuse(
     volume: Path,
     monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
     hello: Callable[[socket.socket], None],
 ) -> RefusedHello:
     monkeypatch.setattr(worker_serving, "HELLO_SECONDS", 0.2)
     life = ScriptedLife()
     with (
-        json_logged(capsys) as logged,
+        captured("test") as logged,
         listening_with(volume, accepts=1) as listener,
     ):
         client = helloing(volume, hello)
@@ -141,10 +140,9 @@ def refuse(
 def test_a_refused_hello_is_closed_and_never_spawns_a_child(
     volume: Path,
     monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
     hello: Callable[[socket.socket], None],
 ) -> None:
-    refused = refuse(volume, monkeypatch, capsys, hello)
+    refused = refuse(volume, monkeypatch, hello)
 
     assert refused.after_the_refusal == b""
     assert refused.life.spawned == []
@@ -156,17 +154,16 @@ def test_a_refused_hello_is_closed_and_never_spawns_a_child(
 def test_a_refused_hello_writes_one_line_naming_its_fault_and_never_the_key(
     volume: Path,
     monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
     hello: Callable[[socket.socket], None],
     fault: build_wire.HelloFault,
 ) -> None:
-    logged = refuse(volume, monkeypatch, capsys, hello).logged
+    logged = refuse(volume, monkeypatch, hello).logged
 
-    (line,) = events_of(logged, "connection.ended")
+    (line,) = logged.events("connection.ended")
     assert (line["outcome"], line["reason"]) == ("refused", fault)
-    assert KEY.hex() not in logged.text
-    assert repr(KEY) not in logged.text
-    assert KEY.decode() not in logged.text
+    assert KEY.hex() not in logged.text()
+    assert repr(KEY) not in logged.text()
+    assert KEY.decode() not in logged.text()
 
 
 def test_a_refused_hello_spends_no_life_and_the_next_verified_one_is_served(
@@ -439,14 +436,13 @@ def test_a_failing_step_ends_the_life_and_leaves_the_watchdog_armed(
 )
 def test_serve_returns_zero_and_writes_the_one_connection_line_of_what_ended_the_life(
     volume: Path,
-    capsys: pytest.CaptureFixture[str],
     make_life: Callable[[], ScriptedLife],
     life_end: LifeEnd,
     _events: list[str],
 ) -> None:
     life = make_life()
     outcome: list[int] = []
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         thread = threading.Thread(
             target=lambda: outcome.append(
                 worker.serve(
@@ -467,7 +463,7 @@ def test_serve_returns_zero_and_writes_the_one_connection_line_of_what_ended_the
             wake_until_ended(volume, thread)
 
     assert outcome == [0]
-    (ended,) = events_of(logged, "connection.ended")
+    (ended,) = logged.events("connection.ended")
     expected = (
         ("info", "ok", None)
         if life_end is LifeEnd.CONSUMED
@@ -476,7 +472,7 @@ def test_serve_returns_zero_and_writes_the_one_connection_line_of_what_ended_the
     actual = (ended["level"], ended["outcome"], ended.get("reason"))
     assert actual == expected
     assert [
-        line["event"] for line in logged.lines if "process" in str(line["event"])
+        line["event"] for line in logged.all() if "process" in str(line["event"])
     ] == [
         "process.ready",
         ServerEvent.PROCESS_STOPPED,
@@ -499,17 +495,16 @@ def test_serve_returns_zero_and_writes_the_one_connection_line_of_what_ended_the
 )
 def test_a_phase_writes_one_timed_line_with_its_role_and_how_it_ended(
     volume: Path,
-    capsys: pytest.CaptureFixture[str],
     make_life: Callable[[], ScriptedLife],
     fields: dict[str, object],
 ) -> None:
     with listening_with(volume, accepts=1) as listener:
         reading = reading_after_a_proven_hello(volume)
-        with json_logged(capsys) as logged:
+        with captured("test") as logged:
             accept_from(make_life(), listener)
         reading()
 
-    (line,) = events_of(logged, "wire_phase.ended")
+    (line,) = logged.events("wire_phase.ended")
     assert line["phase"] == "idle"
     assert {key: line[key] for key in fields} == fields
 
@@ -524,27 +519,26 @@ def test_a_phase_writes_one_timed_line_with_its_role_and_how_it_ended(
 )
 def test_a_step_that_fails_for_another_reason_surfaces_with_its_error(
     volume: Path,
-    capsys: pytest.CaptureFixture[str],
     make_life: Callable[[], ScriptedLife],
 ) -> None:
     life = make_life()
     with listening_with(volume, accepts=1) as listener:
         proven(volume)
         with (
-            json_logged(capsys) as logged,
+            captured("test") as logged,
             pytest.raises(PermissionError, match="refused"),
         ):
             accept_from(life, listener)
 
     assert "cancel" not in life.events
-    (line,) = events_of(logged, "connection.ended")
+    (line,) = logged.events("connection.ended")
     assert (line["level"], line["outcome"], line["error_type"]) == (
         "error",
         "failed",
         "PermissionError",
     )
-    assert "refused" not in logged.text
-    assert "Traceback" not in logged.text
+    assert "refused" not in logged.text()
+    assert "Traceback" not in logged.text()
 
 
 class FailingAcceptListener(BoundedListener):
@@ -566,7 +560,7 @@ def test_a_failing_accept_ends_the_life_before_anything_is_armed_spawned_or_swep
 
 
 def test_serve_returns_zero_and_writes_one_error_line_for_the_accept_fault(
-    volume: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    volume: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     bind_listener = worker.bind_listener
 
@@ -576,7 +570,7 @@ def test_serve_returns_zero_and_writes_one_error_line_for_the_accept_fault(
 
     monkeypatch.setattr(worker, "bind_listener", bind_failing_accept)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         status = worker.serve(
             port=int((volume / "port").read_text()),
             key=(volume / "key").read_bytes(),
@@ -585,11 +579,11 @@ def test_serve_returns_zero_and_writes_one_error_line_for_the_accept_fault(
         )
 
     assert status == 0
-    (fault,) = events_of(logged, "connection.failed")
+    (fault,) = logged.events("connection.failed")
     assert (fault["level"], fault["error_type"]) == ("error", "OSError")
-    assert "too many open files" not in logged.text
-    assert "Traceback" not in logged.text
-    assert events_of(logged, "connection.ended") == []
+    assert "too many open files" not in logged.text()
+    assert "Traceback" not in logged.text()
+    assert logged.events("connection.ended") == []
 
 
 def test_the_runtime_uid_gets_one_gated_child_per_connection(volume: Path) -> None:

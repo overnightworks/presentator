@@ -11,6 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from logline.testing import LogStream
 
 from presentator.host import worker, worker_self_check
 from presentator.host.worker import Boundary
@@ -62,7 +63,6 @@ from tests.presentator.host.support.worker_boundary import (
     boundary_over,
 )
 from tests.presentator.host.support.worker_lines import refusal_reasons
-from tests.support.log_lines import LoggedText
 
 pytestmark = pytest.mark.integration
 
@@ -440,7 +440,7 @@ def born_pod(root: Path) -> None:
 
 @pytest.mark.parametrize("arguments", CHECK_OR_START)
 def test_a_start_fixes_up_the_born_pod_between_the_lowering_and_the_read(
-    pod: Path, logged: LoggedText, arguments: list[str]
+    pod: Path, capsys: pytest.CaptureFixture[str], arguments: list[str]
 ) -> None:
     born_pod(pod)
     events: list[str] = []
@@ -450,6 +450,7 @@ def test_a_start_fixes_up_the_born_pod_between_the_lowering_and_the_read(
     assert status == 0
     assert events[:5] == ["prctl", "umask", "lower", "fix-up", "read"]
     assert ("serve" in events) is (arguments == SERVE)
+    logged = LogStream(capsys.readouterr().out)
     assert refusal_reasons(logged) == []
     assert (
         stat.S_IMODE(path_in(pod, WORK_MOUNT).stat().st_mode)
@@ -484,7 +485,7 @@ FIX_UP_FAILURES = {
 @pytest.mark.parametrize("arguments", CHECK_OR_START)
 def test_a_failed_fix_up_refuses_the_start_as_mounts_before_the_read(
     pod: Path,
-    logged: LoggedText,
+    capsys: pytest.CaptureFixture[str],
     arguments: list[str],
     failure: Callable[[Path], Callable[[], None] | None],
 ) -> None:
@@ -494,6 +495,7 @@ def test_a_failed_fix_up_refuses_the_start_as_mounts_before_the_read(
     status = worker.main(arguments, pod_boundary(pod, events, fix_up))
 
     assert status == worker.REFUSAL_EXIT_STATUS
+    logged = LogStream(capsys.readouterr().out)
     assert refusal_reasons(logged) == [MOUNTS]
     assert events == ["prctl", "umask", "lower", "fix-up"]
 
@@ -510,7 +512,7 @@ def break_mountinfo_encoding(root: Path) -> None:
 @pytest.mark.parametrize("break_it", [break_mountinfo_line, break_mountinfo_encoding])
 def test_a_malformed_mountinfo_refuses_the_pod_as_mounts_without_a_traceback(
     pod: Path,
-    logged: LoggedText,
+    capsys: pytest.CaptureFixture[str],
     arguments: list[str],
     break_it: Callable[[Path], None],
 ) -> None:
@@ -519,13 +521,14 @@ def test_a_malformed_mountinfo_refuses_the_pod_as_mounts_without_a_traceback(
     status = worker.main(arguments, pod_boundary(pod, []))
 
     assert status == worker.REFUSAL_EXIT_STATUS
+    logged = LogStream(capsys.readouterr().out)
     assert refusal_reasons(logged) == [MOUNTS]
-    assert "Traceback" not in logged.text
+    assert "Traceback" not in logged.text()
 
 
 def test_a_symlinked_table_root_refuses_and_its_target_keeps_its_mode(
     pod: Path,
-    logged: LoggedText,
+    capsys: pytest.CaptureFixture[str],
     tmp_path: Path,
 ) -> None:
     outside = tmp_path / "outside"
@@ -539,6 +542,7 @@ def test_a_symlinked_table_root_refuses_and_its_target_keeps_its_mode(
     status = worker.main(SERVE, pod_boundary(pod, events))
 
     assert status == worker.REFUSAL_EXIT_STATUS
+    logged = LogStream(capsys.readouterr().out)
     assert refusal_reasons(logged) == [MOUNTS]
     assert events == ["prctl", "umask", "lower", "fix-up"]
     assert stat.S_IMODE(outside.stat().st_mode) == OUTSIDE_MODE

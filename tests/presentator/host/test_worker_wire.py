@@ -13,6 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from logline.testing import LogStream
 
 from presentator.adapters.build_wire import (
     LENGTH,
@@ -29,7 +30,6 @@ from presentator.host.worker import create_request_record
 from presentator.host.worker_settings import WorkerSettings
 from presentator.host.worker_wire import ReplyPlan, WireExit, WireRole
 from tests.support import worker_support as support
-from tests.support.log_lines import events_of, json_logged
 from tests.support.worker_support import (
     UNUSED_WORK,
     directory_entry,
@@ -369,18 +369,18 @@ CLOSED_REASONS = {
 def test_the_entry_logs_one_line_with_the_reason_it_closed_without_a_reply(
     client_and_descriptor: tuple[socket.socket, int],
     record: int,
-    capsys: pytest.CaptureFixture[str],
     sent: bytes,
     reason: str,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     client, descriptor = client_and_descriptor
     client.sendall(sent)
     client.shutdown(socket.SHUT_WR)
 
-    with json_logged(capsys) as logged:
-        run_entry(client, descriptor, record)
+    run_entry(client, descriptor, record)
+    logged = LogStream(capsys.readouterr().out)
 
-    (line,) = events_of(logged, "wire_role.closed")
+    (line,) = logged.events("wire_role.closed")
     assert (line["level"], line["error_type"], line["role"]) == (
         "warning",
         reason,

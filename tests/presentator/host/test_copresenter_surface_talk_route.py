@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Any, Final
 import anyio
 import pytest
 from agents.backend.fake_gateway import Reply, completion
+from logline.testing import captured
 from speech_client import wire
 from speech_client.testing import AudioAnswer, Close
 from starlette.websockets import WebSocketDisconnect
@@ -23,7 +24,6 @@ from tests.support.copresenter_hosts import (
 from tests.support.copresenter_support import TALK_ORIGIN, a_copresenter_talk_host
 from tests.support.deck_text_support import A_DECK_TEXT, FakeDeckTexts
 from tests.support.failing_hearing import HearingFaultError
-from tests.support.log_lines import events_of, json_logged
 from tests.support.speech_answers import AN_UNAVAILABLE_REFUSAL
 from tests.support.talk_drive import (
     A_LINE,
@@ -234,10 +234,8 @@ def test_a_line_heard_in_english_is_spoken_in_english() -> None:
         assert spoken.request.language == wire.Language.EN
 
 
-def test_a_session_that_ends_while_a_sound_plays_stops_it_and_closes_in_order(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with json_logged(capsys) as logged, a_talk() as talk:
+def test_a_session_that_ends_while_a_sound_plays_stops_it_and_closes_in_order() -> None:
+    with captured("test") as logged, a_talk() as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         sound = talk.next_sound()
         delete_the_sessions(talk.instance.hosts)
@@ -254,7 +252,7 @@ def test_a_session_that_ends_while_a_sound_plays_stops_it_and_closes_in_order(
     }
     assert closed_with == _NORMAL_CLOSURE
     assert talk.instance.limiter.freed == [talk.session_id]
-    (answer,) = events_of(logged, "answer.ended")
+    (answer,) = logged.events("answer.ended")
     assert (answer["outcome"], answer["reason"], answer["trace_id"]) == (
         "refused",
         "session_ended",
@@ -262,16 +260,14 @@ def test_a_session_that_ends_while_a_sound_plays_stops_it_and_closes_in_order(
     )
 
 
-def test_a_loop_that_raises_ends_the_hearing_and_closes_the_socket_1011(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with json_logged(capsys) as logged, a_talk(limiter=BrokenLimiter) as talk:
+def test_a_loop_that_raises_ends_the_hearing_and_closes_the_socket_1011() -> None:
+    with captured("test") as logged, a_talk(limiter=BrokenLimiter) as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
 
         closed_with = talk.until_closed()
 
-    (answer,) = events_of(logged, "answer.ended")
-    (failure,) = events_of(logged, "hearing.failed")
+    (answer,) = logged.events("answer.ended")
+    (failure,) = logged.events("hearing.failed")
     assert closed_with == _INTERNAL_ERROR
     assert (answer["outcome"], answer["reason"], answer["error_type"]) == (
         "failed",
@@ -359,28 +355,28 @@ def test_a_stopping_pod_closes_a_talk_with_1012_at_open() -> None:
     assert private.speech.hearing_opens == 0
 
 
-def test_a_decision_writes_one_answer_line_in_the_trace_of_the_line_that_woke_it(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with json_logged(capsys) as logged, a_talk() as talk:
+def test_a_decision_writes_one_answer_line_in_the_trace_of_the_line_that_woke_it() -> (
+    None
+):
+    with captured("test") as logged, a_talk() as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         talk.play_through()
         talk.play_through()
         talk.until_freed()
 
-    (answer,) = events_of(logged, "answer.ended")
-    (run,) = events_of(logged, "gateway_run.ended")
+    (answer,) = logged.events("answer.ended")
+    (run,) = logged.events("gateway_run.ended")
     assert (answer["outcome"], answer["trace_id"]) == ("ok", _A_TRACE)
     assert isinstance(answer["first_output_ms"], float | int)
     assert (run["trace_id"], run["outcome"]) == (_A_TRACE, "ok")
-    assert events_of(logged, "gateway_turn.stopped") == []
+    assert logged.events("gateway_turn.stopped") == []
 
 
-def test_a_refused_decision_names_the_reason_in_its_line_and_reaches_no_gateway(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_refused_decision_names_the_reason_in_its_line_and_reaches_no_gateway() -> (
+    None
+):
     with (
-        json_logged(capsys) as logged,
+        captured("test") as logged,
         a_talk(limiter=HeldByAnotherPod) as talk,
     ):
         talk.say(A_LINE, traceparent=_A_TURN)
@@ -390,24 +386,22 @@ def test_a_refused_decision_names_the_reason_in_its_line_and_reaches_no_gateway(
         talk.until("error")
 
     (answer,) = [
-        line
-        for line in events_of(logged, "answer.ended")
-        if line["trace_id"] == _A_TRACE
+        line for line in logged.events("answer.ended") if line["trace_id"] == _A_TRACE
     ]
     assert (answer["outcome"], answer["reason"]) == ("refused", "busy")
-    assert events_of(logged, "gateway_turn.stopped") == []
+    assert logged.events("gateway_turn.stopped") == []
 
 
-def test_a_gateway_stop_writes_one_stop_line_and_ends_the_decision_unavailable(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with json_logged(capsys) as logged, a_talk(Reply(500)) as talk:
+def test_a_gateway_stop_writes_one_stop_line_and_ends_the_decision_unavailable() -> (
+    None
+):
+    with captured("test") as logged, a_talk(Reply(500)) as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         talk.until("error")
         talk.leave()
 
-    (answer,) = events_of(logged, "answer.ended")
-    assert events_of(logged, "gateway_turn.stopped")
+    (answer,) = logged.events("answer.ended")
+    assert logged.events("gateway_turn.stopped")
     assert (answer["outcome"], answer["reason"], answer["trace_id"]) == (
         "failed",
         "unavailable",
@@ -415,15 +409,13 @@ def test_a_gateway_stop_writes_one_stop_line_and_ends_the_decision_unavailable(
     )
 
 
-def test_a_decision_cut_by_the_browser_leaving_ends_cancelled_in_its_trace(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with json_logged(capsys) as logged, a_talk() as talk:
+def test_a_decision_cut_by_the_browser_leaving_ends_cancelled_in_its_trace() -> None:
+    with captured("test") as logged, a_talk() as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         talk.next_sound()
         talk.leave()
 
-    (answer,) = events_of(logged, "answer.ended")
+    (answer,) = logged.events("answer.ended")
     assert (answer["outcome"], answer["trace_id"]) == ("cancelled", _A_TRACE)
 
 
@@ -437,20 +429,18 @@ def _a_talk_whose_hearing_fails() -> None:
             talk.until_closed()
 
 
-def test_a_decision_cut_by_a_hearing_that_fails_ends_cancelled_in_its_trace(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with json_logged(capsys) as logged, pytest.raises(HearingFaultError):
+def test_a_decision_cut_by_a_hearing_that_fails_ends_cancelled_in_its_trace() -> None:
+    with captured("test") as logged, pytest.raises(HearingFaultError):
         _a_talk_whose_hearing_fails()
 
-    (answer,) = events_of(logged, "answer.ended")
+    (answer,) = logged.events("answer.ended")
     assert (answer["outcome"], answer["trace_id"]) == ("cancelled", _A_TRACE)
 
 
-def test_a_line_that_repeats_the_answer_wakes_nothing_and_is_logged_without_its_text(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with json_logged(capsys) as logged, a_talk() as talk:
+def test_a_line_that_repeats_the_answer_wakes_nothing_and_is_logged_without_text() -> (
+    None
+):
+    with captured("test") as logged, a_talk() as talk:
         talk.say(A_LINE)
         talk.play_through()
         talk.play_through()
@@ -458,12 +448,10 @@ def test_a_line_that_repeats_the_answer_wakes_nothing_and_is_logged_without_its_
         talk.say("Noch eine Zeile.")
         talk.next_sound()
 
-    hearing = events_of(logged, "websocket.ended")[0]["trace_id"]
-    (dropped,) = events_of(logged, "echo.dropped")
-    (ended,) = events_of(logged, "hearing_session.ended")
+    hearing = logged.events("websocket.ended")[0]["trace_id"]
+    (dropped,) = logged.events("echo.dropped")
+    (ended,) = logged.events("hearing_session.ended")
     assert last_lines_of(talk) == [A_LINE, "Noch eine Zeile."]
     assert SENTENCES[0] not in json.dumps(dropped)
     assert dropped["trace_id"] == hearing == ended["trace_id"]
-    assert hearing not in [
-        line["trace_id"] for line in events_of(logged, "answer.ended")
-    ]
+    assert hearing not in [line["trace_id"] for line in logged.events("answer.ended")]

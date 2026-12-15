@@ -1,11 +1,10 @@
 """What the worker's process lines say, read from the JSON lines it wrote."""
 
+from logline.testing import LogStream
+
 from presentator.host.lifecycle import ServerEvent
-from tests.support.log_lines import LoggedText, events_of
 
 
-def refusal_reasons(logged: LoggedText) -> list[str]:
+def refusal_reasons(logged: LogStream) -> list[str]:
     """The `reason` of every `process.failed` line written so far."""
-    return [
-        str(line["reason"]) for line in events_of(logged, ServerEvent.PROCESS_FAILED)
-    ]
+    return [str(line["reason"]) for line in logged.events(ServerEvent.PROCESS_FAILED)]

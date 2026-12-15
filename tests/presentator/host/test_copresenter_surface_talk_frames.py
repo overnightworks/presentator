@@ -9,6 +9,7 @@ from typing import Any, Final, cast
 
 import pytest
 from agents.backend.fake_gateway import completion, tool_call, tool_round
+from logline.testing import captured
 from speech_client import wire
 from speech_client.testing import Say
 
@@ -20,7 +21,6 @@ from presentator.api.copresenter_talk import (
     read_up_frame,
 )
 from presentator.contracts.copresenter import Audio, UnreadableTalkMessageError
-from tests.support.log_lines import events_of, json_logged
 from tests.support.speech_answers import a_delta
 from tests.support.speech_drive import appended_audio
 from tests.support.talk_drive import (
@@ -112,16 +112,16 @@ _ONE_OF_EACH_KIND: Final = (
     ids=_ONE_OF_EACH_KIND,
 )
 def test_an_unreadable_up_frame_closes_1008_and_ends_the_hearing_refused(
-    capsys: pytest.CaptureFixture[str], text: str
+    text: str,
 ) -> None:
-    with json_logged(capsys) as logged, a_talk() as talk:
+    with captured("test") as logged, a_talk() as talk:
         talk.say(A_LINE)
         talk.next_sound()
         talk.up_text(text)
 
         closed_with = talk.until_closed()
 
-    (ended,) = events_of(logged, "hearing_session.ended")
+    (ended,) = logged.events("hearing_session.ended")
     assert closed_with == _POLICY_VIOLATION
     assert (ended["outcome"], ended["reason"], "error_type" in ended) == (
         "refused",

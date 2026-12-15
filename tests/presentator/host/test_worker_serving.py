@@ -7,6 +7,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from logline.testing import captured
 
 from presentator.adapters.build_wire import MINIMUM_KEY_BYTES
 from presentator.host import worker
@@ -15,7 +16,6 @@ from presentator.host.worker import StartRefusal
 from presentator.host.worker_serving import Serving
 from tests.presentator.host.support.worker_boundary import LOADED_SETTINGS
 from tests.presentator.host.support.worker_lines import refusal_reasons
-from tests.support.log_lines import json_logged
 from tests.support.worker_support import KEY, OWN_UID, ScriptedLife, free_port
 
 pytestmark = pytest.mark.integration
@@ -122,14 +122,14 @@ def test_a_port_that_is_taken_refuses_as_bind() -> None:
 
 
 def test_no_socket_can_be_allocated_refuses_the_start(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def exhausted(*_arguments: object) -> socket.socket:
         raise OSError(errno.EMFILE, "too many open files")
 
     monkeypatch.setattr(worker.socket, "socket", exhausted)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         status = worker.serve(
             port=PORT,
             key=KEY,
@@ -222,9 +222,9 @@ def test_a_start_names_the_port_and_key_file_it_serves_or_is_refused_as_usage(
 
 
 def test_a_key_the_real_boundary_refuses_ends_the_start_before_binding(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
 ) -> None:
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         status = worker.REAL_BOUNDARY.serve(
             port=PORT,
             key_file=tmp_path / "missing",
