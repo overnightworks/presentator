@@ -20,8 +20,8 @@ const admin: Person = {
 	decks: [{ state: 'ready', title: DECK_TITLE, changed_at: minutesAgo(180), built_at: minutesAgo(12) }]
 };
 
-// What a person typed or what a source uploaded: deck and source names, slugs, addresses and commits.
-const USER_CONTENT = ['.as-typed', 'code'];
+// What a person typed or what a source uploaded: deck and source names, slugs, addresses and commits, marked as-typed in the pages.
+const USER_CONTENT = ['.as-typed'];
 
 // The refusal boards answer 403 by design, and the browser logs that for the document itself.
 const REFUSALS = ['/login/login-failed', '/login/no-access'];
