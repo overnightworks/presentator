@@ -113,15 +113,13 @@ def _the_session_line(capsys: pytest.CaptureFixture[str]) -> LogLine:
     return line
 
 
-def _hearing_lines(capsys: pytest.CaptureFixture[str]) -> str:
-    """The hearing's own lines as written, without the request lines."""
-    return json.dumps(
-        [
-            line
-            for line in parse_lines(capsys.readouterr().out, strict=False)
-            if str(line["event"]).startswith("hearing_")
-        ]
-    )
+def _hearing_lines(capsys: pytest.CaptureFixture[str]) -> list[LogLine]:
+    """The hearing's own lines, without the request lines."""
+    return [
+        line
+        for line in parse_lines(capsys.readouterr().out, strict=False)
+        if str(line["event"]).startswith("hearing_")
+    ]
 
 
 def _release_the_recheck(instance: SpeechInstance) -> None:
@@ -446,7 +444,7 @@ def test_a_hearings_lines_share_one_trace(capsys: pytest.CaptureFixture[str]) ->
     with a_speech_instance(SpeechScenario(service=service)) as instance:
         hear_and_record(instance)
 
-    lines = json.loads(_hearing_lines(capsys))
+    lines = _hearing_lines(capsys)
     traces = {line.get("trace_id") for line in lines}
     assert len(lines) > 1
     assert len(traces) == 1
@@ -650,7 +648,7 @@ def test_a_hearing_shows_no_marker_in_any_log_frame_close_or_stored_row(
             instance,
             heard.logged,
             frames=heard.frames,
-            texts=[heard.reason, _hearing_lines(capsys)],
+            texts=[heard.reason, json.dumps(_hearing_lines(capsys))],
         )
 
 
@@ -672,5 +670,5 @@ def test_a_stalled_token_read_ended_by_logout_shows_no_marker(
         assert_nothing_shows(
             instance,
             list(logged),
-            texts=[closed.reason, _hearing_lines(capsys)],
+            texts=[closed.reason, json.dumps(_hearing_lines(capsys))],
         )
