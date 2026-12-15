@@ -58,63 +58,53 @@ def test_a_nested_presentator_realm_variable_never_sets_the_realm(
 
 
 @pytest.mark.parametrize("key", _REALM_KEYS)
-def test_a_missing_realm_key_refuses_naming_only_it(
-    environment: pytest.MonkeyPatch, key: str
+@pytest.mark.parametrize(
+    "value",
+    [pytest.param(None, id="missing"), pytest.param("", id="empty")],
+)
+def test_a_missing_or_empty_realm_key_refuses_naming_only_it(
+    environment: pytest.MonkeyPatch, key: str, value: str | None
 ) -> None:
-    environment.delenv(key)
+    if value is None:
+        environment.delenv(key)
+    else:
+        environment.setenv(key, value)
 
     assert _refusal().variables == (key,)
 
 
-@pytest.mark.parametrize("key", _REALM_KEYS)
-def test_an_empty_realm_key_refuses_naming_only_it(
-    environment: pytest.MonkeyPatch, key: str
-) -> None:
-    environment.setenv(key, "")
-
-    assert _refusal().variables == (key,)
-
-
-@pytest.mark.parametrize(
-    "key",
-    [
-        "REALM_LOGIN_GROUP",
-        "REALM_ADMIN_GROUP",
-        "REALM_MCP_GROUP",
-        "REALM_AGENT_GROUP",
-        "REALM_AI_GROUP",
-    ],
+_MALFORMED_GROUPS = [
+    pytest.param("apps/presentator", id="no leading slash"),
+    pytest.param("/apps//presentator", id="an empty segment"),
+    pytest.param("/apps/ presentator", id="whitespace around a segment"),
+    pytest.param("/apps/presen\ttator", id="a control character"),
+]
+_MALFORMED_SCOPES = [
+    pytest.param("two scopes", id="a space"),
+    pytest.param('"quoted"', id="a quote"),
+    pytest.param("a\\backslash", id="a backslash"),
+]
+_GROUP_KEYS = (
+    "REALM_LOGIN_GROUP",
+    "REALM_ADMIN_GROUP",
+    "REALM_MCP_GROUP",
+    "REALM_AGENT_GROUP",
+    "REALM_AI_GROUP",
 )
-@pytest.mark.parametrize(
-    "malformed",
-    [
-        pytest.param("apps/presentator", id="no leading slash"),
-        pytest.param("/apps//presentator", id="an empty segment"),
-        pytest.param("/apps/ presentator", id="whitespace around a segment"),
-        pytest.param("/apps/presen\ttator", id="a control character"),
-    ],
-)
-def test_a_malformed_realm_group_refuses_naming_only_its_key_and_never_the_value(
-    environment: pytest.MonkeyPatch, key: str, malformed: str
-) -> None:
-    environment.setenv(key, malformed)
-
-    refused = _refusal()
-
-    assert refused.variables == (key,)
-    assert malformed not in str(refused)
+_SCOPE_KEYS = ("REALM_MCP_SCOPE", "REALM_SPEECH_SCOPE")
+_MALFORMED_REALM_VALUES = [
+    pytest.param(key, malformed.values[0], id=f"{key} {malformed.id}")
+    for keys, malformeds in (
+        (_GROUP_KEYS, _MALFORMED_GROUPS),
+        (_SCOPE_KEYS, _MALFORMED_SCOPES),
+    )
+    for key in keys
+    for malformed in malformeds
+]
 
 
-@pytest.mark.parametrize("key", ["REALM_MCP_SCOPE", "REALM_SPEECH_SCOPE"])
-@pytest.mark.parametrize(
-    "malformed",
-    [
-        pytest.param("two scopes", id="a space"),
-        pytest.param('"quoted"', id="a quote"),
-        pytest.param("a\\backslash", id="a backslash"),
-    ],
-)
-def test_a_malformed_realm_scope_refuses_naming_only_its_key_and_never_the_value(
+@pytest.mark.parametrize(("key", "malformed"), _MALFORMED_REALM_VALUES)
+def test_a_malformed_realm_group_or_scope_refuses_naming_only_its_key(
     environment: pytest.MonkeyPatch, key: str, malformed: str
 ) -> None:
     environment.setenv(key, malformed)
@@ -189,22 +179,23 @@ def test_a_dot_env_holds_the_realm_and_the_settings_and_the_environment_wins(
     assert settings.realm.speech_scope == "speech-scope-of-the-file"
 
 
-def test_an_unknown_realm_key_in_a_dot_env_refuses_naming_it(
-    environment: pytest.MonkeyPatch, tmp_path: Path
+@pytest.mark.parametrize(
+    "refused_key",
+    [
+        pytest.param("REALM_UNKNOWN_KEY_FOR_TEST", id="an unknown realm key"),
+        pytest.param("PRESENTATOR_OIDC_CLIENT_ID", id="the retired client id key"),
+        pytest.param(
+            "PRESENTATOR_SPEECH_SERVICE_SCOPE", id="the retired speech scope key"
+        ),
+    ],
+)
+def test_a_key_the_realm_does_not_know_in_a_dot_env_refuses_naming_it(
+    environment: pytest.MonkeyPatch, tmp_path: Path, refused_key: str
 ) -> None:
     del environment
-    _write_a_dot_env(tmp_path, {"REALM_UNKNOWN_KEY_FOR_TEST": "1"})
+    _write_a_dot_env(tmp_path, {refused_key: "1"})
 
-    assert _refusal().variables == ("REALM_UNKNOWN_KEY_FOR_TEST",)
-
-
-def test_the_retired_client_id_key_in_a_dot_env_refuses_and_is_named(
-    environment: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    del environment
-    (tmp_path / ".env").write_text("PRESENTATOR_OIDC_CLIENT_ID=presentator\n")
-
-    assert _refusal().variables == ("PRESENTATOR_OIDC_CLIENT_ID",)
+    assert _refusal().variables == (refused_key,)
 
 
 def test_the_retired_client_id_key_in_the_process_environment_is_ignored(
@@ -230,15 +221,6 @@ def test_the_retired_speech_scope_in_the_process_environment_is_ignored(
     environment.setenv("PRESENTATOR_SPEECH_SERVICE_SCOPE", "left-over-scope")
 
     assert load_settings().realm.speech_scope == A_REALM.speech_scope
-
-
-def test_the_retired_speech_scope_in_a_dot_env_refuses_and_is_named(
-    environment: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    del environment
-    _write_a_dot_env(tmp_path, {"PRESENTATOR_SPEECH_SERVICE_SCOPE": "left-over"})
-
-    assert _refusal().variables == ("PRESENTATOR_SPEECH_SERVICE_SCOPE",)
 
 
 @pytest.mark.usefixtures("served_database")

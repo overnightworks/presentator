@@ -197,21 +197,6 @@ def test_an_absent_termination_log_refuses(pod: Path) -> None:
     assert judged(pod) == MOUNTS
 
 
-QUEUE_FAULTS: dict[str, Callable[[Path], None]] = {
-    "missing": lambda root: unmount(root, QUEUE_MOUNT),
-    "tmpfs": lambda root: remount(root, QUEUE_MOUNT, filesystem="tmpfs"),
-}
-
-
-@pytest.mark.parametrize("fault", QUEUE_FAULTS.values(), ids=QUEUE_FAULTS.keys())
-def test_a_message_queue_directory_that_is_missing_or_tmpfs_refuses(
-    pod: Path, fault: Callable[[Path], None]
-) -> None:
-    fault(pod)
-
-    assert judged(pod) == MOUNTS
-
-
 def test_an_extra_read_write_directory_open_to_others_refuses(pod: Path) -> None:
     stage_directory(pod, "/data", 0o777)
     mount_extra(pod, PodMount("/data", READ_WRITE, "ext4"))
@@ -284,16 +269,20 @@ def test_only_a_read_only_tmpfs_is_masked_under_proc(
     assert judged(pod) == MOUNTS
 
 
-KEY_VOLUME_FAULTS: dict[str, Callable[[Path], None]] = {
-    "read-write": lambda root: remount(root, KEY_MOUNT, options=READ_WRITE),
-    "ext4": lambda root: remount(root, KEY_MOUNT, filesystem="ext4"),
+MOUNT_FAULTS: dict[str, Callable[[Path], None]] = {
+    "a missing message queue directory": lambda root: unmount(root, QUEUE_MOUNT),
+    "a tmpfs message queue directory": lambda root: remount(
+        root, QUEUE_MOUNT, filesystem="tmpfs"
+    ),
+    "a read-write key volume": lambda root: remount(
+        root, KEY_MOUNT, options=READ_WRITE
+    ),
+    "an ext4 key volume": lambda root: remount(root, KEY_MOUNT, filesystem="ext4"),
 }
 
 
-@pytest.mark.parametrize(
-    "fault", KEY_VOLUME_FAULTS.values(), ids=KEY_VOLUME_FAULTS.keys()
-)
-def test_a_key_volume_open_to_all_refuses_unless_it_is_a_read_only_tmpfs(
+@pytest.mark.parametrize("fault", MOUNT_FAULTS.values(), ids=MOUNT_FAULTS.keys())
+def test_a_message_queue_directory_or_key_volume_that_is_not_as_sealed_refuses(
     pod: Path, fault: Callable[[Path], None]
 ) -> None:
     fault(pod)
