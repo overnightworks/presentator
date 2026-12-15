@@ -533,13 +533,6 @@ class ScriptedLife:
         )
 
 
-def free_port() -> int:
-    """A TCP port nothing listens on, as far as the kernel knows."""
-    with socket.socket() as probe:
-        probe.bind((LOCAL_ADDRESS, 0))
-        return probe.getsockname()[1]
-
-
 def port_of(volume: Path) -> int:
     """The port the volume's worker serves."""
     return int((volume / "port").read_text())

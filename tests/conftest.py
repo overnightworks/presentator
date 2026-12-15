@@ -44,10 +44,10 @@ from tests.support.postgres import (
 )
 from tests.support.redis import NOTHING_LISTENS_HERE, emptied_database_url
 from tests.support.token_leak_support import logging_everything
+from tests.support.two_processes import held_ports
 from tests.support.worker_support import (
     KEY,
     WAIT_SECONDS,
-    free_port,
     listening_socket,
 )
 
@@ -134,9 +134,10 @@ def volume(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     os.umask(before)
     directory = tmp_path_factory.mktemp("v")
     directory.chmod(0o700)
-    (directory / "port").write_text(str(free_port()))
     (directory / "key").write_bytes(KEY)
-    yield directory
+    with held_ports(1) as (port,):
+        (directory / "port").write_text(str(port))
+        yield directory
     os.umask(before)
 
 

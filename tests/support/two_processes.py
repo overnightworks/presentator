@@ -1,6 +1,7 @@
 """Two real processes of one command, started together."""
 
 import os
+import socket
 import subprocess
 import sys
 from collections.abc import Generator, Mapping, Sequence
@@ -19,6 +20,23 @@ _REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 READY: Final = "ready"
 # Coverage's subprocess patch sets it in a measured run; a child given it is measured.
 _COVERAGE_CONFIG: Final = "COVERAGE_PROCESS_CONFIG"
+
+
+@contextmanager
+def held_ports(count: int) -> Generator[list[int]]:
+    """`count` ports this block holds, for processes that bind them meanwhile.
+
+    Each is bound here and never listened on, with the address reuse a server
+    sets for its own socket. The kernel hands a held port to no other bind and
+    lets a server bind it, so the port is held from its choice to the block's
+    end and a process started on it cannot lose it to another test.
+    """
+    with ExitStack() as holders:
+        sockets = [holders.enter_context(socket.socket()) for _ in range(count)]
+        for held in sockets:
+            held.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            held.bind(("", 0))
+        yield [held.getsockname()[1] for held in sockets]
 
 
 def measured(environment: Mapping[str, str]) -> dict[str, str]:

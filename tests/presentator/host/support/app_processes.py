@@ -3,12 +3,11 @@
 import json
 import os
 import queue
-import socket
 import subprocess
 import threading
 import time
 from collections.abc import Callable, Generator, Mapping
-from contextlib import closing, contextmanager
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from http.cookies import SimpleCookie
@@ -34,6 +33,7 @@ from tests.support.two_processes import (
     CONSOLE_ENTRY_POINT,
     HOST_PROCESS_SECONDS,
     TwoProcesses,
+    held_ports,
     two_modules,
 )
 
@@ -99,12 +99,16 @@ class App:
         self.process.kill()
         self.process.wait(timeout=within)
         if not self.ended.wait(timeout=within):
-            last = "".join(self.written[-_LAST_LINES:])
             message = (
                 f"the output of the app process on port {self.port} never ended;"
-                f" its last lines:\n{last}"
+                f" its last lines:\n{self.last_lines()}"
             )
             raise AssertionError(message)
+
+    def last_lines(self) -> str:
+        """The last lines it wrote, without the issuer's answers, which hold tokens."""
+        shown = [line for line in self.written if not line.startswith(ANSWER_PREFIX)]
+        return "".join(shown[-_LAST_LINES:])
 
     def output_after_exit(self) -> str:
         """Everything the process wrote, once it has exited and its output ended."""
@@ -258,14 +262,6 @@ class Browser:
         return None if person is None else person["username"]
 
 
-def two_free_ports() -> tuple[int, int]:
-    """Two loopback ports no listener holds now."""
-    with closing(socket.socket()) as first, closing(socket.socket()) as second:
-        first.bind(("127.0.0.1", 0))
-        second.bind(("127.0.0.1", 0))
-        return int(first.getsockname()[1]), int(second.getsockname()[1])
-
-
 def _environment(
     database_url: str, directory: Path, extra: Mapping[str, str]
 ) -> dict[str, str]:
@@ -289,7 +285,13 @@ def _environment(
 def _wait_until_ready(app: App) -> None:
     deadline = time.monotonic() + HOST_PROCESS_SECONDS
     while time.monotonic() < deadline:
-        assert app.process.poll() is None, "the app process ended while starting"
+        if app.process.poll() is not None:
+            app.ended.wait(timeout=_OUTPUT_END_SECONDS)
+            message = (
+                f"the app process ended while starting, with code"
+                f" {app.process.returncode}; its last lines:\n{app.last_lines()}"
+            )
+            raise AssertionError(message)
         try:
             if app.request("GET", "/health", {}).status_code == HTTPStatus.OK:
                 return
@@ -314,16 +316,18 @@ def starting_apps(
     `history` replaces the migration history both know, as a release with a
     longer one would; `second_environment` is added for the second process alone.
     """
-    ports = two_free_ports()
     extra = [] if history is None else [str(history)]
-    with two_modules(
-        _CHILD,
-        [str(ports[0]), *extra],
-        _environment(database_url, directory, environment or {}),
-        second_arguments=[str(ports[1]), *extra],
-        second_environment=second_environment,
-    ) as processes:
-        yield processes, ports
+    with (
+        held_ports(2) as ports,
+        two_modules(
+            _CHILD,
+            [str(ports[0]), *extra],
+            _environment(database_url, directory, environment or {}),
+            second_arguments=[str(ports[1]), *extra],
+            second_environment=second_environment,
+        ) as processes,
+    ):
+        yield processes, (ports[0], ports[1])
 
 
 @contextmanager
@@ -381,15 +385,17 @@ def serving_presentator(
     It runs with `environment` added and no fake issuer, so it stops as a
     deployment's process does; none outlives the block.
     """
-    port, _ = two_free_ports()
-    with subprocess.Popen(  # noqa: S603 - the command is this repository's own
-        [str(CONSOLE_ENTRY_POINT)],
-        env=presentator_environment(database_url, directory, port, environment),
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    ) as process:
+    with (
+        held_ports(1) as (port,),
+        subprocess.Popen(  # noqa: S603 - the command is this repository's own
+            [str(CONSOLE_ENTRY_POINT)],
+            env=presentator_environment(database_url, directory, port, environment),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        ) as process,
+    ):
         app = App(process, port)
         try:
             _wait_until_ready(app)

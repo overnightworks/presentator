@@ -16,7 +16,8 @@ from presentator.host.worker import StartRefusal
 from presentator.host.worker_serving import Serving
 from tests.presentator.host.support.worker_boundary import LOADED_SETTINGS
 from tests.presentator.host.support.worker_lines import refusal_reasons
-from tests.support.worker_support import KEY, OWN_UID, ScriptedLife, free_port
+from tests.support.two_processes import held_ports
+from tests.support.worker_support import KEY, OWN_UID, ScriptedLife
 
 pytestmark = pytest.mark.integration
 
@@ -105,8 +106,7 @@ def test_a_key_file_that_is_not_the_controllers_secret_refuses(
 
 
 def test_the_listener_accepts_a_connection_once_it_listens() -> None:
-    port = free_port()
-    with worker.bind_listener(port) as listener:
+    with held_ports(1) as (port,), worker.bind_listener(port) as listener:
         worker.start_listening(listener)
         socket.create_connection(("127.0.0.1", port)).close()
 
