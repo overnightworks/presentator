@@ -1,0 +1,8 @@
+claim_id = "3e27e6238408439ab1d05541c84dfec2"
+agent = "Claude 2719be38-d429-4d7b-abb8-b58015adc6d1"
+role = "builder"
+base = "dfce176023fc523c97375371bad505614d8ef63c"
+branch = "claude/issue-1694-test-processes-hold-their-port"
+scope = ["tests"]
+opened_commit = "71bf5b4701581cd355700d34738edf6cc2187426"
+whole_reason = "Every probe-then-close port helper and its callers across the test tree move onto one held-port owner in one landing, so no probing helper remains."
