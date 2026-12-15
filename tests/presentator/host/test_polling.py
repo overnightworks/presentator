@@ -117,7 +117,9 @@ def test_a_failing_chore_writes_its_first_failure_and_its_recovery_with_the_coun
 
     # One line for the first failure, none for the second, one for the recovery.
     failed, recovered = [
-        line for line in logged.lines if line.get("chore") == "session_sweep"
+        line
+        for line in logged.lines
+        if line.get("chore") == ChoreCode.SESSION_SWEEP.value
     ]
     assert (failed["level"], failed["outcome"], "failed_run_count" in failed) == (
         "warning",
@@ -168,7 +170,11 @@ def test_a_failed_run_names_its_error_type_and_carries_no_traceback(
     with json_logged(capsys) as logged:
         assert asyncio.run(run_into_the_first_failure())
 
-    (failed,) = [line for line in logged.lines if line["level"] == "warning"]
+    (failed,) = [
+        line
+        for line in logged.lines
+        if line.get("chore") == ChoreCode.SESSION_SWEEP.value
+    ]
     assert failed["error_type"] == ChoreBrokeError.__name__
     assert "exception" not in failed
     assert "Traceback" not in logged.text
