@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, cast
 from urllib.parse import urlsplit
 
 import pytest
-from logline.testing import LogLine, LogStream, parse_lines
+from logline.testing import LogLine, LogStream
 from speech_client import realtime_wire, wire
 from speech_client.relay import HOP_FRAME_BYTES, HopClose
 from speech_client.testing import RefusalAnswer, Say, SessionAnswer
@@ -89,6 +89,7 @@ if TYPE_CHECKING:
 _POLICY_VIOLATION = 1008
 _SHORT_SECONDS = 0.5
 _SESSION_ENDED = "hearing_session.ended"
+_OPENING_ENDED = "hearing_opening.ended"
 _OVER_THE_HELD_LIMIT = (2 * 1024 * 1024) // HOP_FRAME_BYTES + 2
 
 
@@ -111,11 +112,8 @@ def _the_session_line(capsys: pytest.CaptureFixture[str]) -> LogLine:
 
 def _hearing_lines(capsys: pytest.CaptureFixture[str]) -> list[LogLine]:
     """The hearing's own lines, without the request lines."""
-    return [
-        line
-        for line in parse_lines(capsys.readouterr().out, strict=False)
-        if str(line["event"]).startswith("hearing_")
-    ]
+    logged = LogStream(capsys.readouterr().out, strict=False)
+    return [*logged.events(_SESSION_ENDED), *logged.events(_OPENING_ENDED)]
 
 
 def _release_the_recheck(instance: SpeechInstance) -> None:
