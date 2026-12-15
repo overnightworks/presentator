@@ -1,8 +1,0 @@
-claim_id = "d2d315365e184b91a407e0b097ac5bc3"
-agent = "Claude 2719be38-d429-4d7b-abb8-b58015adc6d1"
-role = "builder"
-base = "6789e8a5ccef678090b733c33af3dd7fc9fcc244"
-branch = "claude/issue-1707-design-v0-51-0"
-scope = ["frontend/e2e", "frontend/package.json", "frontend/pnpm-lock.yaml", "frontend/src", "packages/slidev/catalogs", "packages/slidev/e2e", "packages/slidev/package.json", "packages/slidev/pnpm-lock.yaml", "packages/slidev/pyproject.toml", "packages/slidev/words", "pyproject.toml", "src/presentator/contracts/words.py", "uv.lock"]
-opened_commit = "9ceef62f168b64fce4ab3cc4e0fe73928fc57e31"
-whole_reason = "One kit pin move: the pins, their lockfiles, the regenerated words and the render-language tests go together, with any lobby or overlay page a new finding shows in the wrong language."
