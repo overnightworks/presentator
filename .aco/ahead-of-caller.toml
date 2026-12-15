@@ -1,0 +1,9 @@
+[[code]]
+path = "src/presentator/api/copresenter_talk.py"
+item = "#1392"
+reason = "Row 6 of #1392 switches the overlay to /copresenter/talk, which no overlay or lobby code calls yet."
+
+[[code]]
+path = "src/presentator/agent/voice_loop.py"
+item = "#1392"
+reason = "Serves /copresenter/talk, which row 6 of #1392 makes the overlay call."
