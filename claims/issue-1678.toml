@@ -1,0 +1,7 @@
+claim_id = "940a83f5ab9a4292be2373b61adfb09d"
+agent = "Claude 2719be38-d429-4d7b-abb8-b58015adc6d1"
+role = "builder"
+base = "1afe0fb34f0b15f61c90869c472a9c8c96d28a67"
+branch = "claude/issue-1678-deck-source-one-owner"
+scope = ["src/presentator/application/deck_catalog.py", "src/presentator/application/own_decks.py", "src/presentator/application/source_state.py"]
+opened_commit = "20a452d0aade8c3d2952aad6bdae65f45d77bf4c"
