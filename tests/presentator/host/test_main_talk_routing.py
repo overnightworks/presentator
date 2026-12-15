@@ -8,7 +8,7 @@ from sqlalchemy import Engine, text
 from starlette.testclient import TestClient, WebSocketDenialResponse
 from starlette.websockets import WebSocketDisconnect
 from webauth.config import installed_web_auth_config
-from webauth_testing import session_cookies
+from webauth.testing import session_cookies
 
 from presentator.adapters.postgres.sessions import PostgresSessions
 from presentator.api.talk import TALK_PERMISSIONS_POLICY, talk_content_security_policy

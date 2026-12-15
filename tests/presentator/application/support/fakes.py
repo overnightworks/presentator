@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 from webauth.ports import AccountEvent, AccountKind
-from webauth_testing.single_process_stores import (
+from webauth.testing.single_process_stores import (
     SingleProcessAccountStore,
     SingleProcessSessionStore,
     StoredAccount,

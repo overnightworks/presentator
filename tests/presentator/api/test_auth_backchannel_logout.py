@@ -23,7 +23,7 @@ from webauth.ports import (
     SubjectUserStore,
     UserRecord,
 )
-from webauth_testing import ABSENT
+from webauth.testing import ABSENT
 
 from presentator.api.auth import (
     BACKCHANNEL_LOGOUT_PATH,
