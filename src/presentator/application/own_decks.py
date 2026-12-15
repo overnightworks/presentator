@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from presentator.application.source_state import source_of
 from presentator.contracts.copresenter import AskedDeck, DeckText
 from presentator.contracts.decks import Deck, is_a_plain_folder_name
 from presentator.ports.copresenter import DeckTexts
@@ -33,9 +34,7 @@ class OwnDecks:
         deck = self.own_deck(slug, viewer=viewer)
         if deck is None or deck.build is None:
             return None
-        source = next(
-            (item for item in self.sources.all() if item.id == deck.source_id), None
-        )
+        source = source_of(self.sources, deck)
         return None if source is None else AskedDeck(deck=deck, source=source)
 
     def text_of(self, slug: str, *, viewer: str) -> DeckText | None:

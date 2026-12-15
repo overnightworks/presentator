@@ -15,6 +15,7 @@ from presentator.application.source_state import (
     listed_source,
     shown_run,
     source_named,
+    source_of,
 )
 from presentator.contracts.decks import (
     Artefacts,
@@ -146,10 +147,8 @@ class DeckCatalog:
 
     def _address_of(self, deck: Deck) -> str | None:
         """The address of the source that carried this deck, never another's."""
-        return next(
-            (item.url for item in self.sources.all() if item.id == deck.source_id),
-            None,
-        )
+        source = source_of(self.sources, deck)
+        return None if source is None else source.url
 
     def built_talk(self, slug: str, *, viewer: str) -> Path | None:
         """The directory the viewer's deck's talk is delivered from, while built.
