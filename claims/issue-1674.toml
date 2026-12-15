@@ -3,5 +3,5 @@ agent = "Claude 2719be38-d429-4d7b-abb8-b58015adc6d1"
 role = "builder"
 base = "024d402c2e7f2a514dbe4718b24afb29e6b2248b"
 branch = "claude/issue-1674-overlay-takes-speech-browser-v0-32-0"
-scope = ["packages/slidev/package.json", "packages/slidev/pnpm-lock.yaml"]
+scope = ["packages/slidev/e2e/media-fakes.ts", "packages/slidev/package.json", "packages/slidev/pnpm-lock.yaml"]
 opened_commit = "b8dbc2b1ea289cf3acfa9a0cab7d862157491e67"
