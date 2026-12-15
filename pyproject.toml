@@ -9,10 +9,10 @@ requires-python = ">=3.14"
 license = "MIT"
 dependencies = [
     "alembic==1.20.1",
-    "boto3==1.44.19",
+    "boto3==1.44.20",
     "cryptography==50.0.2",
-    "fastapi==0.165.1",
-    "httpx2==2.18.0",
+    "fastapi==0.165.2",
+    "httpx2==2.18.1",
     "overnightworks-agents[backend,mcp-server,voice]",
     "overnightworks-logline",
     "overnightworks-speech-client",
@@ -22,7 +22,7 @@ dependencies = [
     "pydantic-settings==2.16.4",
     "sqlalchemy==2.1.10",
     "syntok==1.4.4",
-    "uvicorn==0.55.0",
+    "uvicorn==0.56.0",
     "wsproto==1.3.2",
 ]
 
@@ -35,7 +35,7 @@ dev = [
     "coverage==7.18.0",
     "overnightworks-design[catalogs]",
     "overnightworks-webauth-testing",
-    "pypdf==7.2.0",
+    "pypdf==7.3.0",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
     "pytest-playwright==0.10.0",
@@ -44,7 +44,7 @@ dev = [
     "pyright==1.1.414",
     "ruamel-yaml==0.19.1",
     "ruff==0.17.6",
-    "types-boto3-lite[s3]==1.44.19",
+    "types-boto3-lite[s3]==1.44.20",
     "vulture==2.16",
 ]
 
