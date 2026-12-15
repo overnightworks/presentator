@@ -10,7 +10,7 @@ license = "MIT"
 dependencies = [
     "alembic==1.20.1",
     "boto3==1.44.19",
-    "cryptography==50.0.2",
+    "cryptography==51.0.1",
     "fastapi==0.165.1",
     "httpx2==2.18.0",
     "overnightworks-agents[backend,mcp-server,voice]",
