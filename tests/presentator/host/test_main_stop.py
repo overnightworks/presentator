@@ -29,11 +29,14 @@ from tests.presentator.application.support.fakes import PATIENCE
 from tests.presentator.host.support.app_processes import (
     presentator_environment,
     serving_presentator,
-    two_free_ports,
 )
 from tests.support.instance_settings import a_settings
 from tests.support.postgres import engine_on
-from tests.support.two_processes import CONSOLE_ENTRY_POINT, HOST_PROCESS_SECONDS
+from tests.support.two_processes import (
+    CONSOLE_ENTRY_POINT,
+    HOST_PROCESS_SECONDS,
+    held_ports,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -193,36 +196,40 @@ def test_a_sigint_before_any_serving_ends_the_process_in_its_stop_line_alone(
     hold: Callable[[Connection], None],
 ) -> None:
     engine = engine_on(database_url)
-    port, _ = two_free_ports()
-    try:
-        with engine.connect() as holder:
-            hold(holder)
-            with subprocess.Popen(  # noqa: S603 - the command is this repository's own
-                [str(CONSOLE_ENTRY_POINT), *arguments],
-                env=presentator_environment(
-                    database_url,
-                    tmp_path,
-                    port,
-                    {
-                        "PRESENTATOR_DATABASE_STATEMENT_TIMEOUT_SECONDS": str(
-                            _LONG_STATEMENT_SECONDS
+    with held_ports(1) as (port,):
+        try:
+            with engine.connect() as holder:
+                hold(holder)
+                with subprocess.Popen(  # noqa: S603 - the command is this repository's own
+                    [str(CONSOLE_ENTRY_POINT), *arguments],
+                    env=presentator_environment(
+                        database_url,
+                        tmp_path,
+                        port,
+                        {
+                            "PRESENTATOR_DATABASE_STATEMENT_TIMEOUT_SECONDS": str(
+                                _LONG_STATEMENT_SECONDS
+                            )
+                        },
+                    ),
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                ) as process:
+                    try:
+                        _wait_until_a_statement_waits(
+                            engine, _A_STATEMENT_WAITS_FOR_A_LOCK
                         )
-                    },
-                ),
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                text=True,
-            ) as process:
-                try:
-                    _wait_until_a_statement_waits(engine, _A_STATEMENT_WAITS_FOR_A_LOCK)
-                    process.send_signal(signal.SIGINT)
-                    output, errors = process.communicate(timeout=HOST_PROCESS_SECONDS)
-                finally:
-                    process.kill()
-            holder.rollback()
-    finally:
-        engine.dispose()
+                        process.send_signal(signal.SIGINT)
+                        output, errors = process.communicate(
+                            timeout=HOST_PROCESS_SECONDS
+                        )
+                    finally:
+                        process.kill()
+                holder.rollback()
+        finally:
+            engine.dispose()
 
     events = [line["event"] for line in parse_lines(output)]
     # The default action of SIGINT, which a shell or a container runtime reports as 130.

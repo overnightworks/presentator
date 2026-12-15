@@ -18,10 +18,14 @@ from tests.presentator.adapters.support.ask_lease_process import (
     SESSION,
     URL_VARIABLE,
 )
-from tests.presentator.host.support.app_processes import two_free_ports
 from tests.support.copresenter_support import ASK, QUESTION
 from tests.support.redis import relay_in_front_of
-from tests.support.two_processes import HOST_PROCESS_SECONDS, TwoProcesses, two_modules
+from tests.support.two_processes import (
+    HOST_PROCESS_SECONDS,
+    TwoProcesses,
+    held_ports,
+    two_modules,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -74,13 +78,15 @@ def _wait_until_serving(port: int, process: object) -> None:
 
 @contextmanager
 def _serving(redis_url: str) -> Generator[tuple[_Process, _Process, TwoProcesses]]:
-    first_port, second_port = two_free_ports()
-    with two_modules(
-        _MODULE,
-        [str(first_port)],
-        {URL_VARIABLE: redis_url, LEASE_VARIABLE: str(_LEASE_MILLISECONDS)},
-        second_arguments=[str(second_port)],
-    ) as processes:
+    with (
+        held_ports(2) as (first_port, second_port),
+        two_modules(
+            _MODULE,
+            [str(first_port)],
+            {URL_VARIABLE: redis_url, LEASE_VARIABLE: str(_LEASE_MILLISECONDS)},
+            second_arguments=[str(second_port)],
+        ) as processes,
+    ):
         _wait_until_serving(first_port, processes.first)
         _wait_until_serving(second_port, processes.second)
         yield _Process(first_port), _Process(second_port), processes

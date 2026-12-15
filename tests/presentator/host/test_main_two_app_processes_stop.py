@@ -1,4 +1,4 @@
-"""Stopping an app reads its output to the end or names the app that never ends."""
+"""An app that ends while starting or never ends on stop reports its last lines."""
 
 import os
 import signal
@@ -7,7 +7,8 @@ import sys
 
 import pytest
 
-from tests.presentator.host.support.app_processes import App
+from tests.presentator.host.support.app_process import ANSWER_PREFIX
+from tests.presentator.host.support.app_processes import App, wait_until_ready
 
 pytestmark = pytest.mark.integration
 
@@ -36,3 +37,24 @@ def test_a_held_open_output_fails_the_stop_naming_the_app_and_its_last_lines() -
         finally:
             os.killpg(process.pid, signal.SIGKILL)
         assert app.ended.wait(timeout=30)
+
+
+def test_an_app_ending_while_starting_reports_code_and_log_lines_not_answers() -> None:
+    ends_after_one_line_and_one_answer = (
+        "import sys;"
+        'print(\'{"event": "last words"}\', flush=True);'
+        f"print({ANSWER_PREFIX + 'a-token'!r}, flush=True);"
+        "sys.exit(3)"
+    )
+    with subprocess.Popen(  # noqa: S603 - the command is this test's own
+        [sys.executable, "-c", ends_after_one_line_and_one_answer],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    ) as process:
+        app = App(process, 4711)
+        with pytest.raises(AssertionError) as failure:
+            wait_until_ready(app)
+    assert "code 3" in str(failure.value)
+    assert "last words" in str(failure.value)
+    assert "a-token" not in str(failure.value)
