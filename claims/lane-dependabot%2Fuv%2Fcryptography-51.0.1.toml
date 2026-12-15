@@ -1,7 +1,0 @@
-claim_id = "9066d04299584c3e8a46b322635eaeb0"
-agent = "Claude 2719be38-d429-4d7b-abb8-b58015adc6d1"
-role = "builder"
-base = "c5f9151cf6d52d30dc03ff41827d4dc540a5cd62"
-branch = "dependabot/uv/cryptography-51.0.1"
-scope = ["pyproject.toml", "uv.lock"]
-opened_commit = "99e0f7cd475725f57f250bb323a38a3dcca7760f"
