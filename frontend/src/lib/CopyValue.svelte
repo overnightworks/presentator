@@ -18,7 +18,7 @@
 </script>
 
 <div class="code" role="group" aria-labelledby={labelledby}>
-	<code>{value}</code>
+	<code class="as-typed">{value}</code>
 	<button class="btn secondary sm" type="button" {disabled} onclick={copy}
 		>{label}</button
 	>
