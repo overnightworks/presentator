@@ -112,7 +112,7 @@ def test_the_health_request_carries_no_credential() -> None:
 
 def the_readiness_failure(logged: LogStream) -> tuple[object, object]:
     """The `(reason, status)` of the one readiness failure line; no planted text."""
-    (line,) = [one for one in logged.all() if one["event"] == "speech_readiness.failed"]
+    (line,) = logged.events("speech_readiness.failed")
     assert PLANTED not in logged.text()
     return line["reason"], line.get("status")
 

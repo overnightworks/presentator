@@ -208,9 +208,9 @@ def test_a_failed_speech_call_ends_the_answer_as_a_warning_on_the_request_trace(
         with captured("test") as logged:
             instance.talk.post("/copresenter/ask", json=THE_ASKED_DECK)
 
-    (spoken,) = [one for one in logged.all() if one["event"] == "speak.ended"]
-    (answer,) = [one for one in logged.all() if one["event"] == "answer.ended"]
-    (request,) = [one for one in logged.all() if one["event"] == REQUEST_EVENT]
+    (spoken,) = logged.events("speak.ended")
+    (answer,) = logged.events("answer.ended")
+    (request,) = logged.events(REQUEST_EVENT)
     assert (answer["level"], answer["outcome"], answer["reason"]) == (
         "warning",
         "failed",

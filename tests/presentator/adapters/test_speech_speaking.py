@@ -136,7 +136,7 @@ def test_every_refusal_or_broken_answer_is_unavailable(
     with captured("test") as logged, pytest.raises(CoPresenterUnavailableError):
         speak_against(service)
 
-    (line,) = [one for one in logged.all() if one["event"] == "speak.ended"]
+    (line,) = logged.events("speak.ended")
     actual = (line["outcome"], line["reason"], line["level"])
     assert actual == expected
     assert TOKENS.person not in logged.text()
@@ -213,6 +213,6 @@ def test_a_sentence_the_wire_cannot_carry_is_one_chain_free_unavailable_error() 
 
     assert (refused.value.__cause__, refused.value.__context__) == (None, None)
     assert not fake.speech_requests
-    (line,) = [one for one in logged.all() if one["event"] == "speak.ended"]
+    (line,) = logged.events("speak.ended")
     assert (line["event"], line["reason"]) == ("speak.ended", "sentence_unsendable")
     assert "…" not in logged.text()

@@ -100,7 +100,7 @@ def a_step(root: Path, kind: StepKind = StepKind.BUILD) -> BuildStep:
 def ended_line(step: BuildStep, logged: LogStream) -> LogLine:
     """The one `build_step.ended` line of a step a runner has finished with."""
     step.line.end()
-    (line,) = [one for one in logged.all() if one["event"] == "build_step.ended"]
+    (line,) = logged.events("build_step.ended")
     return line
 
 

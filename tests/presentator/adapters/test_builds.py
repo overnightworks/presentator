@@ -48,7 +48,6 @@ from tests.presentator.adapters.support.build_support import (
 from tests.presentator.adapters.support.build_support import (
     builds_ready_for,
     builds_under,
-    lines_of,
     on_this_machine,
     the_error_line,
     what_it_built,
@@ -507,14 +506,14 @@ def test_a_build_that_did_not_finish_says_why_and_leaves_nothing_to_point_at(
 
     assert built == BuildFailure.said(said)
     assert list(builds.builds.iterdir()) == []
-    (step,) = lines_of(logged, "build_step.ended")
+    (step,) = logged.events("build_step.ended")
     assert (step["step"], step["outcome"], step["reason"]) == (
         "build",
         "failed",
         reason,
     )
     assert step["level"] == "warning"
-    (ended,) = lines_of(logged, "deck_build.ended")
+    (ended,) = logged.events("deck_build.ended")
     assert ended["outcome"] == "failed"
     assert not [one for one in logged.all() if one["level"] == "error"]
     assert EXAMPLE_SLUG not in logged.text()
@@ -619,7 +618,7 @@ def test_without_a_toolchain_on_the_machine_there_is_no_build(
     assert built == BuildFailure.without_words()
     step = the_error_line(logged)
     assert step["event"] == "build_step.ended"
-    (build,) = lines_of(logged, "deck_build.ended")
+    (build,) = logged.events("deck_build.ended")
     assert (build["outcome"], build["level"]) == ("failed", "warning")
     assert step["reason"] == build["reason"] == "toolchain_unavailable"
     assert EXAMPLE_SLUG not in logged.text()
@@ -693,7 +692,7 @@ def test_a_build_that_leaves_a_link_on_the_way_to_an_artefact_is_not_held(
 
     assert built == BuildFailure.without_words()
     assert builds.cache.store.names() == frozenset()
-    (ended,) = lines_of(logged, "deck_build.ended")
+    (ended,) = logged.events("deck_build.ended")
     assert (ended["outcome"], ended["level"]) == ("failed", "warning")
 
 
@@ -729,13 +728,13 @@ def test_a_talk_larger_than_a_build_may_leave_is_refused_with_that_reason(
         allowed_megabytes=_ONE_MEGABYTE_LEFT,
     )
     assert list(builds.builds.iterdir()) == []
-    (ended,) = lines_of(logged, "deck_build.ended")
+    (ended,) = logged.events("deck_build.ended")
     assert (ended["outcome"], ended["reason"], ended["level"]) == (
         "refused",
         BuildFailureReason.OUTPUT_MEGABYTES,
         "info",
     )
-    *_, last_step = lines_of(logged, "build_step.ended")
+    *_, last_step = logged.events("build_step.ended")
     assert last_step["written_megabytes"] == _MEGABYTES_A_GREEDY_BUILD_WRITES
 
 
@@ -752,12 +751,12 @@ def test_a_build_that_delivers_writes_one_line_per_step_and_one_for_the_build(
         built = builds.build(a_deck(remote), source=source)
 
     assert isinstance(built, Artefacts)
-    steps = lines_of(logged, "build_step.ended")
+    steps = logged.events("build_step.ended")
     assert [(one["step"], one["outcome"]) for one in steps] == [
         ("build", "ok"),
         ("export", "ok"),
     ]
-    (ended,) = lines_of(logged, "deck_build.ended")
+    (ended,) = logged.events("deck_build.ended")
     assert ended["outcome"] == "ok"
     assert steps[-1]["entry_count"] == len(list(built.directory.parent.rglob("*")))
     assert all(one["deck_id"] == ended["deck_id"] for one in steps)
@@ -946,7 +945,7 @@ def test_a_run_that_could_not_be_taken_away_is_logged_and_answered_as_its_volume
     with _opened_again_afterwards(builds.builds), captured("test") as logged:
         built = builds.build(a_deck(remote), source=source)
         (left,) = builds.builds.iterdir()
-        stayed = lines_of(logged, "build_run_removal.refused")
+        stayed = logged.events("build_run_removal.refused")
         named = builds.remove(BuildRun(left.name))
 
     assert isinstance(built, BuildFailure)

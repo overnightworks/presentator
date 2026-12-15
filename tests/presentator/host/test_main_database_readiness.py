@@ -102,9 +102,7 @@ def test_an_empty_or_older_database_is_refused_and_not_ready(
     assert refusal is not None
     assert refusal.reason == reason
     assert not ready
-    (line,) = [
-        one for one in logged.all() if one["event"] == "database_readiness.refused"
-    ]
+    (line,) = logged.events("database_readiness.refused")
     assert line["reason"] == reason
 
 
@@ -121,9 +119,7 @@ def test_a_database_that_does_not_answer_is_not_ready_and_the_log_names_no_secre
         engine.dispose()
 
     assert not ready
-    (line,) = [
-        one for one in logged.all() if one["event"] == "database_readiness.refused"
-    ]
+    (line,) = logged.events("database_readiness.refused")
     assert line["reason"] == "not_answering"
     assert _A_PASSWORD not in logged.text()
     assert "nobody" not in logged.text()

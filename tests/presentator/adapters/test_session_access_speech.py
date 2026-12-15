@@ -89,7 +89,7 @@ def test_a_refused_workload_grant_is_unavailable_with_a_closed_reason(
     with captured("test") as logged:
         assert arranged.read() is AccessRefusal.ISSUER_UNAVAILABLE
 
-    (line,) = [one for one in logged.all() if one["event"] == ACCESS_LINE]
+    (line,) = logged.events(ACCESS_LINE)
     assert line["issuer_reason"] == "token-request-refused"
     assert line["purpose"] == "speech_tokens"
     assert "description-MARKER" not in logged.text()
@@ -103,7 +103,7 @@ def test_a_workload_grant_the_realm_refuses_is_unavailable_and_shows_no_descript
     with captured("test") as logged:
         assert arranged.read() is AccessRefusal.ISSUER_UNAVAILABLE
 
-    (line,) = [one for one in logged.all() if one["event"] == ACCESS_LINE]
+    (line,) = logged.events(ACCESS_LINE)
     assert line["issuer_reason"] == "token-request-refused"
     assert the_package_refusal_description() not in logged.text()
 

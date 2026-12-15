@@ -162,7 +162,7 @@ def test_an_issuer_that_is_down_is_one_failed_line_naming_the_reason(
         refusal = asyncio.run(arranged.reader.groups_of(arranged.session_id))
 
     assert refusal is AccessRefusal.ISSUER_UNAVAILABLE
-    (line,) = [one for one in logged.all() if one["event"] == ACCESS_LINE]
+    (line,) = logged.events(ACCESS_LINE)
     assert line["outcome"] == "failed"
     assert line["reason"] == "issuer_unavailable"
     assert line["issuer_reason"] == issuer_reason
@@ -203,7 +203,7 @@ def test_a_thread_that_raises_is_one_unavailable_error_naming_only_its_type(
 
     assert (failed.value.__cause__, failed.value.__context__) == (None, None)
     assert THREAD_ERROR not in logged.text()
-    (line,) = [one for one in logged.all() if one["event"] == ACCESS_LINE]
+    (line,) = logged.events(ACCESS_LINE)
     assert (line["outcome"], line["reason"], line["cause"]) == (
         "failed",
         "read_failed",

@@ -453,7 +453,7 @@ async def test_a_refusal_logs_its_closed_values_and_no_run_summary() -> None:
 
 
 def the_run_line(logged: LogStream) -> LogLine:
-    (line,) = [one for one in logged.all() if one["event"] == "gateway_run.ended"]
+    (line,) = logged.events("gateway_run.ended")
     return line
 
 

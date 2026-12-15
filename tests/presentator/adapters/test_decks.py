@@ -242,7 +242,7 @@ def test_a_folder_whose_manifest_is_unreadable_is_still_there_without_a_title(
         EXAMPLE_SLUG: EXAMPLE_TITLE,
         broken: None,
     }
-    [refusal] = [line for line in logged.all() if line["event"] == "manifest.refused"]
+    [refusal] = logged.events("manifest.refused")
     assert refusal["source_id"] == source.id
     assert refusal["reason"] == "unreadable"
     assert refusal["folder_count"] == 1
@@ -375,9 +375,7 @@ def test_a_mirror_whose_parent_refuses_the_delete_is_reported_not_gone(
 
     assert mirror.directory.exists()
     assert str(left) == f"{mirrors.directory.name}/{mirror.directory.name}"
-    [warning] = [
-        line for line in logged.all() if line["event"] == "mirror_removal.refused"
-    ]
+    [warning] = logged.events("mirror_removal.refused")
     assert warning["source_id"] == source.id
     assert warning["reason"] == "directory_not_removable"
     for kept_private in (source.name, source.url):

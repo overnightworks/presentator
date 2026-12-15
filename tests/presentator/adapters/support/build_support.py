@@ -135,11 +135,6 @@ def with_the_toolchain(
     with_the_program(machine, tmp_path, TOOLCHAIN_PROGRAM, script)
 
 
-def lines_of(logged: LogStream, event: str) -> list[LogLine]:
-    """The lines of one event a build has written so far."""
-    return [one for one in logged.all() if one["event"] == event]
-
-
 def the_error_line(logged: LogStream) -> LogLine:
     """The one line at error level a build's fault left, wherever it stopped."""
     (line,) = [one for one in logged.all() if one["level"] == "error"]

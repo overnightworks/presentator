@@ -10,7 +10,6 @@ from presentator.adapters.builds import SlidevBuilds
 from presentator.contracts.decks import OUTPUT_DIRECTORY, TALK_PAGE, Artefacts
 from tests.presentator.adapters.support.build_support import (
     builds_under,
-    lines_of,
     on_this_machine,
 )
 from tests.support.deck_source_support import a_build
@@ -166,6 +165,6 @@ def test_artefacts_that_were_never_written_are_not_held(tmp_path: Path) -> None:
         )
 
     assert not held
-    (line,) = lines_of(logged, "build_artefacts.refused")
+    (line,) = logged.events("build_artefacts.refused")
     assert line["reason"] == "not_as_written"
     assert "a-run-that-never-was" not in logged.text()

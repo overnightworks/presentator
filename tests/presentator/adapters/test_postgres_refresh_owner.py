@@ -105,7 +105,7 @@ def _until(accepted: Callable[[], bool]) -> None:
 
 
 def _let_go_lines(logged: LogStream) -> list[LogLine]:
-    return [one for one in logged.all() if one["event"] == "refresh_lock.let_go"]
+    return logged.events("refresh_lock.let_go")
 
 
 def _holds(owner: PostgresRefreshOwnership) -> bool:

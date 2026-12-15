@@ -171,7 +171,7 @@ def test_a_signed_in_admins_ask_reaches_the_gateway_with_only_that_decks_words(
     assert LATER_MARKER not in sent
     assert run.response.status_code == HTTPStatus.OK
     assert run.events == ["text", "sentence", "audio", "sentence", "audio", "done"]
-    (line,) = [one for one in logged.all() if one["event"] == "answer.ended"]
+    (line,) = logged.events("answer.ended")
     assert line["outcome"] == "ok"
     assert isinstance(line["first_output_ms"], float)
     assert the_ticket_was_released(run)
@@ -598,7 +598,7 @@ def test_an_ask_that_breaks_while_it_is_prepared_still_writes_its_answer_line(
     with captured("test") as logged, pytest.raises(surfaced):
         ask(talk.client)
 
-    (line,) = [one for one in logged.all() if one["event"] == "answer.ended"]
+    (line,) = logged.events("answer.ended")
     assert line["outcome"] == outcome
     assert line.get("reason") == reason
     (session_id,) = set(limiter.session_ids)
@@ -637,6 +637,6 @@ def test_an_ask_whose_admission_breaks_still_writes_its_answer_line(
     with captured("test") as logged, pytest.raises(surfaced):
         ask(talk.client)
 
-    (line,) = [one for one in logged.all() if one["event"] == "answer.ended"]
+    (line,) = logged.events("answer.ended")
     assert line["outcome"] == outcome
     assert line.get("reason") == reason

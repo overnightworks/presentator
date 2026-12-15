@@ -127,7 +127,7 @@ def test_a_database_a_newer_release_migrated_is_left_as_it_is(
 
     assert revision == _A_REVISION_ONLY_A_NEWER_RELEASE_KNOWS
     assert tables == {"alembic_version"}
-    (refusal,) = [one for one in logged.all() if one["event"] == "migration.refused"]
+    (refusal,) = logged.events("migration.refused")
     assert refusal["reason"] == "newer_than_this_release"
     assert refusal["level"] == "info"
 
