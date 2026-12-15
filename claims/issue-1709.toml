@@ -1,0 +1,8 @@
+claim_id = "685f04a3627f437db144cba3d6da9b8e"
+agent = "Claude 2719be38-d429-4d7b-abb8-b58015adc6d1"
+role = "builder"
+base = "6789e8a5ccef678090b733c33af3dd7fc9fcc244"
+branch = "claude/issue-1709-logline-v1-22-0"
+scope = ["pyproject.toml", "tests/presentator/adapters/test_shared_redis_two_processes.py", "tests/presentator/host/test_copresenter_surface_hearing.py", "tests/presentator/host/test_main_audit_line.py", "tests/presentator/host/test_main_process_lines.py", "tests/presentator/host/test_main_stop.py", "tests/presentator/host/test_main_store_faults.py", "tests/presentator/host/test_main_two_app_processes.py", "uv.lock"]
+opened_commit = "59d06568814d72cf673a1aef5057cbdc8aeb0ff2"
+whole_reason = "One pin move and the test sites that filter non-strict lines by event, so no local filter beside LogStream stays."
