@@ -1,0 +1,8 @@
+claim_id = "0b2f46f38c3e4b96aa6c673d9157706d"
+agent = "Claude 2719be38-d429-4d7b-abb8-b58015adc6d1"
+role = "builder"
+base = "5f09c3d91f4251c701027991c2841ee44953909e"
+branch = "claude/issue-1690-tests-read-lines-through-logline-testing"
+scope = ["quality/baseline.toml", "tests"]
+opened_commit = "ed8c89cd0d2f7c3e9d7ea8627d9345b32e926380"
+whole_reason = "Every test module that reads log lines moves off the one local reader in the same landing, so the reader can go; no production file changes."
