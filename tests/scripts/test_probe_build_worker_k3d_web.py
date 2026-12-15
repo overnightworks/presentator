@@ -194,46 +194,6 @@ def test_the_workers_apply_with_two_replicas_and_the_cells_before_with_one(
     assert replicas[-1] == len(WORKER_POD_NAMES)
 
 
-@pytest.mark.parametrize(
-    ("world", "fragment", "cell"),
-    [
-        (World(workers_never_ready=True), "were not Ready within", 11),
-        (World(workers_keep_uids=True), "did not take both worker pods", 11),
-        (
-            World(hold_breaks=True),
-            f"the hold did not hold: {WORKER_POD_NAMES[-1]}",
-            11,
-        ),
-        (World(client_exit=1, client_stderr="boom"), "cell 10", 10),
-        (
-            World(workers_log_only_the_first_build=True),
-            "the workers wrote no new connection.ended line",
-            11,
-        ),
-    ],
-    ids=[
-        "workers not ready",
-        "workers not replaced",
-        "hold broken",
-        "client ended",
-        "stale line",
-    ],
-)
-def test_workers_that_are_not_ready_not_both_used_or_not_held_fail_cell_11(
-    make_fixture: Callable[..., Fixture],
-    capsys: pytest.CaptureFixture[str],
-    world: World,
-    fragment: str,
-    cell: int,
-) -> None:
-    fixture = make_fixture(world)
-    with pytest.raises(SystemExit):
-        fixture.drive()
-    output = capsys.readouterr()
-    assert fragment in output.err
-    assert f"cell {cell}: FAILED" in output.out
-
-
 def test_the_first_build_runs_on_the_cordoned_node_and_releases_it_before_the_await(
     make_fixture: Callable[..., Fixture],
 ) -> None:
@@ -332,32 +292,6 @@ def test_cell_12_runs_the_hello_program_in_a_web_pod_and_prints_one_line(
     assert hello[0][5] in WEB_POD_NAMES
     (line,) = cell_lines(capsys.readouterr().out, 12)
     assert "were refused" in line
-
-
-@pytest.mark.parametrize(
-    ("world", "fragment"),
-    [
-        (
-            World(hello_stdout=json.dumps({"wrong key": True})),
-            "the workers proved themselves to",
-        ),
-        (World(hello_spends_a_life=True), "spent a worker's life"),
-        (World(hello_stdout="not json"), "printed no JSON line"),
-    ],
-    ids=["proved to a wrong key", "spent a life", "not json"],
-)
-def test_a_hello_that_is_not_refused_or_spends_a_life_fails_cell_12(
-    make_fixture: Callable[..., Fixture],
-    capsys: pytest.CaptureFixture[str],
-    world: World,
-    fragment: str,
-) -> None:
-    fixture = make_fixture(world)
-    with pytest.raises(SystemExit):
-        fixture.drive()
-    output = capsys.readouterr()
-    assert fragment in output.err
-    assert "cell 12: FAILED" in output.out
 
 
 def test_cell_13_runs_the_egress_probe_in_a_worker_pod_aimed_at_the_other_pods(
@@ -532,42 +466,77 @@ def test_a_worker_port_that_does_not_drop_a_web_pods_connection_fails_cell_13(
 
 
 @pytest.mark.parametrize(
-    ("world", "fragment"),
+    ("world", "fragment", "cell"),
     [
-        (World(egress_loopback="ECONNREFUSED"), "to the loopback ended"),
-        (World(egress_off_loopback="connected"), "off the loopback ended"),
-        (World(egress_users=()), "printed no attempts of the build user"),
-        (World(egress_users=("build",)), "printed no attempts of the wire user"),
+        (
+            World(hello_stdout=json.dumps({"wrong key": True})),
+            "the workers proved themselves to",
+            12,
+        ),
+        (World(hello_spends_a_life=True), "spent a worker's life", 12),
+        (World(hello_stdout="not json"), "printed no JSON line", 12),
+        (World(workers_never_ready=True), "were not Ready within", 11),
+        (World(workers_keep_uids=True), "did not take both worker pods", 11),
+        (
+            World(hold_breaks=True),
+            f"the hold did not hold: {WORKER_POD_NAMES[-1]}",
+            11,
+        ),
+        (World(client_exit=1, client_stderr="boom"), "cell 10", 10),
+        (
+            World(workers_log_only_the_first_build=True),
+            "the workers wrote no new connection.ended line",
+            11,
+        ),
+        (World(egress_loopback="ECONNREFUSED"), "to the loopback ended", 13),
+        (World(egress_off_loopback="connected"), "off the loopback ended", 13),
+        (World(egress_users=()), "printed no attempts of the build user", 13),
+        (
+            World(egress_users=("build",)),
+            "printed no attempts of the wire user",
+            13,
+        ),
         (
             World(egress_stdout=json.dumps({"build": {"loopback": "connected"}})),
             "build user's attempts lack",
+            13,
         ),
         (
             World(egress_stdout=json.dumps({"build": "connected", "wire": {}})),
             "printed no attempts of the build user",
+            13,
         ),
     ],
     ids=[
-        "loopback refused",
-        "an address reached",
-        "no user",
-        "no wire user",
-        "no target tried",
-        "attempts that are no object",
+        "cell 12: proved to a wrong key",
+        "cell 12: spent a life",
+        "cell 12: not json",
+        "cell 11: workers not ready",
+        "cell 11: workers not replaced",
+        "cell 11: hold broken",
+        "cell 10: client ended",
+        "cell 11: stale line",
+        "cell 13: loopback refused",
+        "cell 13: an address reached",
+        "cell 13: no user",
+        "cell 13: no wire user",
+        "cell 13: no target tried",
+        "cell 13: attempts that are no object",
     ],
 )
-def test_a_user_that_leaves_the_loopback_or_a_probe_that_tried_less_fails_cell_13(
+def test_a_cell_whose_promise_is_broken_fails_with_the_reason_and_names_itself(
     make_fixture: Callable[..., Fixture],
     capsys: pytest.CaptureFixture[str],
     world: World,
     fragment: str,
+    cell: int,
 ) -> None:
     fixture = make_fixture(world)
     with pytest.raises(SystemExit):
         fixture.drive()
     output = capsys.readouterr()
     assert fragment in output.err
-    assert "cell 13: FAILED" in output.out
+    assert f"cell {cell}: FAILED" in output.out
 
 
 @pytest.mark.parametrize("failed", [False, True], ids=["a pass", "a failure"])

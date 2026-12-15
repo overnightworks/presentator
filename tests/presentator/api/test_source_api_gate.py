@@ -177,6 +177,7 @@ _ROUTES = (
     SourceRoute(
         "webhook-secret",
         renew_webhook,
+        one_segment_name=True,
         writes=True,
     ),
     SourceRoute(

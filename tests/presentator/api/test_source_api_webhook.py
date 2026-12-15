@@ -242,17 +242,6 @@ def test_an_unknown_name_is_a_problem_and_changes_nothing(
     assert world.store.hashes == hashes
 
 
-# 14
-@_WATCHED
-def test_a_name_that_is_not_one_segment_is_the_frameworks_404(world: World) -> None:
-    client = an_admin_over(world.decks).client
-
-    answer = client.post(WEBHOOK_RENEWAL.format(name="a/b"))
-
-    assert answer.status_code == HTTPStatus.NOT_FOUND
-    assert_no_store(answer)
-
-
 # 15
 @_WATCHED
 def test_a_source_gone_when_the_owner_writes_is_a_problem_with_no_secret(
