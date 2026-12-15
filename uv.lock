@@ -669,8 +669,8 @@ voice = [
 
 [[package]]
 name = "overnightworks-design"
-version = "0.49.0"
-source = { git = "https://github.com/overnightworks/design?tag=v0.49.0#72f43905a054c99b078951613596be7a449e5d4b" }
+version = "0.50.0"
+source = { git = "https://github.com/overnightworks/design?tag=v0.50.0#2fe0a128e99957ca17881e67888a11b3fa982d4b" }
 
 [package.optional-dependencies]
 catalogs = [
@@ -679,8 +679,8 @@ catalogs = [
 
 [[package]]
 name = "overnightworks-logline"
-version = "1.20.0"
-source = { git = "https://github.com/overnightworks/logline?tag=v1.20.0#780f968e54d7036f55fc1988918056c81d9aaf86" }
+version = "1.21.0"
+source = { git = "https://github.com/overnightworks/logline?tag=v1.21.0#7049f1c69cd3b6ecb131ca4d4b9da66925eec378" }
 dependencies = [
     { name = "opentelemetry-api" },
     { name = "structlog" },
@@ -734,7 +734,7 @@ requires-dist = [
     { name = "fastapi", specifier = "==0.165.1" },
     { name = "httpx2", specifier = "==2.18.0" },
     { name = "overnightworks-agents", extras = ["backend", "mcp-server", "voice"], git = "https://github.com/overnightworks/agents?tag=v0.108.0" },
-    { name = "overnightworks-logline", git = "https://github.com/overnightworks/logline?tag=v1.20.0" },
+    { name = "overnightworks-logline", git = "https://github.com/overnightworks/logline?tag=v1.21.0" },
     { name = "overnightworks-speech-client", git = "https://github.com/overnightworks/speech?subdirectory=packages%2Fclient&tag=v0.32.0" },
     { name = "overnightworks-tandem", git = "https://github.com/overnightworks/tandem?tag=v0.20.0" },
     { name = "overnightworks-webauth", extras = ["postgres", "redis"], git = "https://github.com/overnightworks/webauth?tag=v0.60.0" },
@@ -749,7 +749,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "coverage", specifier = "==7.18.0" },
-    { name = "overnightworks-design", extras = ["catalogs"], git = "https://github.com/overnightworks/design?tag=v0.49.0" },
+    { name = "overnightworks-design", extras = ["catalogs"], git = "https://github.com/overnightworks/design?tag=v0.50.0" },
     { name = "pypdf", specifier = "==7.2.0" },
     { name = "pyright", specifier = "==1.1.414" },
     { name = "pytest", specifier = "==9.2.0" },
