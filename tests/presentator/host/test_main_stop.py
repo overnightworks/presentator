@@ -139,7 +139,7 @@ def test_a_sigterm_during_a_locked_source_poll_writes_its_failure_before_the_sto
 
     events = [(line["event"], line.get("chore")) for line in json_lines_among(output)]
     assert exit_code == -signal.SIGTERM
-    assert events.index(("scheduled_run.failed", ChoreCode.SOURCE_POLL)) < (
+    assert events.index(("scheduled_run.ended", ChoreCode.SOURCE_POLL)) < (
         events.index((ServerEvent.PROCESS_STOPPED, None))
     )
     assert stopped_after < _STATEMENT_TIMEOUT_SECONDS + _STOP_MARGIN_SECONDS

@@ -100,7 +100,7 @@ class ChoreThatFailsTwiceThenWorks:
         )
 
 
-def test_a_chore_that_keeps_raising_writes_its_first_failure_and_its_recovery(
+def test_a_failing_chore_writes_its_first_failure_and_its_recovery_with_the_count(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     chore = ChoreThatFailsTwiceThenWorks()
@@ -115,22 +115,42 @@ def test_a_chore_that_keeps_raising_writes_its_first_failure_and_its_recovery(
     with json_logged(capsys) as logged:
         assert asyncio.run(run_through_the_failures())
 
+    # One line for the first failure, none for the second, one for the recovery.
     failed, recovered = [
-        line
-        for line in logged.lines
-        if line["event"] in {"scheduled_run.failed", "scheduled_run.recovered"}
+        line for line in logged.lines if line.get("chore") == "session_sweep"
     ]
-    assert (failed["event"], failed["level"], failed["failed_run_count"]) == (
-        "scheduled_run.failed",
+    assert (failed["level"], failed["outcome"], "failed_run_count" in failed) == (
         "warning",
-        1,
+        "failed",
+        False,
     )
-    assert (recovered["event"], recovered["level"], recovered["failed_run_count"]) == (
-        "scheduled_run.recovered",
+    assert isinstance(failed["reason"], str)
+    assert (
+        recovered["level"],
+        recovered["outcome"],
+        recovered["failed_run_count"],
+    ) == (
         "info",
+        "ok",
         2,
     )
-    assert failed["chore"] == recovered["chore"] == ChoreCode.SESSION_SWEEP.value
+
+
+def test_a_chore_that_works_writes_no_line(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    refresh = HeldRefresh()
+    refresh.release.set()
+
+    async def poll_twice() -> bool:
+        async with a_schedule(refresh).polling():
+            # The second run begins after the first one's end.
+            return await asyncio.to_thread(refresh.wait_for, 2)
+
+    with json_logged(capsys) as logged:
+        assert asyncio.run(poll_twice())
+
+    assert [line for line in logged.lines if "chore" in line] == []
 
 
 def test_a_failed_run_names_its_error_type_and_carries_no_traceback(
@@ -148,9 +168,7 @@ def test_a_failed_run_names_its_error_type_and_carries_no_traceback(
     with json_logged(capsys) as logged:
         assert asyncio.run(run_into_the_first_failure())
 
-    (failed,) = [
-        line for line in logged.lines if line["event"] == "scheduled_run.failed"
-    ]
+    (failed,) = [line for line in logged.lines if line["level"] == "warning"]
     assert failed["error_type"] == ChoreBrokeError.__name__
     assert "exception" not in failed
     assert "Traceback" not in logged.text
