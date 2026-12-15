@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Final
 
 import httpx2
-from logline.testing import LogLine
+from logline.testing import LogLine, parse_lines
 from pydantic import JsonValue
 
 from presentator.api.auth import (
@@ -84,7 +84,8 @@ class App:
                 if line.startswith(ANSWER_PREFIX):
                     self.answers.put(line.removeprefix(ANSWER_PREFIX).strip())
                 elif line.startswith("{"):
-                    self.logged.put(json.loads(line))
+                    (parsed,) = parse_lines(line)
+                    self.logged.put(parsed)
         finally:
             self.answers.put(None)
             self.logged.put(None)

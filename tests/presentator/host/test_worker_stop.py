@@ -1,6 +1,5 @@
 """A stop signal ends the build worker in its one stop line, wherever it lands."""
 
-import json
 import os
 import signal
 import subprocess
@@ -26,7 +25,8 @@ def _read_until(process: subprocess.Popen[str], event: str) -> list[str]:
     read: list[str] = []
     for line in process.stdout:
         read.append(line)
-        if json.loads(line)["event"] == event:
+        (parsed,) = parse_lines(line)
+        if parsed["event"] == event:
             return read
     pytest.fail(f"the worker ended before {event}")
 
