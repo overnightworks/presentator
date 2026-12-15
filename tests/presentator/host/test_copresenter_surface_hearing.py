@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, cast
 from urllib.parse import urlsplit
 
 import pytest
-from logline.testing import LogLine, parse_lines
+from logline.testing import LogLine, LogStream, parse_lines
 from speech_client import realtime_wire, wire
 from speech_client.relay import HOP_FRAME_BYTES, HopClose
 from speech_client.testing import RefusalAnswer, Say, SessionAnswer
@@ -101,11 +101,7 @@ def _warnings(logged: list[logging.LogRecord]) -> list[str]:
 
 
 def _session_lines(capsys: pytest.CaptureFixture[str]) -> list[LogLine]:
-    return [
-        one
-        for one in parse_lines(capsys.readouterr().out, strict=False)
-        if one["event"] == _SESSION_ENDED
-    ]
+    return LogStream(capsys.readouterr().out, strict=False).events(_SESSION_ENDED)
 
 
 def _the_session_line(capsys: pytest.CaptureFixture[str]) -> LogLine:

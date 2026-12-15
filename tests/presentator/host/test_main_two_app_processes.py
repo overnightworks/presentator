@@ -6,7 +6,7 @@ from pathlib import Path
 from threading import Barrier
 
 import pytest
-from logline.testing import LogStream, parse_lines
+from logline.testing import LogStream
 from sqlalchemy import text
 
 from presentator.host.lifecycle import ServerEvent
@@ -134,8 +134,10 @@ def test_an_empty_database_is_refused_at_start_by_both_processes(
     for each in finished:
         (line,) = [
             one
-            for one in parse_lines(each.output, strict=False)
-            if one["event"] == "store_connection.ended" and one["kind"] == "postgres"
+            for one in LogStream(each.output, strict=False).events(
+                "store_connection.ended"
+            )
+            if one["kind"] == "postgres"
         ]
         assert (line["kind"], line["outcome"]) == ("postgres", "refused")
         assert line["reason"] == "no_revision"
@@ -168,8 +170,10 @@ def test_an_older_database_is_refused_at_start_by_both_processes(
     for each in finished:
         (line,) = [
             one
-            for one in parse_lines(each.output, strict=False)
-            if one["event"] == "store_connection.ended" and one["kind"] == "postgres"
+            for one in LogStream(each.output, strict=False).events(
+                "store_connection.ended"
+            )
+            if one["kind"] == "postgres"
         ]
         assert line["reason"] == "behind_this_release"
 
