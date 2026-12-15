@@ -166,6 +166,8 @@ function installAudioContext() {
     }
     decodeAudioData = playback.decodeAudioData
     createBufferSource = playback.createBufferSource
+    addEventListener() {}
+    removeEventListener() {}
     close() { return Promise.resolve() }
   }
   window.AudioContext = FakeContext as unknown as typeof AudioContext
