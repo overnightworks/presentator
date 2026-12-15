@@ -35,8 +35,8 @@ from webauth.ports import (
     SignInTransaction,
     UserRecord,
 )
+from webauth.testing import SignedInSession, signed_in_session
 from webauth.web_auth import IssuerCalls, WebAuth
-from webauth_testing import SignedInSession, signed_in_session
 
 from presentator.api.auth import (
     AgentFront,

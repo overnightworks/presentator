@@ -3,8 +3,8 @@
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from starlette.types import ASGIApp
+from webauth.testing import FakeIssuer
 from webauth.web_auth import IssuerCalls
-from webauth_testing import FakeIssuer
 
 from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.host import main

@@ -24,7 +24,7 @@ from webauth.ports import (
     SignInStores,
     SignInTransaction,
 )
-from webauth_testing import ABSENT, FakeIssuer
+from webauth.testing import ABSENT, FakeIssuer
 
 from tests.presentator.application.support.fakes import (
     FrozenClock,

@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import SecretStr
 from webauth.people import PEOPLE_PATH_PREFIX
-from webauth_testing import FakeIssuer
+from webauth.testing import FakeIssuer
 
 from presentator.application.people import People
 from presentator.contracts.preferences import ThemeChoice

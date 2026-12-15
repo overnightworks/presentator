@@ -19,8 +19,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Final
 
+from webauth.testing import ABSENT, FakeIssuer
 from webauth.web_auth import IssuerCalls
-from webauth_testing import ABSENT, FakeIssuer
 
 from presentator.adapters.postgres.migrate import MIGRATIONS_DIRECTORY
 from presentator.host.main import main
