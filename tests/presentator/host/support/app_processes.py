@@ -282,7 +282,7 @@ def _environment(
     }
 
 
-def _wait_until_ready(app: App) -> None:
+def wait_until_ready(app: App) -> None:
     deadline = time.monotonic() + HOST_PROCESS_SECONDS
     while time.monotonic() < deadline:
         if app.process.poll() is not None:
@@ -350,8 +350,8 @@ def serving_apps(
         first = App(processes.first, ports[0])
         second = App(processes.second, ports[1])
         try:
-            _wait_until_ready(first)
-            _wait_until_ready(second)
+            wait_until_ready(first)
+            wait_until_ready(second)
             yield first, second
         finally:
             try:
@@ -398,7 +398,7 @@ def serving_presentator(
     ):
         app = App(process, port)
         try:
-            _wait_until_ready(app)
+            wait_until_ready(app)
             yield app
         finally:
             app.stop()
