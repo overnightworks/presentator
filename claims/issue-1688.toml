@@ -1,8 +1,0 @@
-claim_id = "18a3705c6ae748689ff48b2786a03a94"
-agent = "Claude 2719be38-d429-4d7b-abb8-b58015adc6d1"
-role = "builder"
-base = "1afe0fb34f0b15f61c90869c472a9c8c96d28a67"
-branch = "claude/issue-1688-chore-loop-takes-failedruns"
-scope = ["pyproject.toml", "src/presentator/host/polling.py", "tests/presentator/host/test_polling.py", "uv.lock"]
-opened_commit = "3200fffb1bc6f1e116c059ee750e6f7952026200"
-whole_reason = "The logline pin, its lock and the one chore loop with its tests move together: the loop needs the new FailedRuns."
