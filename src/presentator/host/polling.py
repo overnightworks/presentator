@@ -14,8 +14,10 @@ from datetime import timedelta
 from enum import StrEnum
 from typing import Final
 
-_RUN_FAILED: Final = "scheduled_run.failed"
-_RUN_RECOVERED: Final = "scheduled_run.recovered"
+from logline import FailedRuns, StepTimer
+
+_RUN_ENDED: Final = "scheduled_run.ended"
+_RUN_FAILED_REASON: Final = "chore_raised"
 
 _logger = logging.getLogger(__name__)
 
@@ -59,8 +61,9 @@ class Schedule:
         await asyncio.to_thread(self.chore)
 
     async def _every_interval(self, stopped: asyncio.Event) -> None:
-        failed_run_count = 0
+        failed_runs = FailedRuns()
         while await self._interval_passed(stopped):
+            step = StepTimer(_RUN_ENDED, _logger, chore=self.chore_code)
             # Awaiting the whole tick is what keeps two of them from running at
             # once, and the chore's own bounds are what end the one that hangs.
             try:
@@ -70,26 +73,11 @@ class Schedule:
                 # the chore for good without a word. Only the first failure of a
                 # row of them is written, so a chore that stays broken is one
                 # line, not one per interval.
-                failed_run_count += 1
-                if failed_run_count == 1:
-                    _logger.warning(
-                        _RUN_FAILED,
-                        extra={
-                            "chore": self.chore_code,
-                            "error_type": type(failure).__name__,
-                            "failed_run_count": failed_run_count,
-                        },
-                    )
+                if failed_runs.fail(step, _RUN_FAILED_REASON):
+                    step.end_failed(failure)
             else:
-                if failed_run_count:
-                    _logger.info(
-                        _RUN_RECOVERED,
-                        extra={
-                            "chore": self.chore_code,
-                            "failed_run_count": failed_run_count,
-                        },
-                    )
-                failed_run_count = 0
+                if failed_runs.recover(step):
+                    step.end()
 
     async def _interval_passed(self, stopped: asyncio.Event) -> bool:
         """Whether a whole interval passed without the schedule being stopped."""
