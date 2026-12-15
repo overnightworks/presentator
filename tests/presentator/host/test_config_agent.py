@@ -10,7 +10,7 @@ import pytest
 from agents.mcp_wire import MCP_ENDPOINT_PATH
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine
-from webauth_testing import FakeIssuer
+from webauth.testing import FakeIssuer
 
 from presentator.contracts.models import Role, User
 from presentator.host import main

@@ -10,7 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
 from webauth.people import PEOPLE_PATH_PREFIX
-from webauth_testing import FakeIssuer
+from webauth.testing import FakeIssuer
 
 from presentator.application.people import People
 from tests.presentator.application.support.decks_support import (

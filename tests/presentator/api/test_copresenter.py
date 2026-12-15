@@ -14,7 +14,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from speech_client.relay import HopClose
 from starlette.websockets import WebSocketDisconnect
-from webauth_testing.single_process_stores import StoredSession
+from webauth.testing.single_process_stores import StoredSession
 
 from presentator.api.copresenter import (
     CoPresenterSurface,

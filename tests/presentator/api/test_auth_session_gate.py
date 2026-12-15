@@ -17,7 +17,7 @@ from webauth.middleware.security_headers import (
     REFERRER_POLICY,
     STRICT_TRANSPORT_SECURITY,
 )
-from webauth_testing.single_process_stores import StoredSession
+from webauth.testing.single_process_stores import StoredSession
 
 from presentator.api.admission import gated_person
 from presentator.api.auth import PERMISSIONS_POLICY, START_SIGN_IN_PATH

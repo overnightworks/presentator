@@ -15,8 +15,8 @@ from starlette.types import ASGIApp, Scope
 from webauth.config import WebAuthConfig, installed_web_auth_config
 from webauth.ports import AccountKind, SessionRecordStore
 from webauth.proxies import TrustedProxies
+from webauth.testing import FakeIssuer
 from webauth.web_auth import WebAuth
-from webauth_testing import FakeIssuer
 
 from presentator.api.auth import START_SIGN_IN_PATH
 from presentator.api.copresenter import CoPresenterSurface

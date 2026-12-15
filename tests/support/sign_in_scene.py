@@ -15,7 +15,7 @@ from webauth.ports import (
     SignInTransaction,
     SubjectUserStore,
 )
-from webauth_testing import FakeIssuer
+from webauth.testing import FakeIssuer
 
 from presentator.api.auth import START_SIGN_IN_PATH, PeopleAccess
 from presentator.application.preferences import Preferences
