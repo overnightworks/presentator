@@ -13,7 +13,7 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from logline.testing import captured, parse_lines
+from logline.testing import LogStream, captured, parse_lines
 from sqlalchemy import Connection, Engine, TextClause, text
 from webauth.proxies import TrustedProxies
 
@@ -136,7 +136,8 @@ def test_a_sigterm_during_a_locked_source_poll_writes_its_failure_before_the_sto
         engine.dispose()
 
     events = [
-        (line["event"], line.get("chore")) for line in parse_lines(output, strict=False)
+        (line["event"], line.get("chore"))
+        for line in LogStream(output, strict=False).all()
     ]
     assert exit_code == -signal.SIGTERM
     assert events.index(("scheduled_run.ended", ChoreCode.SOURCE_POLL)) < (

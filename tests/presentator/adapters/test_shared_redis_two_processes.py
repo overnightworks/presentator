@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 
 import httpx2
 import pytest
-from logline.testing import LogLine, parse_lines
+from logline.testing import LogLine, LogStream
 
 from tests.presentator.adapters.support.ask_lease_process import (
     FINISH_PATH,
@@ -104,8 +104,8 @@ def _failed_lines_of(written: str, event: str) -> list[LogLine]:
     """Each line of that event whose `outcome` is `failed`."""
     return [
         line
-        for line in parse_lines(written, strict=False)
-        if line["event"] == event and line["outcome"] == "failed"
+        for line in LogStream(written, strict=False).events(event)
+        if line["outcome"] == "failed"
     ]
 
 
