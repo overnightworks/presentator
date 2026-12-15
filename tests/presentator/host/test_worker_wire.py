@@ -13,7 +13,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from logline.testing import LogStream, configured
+from logline.testing import LogStream
 
 from presentator.adapters.build_wire import (
     LENGTH,
@@ -377,8 +377,7 @@ def test_the_entry_logs_one_line_with_the_reason_it_closed_without_a_reply(
     client.sendall(sent)
     client.shutdown(socket.SHUT_WR)
 
-    with configured("test"):
-        run_entry(client, descriptor, record)
+    run_entry(client, descriptor, record)
     logged = LogStream(capsys.readouterr().out)
 
     (line,) = logged.events("wire_role.closed")

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import psycopg
 import pytest
-from logline.testing import LogStream, configured
+from logline.testing import LogStream
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
@@ -54,7 +54,7 @@ class _Commands:
 
     def ended_failed(self, arguments: tuple[str, ...]) -> _Ended:
         """Run `presentator <arguments>` to its failed end, which writes no error."""
-        with configured("test"), pytest.raises(SystemExit) as ended:
+        with pytest.raises(SystemExit) as ended:
             main.main(list(arguments))
         written = self.capsys.readouterr()
 

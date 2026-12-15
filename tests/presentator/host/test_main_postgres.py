@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from logline.testing import LogStream, configured
+from logline.testing import LogStream
 from sqlalchemy import inspect, text
 
 from presentator.adapters.postgres.migrate import DatabaseRefusedError
@@ -43,7 +43,7 @@ def test_a_database_that_does_not_answer_ends_the_starts_connection_step_failed(
     point_at(environment, NO_DATABASE_HERE, tmp_path)
     environment.setenv("PRESENTATOR_REDIS_URL", redis_url)
 
-    with configured("test"), pytest.raises(SystemExit):
+    with pytest.raises(SystemExit):
         main.main([])
     logged = LogStream(capsys.readouterr().out)
 

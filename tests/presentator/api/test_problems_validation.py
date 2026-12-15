@@ -217,7 +217,6 @@ def test_a_string_no_route_can_store_is_answered_422_without_the_input(
     marker: str,
     captured_log: LogStream,
 ) -> None:
-
     answer = _sent_by_the_admin(sent)
 
     is_the_frameworks_validation_answer(answer, marker=marker)
@@ -255,7 +254,6 @@ def test_a_body_that_is_not_utf8_is_answered_as_invalid_json(
     sent: JsonSent,
     captured_log: LogStream,
 ) -> None:
-
     answer = _sent_by_the_admin(sent)
 
     is_the_frameworks_validation_answer(answer, marker=_MARKER)

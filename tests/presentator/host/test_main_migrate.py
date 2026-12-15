@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 import pytest
-from logline.testing import LogStream, configured
+from logline.testing import LogStream
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 
@@ -58,8 +58,7 @@ def test_migrate_writes_no_free_text_line_of_alembic(
 ) -> None:
     point_at(monkeypatch, unmigrated_database_url, tmp_path)
 
-    with configured("test"):
-        main.main(["migrate"])
+    main.main(["migrate"])
     logged = LogStream(capsys.readouterr().out)
 
     assert not [
