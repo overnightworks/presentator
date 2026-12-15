@@ -1,0 +1,8 @@
+claim_id = "8b36637f258f4576ae68b66b4143dd47"
+agent = "Claude 2719be38-d429-4d7b-abb8-b58015adc6d1"
+role = "builder"
+base = "5f09c3d91f4251c701027991c2841ee44953909e"
+branch = "claude/issue-1695-webauth-v0-60-0"
+scope = ["pyproject.toml", "tests/presentator/adapters/test_postgres_identity_store_contract.py", "tests/presentator/api/test_auth_backchannel_logout.py", "tests/presentator/api/test_auth_session_gate.py", "tests/presentator/api/test_copresenter.py", "tests/presentator/api/test_person_holdings_erasure.py", "tests/presentator/api/test_person_holdings_export.py", "tests/presentator/api/test_source_api_owner.py", "tests/presentator/application/support/fakes.py", "tests/presentator/host/support/app_process.py", "tests/presentator/host/support/talk_sign_in.py", "tests/presentator/host/test_config_agent.py", "tests/presentator/host/test_main_talk_routing.py", "tests/support/lobby.py", "tests/support/scene_stores.py", "tests/support/sign_in_scene.py", "tests/support/sign_in_support.py", "tests/support/talk_support.py", "uv.lock"]
+opened_commit = "92ad2414039a90c8cdbca1fd60eca8ffb4324f13"
+whole_reason = "The pin, its lock and every test import of the retired second distribution move together: the old distribution is gone at v0.60.0."
