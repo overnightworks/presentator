@@ -15,22 +15,18 @@
 "tests/presentator/adapters/test_postgres_person_export.py" = { helpers = 1 }
 "tests/presentator/adapters/test_postgres_source_credentials.py" = { helpers = 1 }
 "tests/presentator/adapters/test_postgres_source_writers.py" = { helpers = 1 }
-"tests/presentator/adapters/test_sentences.py" = { twins = 1 }
 "tests/presentator/adapters/test_shared_redis.py" = { helpers = 1 }
 "tests/presentator/adapters/test_speech_health.py" = { helpers = 1 }
-"tests/presentator/adapters/test_speech_speaking.py" = { twins = 1 }
 "tests/presentator/adapters/test_worker_children.py" = { helpers = 2 }
 "tests/presentator/agent/test_mcp_deck_tools.py" = { helpers = 1 }
 "tests/presentator/agent/test_mcp_front.py" = { helpers = 1 }
 "tests/presentator/application/support/ask_leases.py" = { helpers = 1 }
 "tests/presentator/host/support/worker_life.py" = { helpers = 1 }
-"tests/presentator/host/test_config_realm.py" = { twins = 2 }
 "tests/presentator/host/test_copresenter_surface.py" = { helpers = 1 }
-"tests/presentator/host/test_main.py" = { twins = 1 }
 "tests/presentator/host/test_main_two_app_processes_drain.py" = { helpers = 1 }
 "tests/presentator/host/test_main_two_app_processes_writes.py" = { helpers = 1 }
 "tests/presentator/host/test_worker.py" = { helpers = 2 }
-"tests/presentator/host/test_worker_mounts.py" = { twins = 1, helpers = 2 }
+"tests/presentator/host/test_worker_mounts.py" = { helpers = 2 }
 "tests/presentator/host/test_worker_record.py" = { helpers = 1 }
 "tests/presentator/host/test_worker_record_life.py" = { helpers = 1 }
 "tests/presentator/host/test_worker_reply.py" = { helpers = 1 }
@@ -43,7 +39,6 @@
 "tests/presentator/host/test_worker_wire.py" = { helpers = 1 }
 "tests/presentator_gitmirror/test_mirror.py" = { helpers = 1 }
 "tests/presentator_gitmirror/test_mirror_connection_states.py" = { helpers = 1 }
-"tests/scripts/test_probe_build_worker_k3d_web.py" = { twins = 1 }
 "tests/support/mirror_support.py" = { helpers = 1 }
 "tests/support/speech_drive.py" = { helpers = 1 }
 "tests/support/swapped_build.py" = { helpers = 1 }

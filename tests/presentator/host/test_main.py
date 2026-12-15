@@ -140,38 +140,6 @@ def test_a_sigterm_turns_the_built_instance_unready_and_refuses_asks(
     )
 
 
-def test_a_trusted_proxy_list_that_is_not_addresses_refuses_to_start(
-    environment: pytest.MonkeyPatch,
-) -> None:
-    environment.setenv("PRESENTATOR_TRUSTED_PROXIES", "not-an-address")
-
-    with pytest.raises(ConfigurationError, match="trusted_proxies"):
-        load_settings()
-
-
-@pytest.mark.parametrize(
-    "origin",
-    [
-        "*",
-        "http://presentator.test",
-        "https://user@presentator.test",
-        "https://presentator.test/",
-        "https://presentator.test/path",
-        "https://presentator.test?query=yes",
-        "https://presentator.test#fragment",
-        "https://presentator.test:not-a-port",
-    ],
-)
-def test_the_public_origin_must_be_one_canonical_https_origin(
-    environment: pytest.MonkeyPatch,
-    origin: str,
-) -> None:
-    environment.setenv("PRESENTATOR_PUBLIC_ORIGIN", origin)
-
-    with pytest.raises(ConfigurationError, match="public_origin"):
-        load_settings()
-
-
 def a_worker_to_reach(environment: pytest.MonkeyPatch, tmp_path: Path) -> None:
     environment.setenv("PRESENTATOR_BUILD_WORKER_ADDRESS", "build-worker:7100")
     environment.setenv("PRESENTATOR_BUILD_WORKER_KEY_FILE", str(tmp_path / "key"))
@@ -202,16 +170,6 @@ def test_a_runner_an_instance_names_is_the_one_it_builds_with(
     environment.setenv("PRESENTATOR_BUILD_RUNNER", given)
 
     assert load_settings().build_runner is runs
-
-
-def test_a_runner_that_is_no_longer_one_refuses_to_start(
-    environment: pytest.MonkeyPatch,
-) -> None:
-    """Cell B26: the removed `container` runner is refused at start."""
-    environment.setenv("PRESENTATOR_BUILD_RUNNER", "container")
-
-    with pytest.raises(ConfigurationError, match="build_runner"):
-        load_settings()
 
 
 def test_a_removed_build_key_in_the_process_environment_is_ignored(

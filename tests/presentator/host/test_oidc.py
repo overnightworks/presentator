@@ -219,6 +219,36 @@ def test_an_instance_whose_secret_file_is_gone_refuses_to_start(
             "relative/secret",
             "oidc_client_secret_file",
         ),
+        ("PRESENTATOR_TRUSTED_PROXIES", "not-an-address", "trusted_proxies"),
+        ("PRESENTATOR_PUBLIC_ORIGIN", "*", "public_origin"),
+        ("PRESENTATOR_PUBLIC_ORIGIN", "http://presentator.test", "public_origin"),
+        (
+            "PRESENTATOR_PUBLIC_ORIGIN",
+            "https://user@presentator.test",
+            "public_origin",
+        ),
+        ("PRESENTATOR_PUBLIC_ORIGIN", "https://presentator.test/", "public_origin"),
+        (
+            "PRESENTATOR_PUBLIC_ORIGIN",
+            "https://presentator.test/path",
+            "public_origin",
+        ),
+        (
+            "PRESENTATOR_PUBLIC_ORIGIN",
+            "https://presentator.test?query=yes",
+            "public_origin",
+        ),
+        (
+            "PRESENTATOR_PUBLIC_ORIGIN",
+            "https://presentator.test#fragment",
+            "public_origin",
+        ),
+        (
+            "PRESENTATOR_PUBLIC_ORIGIN",
+            "https://presentator.test:not-a-port",
+            "public_origin",
+        ),
+        ("PRESENTATOR_BUILD_RUNNER", "container", "build_runner"),
     ],
     ids=[
         "http issuer",
@@ -236,9 +266,19 @@ def test_an_instance_whose_secret_file_is_gone_refuses_to_start(
         "upper-case host",
         "no client id",
         "relative file",
+        "trusted proxies that are not addresses",
+        "public origin that is a wildcard",
+        "public origin that is not https",
+        "public origin with user info",
+        "public origin with a trailing slash",
+        "public origin with a path",
+        "public origin with a query",
+        "public origin with a fragment",
+        "public origin with a port that is no number",
+        "Cell B26: the removed container build runner",
     ],
 )
-def test_a_setting_that_is_not_a_sign_in_refuses_to_start_naming_it(
+def test_a_setting_that_is_not_valid_refuses_to_start_naming_it(
     environment: pytest.MonkeyPatch,
     variable: str,
     value: str,

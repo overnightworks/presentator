@@ -66,32 +66,26 @@ def test_the_request_names_the_format_and_exactly_the_sentence() -> None:
 
 
 @pytest.mark.parametrize("language", list(LANGUAGES))
+@pytest.mark.parametrize(
+    "voices",
+    [
+        pytest.param(None, id="a voice per language"),
+        pytest.param(
+            dict.fromkeys(LANGUAGES, wire.VoiceId.RYAN),
+            id="one voice of several languages",
+        ),
+    ],
+)
 def test_the_request_names_the_voice_of_the_answers_language_and_that_language(
-    language: Language,
+    language: Language, voices: Mapping[Language, wire.VoiceId] | None
 ) -> None:
     fake = a_speech_service()
-
-    speak_against(fake, language)
-
-    (asked,) = fake.speech_requests
-    assert asked.request.voice == the_speech_voices()[language]
-    assert asked.request.language == language
-
-
-@pytest.mark.parametrize("language", list(LANGUAGES))
-def test_a_voice_of_several_languages_speaks_the_answers_language(
-    language: Language,
-) -> None:
-    fake = a_speech_service()
-    voices = dict.fromkeys(LANGUAGES, wire.VoiceId.RYAN)
 
     assert speak_against(fake, language, voices) == A_WAV
 
     (asked,) = fake.speech_requests
-    assert (asked.request.voice, asked.request.language) == (
-        wire.VoiceId.RYAN,
-        language,
-    )
+    assert asked.request.voice == (voices or the_speech_voices())[language]
+    assert asked.request.language == language
 
 
 def test_the_request_carries_both_tokens_in_the_clients_headers() -> None:
@@ -159,11 +153,30 @@ def test_a_refused_connection_is_unavailable() -> None:
         asyncio.run(running)
 
 
-def test_a_language_outside_the_offered_ones_is_a_fault_of_its_sender() -> None:
-    speaking = SpeechSpeaking("http://speech.test", voices=the_speech_voices())
+@pytest.mark.parametrize(
+    ("origin", "language", "fault"),
+    [
+        pytest.param(
+            "http://speech.test",
+            "xx",
+            "no offered language",
+            id="a language outside the offered ones is a fault of its sender",
+        ),
+        pytest.param(
+            "https://not-plain-http.test",
+            "de",
+            "http",
+            id="a startup defect is not mapped",
+        ),
+    ],
+)
+def test_a_defect_of_the_sender_or_the_startup_is_raised_not_mapped(
+    origin: str, language: str, fault: str
+) -> None:
+    speaking = SpeechSpeaking(origin, voices=the_speech_voices())
 
-    running = speaking.speak(SENTENCE, "xx", TOKENS)
-    with pytest.raises(ValueError, match="no offered language"):
+    running = speaking.speak(SENTENCE, language, TOKENS)
+    with pytest.raises(ValueError, match=fault):
         asyncio.run(running)
 
 
@@ -205,11 +218,3 @@ def test_a_sentence_the_wire_cannot_carry_is_one_chain_free_unavailable_error(
     (line,) = [one for one in logged.lines if one["event"] == "speak.ended"]
     assert (line["event"], line["reason"]) == ("speak.ended", "sentence_unsendable")
     assert "…" not in logged.text
-
-
-def test_a_startup_defect_is_not_mapped() -> None:
-    speaking = SpeechSpeaking("https://not-plain-http.test", voices=the_speech_voices())
-
-    running = speaking.speak(SENTENCE, "de", TOKENS)
-    with pytest.raises(ValueError, match="http"):
-        asyncio.run(running)
