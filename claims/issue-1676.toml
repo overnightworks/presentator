@@ -1,0 +1,7 @@
+claim_id = "f52dc73919d34af5a80686db84bb726e"
+agent = "Claude 2719be38-d429-4d7b-abb8-b58015adc6d1"
+role = "builder"
+base = "5f09c3d91f4251c701027991c2841ee44953909e"
+branch = "claude/issue-1676-ahead-of-caller-list"
+scope = [".aco/ahead-of-caller.toml"]
+opened_commit = "4b0101cc76bd837dbc3d4e43de0934778895f8fd"
