@@ -1,7 +1,0 @@
-claim_id = "332d282f5724443681ce99ec15fc0ba9"
-agent = "Claude 2719be38-d429-4d7b-abb8-b58015adc6d1"
-role = "builder"
-base = "18dcfd6cc49657d458fec9c791b10f1a1e206ecc"
-branch = "claude/issue-1691-standing-audit-cadences"
-scope = [".aco/board.toml"]
-opened_commit = "25dba8106c5e3b5292cf5865a72087c6eae5e6d0"
