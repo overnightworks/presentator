@@ -5,6 +5,7 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
+from logline.testing import LogLine, LogStream
 
 from presentator.adapters.build_cache import BuildCache
 from presentator.adapters.builds import DeckToolchain, HostToolchain, SlidevBuilds
@@ -19,7 +20,6 @@ from presentator.contracts.decks import (
 from tests.presentator.adapters.support.credentials_support import OpenCredentials
 from tests.presentator.application.support.build_runner_fake import THE_TOOLCHAIN
 from tests.support.git_remote import with_the_program
-from tests.support.log_lines import LoggedText, LogLine
 from tests.support.mirror_support import PinsInMemory
 from tests.support.run_objects import A_CACHE_BOUND, DirectoryRunObjects
 
@@ -135,12 +135,12 @@ def with_the_toolchain(
     with_the_program(machine, tmp_path, TOOLCHAIN_PROGRAM, script)
 
 
-def lines_of(logged: LoggedText, event: str) -> list[LogLine]:
+def lines_of(logged: LogStream, event: str) -> list[LogLine]:
     """The lines of one event a build has written so far."""
-    return [one for one in logged.lines if one["event"] == event]
+    return [one for one in logged.all() if one["event"] == event]
 
 
-def the_error_line(logged: LoggedText) -> LogLine:
+def the_error_line(logged: LogStream) -> LogLine:
     """The one line at error level a build's fault left, wherever it stopped."""
-    (line,) = [one for one in logged.lines if one["level"] == "error"]
+    (line,) = [one for one in logged.all() if one["level"] == "error"]
     return line

@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from logline.testing import captured, parse_lines
 from sqlalchemy import Connection, Engine, TextClause, text
 from webauth.proxies import TrustedProxies
 
@@ -31,12 +32,6 @@ from tests.presentator.host.support.app_processes import (
     two_free_ports,
 )
 from tests.support.instance_settings import a_settings
-from tests.support.log_lines import (
-    events_of,
-    json_lines,
-    json_lines_among,
-    json_logged,
-)
 from tests.support.postgres import engine_on
 from tests.support.two_processes import CONSOLE_ENTRY_POINT, HOST_PROCESS_SECONDS
 
@@ -137,7 +132,9 @@ def test_a_sigterm_during_a_locked_source_poll_writes_its_failure_before_the_sto
     finally:
         engine.dispose()
 
-    events = [(line["event"], line.get("chore")) for line in json_lines_among(output)]
+    events = [
+        (line["event"], line.get("chore")) for line in parse_lines(output, strict=False)
+    ]
     assert exit_code == -signal.SIGTERM
     assert events.index(("scheduled_run.ended", ChoreCode.SOURCE_POLL)) < (
         events.index((ServerEvent.PROCESS_STOPPED, None))
@@ -154,7 +151,7 @@ def test_a_sigint_ends_a_served_process_in_its_stop_line_alone(
         exit_code = app.process.wait(timeout=HOST_PROCESS_SECONDS)
         output = app.output_after_exit()
 
-    events = [line["event"] for line in json_lines(output)]
+    events = [line["event"] for line in parse_lines(output)]
     assert exit_code == -signal.SIGINT
     assert events.count(ServerEvent.PROCESS_STOPPED) == 1
     assert "process.crashed" not in events
@@ -227,7 +224,7 @@ def test_a_sigint_before_any_serving_ends_the_process_in_its_stop_line_alone(
     finally:
         engine.dispose()
 
-    events = [line["event"] for line in json_lines(output)]
+    events = [line["event"] for line in parse_lines(output)]
     # The default action of SIGINT, which a shell or a container runtime reports as 130.
     assert process.returncode == -signal.SIGINT
     assert events[-1] == ServerEvent.PROCESS_STOPPED
@@ -300,12 +297,12 @@ def _stopped_by_an_interrupt(*, server_wrote_its_line: bool) -> None:
 )
 @pytest.mark.usefixtures("raised_signals")
 def test_an_interrupt_ends_in_one_stop_line_wherever_it_lands(
-    capsys: pytest.CaptureFixture[str], *, server_wrote_its_line: bool
+    *, server_wrote_its_line: bool
 ) -> None:
-    with json_logged(capsys) as logged, pytest.raises(SystemExit):
+    with captured("test") as logged, pytest.raises(SystemExit):
         _stopped_by_an_interrupt(server_wrote_its_line=server_wrote_its_line)
 
-    assert len(events_of(logged, ServerEvent.PROCESS_STOPPED)) == 1
+    assert len(logged.events(ServerEvent.PROCESS_STOPPED)) == 1
 
 
 @pytest.mark.parametrize("stop_signal", _STOP_SIGNALS)

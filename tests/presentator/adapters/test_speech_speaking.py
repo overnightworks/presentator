@@ -6,6 +6,7 @@ import asyncio
 from typing import TYPE_CHECKING, Final
 
 import pytest
+from logline.testing import captured
 from speech_client import wire
 from speech_client.outcomes import OverCap, PastDeadline
 from speech_client.wire import CallerTokens
@@ -19,7 +20,6 @@ from presentator.contracts.words import LANGUAGES, Language
 from tests.presentator.adapters.support.serving import RawPeer, a_closed_port_origin
 from tests.support.instance_settings import the_speech_voices
 from tests.support.leak_support import PLANTED
-from tests.support.log_lines import json_logged
 from tests.support.speech_answers import (
     A_WAV,
     MALFORMED_PEERS,
@@ -129,20 +129,20 @@ def test_the_table_of_speak_failure_lines_names_every_failure() -> None:
 
 @pytest.mark.parametrize(("case", "expected"), _SPEAK_FAILURE_LINES.items())
 def test_every_refusal_or_broken_answer_is_unavailable(
-    case: str, expected: tuple[str, str, str], capsys: pytest.CaptureFixture[str]
+    case: str, expected: tuple[str, str, str]
 ) -> None:
     service = a_service_speaking(SPEAK_FAILURES[case])
 
-    with json_logged(capsys) as logged, pytest.raises(CoPresenterUnavailableError):
+    with captured("test") as logged, pytest.raises(CoPresenterUnavailableError):
         speak_against(service)
 
-    (line,) = [one for one in logged.lines if one["event"] == "speak.ended"]
+    (line,) = [one for one in logged.all() if one["event"] == "speak.ended"]
     actual = (line["outcome"], line["reason"], line["level"])
     assert actual == expected
-    assert TOKENS.person not in logged.text
-    assert TOKENS.workload not in logged.text
-    assert SENTENCE not in logged.text
-    assert PLANTED not in logged.text
+    assert TOKENS.person not in logged.text()
+    assert TOKENS.workload not in logged.text()
+    assert SENTENCE not in logged.text()
+    assert PLANTED not in logged.text()
 
 
 def test_a_refused_connection_is_unavailable() -> None:
@@ -202,12 +202,10 @@ def test_a_speak_the_client_ended_at_its_own_bound_is_unavailable(
         asyncio.run(running)
 
 
-def test_a_sentence_the_wire_cannot_carry_is_one_chain_free_unavailable_error(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_sentence_the_wire_cannot_carry_is_one_chain_free_unavailable_error() -> None:
     fake = a_speech_service()
 
-    with fake, json_logged(capsys) as logged:
+    with fake, captured("test") as logged:
         speaking = SpeechSpeaking(fake.origin, voices=the_speech_voices())
         running = speaking.speak("…", "de", TOKENS)
         with pytest.raises(CoPresenterUnavailableError) as refused:
@@ -215,6 +213,6 @@ def test_a_sentence_the_wire_cannot_carry_is_one_chain_free_unavailable_error(
 
     assert (refused.value.__cause__, refused.value.__context__) == (None, None)
     assert not fake.speech_requests
-    (line,) = [one for one in logged.lines if one["event"] == "speak.ended"]
+    (line,) = [one for one in logged.all() if one["event"] == "speak.ended"]
     assert (line["event"], line["reason"]) == ("speak.ended", "sentence_unsendable")
-    assert "…" not in logged.text
+    assert "…" not in logged.text()

@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from agents.backend.fake_gateway import FakeGateway, completion
 from logline import REQUEST_EVENT, StepTimer, unit_trace
+from logline.testing import LogLine, captured
 from speech_client import wire
 from speech_client.testing import AudioAnswer
 from starlette.websockets import WebSocketDisconnect
@@ -39,7 +40,6 @@ from tests.support.lobby import (
     A_SPEECH_SCOPE,
     A_TALK_ADDRESS,
 )
-from tests.support.log_lines import LogLine, json_logged
 from tests.support.sign_in_support import workload_scopes
 from tests.support.speech_answers import (
     A_CUT_WAV,
@@ -175,12 +175,12 @@ def test_an_ask_writes_its_hops_and_its_answer_under_the_requests_trace(
     scenario = SpeechScenario(gateway=_say("Erster Satz. Zweiter."))
     with a_speech_instance(scenario) as instance:
         capsys.readouterr()
-        with json_logged(capsys) as logged:
+        with captured("test") as logged:
             response = instance.talk.post("/copresenter/ask", json=THE_ASKED_DECK)
 
     assert response.status_code == HTTPStatus.OK
     by_event: dict[str, list[LogLine]] = {}
-    for line in logged.lines:
+    for line in logged.all():
         by_event.setdefault(str(line["event"]), []).append(line)
     (answer,) = by_event["answer.ended"]
     assert answer["outcome"] == "ok"
@@ -194,7 +194,7 @@ def test_an_ask_writes_its_hops_and_its_answer_under_the_requests_trace(
     for event in ("access_token.ended", "speak.ended", "answer.ended"):
         assert all(one["trace_id"] == request["trace_id"] for one in by_event[event])
     for marker in (ACCESS, WORKLOAD, "Erster Satz"):
-        assert marker not in logged.text
+        assert marker not in logged.text()
 
 
 def test_a_failed_speech_call_ends_the_answer_as_a_warning_on_the_request_trace(
@@ -205,12 +205,12 @@ def test_a_failed_speech_call_ends_the_answer_as_a_warning_on_the_request_trace(
     scenario = SpeechScenario(gateway=_say("Erster Satz."), service=service)
     with a_speech_instance(scenario) as instance:
         capsys.readouterr()
-        with json_logged(capsys) as logged:
+        with captured("test") as logged:
             instance.talk.post("/copresenter/ask", json=THE_ASKED_DECK)
 
-    (spoken,) = [one for one in logged.lines if one["event"] == "speak.ended"]
-    (answer,) = [one for one in logged.lines if one["event"] == "answer.ended"]
-    (request,) = [one for one in logged.lines if one["event"] == REQUEST_EVENT]
+    (spoken,) = [one for one in logged.all() if one["event"] == "speak.ended"]
+    (answer,) = [one for one in logged.all() if one["event"] == "answer.ended"]
+    (request,) = [one for one in logged.all() if one["event"] == REQUEST_EVENT]
     assert (answer["level"], answer["outcome"], answer["reason"]) == (
         "warning",
         "failed",
@@ -229,7 +229,7 @@ def test_a_heard_and_answered_turn_gives_the_answer_start_figure(
     )
     with a_speech_instance(scenario) as instance:
         capsys.readouterr()
-        with json_logged(capsys) as logged:
+        with captured("test") as logged:
             with instance.talk.websocket_connect(HEARING, headers=ORIGIN) as socket:
                 with unit_trace(turn):
                     StepTimer(
@@ -244,7 +244,7 @@ def test_a_heard_and_answered_turn_gives_the_answer_start_figure(
                 json=THE_ASKED_DECK,
                 headers={"traceparent": str(final["traceparent"])},
             )
-            recorded = logged.text
+            recorded = logged.text()
 
     read = subprocess.run(  # noqa: S603 - the interpreter and this repository's own script
         [sys.executable, str(_ANSWER_START)],

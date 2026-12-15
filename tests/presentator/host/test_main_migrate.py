@@ -4,12 +4,12 @@ import time
 from pathlib import Path
 
 import pytest
+from logline.testing import LogStream, configured
 from sqlalchemy import inspect, text
 from sqlalchemy.engine import Engine
 
 from presentator.adapters.postgres.locks import MIGRATION_LOCK
 from presentator.host import main
-from tests.support.log_lines import json_logged
 from tests.support.postgres import (
     database_environment,
     engine_on,
@@ -58,11 +58,12 @@ def test_migrate_writes_no_free_text_line_of_alembic(
 ) -> None:
     point_at(monkeypatch, unmigrated_database_url, tmp_path)
 
-    with json_logged(capsys) as logged:
+    with configured("test"):
         main.main(["migrate"])
+    logged = LogStream(capsys.readouterr().out)
 
     assert not [
-        line for line in logged.lines if str(line["logger"]).startswith("alembic")
+        line for line in logged.all() if str(line["logger"]).startswith("alembic")
     ]
 
 

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import pytest
+from logline.testing import captured
 
 from presentator.adapters.build_cache import BuildCache, RunObjects
 from presentator.adapters.build_runs import ARRIVING_PREFIX
@@ -28,7 +29,6 @@ from tests.presentator.adapters.support.build_support import (
     on_this_machine,
 )
 from tests.presentator.application.support.fakes import FakeDeckStore, FakeSourceStore
-from tests.support.log_lines import json_logged
 from tests.support.object_store import ObjectStore
 from tests.support.run_objects import A_CACHE_BOUND, DirectoryRunObjects
 
@@ -173,30 +173,30 @@ def test_a_process_turned_away_drops_the_copies_no_row_names_and_keeps_the_store
 
 
 def test_a_process_that_never_made_its_root_drops_nothing_and_warns_of_nothing(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
 ) -> None:
     builds = builds_under(tmp_path, toolchain=on_this_machine(tmp_path))
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         builds.drop_copies_except(frozenset())
 
     assert not builds.cache.root.exists()
-    assert [one["level"] for one in logged.lines] == []
+    assert [one["level"] for one in logged.all()] == []
 
 
 def test_a_sweep_over_a_root_never_made_takes_the_runs_no_row_names(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
 ) -> None:
     builds = builds_under(tmp_path, toolchain=on_this_machine(tmp_path))
     built_run(builds.cache, "unnamed")
     assert builds.cache.keep("unnamed")
     shutil.rmtree(builds.cache.root)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         build_retention.sweep(builds, FakeSourceStore(), FakeDeckStore())
 
     assert builds.cache.store.names() == frozenset()
-    assert [line["event"] for line in logged.lines] == ["build_sweep.completed"]
+    assert [line["event"] for line in logged.all()] == ["build_sweep.completed"]
 
 
 @dataclass

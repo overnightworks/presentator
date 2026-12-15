@@ -7,6 +7,7 @@ from pathlib import Path
 
 import psycopg
 import pytest
+from logline.testing import configured, parse_lines
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
 
@@ -15,7 +16,6 @@ from presentator.adapters.toolchain_identity import toolchain_identity_of
 from presentator.host import main
 from presentator.host.config import load_settings
 from presentator.host.lifecycle import ServerEvent
-from tests.support.log_lines import json_lines, json_logged
 from tests.support.postgres import NO_DATABASE_HERE, engine_on, point_at
 
 pytestmark = pytest.mark.integration
@@ -54,7 +54,7 @@ class _Commands:
 
     def ended_failed(self, arguments: tuple[str, ...]) -> _Ended:
         """Run `presentator <arguments>` to its failed end, which writes no error."""
-        with json_logged(self.capsys), pytest.raises(SystemExit) as ended:
+        with configured("test"), pytest.raises(SystemExit) as ended:
             main.main(list(arguments))
         written = self.capsys.readouterr()
 
@@ -62,7 +62,7 @@ class _Commands:
         assert not written.err
         (failed,) = [
             one
-            for one in json_lines(written.out)
+            for one in parse_lines(written.out)
             if one["event"] == ServerEvent.PROCESS_FAILED
         ]
         assert failed["level"] == "error"

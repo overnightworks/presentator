@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, cast
 from urllib.parse import urlsplit
 
 import pytest
+from logline.testing import LogLine, parse_lines
 from speech_client import realtime_wire, wire
 from speech_client.relay import HOP_FRAME_BYTES, HopClose
 from speech_client.testing import RefusalAnswer, Say, SessionAnswer
@@ -36,7 +37,6 @@ from tests.support.copresenter_support import HEARING
 from tests.support.hearing_endings import HEARING_ENDS
 from tests.support.leak_support import PLANTED, everything_shown
 from tests.support.lobby import A_SPEECH_SCOPE, A_TALK_ADDRESS
-from tests.support.log_lines import LoggedText, LogLine, json_lines_among
 from tests.support.sign_in_support import (
     CLIENT_CREDENTIALS,
     grant_types,
@@ -103,7 +103,7 @@ def _warnings(logged: list[logging.LogRecord]) -> list[str]:
 def _session_lines(capsys: pytest.CaptureFixture[str]) -> list[LogLine]:
     return [
         one
-        for one in json_lines_among(LoggedText(capsys).text)
+        for one in parse_lines(capsys.readouterr().out, strict=False)
         if one["event"] == _SESSION_ENDED
     ]
 
@@ -118,7 +118,7 @@ def _hearing_lines(capsys: pytest.CaptureFixture[str]) -> str:
     return json.dumps(
         [
             line
-            for line in json_lines_among(LoggedText(capsys).text)
+            for line in parse_lines(capsys.readouterr().out, strict=False)
             if str(line["event"]).startswith("hearing_")
         ]
     )
@@ -385,7 +385,7 @@ def test_a_refused_workload_grant_closes_4502_with_no_upgrade_and_logs_its_reaso
     scenario = SpeechScenario(arrange=refusing_every_workload_grant(error))
     with a_speech_instance(scenario) as instance:
         heard = hear_and_record(instance)
-    written = LoggedText(capsys).text
+    written = capsys.readouterr().out
 
     assert heard.frames == []
     assert heard.closed_with == HopClose.SERVICE_FAILED

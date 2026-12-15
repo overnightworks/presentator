@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 import uvicorn
-from logline.testing import configured
+from logline.testing import LogStream, captured, configured
 from sqlalchemy import Engine
 
 from presentator.api.health import Stopping
@@ -29,7 +29,6 @@ from tests.support.instance_settings import (
     configure_secret_key,
 )
 from tests.support.lobby import A_BROWSERS_ADDRESS, INSTANCE_KEY, LOBBY_BUILD
-from tests.support.log_lines import LoggedText
 from tests.support.object_store import (
     ObjectStore,
     emptied_store,
@@ -67,10 +66,10 @@ def json_logging() -> Iterator[None]:
 
 
 @pytest.fixture
-def logged(json_logging: None, capsys: pytest.CaptureFixture[str]) -> LoggedText:
-    """What a test's in-process `main()` writes to the log, read as it goes."""
-    del json_logging
-    return LoggedText(capsys)
+def captured_log() -> Iterator[LogStream]:
+    """The lines logline writes while a test runs, read as they come."""
+    with captured("test") as stream:
+        yield stream
 
 
 class _ServerThatOnlyReturns:

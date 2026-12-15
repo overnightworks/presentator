@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Final
 
 import pytest
+from logline.testing import captured
 
 from presentator.adapters.secrets import generate_deploy_key
 from presentator.application.source_state import source_state_of
@@ -21,7 +22,6 @@ from presentator.contracts.decks import (
 from presentator_gitmirror.model import CredentialReference, CredentialResolver
 from tests.support.deck_source_support import PUSHED_AT, a_source, folders_under
 from tests.support.git_remote import GitRemote, with_the_program
-from tests.support.log_lines import json_logged
 from tests.support.mirror_support import FixedSecret
 
 pytestmark = pytest.mark.integration
@@ -30,15 +30,14 @@ pytestmark = pytest.mark.integration
 def test_a_poll_that_reaches_a_source_writes_one_ok_fetch_line_with_its_duration(
     remote: GitRemote,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     remote.commit_example_deck(at=PUSHED_AT)
     source = a_source(remote.url)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         folders_under(tmp_path).folders(source)
 
-    [fetch] = logged.lines
+    [fetch] = logged.all()
     assert fetch["event"] == "source_fetch.ended"
     assert fetch["source_id"] == source.id
     assert fetch["outcome"] == "ok"
@@ -48,7 +47,6 @@ def test_a_poll_that_reaches_a_source_writes_one_ok_fetch_line_with_its_duration
 
 def test_a_credential_git_cannot_send_ends_the_fetch_failed_with_its_code(
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     class _Unsendable:
         def resolve(self, reference: CredentialReference) -> str | None:
@@ -56,11 +54,11 @@ def test_a_credential_git_cannot_send_ends_the_fetch_failed_with_its_code(
 
     source = a_source("https://host.example.invalid/repo.git")
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         poll = folders_under(tmp_path, credentials=_Unsendable()).folders(source)
 
     assert poll.failure is SourceRunFailure.CREDENTIAL_UNRESOLVABLE
-    [fetch] = logged.lines
+    [fetch] = logged.all()
     assert fetch["outcome"] == "failed"
     assert fetch["reason"] == SourceRunFailure.CREDENTIAL_UNRESOLVABLE.value
     assert fetch["level"] == "warning"
@@ -130,17 +128,16 @@ def test_a_fetch_line_and_the_listed_state_agree_on_whether_a_failure_is_a_refus
     unread: _Unread,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     if unread.ssh_says:
         with_the_program(monkeypatch, tmp_path, "ssh", _ssh_saying(unread.ssh_says))
     source = a_source(unread.url)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         poll = folders_under(tmp_path, credentials=unread.credentials).folders(source)
 
     assert poll.failure is unread.failure
-    [fetch] = logged.lines
+    [fetch] = logged.all()
     assert fetch["event"] == "source_fetch.ended"
     assert fetch["source_id"] == source.id
     assert fetch["reason"] == unread.failure.value
@@ -149,7 +146,7 @@ def test_a_fetch_line_and_the_listed_state_agree_on_whether_a_failure_is_a_refus
     assert fetch["level"] == level
     assert isinstance(fetch["duration_ms"], float)
     assert "error_type" not in fetch
-    assert source.url not in logged.text
+    assert source.url not in logged.text()
     run = SourceRun(
         source_id=source.id,
         at=PUSHED_AT,

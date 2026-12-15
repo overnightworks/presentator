@@ -12,10 +12,10 @@ from typing import TYPE_CHECKING, Final
 import pytest
 from agents.backend.fake_gateway import completion, tool_call, tool_round
 from logline import StepTimer, unit_trace
+from logline.testing import captured
 from speech_client.testing import AudioAnswer
 
 from presentator.api.copresenter import SILENT_ANSWER, AnswerFailure
-from tests.support.log_lines import events_of, json_logged
 from tests.support.speech_answers import AN_UNAVAILABLE_REFUSAL
 from tests.support.talk_drive import (
     A_LINE,
@@ -99,15 +99,14 @@ class _Ending:
     ],
 )
 def test_a_decision_the_model_kept_silent_ends_ok_with_the_silent_reason(
-    capsys: pytest.CaptureFixture[str],
     ending: _Ending,
 ) -> None:
-    with json_logged(capsys) as logged, a_talk(*ending.replies) as talk:
+    with captured("test") as logged, a_talk(*ending.replies) as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         _play_every_sound(talk, count=ending.sounds)
         talk.until_freed()
 
-    (answer,) = events_of(logged, "answer.ended")
+    (answer,) = logged.events("answer.ended")
     assert (answer["outcome"], answer.get("reason")) == (
         ending.outcome,
         ending.reason,
@@ -123,11 +122,10 @@ def test_a_decision_the_model_kept_silent_ends_ok_with_the_silent_reason(
     ],
 )
 def test_an_answer_never_spoken_ends_failed_unspoken_and_the_next_line_still_wakes(
-    capsys: pytest.CaptureFixture[str],
     *,
     speech_outage: bool,
 ) -> None:
-    with json_logged(capsys) as logged, a_talk() as talk:
+    with captured("test") as logged, a_talk() as talk:
         if speech_outage:
             talk.instance.service.answer_speech(AN_UNAVAILABLE_REFUSAL, AudioAnswer())
         talk.say(A_LINE, traceparent=_A_TURN)
@@ -138,57 +136,49 @@ def test_an_answer_never_spoken_ends_failed_unspoken_and_the_next_line_still_wak
         frames = talk.until("audio")
 
     (answer,) = [
-        line
-        for line in events_of(logged, "answer.ended")
-        if line["trace_id"] == _A_TRACE
+        line for line in logged.events("answer.ended") if line["trace_id"] == _A_TRACE
     ]
     assert (answer["outcome"], answer["reason"]) == (
         "failed",
         AnswerFailure.UNSPOKEN,
     )
-    assert [event["outcome"] for event in events_of(logged, "speak.ended")][:1] == [
+    assert [event["outcome"] for event in logged.events("speak.ended")][:1] == [
         "failed" if speech_outage else "ok"
     ]
     assert [frame["kind"] for frame in frames].count("audio") == 1
     assert last_lines_of(talk) == [A_LINE, "Noch eine Zeile."]
 
 
-def test_a_decision_the_browser_cut_frees_the_lease_in_the_waking_trace(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with json_logged(capsys) as logged, a_talk(limiter=TracedLimiter) as talk:
+def test_a_decision_the_browser_cut_frees_the_lease_in_the_waking_trace() -> None:
+    with captured("test") as logged, a_talk(limiter=TracedLimiter) as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         talk.next_sound()
         talk.leave()
 
-    (taken,) = events_of(logged, "slot_take.ended")
-    (released,) = events_of(logged, "slot_release.ended")
+    (taken,) = logged.events("slot_take.ended")
+    (released,) = logged.events("slot_release.ended")
     assert taken["trace_id"] == released["trace_id"] == _A_TRACE
 
 
-def test_a_decision_that_ended_frees_the_lease_in_the_waking_trace(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with json_logged(capsys) as logged, a_talk(limiter=TracedLimiter) as talk:
+def test_a_decision_that_ended_frees_the_lease_in_the_waking_trace() -> None:
+    with captured("test") as logged, a_talk(limiter=TracedLimiter) as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         talk.play_through()
         talk.play_through()
         talk.until_freed()
 
-    (taken,) = events_of(logged, "slot_take.ended")
-    (released,) = events_of(logged, "slot_release.ended")
+    (taken,) = logged.events("slot_take.ended")
+    (released,) = logged.events("slot_release.ended")
     assert taken["trace_id"] == released["trace_id"] == _A_TRACE
 
 
-def test_the_answer_start_script_reports_a_silent_decision_as_silent(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with json_logged(capsys) as logged, a_talk(completion("[silent]")) as talk:
+def test_the_answer_start_script_reports_a_silent_decision_as_silent() -> None:
+    with captured("test") as logged, a_talk(completion("[silent]")) as talk:
         with unit_trace(_A_TURN):
             StepTimer("turn_end_wait.ended", logging.getLogger("speech_service")).end()
         talk.say(A_LINE, traceparent=_A_TURN)
         talk.until_freed()
-        recorded = logged.text
+        recorded = logged.text()
 
     read = subprocess.run(  # noqa: S603 - the interpreter and this repository's own script
         [sys.executable, str(_ANSWER_START)],

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from logline import REQUEST_EVENT
+from logline.testing import LogLine
 
 from presentator.api.deck_list_api import DECK_LIST_PATH
 from presentator.host import main
@@ -15,7 +16,6 @@ from tests.presentator.host.support.app_processes import (
     Browser,
     serving_apps,
 )
-from tests.support.log_lines import LogLine
 
 pytestmark = pytest.mark.integration
 

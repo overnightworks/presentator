@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, override
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from logline.testing import captured
 from speech_client.relay import HopClose
 from starlette.websockets import WebSocketDisconnect
 from webauth_testing.single_process_stores import StoredSession
@@ -53,7 +54,6 @@ from tests.support.copresenter_support import (
     who,
 )
 from tests.support.lobby import USERNAME, Lobby, account_id_of
-from tests.support.log_lines import events_of, json_logged
 
 if TYPE_CHECKING:
     from starlette.requests import HTTPConnection
@@ -455,9 +455,7 @@ async def _send_hearing_event_to_a_disconnected_browser(lobby: Lobby) -> None:
     assert asyncio.all_tasks() == {asyncio.current_task()}
 
 
-def test_unexpected_private_hearing_failure_closes_the_public_connection(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_unexpected_private_hearing_failure_closes_the_public_connection() -> None:
     lobby, private, _clock = a_copresenter_talk_host()
     client = lobby.client
     private_message = "no route to https://objects.example/decks at /srv/decks/a.pdf"
@@ -465,7 +463,7 @@ def test_unexpected_private_hearing_failure_closes_the_public_connection(
     lobby.sign_in()
 
     with (
-        json_logged(capsys) as logged,
+        captured("test") as logged,
         client.websocket_connect(
             HEARING,
             headers={"origin": TALK_ORIGIN},
@@ -475,10 +473,10 @@ def test_unexpected_private_hearing_failure_closes_the_public_connection(
         with pytest.raises(WebSocketDisconnect) as refused:
             socket.receive_json()
 
-    (failure,) = events_of(logged, "hearing.failed")
+    (failure,) = logged.events("hearing.failed")
     assert failure["error_type"] == "RuntimeError"
     assert "RuntimeError" in str(failure["frames"])
-    assert private_message not in logged.text
+    assert private_message not in logged.text()
     assert refused.value.code == INTERNAL_ERROR
     assert private.speech.hearing.frames == [b"pcm"]
     assert private.speech.hearing.closed == 1

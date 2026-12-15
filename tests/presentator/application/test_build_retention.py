@@ -5,6 +5,7 @@ from datetime import timedelta
 from typing import Self
 
 import pytest
+from logline.testing import LogLine, LogStream, captured
 
 from presentator.application.build_retention import REMOVED_DECK_KEPT
 from presentator.application.source_removal import SourceRemovalStale
@@ -40,18 +41,17 @@ from tests.presentator.application.support.fakes import (
     FakeSourceStore,
 )
 from tests.support.deck_owners import DeckOwners
-from tests.support.log_lines import LoggedText, LogLine, events_of, json_logged
 
 _ANOTHER_SOURCE = a_source("talks", identifier="a-second-source")
 _A_LATER_COMMIT = "b7c1d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f80"
 _A_DECK = "kundenfeedback"
 
 
-def refusals_in(logged: LoggedText) -> list[object]:
+def refusals_in(logged: LogStream) -> list[object]:
     """The reasons of the `build_retention.refused` lines written so far."""
     return [
         line["reason"]
-        for line in logged.lines
+        for line in logged.all()
         if line["event"] == "build_retention.refused"
     ]
 
@@ -178,32 +178,26 @@ def test_a_run_that_would_not_go_is_tried_again_by_the_next_pass() -> None:
     assert runs_left(builder) == set()
 
 
-def test_a_sweep_that_took_runs_off_disk_writes_one_line_with_its_counts(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with json_logged(capsys) as logged:
+def test_a_sweep_that_took_runs_off_disk_writes_one_line_with_its_counts() -> None:
+    with captured("test") as logged:
         left = swept(
             a_row("fine", build=a_build_in("delivered")),
             on_disk=("delivered", "one", "two"),
         )
 
     assert left == {"delivered"}
-    [sweep] = events_of(logged, "build_sweep.completed")
+    [sweep] = logged.events("build_sweep.completed")
     assert (sweep["runs_removed_count"], sweep["runs_stayed_count"]) == (2, 0)
 
 
-def test_a_sweep_that_found_no_run_to_take_writes_no_line(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with json_logged(capsys) as logged:
+def test_a_sweep_that_found_no_run_to_take_writes_no_line() -> None:
+    with captured("test") as logged:
         swept(a_row("fine", build=a_build_in("delivered")), on_disk=("delivered",))
 
-    assert events_of(logged, "build_sweep.completed") == []
+    assert logged.events("build_sweep.completed") == []
 
 
-def test_a_listing_that_did_not_finish_deletes_nothing(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_listing_that_did_not_finish_deletes_nothing() -> None:
     """Root unlisted."""
     builder, store, mirror, source_store = over_rows(on_disk=("one",))
     builder.listing_fails = True
@@ -213,7 +207,7 @@ def test_a_listing_that_did_not_finish_deletes_nothing(
         fakes=DecksFakes(builder=builder, store=store),
     )
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         decks.refresh.refresh()
 
     assert runs_left(builder) == {"one"}
@@ -585,17 +579,16 @@ def a_name_both_sources_carry(*order: Source) -> _Instance:
 def test_another_source_takes_a_purged_address_and_not_before(
     order: tuple[Source, Source],
     at_expiry: str | None,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """DK-17."""
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         instance = a_name_both_sources_carry(*order)
         instance.on_day(_KEPT - 1)
     assert all(
         line["reason"] == "name_held_by_another_source"
-        for line in events_of(logged, "take_in.refused")
+        for line in logged.events("take_in.refused")
     )
-    assert events_of(logged, "take_in.refused")
+    assert logged.events("take_in.refused")
     assert set(instance.store.removed) == {_A_DECK}
 
     instance.on_day(_KEPT)
@@ -606,18 +599,16 @@ def test_another_source_takes_a_purged_address_and_not_before(
     assert instance.decks.catalog.built_talk(_A_DECK, viewer=THE_OWNER) is not None
 
 
-def test_a_re_push_after_another_source_took_the_address_is_skipped(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_re_push_after_another_source_took_the_address_is_skipped() -> None:
     """DK-17."""
     instance = a_name_both_sources_carry(THE_SOURCE, _ANOTHER_SOURCE)
     instance.on_day(_KEPT)
     instance.carries(a_folder(_A_DECK))
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         instance.on_day(_KEPT + 1)
 
-    [refusal] = events_of(logged, "take_in.refused")
+    [refusal] = logged.events("take_in.refused")
     assert refusal["source_id"] == THE_SOURCE.id
     assert refusal["reason"] == "name_held_by_another_source"
     assert refusal["folder_count"] == 1
@@ -643,15 +634,13 @@ def test_a_removal_confirmed_before_a_purge_is_stale() -> None:
     assert outcome.current.deck_count == 0
 
 
-def test_a_purge_writes_one_line_with_its_source_id_and_deck_count(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_purge_writes_one_line_with_its_source_id_and_deck_count() -> None:
     instance = missed_on_day_zero()
 
     def purges_on(day: int) -> list[LogLine]:
-        with json_logged(capsys) as logged:
+        with captured("test") as logged:
             instance.on_day(day)
-        return events_of(logged, "deck_retention.completed")
+        return logged.events("deck_retention.completed")
 
     assert purges_on(_KEPT - 1) == []
     [purge] = purges_on(_KEPT)

@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from logline.testing import captured
 
 from presentator.contracts.decks import (
     BuildRun,
@@ -22,7 +23,6 @@ from tests.presentator.application.support.fakes import FakeSourceStore
 from tests.support.deck_owners import DeckOwners
 from tests.support.deck_source_support import a_source, folders_under, mirrors_under
 from tests.support.git_remote import GitRemote, recording_every_git_launch
-from tests.support.log_lines import json_logged
 
 pytestmark = pytest.mark.integration
 
@@ -277,19 +277,19 @@ def test_a_new_folder_whose_manifest_is_a_submodule_takes_no_deck_and_stops_noth
 
 
 def test_a_stored_address_with_userinfo_that_resolves_to_no_mirror_logs_the_id_only(
-    capsys: pytest.CaptureFixture[str], tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     address = "https://a-user:its-password@git.example.invalid/talks.git"
     name = "the-talks-source"
     source = replace(a_source(address), name=name)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         poll = folders_under(tmp_path).folders(source)
 
     assert poll.folders is None
-    [fetch] = logged.lines
+    [fetch] = logged.all()
     assert fetch["event"] == "source_fetch.ended"
     assert fetch["source_id"] == source.id
     assert fetch["outcome"] == "failed"
     for kept_private in (name, "its-password", "a-user", "git.example.invalid"):
-        assert kept_private not in logged.text
+        assert kept_private not in logged.text()

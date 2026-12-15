@@ -7,6 +7,7 @@ import logging
 from typing import TYPE_CHECKING
 
 import pytest
+from logline.testing import parse_lines
 from pydantic import ValidationError
 from speech_client import wire
 
@@ -16,7 +17,6 @@ from presentator.host.config import Settings, load_settings
 from presentator.host.environment import ConfigurationError
 from tests.support.instance_settings import A_SPEECH_SERVICE, a_settings
 from tests.support.lobby import A_SPEECH_SCOPE
-from tests.support.log_lines import json_lines
 
 pytestmark = pytest.mark.integration
 
@@ -196,7 +196,7 @@ def test_the_hosts_logging_drops_the_transports_traces_below_a_warning(
 
     written = [
         line
-        for line in json_lines(capsys.readouterr().out)
+        for line in parse_lines(capsys.readouterr().out)
         if line["logger"] == transport
     ]
     assert [line["event"] for line in written] == ["a-warning-trace"]

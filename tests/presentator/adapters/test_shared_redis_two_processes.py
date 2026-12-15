@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 import httpx2
 import pytest
+from logline.testing import LogLine, parse_lines
 
 from tests.presentator.adapters.support.ask_lease_process import (
     FINISH_PATH,
@@ -19,7 +20,6 @@ from tests.presentator.adapters.support.ask_lease_process import (
 )
 from tests.presentator.host.support.app_processes import two_free_ports
 from tests.support.copresenter_support import ASK, QUESTION
-from tests.support.log_lines import LogLine, json_lines_among
 from tests.support.redis import relay_in_front_of
 from tests.support.two_processes import HOST_PROCESS_SECONDS, TwoProcesses, two_modules
 
@@ -98,7 +98,7 @@ def _failed_lines_of(written: str, event: str) -> list[LogLine]:
     """Each line of that event whose `outcome` is `failed`."""
     return [
         line
-        for line in json_lines_among(written)
+        for line in parse_lines(written, strict=False)
         if line["event"] == event and line["outcome"] == "failed"
     ]
 

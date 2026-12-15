@@ -8,6 +8,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from logline.testing import captured
 from sqlalchemy import Engine
 from webauth.oidc_login import AccessTokenRefusal, AccessTokenRefusalReason
 
@@ -18,7 +19,6 @@ from presentator.contracts.copresenter import AccessRefusal, CoPresenterUnavaila
 from tests.presentator.adapters.support.postgres_scene import a_postgres_scene
 from tests.presentator.agent.support.driving import on_an_event_loop
 from tests.support.lobby import A_SPEECH_SCOPE
-from tests.support.log_lines import json_logged
 from tests.support.sign_in_scene import Scene
 from tests.support.sign_in_support import grant_types, hands_out_the_refresh_token
 
@@ -154,16 +154,15 @@ def test_an_issuer_that_is_down_is_one_failed_line_naming_the_reason(
     arrange: Callable[[Arranged, pytest.MonkeyPatch], None],
     issuer_reason: str | None,
     monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """An unavailable issuer is one failed line, with closed reasons."""
     arrange(arranged, monkeypatch)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         refusal = asyncio.run(arranged.reader.groups_of(arranged.session_id))
 
     assert refusal is AccessRefusal.ISSUER_UNAVAILABLE
-    (line,) = [one for one in logged.lines if one["event"] == ACCESS_LINE]
+    (line,) = [one for one in logged.all() if one["event"] == ACCESS_LINE]
     assert line["outcome"] == "failed"
     assert line["reason"] == "issuer_unavailable"
     assert line["issuer_reason"] == issuer_reason
@@ -183,7 +182,7 @@ class _LoadFails(PostgresSessions):
     ids=["groups", "speech-tokens"],
 )
 def test_a_thread_that_raises_is_one_unavailable_error_naming_only_its_type(
-    arranged: Arranged, capsys: pytest.CaptureFixture[str], read: str, purpose: str
+    arranged: Arranged, read: str, purpose: str
 ) -> None:
     """The error is foreign and may hold a token, so only its type is shown."""
     scene = arranged.scene
@@ -197,14 +196,14 @@ def test_a_thread_that_raises_is_one_unavailable_error_naming_only_its_type(
     running = getattr(reader, read)(arranged.session_id)
 
     with (
-        json_logged(capsys) as logged,
+        captured("test") as logged,
         pytest.raises(CoPresenterUnavailableError) as failed,
     ):
         asyncio.run(running)
 
     assert (failed.value.__cause__, failed.value.__context__) == (None, None)
-    assert THREAD_ERROR not in logged.text
-    (line,) = [one for one in logged.lines if one["event"] == ACCESS_LINE]
+    assert THREAD_ERROR not in logged.text()
+    (line,) = [one for one in logged.all() if one["event"] == ACCESS_LINE]
     assert (line["outcome"], line["reason"], line["cause"]) == (
         "failed",
         "read_failed",

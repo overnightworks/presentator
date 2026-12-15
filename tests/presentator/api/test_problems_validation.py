@@ -1,6 +1,5 @@
 """Every host's validation answer keeps its shape and repeats nothing sent."""
 
-import logging
 from collections.abc import Iterator
 from dataclasses import dataclass
 from http import HTTPStatus
@@ -12,6 +11,7 @@ from fastapi.openapi.utils import (
     validation_error_response_definition,
 )
 from httpx2 import Response
+from logline.testing import LogStream
 
 from presentator.api.json_bodies import UNSTORABLE_STRING
 from presentator.contracts.decks import AccessKind
@@ -23,7 +23,6 @@ from tests.support.lobby import (
     A_TALK_ADDRESS,
 )
 from tests.support.lobby_app import a_lobby, a_members_lobby, an_admins_lobby
-from tests.support.log_lines import request_lines
 
 _MARKER = "zq-marker-7431"
 _NUMBER_MARKER = 987654321
@@ -216,17 +215,14 @@ def _sent_by_the_admin(sent: JsonSent) -> Response:
 def test_a_string_no_route_can_store_is_answered_422_without_the_input(
     sent: JsonSent,
     marker: str,
-    json_logging: None,
-    caplog: pytest.LogCaptureFixture,
+    captured_log: LogStream,
 ) -> None:
-    del json_logging
-    caplog.set_level(logging.INFO)
 
     answer = _sent_by_the_admin(sent)
 
     is_the_frameworks_validation_answer(answer, marker=marker)
     assert {error["type"] for error in answer.json()["detail"]} == {UNSTORABLE_STRING}
-    (line,) = request_lines(caplog)
+    (line,) = captured_log.request_lines()
     assert line["status"] == HTTPStatus.UNPROCESSABLE_ENTITY
     assert line["route"] == sent.path
 
@@ -257,17 +253,14 @@ def test_a_string_no_route_can_store_is_answered_422_without_the_input(
 )
 def test_a_body_that_is_not_utf8_is_answered_as_invalid_json(
     sent: JsonSent,
-    json_logging: None,
-    caplog: pytest.LogCaptureFixture,
+    captured_log: LogStream,
 ) -> None:
-    del json_logging
-    caplog.set_level(logging.INFO)
 
     answer = _sent_by_the_admin(sent)
 
     is_the_frameworks_validation_answer(answer, marker=_MARKER)
     assert {error["type"] for error in answer.json()["detail"]} == {"json_invalid"}
-    (line,) = request_lines(caplog)
+    (line,) = captured_log.request_lines()
     assert line["route"] == sent.path
 
 

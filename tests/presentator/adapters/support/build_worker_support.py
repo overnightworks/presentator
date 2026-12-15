@@ -10,6 +10,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from logline import StepTimer
+from logline.testing import LogLine, LogStream
 
 from presentator.adapters.build_wire import (
     FailedOutcome,
@@ -32,7 +33,6 @@ from presentator.contracts.decks import (
     StepKind,
 )
 from tests.support import worker_support as support
-from tests.support.log_lines import LoggedText, LogLine
 from tests.support.worker_support import KEY, LOCAL_ADDRESS, port_of
 
 MEGABYTES = 1
@@ -97,10 +97,10 @@ def a_step(root: Path, kind: StepKind = StepKind.BUILD) -> BuildStep:
     )
 
 
-def ended_line(step: BuildStep, logged: LoggedText) -> LogLine:
+def ended_line(step: BuildStep, logged: LogStream) -> LogLine:
     """The one `build_step.ended` line of a step a runner has finished with."""
     step.line.end()
-    (line,) = [one for one in logged.lines if one["event"] == "build_step.ended"]
+    (line,) = [one for one in logged.all() if one["event"] == "build_step.ended"]
     return line
 
 

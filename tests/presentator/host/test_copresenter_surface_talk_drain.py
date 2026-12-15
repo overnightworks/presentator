@@ -5,10 +5,10 @@ from __future__ import annotations
 from typing import Final
 
 import pytest
+from logline.testing import captured
 
 from presentator.api.copresenter import CHECK_INTERVAL_SECONDS
 from tests.support.copresenter_hosts import delete_the_sessions
-from tests.support.log_lines import events_of, json_logged
 from tests.support.talk_drive import A_LINE, SENTENCES, a_talk, requests_of
 
 pytestmark = pytest.mark.integration
@@ -24,11 +24,9 @@ def _kinds(frames: list[dict[str, object]]) -> list[object]:
     return [frame["kind"] for frame in frames]
 
 
-def test_a_stop_that_begins_while_a_sound_plays_lets_the_decision_end(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_stop_that_begins_while_a_sound_plays_lets_the_decision_end() -> None:
     """CP-16: a stopping pod lets a running answer finish."""
-    with json_logged(capsys) as logged, a_talk() as talk:
+    with captured("test") as logged, a_talk() as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         first = talk.next_sound()
         talk.stop()
@@ -37,7 +35,7 @@ def test_a_stop_that_begins_while_a_sound_plays_lets_the_decision_end(
         talk.played(second["id"])
         talk.until_closed()
 
-    (answer,) = events_of(logged, "answer.ended")
+    (answer,) = logged.events("answer.ended")
     spoken = [first["text"], second["text"]]
     assert spoken == list(SENTENCES)
     assert talk.instance.limiter.freed == [talk.session_id]
@@ -45,10 +43,8 @@ def test_a_stop_that_begins_while_a_sound_plays_lets_the_decision_end(
     assert isinstance(answer["first_output_ms"], float | int)
 
 
-def test_a_line_heard_after_the_stop_wakes_no_decision_and_sends_no_error(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with json_logged(capsys) as logged, a_talk() as talk:
+def test_a_line_heard_after_the_stop_wakes_no_decision_and_sends_no_error() -> None:
+    with captured("test") as logged, a_talk() as talk:
         talk.say(A_LINE)
         first = talk.next_sound()
         talk.stop()
@@ -64,7 +60,7 @@ def test_a_line_heard_after_the_stop_wakes_no_decision_and_sends_no_error(
     assert "error" not in _kinds(frames)
     assert "audio" not in _kinds(frames)
     assert len(requests_of(talk)) == 1
-    assert len(events_of(logged, "answer.ended")) == 1
+    assert len(logged.events("answer.ended")) == 1
 
 
 def test_the_talk_closes_1012_as_soon_as_the_drained_decision_ends() -> None:
@@ -103,10 +99,8 @@ def test_a_stopping_pod_closes_a_talk_with_no_decision_1012_within_one_poll() ->
     assert "error" not in _kinds(frames)
 
 
-def test_a_decision_the_browser_never_reports_played_is_cut_at_the_limit(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    with json_logged(capsys) as logged, a_talk() as talk:
+def test_a_decision_the_browser_never_reports_played_is_cut_at_the_limit() -> None:
+    with captured("test") as logged, a_talk() as talk:
         talk.say(A_LINE, traceparent=_A_TURN)
         sound = talk.next_sound()
         talk.stop()
@@ -114,7 +108,7 @@ def test_a_decision_the_browser_never_reports_played_is_cut_at_the_limit(
 
         frames, closed_with = talk.frames_until_closed()
 
-    (answer,) = events_of(logged, "answer.ended")
+    (answer,) = logged.events("answer.ended")
     assert closed_with == _SERVICE_RESTART
     assert {"kind": "stop", "id": sound["id"]} in frames
     assert talk.instance.limiter.freed == [talk.session_id]

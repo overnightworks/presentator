@@ -4,13 +4,13 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from logline.testing import parse_lines
 
 from presentator.host.lifecycle import (
     ARGUMENT_REFUSED_EXIT_STATUS,
     ServerEvent,
     ServerReason,
 )
-from tests.support.log_lines import json_lines
 from tests.support.two_processes import (
     CONSOLE_ENTRY_POINT,
     HOST_PROCESS_SECONDS,
@@ -79,7 +79,7 @@ def test_a_refused_argument_ends_the_script_in_one_line_naming_it(
 
     assert ended.returncode == ARGUMENT_REFUSED_EXIT_STATUS
     assert ended.stderr == ""
-    [line] = json_lines(ended.stdout)
+    [line] = parse_lines(ended.stdout)
     assert (line["event"], line["reason"], line["argument"]) == (
         ServerEvent.PROCESS_FAILED,
         ServerReason.ARGUMENT_REFUSED,
@@ -110,7 +110,7 @@ def test_a_word_no_argument_takes_ends_the_script_in_one_line_without_it(
 
     assert ended.returncode == ARGUMENT_REFUSED_EXIT_STATUS
     assert ended.stderr == ""
-    [line] = json_lines(ended.stdout)
+    [line] = parse_lines(ended.stdout)
     assert (line["event"], line["reason"]) == (
         ServerEvent.PROCESS_FAILED,
         ServerReason.ARGUMENT_UNKNOWN,

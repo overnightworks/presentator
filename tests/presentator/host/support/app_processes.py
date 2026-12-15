@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Final
 
 import httpx2
+from logline.testing import LogLine
 from pydantic import JsonValue
 
 from presentator.api.auth import (
@@ -25,7 +26,6 @@ from presentator.api.auth import (
 )
 from tests.presentator.host.support.app_process import ANSWER_PREFIX
 from tests.support.lobby import A_BROWSERS_ADDRESS, A_TALK_ADDRESS
-from tests.support.log_lines import LogLine
 from tests.support.object_store import no_object_store_environment
 from tests.support.postgres import database_environment
 from tests.support.redis import emptied_database_url

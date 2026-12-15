@@ -6,6 +6,7 @@ import asyncio
 from typing import TYPE_CHECKING, Final
 
 import pytest
+from logline.testing import LogStream, captured
 from speech_client import wire
 from speech_client.outcomes import PastDeadline
 
@@ -18,7 +19,6 @@ from presentator.contracts.words import LANGUAGES, Language
 from tests.presentator.adapters.support.serving import RawPeer, a_closed_port_origin
 from tests.support.instance_settings import the_speech_voices
 from tests.support.leak_support import PLANTED
-from tests.support.log_lines import LoggedText, json_logged
 from tests.support.speech_answers import (
     HEALTH_FAILURES,
     MALFORMED_PEERS,
@@ -110,10 +110,10 @@ def test_the_health_request_carries_no_credential() -> None:
     )
 
 
-def the_readiness_failure(logged: LoggedText) -> tuple[object, object]:
+def the_readiness_failure(logged: LogStream) -> tuple[object, object]:
     """The `(reason, status)` of the one readiness failure line; no planted text."""
-    (line,) = [one for one in logged.lines if one["event"] == "speech_readiness.failed"]
-    assert PLANTED not in logged.text
+    (line,) = [one for one in logged.all() if one["event"] == "speech_readiness.failed"]
+    assert PLANTED not in logged.text()
     return line["reason"], line.get("status")
 
 
@@ -134,21 +134,17 @@ _READINESS_FAILURE_REASONS: Final[dict[str, str]] = {
 
 
 @pytest.mark.parametrize("case", HEALTH_FAILURES)
-def test_every_answer_but_a_ready_health_is_unavailable(
-    case: str, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_every_answer_but_a_ready_health_is_unavailable(case: str) -> None:
     reason = _READINESS_FAILURE_REASONS[case]
     status = UNEXPECTED_HEALTH_STATUS if reason == "unexpected_status" else None
 
-    with json_logged(capsys) as logged, pytest.raises(CoPresenterUnavailableError):
+    with captured("test") as logged, pytest.raises(CoPresenterUnavailableError):
         readiness_of(a_service_with_health(HEALTH_FAILURES[case]))
 
     assert the_readiness_failure(logged) == (reason, status)
 
 
-def test_a_health_read_past_its_deadline_is_unavailable(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_health_read_past_its_deadline_is_unavailable() -> None:
     def bounded_health_fetch(*_args: object, **_kwargs: object) -> PastDeadline:
         return PastDeadline()
 
@@ -159,19 +155,17 @@ def test_a_health_read_past_its_deadline_is_unavailable(
     )
 
     running = hearing.readiness()
-    with json_logged(capsys) as logged, pytest.raises(CoPresenterUnavailableError):
+    with captured("test") as logged, pytest.raises(CoPresenterUnavailableError):
         asyncio.run(running)
 
     assert the_readiness_failure(logged) == ("past_deadline", None)
 
 
-def test_a_refused_connection_is_unavailable(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_refused_connection_is_unavailable() -> None:
     hearing = SpeechHearing(a_closed_port_origin(), voices=the_speech_voices())
 
     running = hearing.readiness()
-    with json_logged(capsys) as logged, pytest.raises(CoPresenterUnavailableError):
+    with captured("test") as logged, pytest.raises(CoPresenterUnavailableError):
         asyncio.run(running)
 
     assert the_readiness_failure(logged) == ("unreachable", None)

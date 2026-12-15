@@ -35,6 +35,7 @@ from agents.turn_events import (
     ToolResultEvent,
 )
 from logline import unit_trace
+from logline.testing import LogLine, LogStream, captured
 
 from presentator.agent.backend import (
     COPRESENTER_AGENT_FILE,
@@ -65,7 +66,6 @@ from tests.support.instance_settings import (
 )
 from tests.support.leak_support import everything_shown
 from tests.support.lobby import AN_API_GROUP, AN_ISSUER, NOW, a_relying_party
-from tests.support.log_lines import LoggedText, LogLine, events_of, json_logged
 
 pytestmark = pytest.mark.integration
 
@@ -301,23 +301,21 @@ async def test_a_request_over_the_clients_bound_ends_unavailable() -> None:
     assert gateway.requests == []
 
 
-def the_stop_line(logged: LoggedText) -> LogLine:
+def the_stop_line(logged: LogStream) -> LogLine:
     """The one `gateway_turn.stopped` line, the only line of the backend's logger."""
-    (line,) = [one for one in logged.lines if one["logger"] == LOGGER]
+    (line,) = [one for one in logged.all() if one["logger"] == LOGGER]
     assert line["event"] == "gateway_turn.stopped"
     return line
 
 
 @on_an_event_loop
-async def test_a_question_that_is_not_valid_unicode_ends_unavailable(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+async def test_a_question_that_is_not_valid_unicode_ends_unavailable() -> None:
     """The request is refused before it is built, and logged as a failed stop."""
     gateway = FakeGateway(completion("Nie."))
 
     answering = answerer_over(gateway).answer(message="\ud800", person=a_person())
 
-    with json_logged(capsys) as logged, pytest.raises(CoPresenterUnavailableError):
+    with captured("test") as logged, pytest.raises(CoPresenterUnavailableError):
         async with answering as texts:
             _ = [text async for text in texts]
 
@@ -369,7 +367,6 @@ WORDED_BY_OUTCOME = {
 async def test_a_stop_is_worded_by_its_outcome_alone(
     kind: TurnStopKind,
     code: RejectionCode | FailureCode,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Every kind and code of a stop ends in the wording of its outcome, logged."""
     stop = TurnStopped(kind, code, retry_after_s=7, detail="closed")
@@ -378,7 +375,7 @@ async def test_a_stop_is_worded_by_its_outcome_alone(
     )
 
     with (
-        json_logged(capsys) as logged,
+        captured("test") as logged,
         pytest.raises(CoPresenterUnavailableError) as stopped,
     ):
         await spoken(answerer)
@@ -394,14 +391,12 @@ async def test_a_stop_is_worded_by_its_outcome_alone(
     ) == (kind.value, code.value, stop.outcome.value, stop.detail, stop.retry_after_s)
 
 
-async def stop_line_fields(
-    message: str, stop: TurnStopped | None, capsys: pytest.CaptureFixture[str]
-) -> set[str]:
+async def stop_line_fields(message: str, stop: TurnStopped | None) -> set[str]:
     """The field names of the stop line one spoken message ends in."""
     answerer = GatewayAnswerer(
         ScriptedBackend(stop=stop), a_relying_party(FrozenClock(instant=NOW))
     )
-    with json_logged(capsys) as logged, pytest.raises(CoPresenterUnavailableError):
+    with captured("test") as logged, pytest.raises(CoPresenterUnavailableError):
         await spoken_to(answerer, message)
     return set(the_stop_line(logged).keys())
 
@@ -411,12 +406,11 @@ async def stop_line_fields(
 async def test_every_stop_line_carries_the_fields_of_a_refused_request(
     kind: TurnStopKind,
     code: RejectionCode | FailureCode,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A stop by any reason writes exactly the fields a request_invalid stop writes."""
-    refused_request = await stop_line_fields("\ud800", None, capsys)
+    refused_request = await stop_line_fields("\ud800", None)
 
-    stopped = await stop_line_fields(THE_QUESTION, TurnStopped(kind, code), capsys)
+    stopped = await stop_line_fields(THE_QUESTION, TurnStopped(kind, code))
 
     assert stopped == refused_request
 
@@ -443,13 +437,11 @@ async def test_a_busy_gateway_stop_carries_the_wait_it_names(
 
 
 @on_an_event_loop
-async def test_a_refusal_logs_its_closed_values_and_no_run_summary(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+async def test_a_refusal_logs_its_closed_values_and_no_run_summary() -> None:
     """The gateway's busy refusal is one stop line with its wait, and nothing else."""
     answerer = answerer_over(FakeGateway(Reply(429, {"retry-after": "7"})))
 
-    with json_logged(capsys) as logged, pytest.raises(CoPresenterUnavailableError):
+    with captured("test") as logged, pytest.raises(CoPresenterUnavailableError):
         await spoken(answerer)
 
     line = the_stop_line(logged)
@@ -460,17 +452,17 @@ async def test_a_refusal_logs_its_closed_values_and_no_run_summary(
     )
 
 
-def the_run_line(logged: LoggedText) -> LogLine:
-    (line,) = [one for one in logged.lines if one["event"] == "gateway_run.ended"]
+def the_run_line(logged: LogStream) -> LogLine:
+    (line,) = [one for one in logged.all() if one["event"] == "gateway_run.ended"]
     return line
 
 
 @on_an_event_loop
-async def test_a_run_logs_one_literal_event_counting_its_event_types_and_no_text(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+async def test_a_run_logs_one_literal_event_counting_its_event_types_and_no_text() -> (
+    None
+):
     """The summary counts what happened in fields, never what was said."""
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         await spoken(answerer_over(FakeGateway(completion("Geheime Worte."))))
 
     line = the_run_line(logged)
@@ -483,16 +475,14 @@ async def test_a_run_logs_one_literal_event_counting_its_event_types_and_no_text
     ) == (1, 0, 0, 1, None)
     assert isinstance(line["duration_ms"], int | float)
     assert "end_ms" not in line
-    assert "Geheime" not in logged.text
-    assert THE_QUESTION not in logged.text
+    assert "Geheime" not in logged.text()
+    assert THE_QUESTION not in logged.text()
 
 
 @on_an_event_loop
-async def test_a_run_line_is_the_span_of_the_run_in_its_trace_and_ends_ok(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+async def test_a_run_line_is_the_span_of_the_run_in_its_trace_and_ends_ok() -> None:
     """The line names the run's own span under the span it ran in."""
-    with json_logged(capsys) as logged, unit_trace(A_TRACEPARENT):
+    with captured("test") as logged, unit_trace(A_TRACEPARENT):
         await spoken(answerer_over(FakeGateway(completion("Hallo."))))
 
     line = the_run_line(logged)
@@ -507,7 +497,6 @@ async def test_a_run_line_is_the_span_of_the_run_in_its_trace_and_ends_ok(
 async def test_a_run_a_stop_ended_after_an_event_says_the_stops_outcome_and_reason(
     kind: TurnStopKind,
     code: RejectionCode | FailureCode,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The run line matches the stop line and is never a second error."""
     answerer = GatewayAnswerer(
@@ -515,11 +504,11 @@ async def test_a_run_a_stop_ended_after_an_event_says_the_stops_outcome_and_reas
         a_relying_party(FrozenClock(instant=NOW)),
     )
 
-    with json_logged(capsys) as logged, pytest.raises(CoPresenterUnavailableError):
+    with captured("test") as logged, pytest.raises(CoPresenterUnavailableError):
         await spoken(answerer)
 
     run = the_run_line(logged)
-    (stop,) = events_of(logged, "gateway_turn.stopped")
+    (stop,) = logged.events("gateway_turn.stopped")
     assert (run["outcome"], run["reason"]) == (stop["outcome"], stop["reason"])
     assert run["level"] != "error"
     assert run["assistant_text_events"] == 1
@@ -560,18 +549,17 @@ async def _no_groups() -> frozenset[str]:
 async def test_a_talk_run_a_stop_ended_after_an_event_matches_the_stop_line(
     kind: TurnStopKind,
     code: RejectionCode | FailureCode,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The talk loop's run line matches its stop line."""
     backend = ScriptedBackend(
         (AssistantTextEvent(text="Hallo."),), TurnStopped(kind, code)
     )
 
-    with json_logged(capsys) as logged, pytest.raises(TurnStopped):
+    with captured("test") as logged, pytest.raises(TurnStopped):
         await _talked_through(backend)
 
     run = the_run_line(logged)
-    (stop,) = events_of(logged, "gateway_turn.stopped")
+    (stop,) = logged.events("gateway_turn.stopped")
     assert (run["outcome"], run["reason"]) == (stop["outcome"], stop["reason"])
     assert run["assistant_text_events"] == 1
 
@@ -586,23 +574,20 @@ async def _answered_through(backend: ScriptedBackend) -> None:
 @on_an_event_loop
 async def test_a_run_ended_by_an_unexpected_exception_is_failed_with_its_class(
     drive: Callable[[ScriptedBackend], Awaitable[None]],
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Neither the answer nor the talk loop calls such a run cancelled."""
     backend = ScriptedBackend((AssistantTextEvent(text="Hallo."),), KeyError("Geheim"))
 
-    with json_logged(capsys) as logged, pytest.raises(KeyError):
+    with captured("test") as logged, pytest.raises(KeyError):
         await drive(backend)
 
     run = the_run_line(logged)
     assert (run["outcome"], run["error_type"]) == ("failed", "KeyError")
-    assert "Geheim" not in logged.text
+    assert "Geheim" not in logged.text()
 
 
 @on_an_event_loop
-async def test_a_run_closed_before_its_stream_ended_is_cancelled(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+async def test_a_run_closed_before_its_stream_ended_is_cancelled() -> None:
     """Leaving the answer early still writes one line, as cancelled."""
     answerer = GatewayAnswerer(
         ScriptedBackend(
@@ -611,7 +596,7 @@ async def test_a_run_closed_before_its_stream_ended_is_cancelled(
         a_relying_party(FrozenClock(instant=NOW)),
     )
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         async with answerer.answer(message=THE_QUESTION, person=a_person()) as texts:
             await anext(texts)
 
@@ -731,9 +716,7 @@ async def test_a_tool_rounds_pieces_come_before_its_slide_move() -> None:
 
 
 @on_an_event_loop
-async def test_every_slide_move_of_a_run_reaches_the_window_in_order(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+async def test_every_slide_move_of_a_run_reaches_the_window_in_order() -> None:
     """A second move in one run is not dropped, and the move time stays the first's."""
     gateway = FakeGateway(
         tool_round(tool_call("call-1", "show_slide", {"number": 2})),
@@ -741,7 +724,7 @@ async def test_every_slide_move_of_a_run_reaches_the_window_in_order(
         completion("Gut."),
     )
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         events = await answered(answerer_on_a_ticking_clock(gateway))
 
     first_look_after_the_start_ms = 1000

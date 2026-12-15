@@ -5,6 +5,7 @@ from datetime import timedelta
 
 import psycopg
 import pytest
+from logline.testing import captured
 from sqlalchemy import Engine, Text, inspect, literal_column, make_url, select, text
 from sqlalchemy import table as sql_table
 from sqlalchemy.exc import OperationalError
@@ -16,7 +17,6 @@ from presentator.adapters.postgres.migrate import (
     serving_refusal,
     store_refusal,
 )
-from tests.support.log_lines import json_logged
 from tests.support.postgres import engine_on
 
 pytestmark = pytest.mark.integration
@@ -100,7 +100,7 @@ def test_a_second_migration_changes_nothing(unmigrated_database_url: str) -> Non
 
 
 def test_a_database_a_newer_release_migrated_is_left_as_it_is(
-    unmigrated_database_url: str, capsys: pytest.CaptureFixture[str]
+    unmigrated_database_url: str,
 ) -> None:
     engine = engine_on(unmigrated_database_url)
     try:
@@ -113,7 +113,7 @@ def test_a_database_a_newer_release_migrated_is_left_as_it_is(
                 {"revision": _A_REVISION_ONLY_A_NEWER_RELEASE_KNOWS},
             )
 
-        with json_logged(capsys) as logged:
+        with captured("test") as logged:
             migrate(engine)
 
         inspector = inspect(engine)
@@ -127,7 +127,7 @@ def test_a_database_a_newer_release_migrated_is_left_as_it_is(
 
     assert revision == _A_REVISION_ONLY_A_NEWER_RELEASE_KNOWS
     assert tables == {"alembic_version"}
-    (refusal,) = [one for one in logged.lines if one["event"] == "migration.refused"]
+    (refusal,) = [one for one in logged.all() if one["event"] == "migration.refused"]
     assert refusal["reason"] == "newer_than_this_release"
     assert refusal["level"] == "info"
 

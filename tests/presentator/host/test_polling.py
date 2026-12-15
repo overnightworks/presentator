@@ -6,10 +6,10 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 
 import pytest
+from logline.testing import captured
 
 from presentator.host.polling import ChoreCode, Schedule
 from tests.presentator.application.support.fakes import PATIENCE, HeldGate
-from tests.support.log_lines import json_logged
 
 pytestmark = pytest.mark.integration
 
@@ -100,9 +100,9 @@ class ChoreThatFailsTwiceThenWorks:
         )
 
 
-def test_a_failing_chore_writes_its_first_failure_and_its_recovery_with_the_count(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_failing_chore_writes_its_first_failure_and_its_recovery_with_the_count() -> (
+    None
+):
     chore = ChoreThatFailsTwiceThenWorks()
 
     async def run_through_the_failures() -> bool:
@@ -112,13 +112,13 @@ def test_a_failing_chore_writes_its_first_failure_and_its_recovery_with_the_coun
             # The fourth call begins after the third one's recovery line.
             return await asyncio.to_thread(chore.wait_for_calls, 4)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         assert asyncio.run(run_through_the_failures())
 
     # One line for the first failure, none for the second, one for the recovery.
     failed, recovered = [
         line
-        for line in logged.lines
+        for line in logged.all()
         if line.get("chore") == ChoreCode.SESSION_SWEEP.value
     ]
     assert (failed["level"], failed["outcome"], "failed_run_count" in failed) == (
@@ -138,9 +138,7 @@ def test_a_failing_chore_writes_its_first_failure_and_its_recovery_with_the_coun
     )
 
 
-def test_a_chore_that_works_writes_no_line(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_chore_that_works_writes_no_line() -> None:
     refresh = HeldRefresh()
     refresh.release.set()
 
@@ -149,15 +147,13 @@ def test_a_chore_that_works_writes_no_line(
             # The second run begins after the first one's end.
             return await asyncio.to_thread(refresh.wait_for, 2)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         assert asyncio.run(poll_twice())
 
-    assert [line for line in logged.lines if "chore" in line] == []
+    assert [line for line in logged.all() if "chore" in line] == []
 
 
-def test_a_failed_run_names_its_error_type_and_carries_no_traceback(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_failed_run_names_its_error_type_and_carries_no_traceback() -> None:
     chore = ChoreThatFailsTwiceThenWorks()
 
     async def run_into_the_first_failure() -> bool:
@@ -167,19 +163,19 @@ def test_a_failed_run_names_its_error_type_and_carries_no_traceback(
             # The second call begins after the first one's failure line.
             return await asyncio.to_thread(chore.wait_for_calls, 2)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         assert asyncio.run(run_into_the_first_failure())
 
     # The loop may already have run on to the recovery line.
     (failed,) = [
         line
-        for line in logged.lines
+        for line in logged.all()
         if line.get("chore") == ChoreCode.SESSION_SWEEP.value
         and line.get("outcome") == "failed"
     ]
     assert failed["error_type"] == ChoreBrokeError.__name__
     assert "exception" not in failed
-    assert "Traceback" not in logged.text
+    assert "Traceback" not in logged.text()
 
 
 def test_a_schedule_leaves_no_task_running_after_its_block() -> None:

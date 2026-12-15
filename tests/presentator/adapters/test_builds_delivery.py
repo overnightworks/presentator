@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from logline.testing import captured
 
 from presentator.adapters.builds import BuildFault, SlidevBuilds
 from presentator.contracts.decks import (
@@ -22,7 +23,6 @@ from tests.presentator.adapters.support.build_support import (
 )
 from tests.support.deck_source_support import a_deck, a_source
 from tests.support.git_remote import EXAMPLE_SLUG, GitRemote
-from tests.support.log_lines import json_logged
 from tests.support.run_objects import DirectoryRunObjects
 
 pytestmark = pytest.mark.integration
@@ -43,11 +43,11 @@ def ready(
 
 
 def test_a_delivered_build_names_the_one_run_the_store_took(
-    ready: tuple[SlidevBuilds, Deck, Source], capsys: pytest.CaptureFixture[str]
+    ready: tuple[SlidevBuilds, Deck, Source],
 ) -> None:
     builds, deck, source = ready
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         built = builds.build(deck, source=source)
 
     assert isinstance(built, Artefacts)
@@ -57,14 +57,14 @@ def test_a_delivered_build_names_the_one_run_the_store_took(
 
 
 def test_a_build_the_store_does_not_take_fails_and_its_line_says_so(
-    ready: tuple[SlidevBuilds, Deck, Source], capsys: pytest.CaptureFixture[str]
+    ready: tuple[SlidevBuilds, Deck, Source],
 ) -> None:
     builds, deck, source = ready
     store = builds.cache.store
     assert isinstance(store, DirectoryRunObjects)
     store.answering = False
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         built = builds.build(deck, source=source)
 
     assert built == BuildFailure(reason=BuildFailureReason.STORE)

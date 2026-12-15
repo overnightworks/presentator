@@ -5,13 +5,13 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+from logline.testing import captured
 from sqlalchemy import Engine
 
 from presentator.adapters.session_access import SessionAccess
 from presentator.contracts.copresenter import AccessRefusal, SpeechTokens
 from tests.presentator.adapters.support.postgres_scene import a_postgres_scene
 from tests.support.lobby import A_SPEECH_SCOPE
-from tests.support.log_lines import json_logged
 from tests.support.sign_in_scene import Scene
 from tests.support.sign_in_support import (
     grant_types,
@@ -82,30 +82,30 @@ def test_the_workload_grant_asks_for_exactly_the_configured_scope(
 
 @pytest.mark.parametrize("error", ["invalid_scope", "invalid_client"])
 def test_a_refused_workload_grant_is_unavailable_with_a_closed_reason(
-    arranged: Arranged, error: str, capsys: pytest.CaptureFixture[str]
+    arranged: Arranged, error: str
 ) -> None:
     arranged.scene.workload_refusals.refuse(error, "description-MARKER")
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         assert arranged.read() is AccessRefusal.ISSUER_UNAVAILABLE
 
-    (line,) = [one for one in logged.lines if one["event"] == ACCESS_LINE]
+    (line,) = [one for one in logged.all() if one["event"] == ACCESS_LINE]
     assert line["issuer_reason"] == "token-request-refused"
     assert line["purpose"] == "speech_tokens"
-    assert "description-MARKER" not in logged.text
+    assert "description-MARKER" not in logged.text()
 
 
 def test_a_workload_grant_the_realm_refuses_is_unavailable_and_shows_no_description(
-    arranged: Arranged, capsys: pytest.CaptureFixture[str]
+    arranged: Arranged,
 ) -> None:
     refusing_workload_grants_as_the_package_does(arranged.scene.issuer)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         assert arranged.read() is AccessRefusal.ISSUER_UNAVAILABLE
 
-    (line,) = [one for one in logged.lines if one["event"] == ACCESS_LINE]
+    (line,) = [one for one in logged.all() if one["event"] == ACCESS_LINE]
     assert line["issuer_reason"] == "token-request-refused"
-    assert the_package_refusal_description() not in logged.text
+    assert the_package_refusal_description() not in logged.text()
 
 
 def test_a_refused_refresh_makes_no_workload_grant(arranged: Arranged) -> None:

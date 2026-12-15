@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from alembic.script import ScriptDirectory
+from logline.testing import captured
 from pydantic import SecretStr
 from sqlalchemy import Engine, text
 
@@ -15,7 +16,6 @@ from presentator.adapters.postgres.migrate import (
     serving_refusal,
 )
 from tests.presentator.host.support.revision_history import a_longer_history
-from tests.support.log_lines import json_logged
 from tests.support.postgres import engine_on
 
 pytestmark = pytest.mark.integration
@@ -92,39 +92,38 @@ def test_an_empty_or_older_database_is_refused_and_not_ready(
     reason: str,
     engine: Engine,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     history = arrange(engine, tmp_path)
 
     refusal = serving_refusal(engine, history)
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         ready = database_is_ready(engine, history)
 
     assert refusal is not None
     assert refusal.reason == reason
     assert not ready
     (line,) = [
-        one for one in logged.lines if one["event"] == "database_readiness.refused"
+        one for one in logged.all() if one["event"] == "database_readiness.refused"
     ]
     assert line["reason"] == reason
 
 
-def test_a_database_that_does_not_answer_is_not_ready_and_the_log_names_no_secret(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_database_that_does_not_answer_is_not_ready_and_the_log_names_no_secret() -> (
+    None
+):
     engine = create_database_engine(
         _NOTHING_LISTENS_HERE, SecretStr(_A_PASSWORD), statement_timeout=None
     )
     try:
-        with json_logged(capsys) as logged:
+        with captured("test") as logged:
             ready = database_is_ready(engine, migration_history())
     finally:
         engine.dispose()
 
     assert not ready
     (line,) = [
-        one for one in logged.lines if one["event"] == "database_readiness.refused"
+        one for one in logged.all() if one["event"] == "database_readiness.refused"
     ]
     assert line["reason"] == "not_answering"
-    assert _A_PASSWORD not in logged.text
-    assert "nobody" not in logged.text
+    assert _A_PASSWORD not in logged.text()
+    assert "nobody" not in logged.text()

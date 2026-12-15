@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 from logline import WEBSOCKET_EVENT
+from logline.testing import LogLine
 
 from tests.presentator.host.support.app_processes import (
     TALK_HOST,
@@ -20,7 +21,6 @@ from tests.presentator.host.support.copresenter_services import (
     a_gateway_and_a_speech_service,
 )
 from tests.support.lobby import A_TALK_ADDRESS, AN_API_GROUP
-from tests.support.log_lines import LogLine
 from tests.support.sign_in_support import ADMIN
 
 pytestmark = pytest.mark.integration
@@ -39,8 +39,9 @@ def _ended_lines_of_both(app: App) -> tuple[LogLine, LogLine]:
     seen: dict[str, LogLine] = {}
 
     def both_seen(line: LogLine) -> bool:
-        if line["event"] in {WEBSOCKET_EVENT, _THE_SESSION_EVENT}:
-            seen[line["event"]] = line
+        event = str(line["event"])
+        if event in {WEBSOCKET_EVENT, _THE_SESSION_EVENT}:
+            seen[event] = line
         return seen.keys() == {WEBSOCKET_EVENT, _THE_SESSION_EVENT}
 
     app.log_line_where(both_seen)

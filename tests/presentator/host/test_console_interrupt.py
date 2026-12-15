@@ -9,6 +9,7 @@ from pathlib import Path
 from types import ModuleType
 
 import pytest
+from logline.testing import parse_lines
 
 from presentator.host import console, main, worker
 from presentator.host.lifecycle import ServerEvent
@@ -18,7 +19,6 @@ from tests.presentator.host.support.held_start.sitecustomize import (
     HELD_DESCRIPTOR,
     HOLD_AT,
 )
-from tests.support.log_lines import json_lines
 from tests.support.two_processes import (
     CONSOLE_ENTRY_POINT,
     HOST_PROCESS_SECONDS,
@@ -101,7 +101,7 @@ def test_a_sigint_after_a_refused_start_leaves_its_refusal_the_last_line(
     interrupted = _interrupted_while_held(console_script, AT_EXIT)
 
     assert interrupted.exit_code == -signal.SIGINT
-    assert [line["event"] for line in json_lines(interrupted.output)][-1:] == [
+    assert [line["event"] for line in parse_lines(interrupted.output)][-1:] == [
         ServerEvent.PROCESS_FAILED
     ]
     assert interrupted.errors == ""

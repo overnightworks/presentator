@@ -24,6 +24,7 @@ from agents.backend.fake_gateway import (
     tool_call,
     tool_round,
 )
+from logline.testing import captured
 from speech_client.testing import AudioAnswer
 
 from presentator.adapters.build_cache import BuildCache
@@ -80,7 +81,6 @@ if TYPE_CHECKING:
     from speech_client.testing import FakeSpeechService
 
 from tests.support.leak_support import everything_shown
-from tests.support.log_lines import json_logged
 from tests.support.run_objects import A_CACHE_BOUND, DirectoryRunObjects
 
 pytestmark = pytest.mark.integration
@@ -158,10 +158,9 @@ def the_asked_decks_words_at_its_built_commit(tmp_path: Path) -> Run:
 
 def test_a_signed_in_admins_ask_reaches_the_gateway_with_only_that_decks_words(
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """CP-1: the deck's words at its built commit, the key as bearer, one text."""
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         run = the_asked_decks_words_at_its_built_commit(tmp_path)
 
     (request,) = run.gateway.requests
@@ -172,7 +171,7 @@ def test_a_signed_in_admins_ask_reaches_the_gateway_with_only_that_decks_words(
     assert LATER_MARKER not in sent
     assert run.response.status_code == HTTPStatus.OK
     assert run.events == ["text", "sentence", "audio", "sentence", "audio", "done"]
-    (line,) = [one for one in logged.lines if one["event"] == "answer.ended"]
+    (line,) = [one for one in logged.all() if one["event"] == "answer.ended"]
     assert line["outcome"] == "ok"
     assert isinstance(line["first_output_ms"], float)
     assert the_ticket_was_released(run)
@@ -590,17 +589,16 @@ def test_an_ask_that_breaks_while_it_is_prepared_still_writes_its_answer_line(
     surfaced: type[BaseException],
     outcome: str,
     reason: str | None,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     limiter = RecordingLimiter()
     talk, private, _clock = a_copresenter_talk_host(limiter=limiter)
     private.person_access.raises = raised
     talk.sign_in()
 
-    with json_logged(capsys) as logged, pytest.raises(surfaced):
+    with captured("test") as logged, pytest.raises(surfaced):
         ask(talk.client)
 
-    (line,) = [one for one in logged.lines if one["event"] == "answer.ended"]
+    (line,) = [one for one in logged.all() if one["event"] == "answer.ended"]
     assert line["outcome"] == outcome
     assert line.get("reason") == reason
     (session_id,) = set(limiter.session_ids)
@@ -632,14 +630,13 @@ def test_an_ask_whose_admission_breaks_still_writes_its_answer_line(
     surfaced: type[BaseException],
     outcome: str,
     reason: str | None,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     talk, _private, _clock = a_copresenter_talk_host(limiter=_LimiterThatRaises(raised))
     talk.sign_in()
 
-    with json_logged(capsys) as logged, pytest.raises(surfaced):
+    with captured("test") as logged, pytest.raises(surfaced):
         ask(talk.client)
 
-    (line,) = [one for one in logged.lines if one["event"] == "answer.ended"]
+    (line,) = [one for one in logged.all() if one["event"] == "answer.ended"]
     assert line["outcome"] == outcome
     assert line.get("reason") == reason

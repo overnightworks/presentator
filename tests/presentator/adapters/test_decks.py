@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
+from logline.testing import captured
 from sqlalchemy import Engine
 from sqlalchemy.exc import DBAPIError
 
@@ -54,7 +55,6 @@ from tests.support.deck_source_support import (
     seed_source_rows,
 )
 from tests.support.git_remote import EXAMPLE_SLUG, EXAMPLE_TITLE, MAIN_BRANCH, GitRemote
-from tests.support.log_lines import json_logged
 from tests.support.people import seed_user
 from tests.support.postgres import NO_FENCE
 
@@ -224,7 +224,6 @@ def test_a_folder_without_a_manifest_is_read_without_a_title(
 def test_a_folder_whose_manifest_is_unreadable_is_still_there_without_a_title(
     broken: str,
     manifest: str,
-    capsys: pytest.CaptureFixture[str],
     remote: GitRemote,
     tmp_path: Path,
 ) -> None:
@@ -236,18 +235,18 @@ def test_a_folder_whose_manifest_is_unreadable_is_still_there_without_a_title(
 
     source = a_source(remote.url)
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         folders = folders_read(tmp_path, source)
 
     assert {folder.name: folder.title for folder in folders} == {
         EXAMPLE_SLUG: EXAMPLE_TITLE,
         broken: None,
     }
-    [refusal] = [line for line in logged.lines if line["event"] == "manifest.refused"]
+    [refusal] = [line for line in logged.all() if line["event"] == "manifest.refused"]
     assert refusal["source_id"] == source.id
     assert refusal["reason"] == "unreadable"
     assert refusal["folder_count"] == 1
-    assert broken not in logged.text
+    assert broken not in logged.text()
 
 
 def test_a_poll_that_reaches_a_source_carries_its_newest_commit(
@@ -350,7 +349,6 @@ def test_removing_a_mirror_that_was_never_fetched_deletes_nothing_calmly(
 def test_a_mirror_whose_parent_refuses_the_delete_is_reported_not_gone(
     remote: GitRemote,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The one signal a caller that must not drop a row while this stands needs.
 
@@ -370,7 +368,7 @@ def test_a_mirror_whose_parent_refuses_the_delete_is_reported_not_gone(
     # write bit a delete needs is closed.
     parent.chmod(0o500)
     try:
-        with json_logged(capsys) as logged:
+        with captured("test") as logged:
             left = mirrors.remove(source)
     finally:
         parent.chmod(0o700)
@@ -378,7 +376,7 @@ def test_a_mirror_whose_parent_refuses_the_delete_is_reported_not_gone(
     assert mirror.directory.exists()
     assert str(left) == f"{mirrors.directory.name}/{mirror.directory.name}"
     [warning] = [
-        line for line in logged.lines if line["event"] == "mirror_removal.refused"
+        line for line in logged.all() if line["event"] == "mirror_removal.refused"
     ]
     assert warning["source_id"] == source.id
     assert warning["reason"] == "directory_not_removable"

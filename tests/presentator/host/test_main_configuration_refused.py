@@ -5,11 +5,11 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+from logline.testing import LogStream
 
 from presentator.host import main
 from presentator.host.lifecycle import ServerEvent
 from tests.support.lobby import A_BROWSERS_ADDRESS
-from tests.support.log_lines import LoggedText, events_of
 
 pytestmark = pytest.mark.integration
 
@@ -248,7 +248,6 @@ class _Refusal:
 def test_a_refused_configuration_ends_in_one_failed_line_naming_the_setting(
     environment: pytest.MonkeyPatch,
     tmp_path: Path,
-    logged: LoggedText,
     capsys: pytest.CaptureFixture[str],
     refusal: _Refusal,
 ) -> None:
@@ -258,8 +257,9 @@ def test_a_refused_configuration_ends_in_one_failed_line_naming_the_setting(
         main.main(refusal.arguments)
 
     assert ended.value.code == 1
-    (failed,) = events_of(logged, ServerEvent.PROCESS_FAILED)
+    logged = LogStream(capsys.readouterr().out)
+    (failed,) = logged.events(ServerEvent.PROCESS_FAILED)
     assert (failed["level"], failed["reason"]) == ("error", "configuration_refused")
     assert failed["setting"] == refusal.setting
-    assert never_logged not in logged.text
+    assert never_logged not in logged.text()
     assert not capsys.readouterr().err

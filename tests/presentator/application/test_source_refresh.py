@@ -4,6 +4,7 @@ from datetime import timedelta
 from threading import Thread
 
 import pytest
+from logline.testing import captured
 
 from presentator.application.source_removal import (
     SourceRemovalRefused,
@@ -51,7 +52,6 @@ from tests.presentator.application.support.fakes import (
     HeldDeckFolders,
 )
 from tests.support.deck_owners import DeckOwners
-from tests.support.log_lines import events_of, json_logged
 
 _A_LATER_COMMIT = "b7c1d9e0f1a2b3c4d5e6f708192a3b4c5d6e7f80"
 
@@ -405,9 +405,9 @@ def test_a_folder_pushed_again_is_the_same_deck_with_the_same_owner() -> None:
     assert [deck.owner_id for deck in store.all()] == [OWNER]
 
 
-def test_a_folder_name_another_source_carries_stays_with_the_source_that_had_it(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
+def test_a_folder_name_another_source_carries_stays_with_the_source_that_had_it() -> (
+    None
+):
     """DK-12."""
     store = FakeDeckStore()
     decks = decks_over(
@@ -421,15 +421,15 @@ def test_a_folder_name_another_source_carries_stays_with_the_source_that_had_it(
         fakes=DecksFakes(store=store),
     )
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         listed = refreshed(decks)
 
     assert {deck.slug: deck.title for deck in listed} == {"kundenfeedback": "The first"}
     assert [deck.source_id for deck in store.all()] == [SOURCE.id]
-    [refusal] = events_of(logged, "take_in.refused")
+    [refusal] = logged.events("take_in.refused")
     assert refusal["source_id"] == ANOTHER_SOURCE.id
     assert refusal["reason"] == "name_held_by_another_source"
-    assert "kundenfeedback" not in logged.text
+    assert "kundenfeedback" not in logged.text()
 
 
 def test_a_deck_is_built_out_of_the_source_that_carried_it() -> None:

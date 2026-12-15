@@ -6,6 +6,7 @@ from pathlib import Path
 from threading import Barrier
 
 import pytest
+from logline.testing import parse_lines
 from sqlalchemy import text
 
 from presentator.host.lifecycle import ServerEvent
@@ -17,7 +18,6 @@ from tests.presentator.host.support.app_processes import (
     starting_apps,
 )
 from tests.presentator.host.support.revision_history import a_longer_history
-from tests.support.log_lines import json_lines, json_lines_among
 from tests.support.postgres import engine_on
 
 pytestmark = pytest.mark.integration
@@ -119,7 +119,7 @@ def test_an_admin_opening_add_at_both_processes_at_once_is_given_one_draft_key(
 def _start_failure(output: str) -> object:
     """The reason of the one line a refused start ends in; any other text fails."""
     (line,) = [
-        one for one in json_lines(output) if one["event"] == ServerEvent.PROCESS_FAILED
+        one for one in parse_lines(output) if one["event"] == ServerEvent.PROCESS_FAILED
     ]
     return line["reason"]
 
@@ -136,7 +136,7 @@ def test_an_empty_database_is_refused_at_start_by_both_processes(
     for each in finished:
         (line,) = [
             one
-            for one in json_lines_among(each.output)
+            for one in parse_lines(each.output, strict=False)
             if one["event"] == "store_connection.ended" and one["kind"] == "postgres"
         ]
         assert (line["kind"], line["outcome"]) == ("postgres", "refused")
@@ -170,7 +170,7 @@ def test_an_older_database_is_refused_at_start_by_both_processes(
     for each in finished:
         (line,) = [
             one
-            for one in json_lines_among(each.output)
+            for one in parse_lines(each.output, strict=False)
             if one["event"] == "store_connection.ended" and one["kind"] == "postgres"
         ]
         assert line["reason"] == "behind_this_release"

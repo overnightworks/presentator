@@ -4,6 +4,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+from logline.testing import captured
 
 from presentator.adapters.builds import SlidevBuilds
 from presentator.contracts.decks import OUTPUT_DIRECTORY, TALK_PAGE, Artefacts
@@ -13,7 +14,6 @@ from tests.presentator.adapters.support.build_support import (
     on_this_machine,
 )
 from tests.support.deck_source_support import a_build
-from tests.support.log_lines import json_logged
 
 pytestmark = pytest.mark.integration
 
@@ -156,13 +156,11 @@ def a_run_with_an_asset(builds: SlidevBuilds) -> Path:
     return run
 
 
-def test_artefacts_that_were_never_written_are_not_held(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_artefacts_that_were_never_written_are_not_held(tmp_path: Path) -> None:
     builds = builds_under(tmp_path, toolchain=on_this_machine(tmp_path))
     never_written = builds.builds / "a-run-that-never-was" / _TALK
 
-    with json_logged(capsys) as logged:
+    with captured("test") as logged:
         held = builds.holds(
             Artefacts(directory=never_written, pdf=never_written / "deck.pdf"),
         )
@@ -170,4 +168,4 @@ def test_artefacts_that_were_never_written_are_not_held(
     assert not held
     (line,) = lines_of(logged, "build_artefacts.refused")
     assert line["reason"] == "not_as_written"
-    assert "a-run-that-never-was" not in logged.text
+    assert "a-run-that-never-was" not in logged.text()
