@@ -1,9 +1,10 @@
 # Runbook: configure Keycloak for sign-in
 
 Symptom: an instance has no Keycloak client yet, or sign-in is wrong: every
-person lands on "No access", a logout ends on a Keycloak error page, or a
-sign-out in Keycloak leaves the presentator session standing. Impact: people
-cannot sign in, or a session outlives its sign-out until its 12 h cap.
+person lands on "No access", a logout ends on a Keycloak error page, a
+sign-out in Keycloak leaves the presentator session standing, or a person's
+agent is refused at `/mcp`. Impact: people or their agents cannot sign in, or a
+session outlives its sign-out until its 12 h cap.
 
 Reader: the administrator of the Keycloak realm. There is no password login and
 no `/setup`: [sign-in](../sign-in.md) (SI-2). The platform's realm is declared
@@ -19,6 +20,10 @@ realm, one of your own included, must hold for presentator.
    sees "No access". Log out: the browser returns to `/login`. An INFO log line
    records an account's creation or role change (event kind, Keycloak subject
    id, role).
+3. Sign in, end that session in Keycloak, then reload the lobby: it goes to
+   Keycloak's sign-in instead of showing the lobby (SI-10).
+4. Where agents are used, ask the agent of a person who has signed in to list
+   their decks: it answers with that person's decks.
 
 ## Fix
 
@@ -60,6 +65,8 @@ https) are known. The names starting `REALM_` are
 
 ### Let an agent act as a person
 
+For the symptom that a person's agent is refused at `/mcp` (Check step 4).
+
 The lobby always serves `/mcp` and its discovery document, and the platform's
 route to the lobby host takes them to the internet. A person's agent reaches the
 person's account through `<PRESENTATOR_PUBLIC_ORIGIN>/mcp`, as that person: it
@@ -95,7 +102,7 @@ of a person's subject the app has no account for is refused, and no account is
 made from it.
 
 Rollback: remove the scope, its assignment to the shared client and the
-`REALM_MCP_GROUP` group.
+`REALM_MCP_GROUP` group. After the steps, re-run the Check.
 
 ## Escalate
 
