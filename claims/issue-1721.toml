@@ -1,0 +1,8 @@
+claim_id = "2e42ce29c8b1450486fdea0ed552faa8"
+agent = "Claude 02a78dc8-3415-4ee3-ad7e-c9909d5ec73c"
+role = "builder"
+base = "c9e12a0df25414ffe780a3f88587423f66ad8e97"
+branch = "claude/issue-1721-one-live-journey-through-a-rollout"
+scope = ["AGENTS.md", "docs/runbooks/run-the-live-journeys.md", "mise.toml", "pyproject.toml", "tests/e2e/live", "tests/support/live_rounds.py", "tests/support/live_talk.py"]
+opened_commit = "0b20bd92250afdd60e4f1edd105660000ec44436"
+whole_reason = "One journey replaces two: its loop, its report, its default span and the runbook that states them move together."
