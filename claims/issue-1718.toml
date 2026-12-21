@@ -1,0 +1,8 @@
+claim_id = "591f91054e884268a259399a89acd11d"
+agent = "Claude 02a78dc8-3415-4ee3-ad7e-c9909d5ec73c"
+role = "builder"
+base = "2865571676651a170cd79919d85c56674b41b2c8"
+branch = "claude/issue-1718-semver-fixed-release"
+scope = ["frontend/pnpm-lock.yaml", "frontend/pnpm-workspace.yaml", "packages/slidev/pnpm-lock.yaml", "packages/slidev/pnpm-workspace.yaml"]
+opened_commit = "a1edc9070d2bc994796b65da39bb92c4fe28ea3e"
+whole_reason = "One advisory in two lockfiles: CI stays red until both hold the fixed release."
