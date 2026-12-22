@@ -116,6 +116,7 @@ def open_session(
         refresh_token=columns.refresh_token,
         id_token=an_id_token(),
         account_language=columns.account_language,
+        account_theme=None,
     )
 
 
@@ -257,6 +258,7 @@ def test_a_timestamp_given_with_an_offset_is_stored_as_the_same_instant_in_utc(
         refresh_token=None,
         id_token=an_id_token(),
         account_language=None,
+        account_theme=None,
     )
 
     assert stored_expiry(database, session.id) == _NOW + timedelta(hours=1)
@@ -346,6 +348,7 @@ def test_a_fresh_database_stores_no_password_no_login_attempts_and_no_client_add
         "refresh_token",
         "id_token",
         "account_language",
+        "account_theme",
     ]
     assert "login_attempts" not in tables
 
@@ -592,6 +595,7 @@ def test_a_session_never_shows_its_tokens_in_repr_or_str(
         refresh_token=a_token(),
         id_token=an_id_token("id-MARKER"),
         account_language=None,
+        account_theme=None,
     )
 
     for shown in (repr(created), str(created), repr(sessions.load(created.id))):
@@ -611,6 +615,7 @@ def test_the_id_token_is_read_back_and_survives_a_touch_and_a_refresh_token_swap
         refresh_token=a_token(),
         id_token=an_id_token("id-kept"),
         account_language=None,
+        account_theme=None,
     )
 
     sessions.touch(created.id, expires_at=_NOW + timedelta(hours=1))
@@ -635,6 +640,7 @@ def test_a_session_created_without_an_id_token_stores_none(
         refresh_token=None,
         id_token=None,
         account_language=None,
+        account_theme=None,
     )
 
     assert created.id_token is None
