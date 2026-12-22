@@ -1,0 +1,8 @@
+claim_id = "b295a291b1f441a49f6d5afa8f218785"
+agent = "Claude 33aedc0d-47b8-4869-9b50-f0733ad22150"
+role = "builder"
+base = "6d041e8f87a5450eab1cbf1853bb89f668174b3c"
+branch = "claude/issue-1742-take-speech-client-0-36-0"
+scope = ["packages/slidev/package.json", "packages/slidev/pnpm-lock.yaml", "pyproject.toml", "src/presentator/adapters/speech.py", "tests/presentator/adapters/test_speech_hearing.py", "tests/support/hearing_endings.py", "tests/support/speech_answers.py", "uv.lock"]
+opened_commit = "01aab563d0c5adb03b57c9a5ef16dcfa59673f13"
+whole_reason = "Both pins of one speech release move together, with the test answers its new contract breaks and the hearing's labels it redefines."
