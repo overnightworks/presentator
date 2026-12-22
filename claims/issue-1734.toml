@@ -1,8 +1,0 @@
-claim_id = "d42e3889f3884cd180b6d6e4e24a2058"
-agent = "Claude 33aedc0d-47b8-4869-9b50-f0733ad22150"
-role = "builder"
-base = "af9350e7cff77b1923295445e20976cea752201b"
-branch = "claude/issue-1734-late-window-joins-the-talk"
-scope = ["docs/decks.md", "packages/slidev"]
-opened_commit = "557f81c5884e45c609b019ad06ad55e6e9d63ab2"
-whole_reason = "The client's correction, its patch and the test that proves it live in the one deck build package."
