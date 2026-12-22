@@ -135,6 +135,7 @@ def test_a_persons_own_theme_wins_over_the_opposite_one_of_their_sign_in(
     claimed: AccountTheme,
     on_the_page: str | None,
 ) -> None:
+    """LB-2."""
     scene.sign_in()
     choose(scene.lobby, theme=chosen)
 

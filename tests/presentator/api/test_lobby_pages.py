@@ -1,4 +1,4 @@
-"""The lobby app's page: which address answers it, in whose look, under which policy."""
+"""The lobby app's page: which address answers it, under which policy."""
 
 import re
 from http import HTTPStatus
@@ -6,11 +6,9 @@ from typing import Final
 
 import pytest
 
-from presentator.contracts.preferences import PersonPreferences, ThemeChoice
+from presentator.contracts.preferences import ThemeChoice
 from presentator.contracts.words import SOURCE_LANGUAGE
-from tests.presentator.application.support.fakes import FakePersonPreferencesStore
-from tests.support.lobby import A_LOBBY_ASSET, ADMIN, Lobby, theme_on_the_page
-from tests.support.lobby_app import a_lobby
+from tests.support.lobby import A_LOBBY_ASSET, Lobby
 
 _A_HASH_SOURCE: Final = re.compile(r"'sha256-[A-Za-z0-9+/]{43}='")
 
@@ -36,30 +34,6 @@ def test_the_query_of_a_refusal_address_cannot_choose_its_status(lobby: Lobby) -
     answer = lobby.client.get("/login/no-access?status_code=200")
 
     assert answer.status_code == HTTPStatus.FORBIDDEN
-
-
-@pytest.mark.parametrize(
-    ("chosen", "on_the_page"),
-    [
-        (ThemeChoice.DARK, "dark"),
-        (ThemeChoice.LIGHT, "light"),
-        (ThemeChoice.FOLLOW_SYSTEM, None),
-    ],
-)
-def test_the_lobby_app_opens_in_the_readers_own_theme(
-    chosen: ThemeChoice, on_the_page: str | None
-) -> None:
-    """LB-2."""
-    lobby = a_lobby(
-        person_preferences=FakePersonPreferencesStore(
-            chosen={ADMIN: PersonPreferences(theme=chosen)}
-        )
-    )
-    lobby.sign_in()
-
-    page = lobby.client.get("/an-address-the-app-decides").text
-
-    assert theme_on_the_page(page) == on_the_page
 
 
 def test_an_address_no_route_claims_loads_the_lobby_app_for_a_signed_in_reader(
@@ -104,7 +78,7 @@ def test_a_post_to_a_retired_form_address_is_the_frameworks_not_found(
         "/setup",
     ],
 )
-def test_an_excluded_address_stays_the_frameworks_not_found(
+def test_an_excluded_address_answers_404_without_the_lobby_app(
     signed_in_lobby: Lobby, path: str
 ) -> None:
     answer = signed_in_lobby.client.get(path)
