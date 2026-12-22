@@ -627,11 +627,15 @@ async def serve_hearing(
         return
     except (RuntimeError, ExceptionGroup) as error:
         # A voice loop raises its unexpected failures inside an ExceptionGroup.
-        _log.error("hearing.failed", extra=failure_fields(error))
-        with suppress(RuntimeError):
-            await socket.close(code=INTERNAL_ERROR)
+        await _end_failed_hearing(socket, error)
     finally:
         await finish_tasks((session_watch,))
+
+
+async def _end_failed_hearing(socket: WebSocket, error: Exception) -> None:
+    _log.error("hearing.failed", extra=failure_fields(error))
+    with suppress(RuntimeError):
+        await socket.close(code=INTERNAL_ERROR)
 
 
 async def read_tokens(
