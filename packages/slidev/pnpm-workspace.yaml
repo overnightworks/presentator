@@ -11,6 +11,7 @@ overrides:
   katex: ^0.18.2
   minimatch: ^11.0.10
   '@comark/markdown-it>markdown-it': ^14.1.0
+  es-toolkit: ^1.53.1
 
 # The image installs the browser itself with `playwright install`, and Slidev's
 # agent skills are not part of building the deck.
