@@ -292,8 +292,10 @@ def test_an_instance_without_a_lobby_build_refuses_to_start(
 ) -> None:
     environment.setenv("PRESENTATOR_LOBBY_BUILD", str(tmp_path / "no-build-here"))
 
-    with pytest.raises(ConfigurationError, match="no built lobby"):
+    with pytest.raises(ConfigurationError) as refused:
         a_real_instance()
+
+    assert refused.value.variables == ("PRESENTATOR_LOBBY_BUILD",)
 
 
 @pytest.mark.usefixtures("bare_environment")

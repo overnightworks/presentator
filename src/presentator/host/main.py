@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 from fastapi import FastAPI
 from starlette.routing import Router
 from starlette.types import ASGIApp
+from webauth.page_shell import PageShell
 from webauth.proxies import TrustedProxies
 from webauth.web_auth import IssuerCalls, WebAuth
 
@@ -33,7 +34,6 @@ from presentator.api.auth import AgentFront
 from presentator.api.copresenter import CoPresenterSurface, OpenTalks
 from presentator.api.health import Stopping
 from presentator.api.host_routing import HostedApp, routed_by_host
-from presentator.api.lobby_shell import LobbyShell
 from presentator.api.talk import TalkParts, create_talk
 from presentator.application.deck_catalog import DeckCatalog
 from presentator.application.identity import SESSION_SWEEP_INTERVAL
@@ -115,7 +115,6 @@ def build_instance(
     A Postgres database is served only at the head of the history in
     `migrations_directory` or newer.
     """
-    shell = lobby_shell(settings)
     redis = SharedRedis(settings.redis_url.get_secret_value(), settings.redis_password)
     reach_redis(redis)
     toolchain = identity_of_the_toolchain(settings)
@@ -130,7 +129,6 @@ def build_instance(
             stores,
             _InstanceInputs(
                 redis=redis,
-                shell=shell,
                 toolchain=toolchain,
                 stopping=stopping,
                 issuer_calls=issuer_calls,
@@ -146,7 +144,6 @@ class _InstanceInputs:
     """What the instance is built with beside the settings and the opened stores."""
 
     redis: SharedRedis
-    shell: LobbyShell
     toolchain: ToolchainIdentity
     stopping: Stopping
     issuer_calls: IssuerCalls | None
@@ -157,9 +154,11 @@ def _instance_over(
 ) -> Instance:
     """The two hosts and the schedules beside them, over the opened stores."""
     redis = inputs.redis
-    shell = inputs.shell
-    deck_uses = built_deck_uses(settings, stores, toolchain=inputs.toolchain)
     preferences = _preferences(stores)
+    # Before the deck use cases, which touch the disk: an unusable lobby build
+    # refuses the start with nothing changed there.
+    shell = lobby_shell(settings, preferences)
+    deck_uses = built_deck_uses(settings, stores, toolchain=inputs.toolchain)
     trusted_proxies = TrustedProxies.parse(settings.trusted_proxies)
     agent = agent_front(
         origin=settings.public_origin,
@@ -172,7 +171,6 @@ def _instance_over(
         AuthOwners(
             sign_in=stores.identity_writes,
             sessions=stores.sessions,
-            preferences=preferences,
             shell=shell,
             redis=redis,
             own_body_readers=agent.own_body_readers,
@@ -239,7 +237,7 @@ class _LobbyBase:
     web_auth: WebAuth
     agent: AgentFront
     preferences: Preferences
-    shell: LobbyShell
+    shell: PageShell
 
 
 def _lobby(

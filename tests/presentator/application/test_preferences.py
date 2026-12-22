@@ -32,33 +32,27 @@ def a_lobby(
     )
 
 
-def test_a_person_without_a_choice_follows_the_system_in_the_language_given() -> None:
+def test_a_person_without_a_choice_follows_the_system() -> None:
     """LB-2."""
-    appearance = a_lobby().appearance_for(_PERSON, language="en")
-
-    assert appearance.language == "en"
-    assert appearance.theme is ThemeChoice.FOLLOW_SYSTEM
+    assert a_lobby().theme_for(_PERSON) is ThemeChoice.FOLLOW_SYSTEM
 
 
 def test_a_persons_own_choice_is_their_theme() -> None:
     lobby = a_lobby(chosen=PersonPreferences(theme=ThemeChoice.LIGHT))
 
-    assert lobby.appearance_for(_PERSON, language="en").theme is ThemeChoice.LIGHT
+    assert lobby.theme_for(_PERSON) is ThemeChoice.LIGHT
 
 
 def test_one_persons_choice_leaves_everybody_else_following_the_system() -> None:
     lobby = a_lobby(chosen=PersonPreferences(theme=ThemeChoice.DARK))
 
-    assert (
-        lobby.appearance_for(_NEIGHBOUR, language="en").theme
-        is ThemeChoice.FOLLOW_SYSTEM
-    )
+    assert lobby.theme_for(_NEIGHBOUR) is ThemeChoice.FOLLOW_SYSTEM
 
 
 def test_nobody_signed_in_follows_the_system() -> None:
     lobby = a_lobby(chosen=PersonPreferences(theme=ThemeChoice.DARK))
 
-    assert lobby.appearance_for(None, language="en").theme is ThemeChoice.FOLLOW_SYSTEM
+    assert lobby.theme_for(None) is ThemeChoice.FOLLOW_SYSTEM
 
 
 def test_saving_the_instance_settings_leaves_a_persons_own_choice_alone() -> None:
@@ -67,7 +61,7 @@ def test_saving_the_instance_settings_leaves_a_persons_own_choice_alone() -> Non
     lobby.save_instance_settings(InstanceSettings(name="Heim"))
 
     assert lobby.instance_settings().name == "Heim"
-    assert lobby.appearance_for(_PERSON, language="en").theme is ThemeChoice.LIGHT
+    assert lobby.theme_for(_PERSON) is ThemeChoice.LIGHT
 
 
 @pytest.mark.parametrize(

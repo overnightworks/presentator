@@ -27,6 +27,7 @@ from tests.support.lobby import (
     a_signed_in_session,
     account_id_of,
     hand_cookies_to,
+    theme_on_the_page,
 )
 from tests.support.lobby_app import (
     a_browser_at,
@@ -120,16 +121,19 @@ def test_a_persons_own_theme_wins_and_no_language_at_all_reads_the_catalog_sourc
 
 
 @pytest.mark.parametrize(
-    ("chosen", "claimed"),
+    ("chosen", "claimed", "on_the_page"),
     [
-        (ThemeChoice.DARK, AccountTheme.LIGHT),
-        (ThemeChoice.LIGHT, AccountTheme.DARK),
-        (ThemeChoice.FOLLOW_SYSTEM, AccountTheme.DARK),
+        (ThemeChoice.DARK, AccountTheme.LIGHT, "dark"),
+        (ThemeChoice.LIGHT, AccountTheme.DARK, "light"),
+        (ThemeChoice.FOLLOW_SYSTEM, AccountTheme.DARK, None),
     ],
     ids=["chosen dark stands", "chosen light stands", "follow system stands"],
 )
 def test_a_persons_own_theme_wins_over_the_opposite_one_of_their_sign_in(
-    scene: Scene, chosen: ThemeChoice, claimed: AccountTheme
+    scene: Scene,
+    chosen: ThemeChoice,
+    claimed: AccountTheme,
+    on_the_page: str | None,
 ) -> None:
     scene.sign_in()
     choose(scene.lobby, theme=chosen)
@@ -141,6 +145,8 @@ def test_a_persons_own_theme_wins_over_the_opposite_one_of_their_sign_in(
     assert session is not None
     assert session.account_theme is claimed
     assert scene.lobby.client.get(_SESSION).json()["theme"] == chosen.value
+    page = scene.lobby.client.get("/an-address-the-app-decides").text
+    assert theme_on_the_page(page) == on_the_page
 
 
 def test_an_admin_is_told_apart_by_role() -> None:

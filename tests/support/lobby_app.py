@@ -14,6 +14,7 @@ from presentator.api.auth import (
     LobbyPrivate,
     PeopleAccess,
     create_lobby,
+    lobby_page_shell,
 )
 from presentator.api.copresenter import CoPresenterSurface
 from presentator.api.talk import TalkParts, create_talk
@@ -72,18 +73,19 @@ def a_lobby_app(
     )
     decks = a_decks(given, clock) if signing.decks is None else signing.decks
     kept = a_preferences() if preferences is None else preferences
+    shell = lobby_page_shell(signing.lobby_build, kept)
     lobby = create_lobby(
         LobbyParts(
             catalog=decks.catalog,
             refresh=decks.refresh,
             onboarding=decks.onboarding,
             preferences=kept,
-            web_auth=a_lobby_auth(clock, signing, preferences=kept),
+            web_auth=a_lobby_auth(clock, signing, shell=shell),
             talk_origin=A_TALK_ADDRESS,
             private=LobbyPrivate(admin_people=admin_people),
             agent=signing.agent,
             own_decks=decks.own_decks,
-            shell=signing.shell,
+            shell=shell,
         )
     )
     return lobby, clock

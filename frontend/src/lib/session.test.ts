@@ -40,6 +40,6 @@ describe('the session store', () => {
 		showTheme('follow-system');
 		flushSync();
 
-		expect(document.documentElement.dataset.theme).toBe('follow-system');
+		expect(document.documentElement.dataset.theme).toBeUndefined();
 	});
 });

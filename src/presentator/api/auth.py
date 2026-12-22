@@ -10,16 +10,15 @@ replayed from the browser cache (issue #8, lines 11 to 15).
 from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass
+from functools import partial
 from http import HTTPMethod, HTTPStatus
-from typing import Final
+from pathlib import Path
+from typing import Final, assert_never
 from urllib.parse import urlsplit
 
 from agents.tools import not_an_agent_tool
 from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import HTMLResponse
-from fastapi.staticfiles import StaticFiles
-from logline import set_route
 from pydantic import SecretStr
 from starlette.middleware import Middleware
 from starlette.responses import RedirectResponse
@@ -34,6 +33,7 @@ from webauth.middleware.bearer_gate import (
 )
 from webauth.middleware.session_gate import SessionGate
 from webauth.oidc import OidcClientConfig
+from webauth.page_shell import PageShell
 from webauth.people import PEOPLE_PATH_PREFIX
 from webauth.policies import (
     AuthorizedParties,
@@ -51,6 +51,7 @@ from webauth.policies import (
     default_content_security_policy,
 )
 from webauth.ports import (
+    AccountTheme,
     PersonHoldings,
     RateLimitBackend,
     SessionRecordStore,
@@ -79,14 +80,13 @@ from presentator.api.health import (
 )
 from presentator.api.hooks import HOOK_CALLS, fetch_hook
 from presentator.api.json_bodies import StorableJsonBodies
-from presentator.api.lobby_shell import LobbyShell
 from presentator.api.preference_api import preference_api_routes
 from presentator.api.problems import install_error_answers
 from presentator.api.session_api import (
     APP_LANGUAGES,
     SESSION_PATH,
     SessionAddresses,
-    appearance_of,
+    chosen_theme,
     language_of,
     session_routes,
 )
@@ -98,10 +98,10 @@ from presentator.application.preferences import Preferences
 from presentator.application.source_onboarding import SourceOnboarding
 from presentator.application.source_refresh import SourceRefresh
 from presentator.contracts.decks import DECK_PATH
+from presentator.contracts.preferences import ThemeChoice
 from presentator.contracts.words import text
 
-_APP_ASSETS: Final = "/_app"
-_INSIDE_APP_ASSETS: Final = f"{_APP_ASSETS}/"
+_INSIDE_APP_ASSETS: Final = "/_app/"
 _HTML: Final = "text/html"
 _PAGE_LOADS: Final = frozenset({HTTPMethod.GET, HTTPMethod.HEAD})
 LOGIN_PATH: Final = "/login"
@@ -163,8 +163,8 @@ _PUBLIC_RULES: Final = (
     PublicRule(_SERVER_CALLS, methods=frozenset({HTTPMethod.POST})),
 )
 # The lobby app's shell answers a page load on any lobby address no route
-# claims, but never on these: a missing asset, API or server route stays the
-# framework's 404 instead of becoming the app.
+# claims, but never on these: a missing asset, API or server route stays a
+# plain 404 instead of becoming the app.
 _NEVER_THE_SHELL: Final = PathRules(
     exact=frozenset({LOGOUT_PATH, HEALTH_PATH, _SETUP}),
     prefixes=(
@@ -208,26 +208,45 @@ TALK_RATE_LIMIT: Final = RateLimitPolicy(
 LOGIN_REDIRECT: Final = LOBBY_SIGN_IN.login_redirect
 
 
-def content_security_policy(shell: LobbyShell) -> str:
+def lobby_page_shell(build: Path, preferences: Preferences) -> PageShell:
+    """The lobby app's build, served in the reader's language and own theme."""
+    return PageShell.load(
+        build,
+        APP_LANGUAGES,
+        language_of=language_of,
+        theme_of=lambda request: _page_theme(chosen_theme(request, preferences)),
+    )
+
+
+def _page_theme(chosen: ThemeChoice) -> AccountTheme | None:
+    """What the page's `<html>` names; following the device names nothing."""
+    match chosen:
+        case ThemeChoice.LIGHT:
+            return AccountTheme.LIGHT
+        case ThemeChoice.DARK:
+            return AccountTheme.DARK
+        case ThemeChoice.FOLLOW_SYSTEM:
+            return None
+        case _:
+            assert_never(chosen)
+
+
+def content_security_policy(shell: PageShell) -> str:
     """The one policy every answer of the lobby carries, except the logout page.
 
     Nothing in the lobby needs an external host or a frame: every asset ships
     under `/_app`, served from this origin. The one inline script
     is the app's bootstrap, admitted by its hash, and the one inline style
-    attribute is SvelteKit's announcer, admitted by the hash the build states
-    under 'unsafe-hashes', since hiding it by a build step would patch the
+    attribute is SvelteKit's announcer, admitted by its hash under
+    'unsafe-hashes', since hiding it by a build step would patch the
     framework. It goes when SvelteKit writes the announcer without an inline
-    style (sveltejs/kit#11747). The logout page brings its own policy, which
+    style (sveltejs/kit#11747). Both hashes are the ones webauth's page shell
+    takes from the build. The logout page brings its own policy, which
     webauth's security headers leave in place.
     """
     return default_content_security_policy(
-        [shell.bootstrap_hash],
-        added_sources={
-            CspDirective.STYLE_SRC: [
-                "'unsafe-hashes'",
-                f"'{shell.announcer_style_hash}'",
-            ]
-        },
+        shell.script_hashes,
+        added_sources={CspDirective.STYLE_SRC: shell.style_sources},
     )
 
 
@@ -267,31 +286,6 @@ class AgentFront:
     own_body_readers: frozenset[str]
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _Surfaces:
-    """The lobby's HTML answers, each one asking the use cases what is true."""
-
-    preferences: Preferences
-    shell: LobbyShell
-
-    def lobby_app(
-        self, request: Request, *, status: HTTPStatus = HTTPStatus.OK
-    ) -> Response:
-        """The lobby app's shell, in the reader's language and theme."""
-        return HTMLResponse(
-            self.shell.filled(appearance_of(request, self.preferences)),
-            status_code=status,
-        )
-
-    def not_found_page(self, request: Request) -> Response:
-        """The app's shell under 404; the router shows the not-found board."""
-        return self.lobby_app(request, status=HTTPStatus.NOT_FOUND)
-
-    def refusal_page(self, request: Request) -> Response:
-        """The app's shell under 403; the router shows why from the address."""
-        return self.lobby_app(request, status=HTTPStatus.FORBIDDEN)
-
-
 def _loads_the_lobby_app(request: Request) -> bool:
     """A browser's page load on an address the app's router decides."""
     return (
@@ -301,16 +295,7 @@ def _loads_the_lobby_app(request: Request) -> bool:
     )
 
 
-class _AppAssets(StaticFiles):
-    """The app's built files, named by their mount so no file path reaches a log."""
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        """Name the route, then serve the file."""
-        set_route(scope, _APP_ASSETS)
-        await super().__call__(scope, receive, send)
-
-
-def _install_lobby_app(lobby: FastAPI, surfaces: _Surfaces) -> None:
+def _install_lobby_app(lobby: FastAPI, shell: PageShell) -> None:
     """Answer a page load no route claims with the app's shell.
 
     The app's built assets are served under `/_app`. The shell takes the
@@ -318,9 +303,7 @@ def _install_lobby_app(lobby: FastAPI, surfaces: _Surfaces) -> None:
     404 and a wrong method's 405 stay the framework's, and everything that is
     no page load still gets the framework's 404.
     """
-    lobby.mount(
-        _APP_ASSETS, _AppAssets(directory=surfaces.shell.assets), name="lobby_app"
-    )
+    lobby.router.routes.append(shell.asset_mount)
     not_found = lobby.router.default
 
     async def lobby_app_or_not_found(
@@ -329,7 +312,8 @@ def _install_lobby_app(lobby: FastAPI, surfaces: _Surfaces) -> None:
         if scope["type"] == "http":
             request = Request(scope, receive)
             if _loads_the_lobby_app(request):
-                answer = await run_in_threadpool(surfaces.lobby_app, request)
+                # The reader's theme is a blocking store read.
+                answer = await run_in_threadpool(shell.page, request)
                 await answer(scope, receive, send)
                 return
         await not_found(scope, receive, send)
@@ -337,21 +321,20 @@ def _install_lobby_app(lobby: FastAPI, surfaces: _Surfaces) -> None:
     lobby.router.default = lobby_app_or_not_found
 
 
-def _logout_page_text(request: Request, preferences: Preferences) -> LogoutPageText:
-    language = appearance_of(request, preferences).language
+def _logout_page_text(request: Request) -> LogoutPageText:
+    language = language_of(request)
     return LogoutPageText(
         language=language, button_label=text(language, "logout.button")
     )
 
 
-def _sign_in_pages(preferences: Preferences) -> SignInPages:
-    return SignInPages(
-        refused=lambda _request, refusal: RedirectResponse(
-            sign_in_refusal_path(refusal.page), status_code=HTTPStatus.SEE_OTHER
-        ),
-        logout_page_text=lambda request: _logout_page_text(request, preferences),
-        ui_language=language_of,
-    )
+_SIGN_IN_PAGES: Final = SignInPages(
+    refused=lambda _request, refusal: RedirectResponse(
+        sign_in_refusal_path(refusal.page), status_code=HTTPStatus.SEE_OTHER
+    ),
+    logout_page_text=_logout_page_text,
+    ui_language=language_of,
+)
 
 
 def web_auth_config_for(
@@ -431,8 +414,7 @@ class SignInParts:
 def lobby_web_auth(
     parts: SignInParts,
     *,
-    preferences: Preferences,
-    shell: LobbyShell,
+    shell: PageShell,
     own_body_readers: frozenset[str],
 ) -> WebAuth:
     """The lobby's auth, built before its routes and installed after the last one.
@@ -467,7 +449,7 @@ def lobby_web_auth(
             sign_in_paths=LOBBY_SIGN_IN,
             keeps_id_token=True,
             groups=parts.admission,
-            pages=_sign_in_pages(preferences),
+            pages=_SIGN_IN_PAGES,
             issuer_calls=parts.issuer_calls,
         ),
         front=ServedBehind.SHARED_FRONT,
@@ -481,12 +463,19 @@ def lobby_web_auth(
     )
 
 
-def _add_refusal_pages(lobby: FastAPI, surfaces: _Surfaces) -> None:
+def _add_refusal_pages(lobby: FastAPI, shell: PageShell) -> None:
     """The 403 shell at every refusal address."""
+
+    # `shell.page` is never the route itself: FastAPI would read its
+    # `status_code` from the query, and the address would choose the answer.
+    def refusal_page(request: Request) -> Response:
+        """The app's shell under 403; the router shows why from the address."""
+        return shell.page(request, status_code=HTTPStatus.FORBIDDEN)
+
     for path in _REFUSAL_PATHS:
         lobby.add_api_route(
             path,
-            surfaces.refusal_page,
+            refusal_page,
             methods=["GET"],
             openapi_extra=not_an_agent_tool(reason="An HTML page."),
         )
@@ -540,7 +529,7 @@ class LobbyParts:
     private: LobbyPrivate
     agent: AgentFront
     own_decks: OwnDecks
-    shell: LobbyShell
+    shell: PageShell
     readiness: Readiness = always_ready
 
 
@@ -558,10 +547,10 @@ def create_lobby(parts: LobbyParts) -> FastAPI:
     web_auth = parts.web_auth
     talk_origin = parts.talk_origin
     private = parts.private
-    surfaces = _Surfaces(preferences=preferences, shell=parts.shell)
+    shell = parts.shell
     lobby = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     install_error_answers(lobby)
-    _add_refusal_pages(lobby, surfaces)
+    _add_refusal_pages(lobby, shell)
     add_health_route(lobby, parts.readiness)
     lobby.include_router(_session_routes(preferences, web_auth, talk_origin))
     lobby.include_router(deck_list_routes(catalog=catalog))
@@ -576,10 +565,10 @@ def create_lobby(parts: LobbyParts) -> FastAPI:
         lobby,
         catalog=catalog,
         talk_origin=talk_origin,
-        not_found=surfaces.not_found_page,
+        not_found=partial(shell.page, status_code=HTTPStatus.NOT_FOUND),
     )
     lobby.include_router(fetch_hook(onboarding=parts.onboarding))
-    _install_lobby_app(lobby, surfaces)
+    _install_lobby_app(lobby, shell)
     resource = parts.agent.install_resource(lobby)
     admin = private.admin_people
     web_auth.install(

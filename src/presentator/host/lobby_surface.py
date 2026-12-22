@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from functools import partial
 
 from fastapi import FastAPI
+from webauth.page_shell import PageBuildError, PageShell
 from webauth.proxies import TrustedProxies
 from webauth.web_auth import WebAuth
 
@@ -17,8 +18,8 @@ from presentator.api.auth import (
     LobbyPrivate,
     PeopleAccess,
     create_lobby,
+    lobby_page_shell,
 )
-from presentator.api.lobby_shell import LobbyBuildError, LobbyShell
 from presentator.api.person_holdings import PresentatorHoldings
 from presentator.application.deck_catalog import DeckCatalog
 from presentator.application.own_decks import OwnDecks
@@ -42,7 +43,7 @@ class LobbyOwners:
     agent: AgentFront
     preferences: Preferences
     own_decks: OwnDecks
-    shell: LobbyShell
+    shell: PageShell
 
 
 def built_lobby(settings: Settings, stores: Stores, owners: LobbyOwners) -> FastAPI:
@@ -85,14 +86,16 @@ def agent_front(
     )
 
 
-def lobby_shell(settings: Settings) -> LobbyShell:
+def lobby_shell(settings: Settings, preferences: Preferences) -> PageShell:
     """The lobby app's build, or a refusal to start without one it can serve."""
     try:
-        return LobbyShell.read(settings.lobby_build)
-    except LobbyBuildError as refused:
-        raise cannot_start(
-            str(refused), variables=(variable_of("lobby_build"),)
-        ) from None
+        return lobby_page_shell(settings.lobby_build, preferences)
+    except PageBuildError as refused:
+        message = (
+            f"{settings.lobby_build} holds no lobby build this host can serve "
+            f"({refused}): run `pnpm build` in frontend/"
+        )
+        raise cannot_start(message, variables=(variable_of("lobby_build"),)) from None
 
 
 def _lobby_private(

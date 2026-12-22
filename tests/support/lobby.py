@@ -4,6 +4,7 @@ Every route test arranges the same instance, so the wiring the host does
 stands here once, with the doubles and the accounts a test hands in.
 """
 
+import re
 from collections.abc import Callable, Generator, Mapping
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, field, replace
@@ -27,6 +28,7 @@ from webauth.oidc import (
     TokenRequest,
     TokenRequestPost,
 )
+from webauth.page_shell import PageShell
 from webauth.policies import AuthorizedParties
 from webauth.ports import (
     AccountKind,
@@ -44,11 +46,11 @@ from presentator.api.auth import (
     RegisteredClient,
     SignInParts,
     content_security_policy,
+    lobby_page_shell,
     lobby_web_auth,
     sign_in_client,
     web_auth_config_for,
 )
-from presentator.api.lobby_shell import LobbyShell
 from presentator.api.person_holdings import PresentatorHoldings
 from presentator.api.talk import talk_web_auth
 from presentator.application.people import People
@@ -109,16 +111,21 @@ EXPORTED_PDF: Final = _FIXTURES / "exported_deck.pdf"
 THE_EXAMPLE_RUN: Final = BuildRun("the-example-talk")
 THE_EXAMPLE_ARTEFACTS: Final = Artefacts(directory=BUILT_TALK, pdf=EXPORTED_PDF)
 # A lobby build in the shape `pnpm build` leaves: one shell, one bootstrap,
-# one asset under `_app/`.
+# one asset under `_app/` that holds the route announcer's template.
 LOBBY_BUILD: Final = _FIXTURES / "lobby_build"
 A_LOBBY_ASSET: Final = "/_app/immutable/entry/start.js"
-LOBBY_SHELL: Final = LobbyShell.read(LOBBY_BUILD)
 _BUILT_DECK_COMMIT: Final = "a3f19c2b8d4e5f60718293a4b5c6d7e8f9012345"
 # What this lobby signs a Check connection fingerprint with; no test reads
 # this value, only the fingerprint a real Check response carries.
 _FINGERPRINT_KEY: Final = b"what only this test's lobby signs a fingerprint with"
 USERNAME: Final = "felix"
 NEIGHBOUR: Final = "anna"
+
+
+def theme_on_the_page(page: str) -> str | None:
+    """The `data-theme` of a served page's `<html>`, or None when it names none."""
+    named = re.search(r'<html\b[^>]*?\sdata-theme="([^"]*)"', page)
+    return None if named is None else named.group(1)
 
 
 def account_id_of(username: str) -> str:
@@ -390,7 +397,7 @@ def _admission_of(client: OidcClientConfig) -> AdmissionConfig:
 
 
 def a_lobby_auth(
-    clock: FrozenClock, signing_in: SigningIn, *, preferences: Preferences
+    clock: FrozenClock, signing_in: SigningIn, *, shell: PageShell
 ) -> WebAuth:
     """The host's lobby auth, each part replaceable by the test that proves it.
 
@@ -409,8 +416,7 @@ def a_lobby_auth(
             if signing_in.issuer_calls is None
             else signing_in.issuer_calls,
         ),
-        preferences=preferences,
-        shell=signing_in.shell,
+        shell=shell,
         own_body_readers=signing_in.agent.own_body_readers,
     )
 
@@ -509,7 +515,7 @@ class SigningIn:
     client: OidcClientConfig | None = None
     config: WebAuthConfig | None = None
     decks: DeckOwners | None = None
-    shell: LobbyShell = LOBBY_SHELL
+    lobby_build: Path = LOBBY_BUILD
     agent: AgentFront = A_PLAIN_AGENT_FRONT
 
 
@@ -600,6 +606,9 @@ def a_preferences(
         instance=FakeInstanceSettingsStore(),
         people=FakePersonPreferencesStore() if people is None else people,
     )
+
+
+LOBBY_SHELL: Final = lobby_page_shell(LOBBY_BUILD, a_preferences())
 
 
 def put_a_built_deck(
