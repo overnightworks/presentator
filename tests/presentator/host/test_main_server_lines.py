@@ -5,16 +5,17 @@ import json
 import logging
 import socket
 import threading
-from collections.abc import Generator
+from collections.abc import Callable, Generator
 from contextlib import closing, contextmanager
 from http import HTTPStatus
 from importlib.resources import files
 from typing import override
 
 import pytest
-from logline.testing import LogLine, LogStream, captured
+from logline.testing import LogLine, LogStream, captured, parse_lines
 from starlette.types import Receive, Scope, Send
 from uvicorn.config import STARTUP_FAILURE
+from webauth.people import PEOPLE_PATH_PREFIX
 
 from presentator.api.copresenter import OpenTalks
 from presentator.api.health import Stopping
@@ -251,3 +252,26 @@ def test_a_start_that_cannot_listen_ends_in_one_coded_bind_line_and_no_ready_lin
     assert not logged.events("process.ready")
     assert host not in logged.text()
     assert f":{port}" not in logged.text()
+
+
+@pytest.mark.usefixtures("json_logging")
+def test_the_server_logs_no_request_path(
+    main_without_serving: Callable[[], None], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """PE-30: a path under the admin prefix carries a subject; no log line may."""
+    main_without_serving()
+    server_log = logging.getLogger("uvicorn.error")
+
+    # The rejected handshake, as the server writes it.
+    server_log.info(
+        '%s - "WebSocket %s" 403', "127.0.0.1", f"{PEOPLE_PATH_PREFIX}subject-id"
+    )
+    # A line that must still reach the log, so an empty log proves nothing;
+    # logline names a record it does not know without keeping its text.
+    server_log.error("server_part.failed")
+
+    assert [
+        line["event"]
+        for line in parse_lines(capsys.readouterr().out)
+        if line["logger"] == "uvicorn.error"
+    ] == ["uvicorn.unknown_record"]

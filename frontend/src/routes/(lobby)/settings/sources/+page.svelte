@@ -108,7 +108,7 @@
 							href={resolve('/(lobby)/settings/sources/[name]', { name: source.name })}
 							>{source.name}</a
 						>
-						<code>{source.url}</code>
+						<code class="as-typed">{source.url}</code>
 						{#if source.reasoned !== null}<span class="reason">{source.reasoned}</span>{/if}
 					</td>
 					<td class="access">{#if source.access !== null}{source.access}{/if}</td>

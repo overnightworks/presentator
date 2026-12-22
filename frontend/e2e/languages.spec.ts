@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { assertRenderPass, standardSizes } from 'overnightworks-design/testing';
 
+import { templates } from '../src/lib/words/templates.ts';
 import { type Person, expect, test } from './person.ts';
 import { minutesAgo, NOW, wordsOf, type Words } from './scenario.ts';
 import { OWN_SOURCE, ownSourceName, sourceAddress, SOURCES_LIST, NEW_ADDRESS } from './sources.ts';
@@ -18,6 +19,9 @@ const admin: Person = {
 	source: OWN_SOURCE,
 	decks: [{ state: 'ready', title: DECK_TITLE, changed_at: minutesAgo(180), built_at: minutesAgo(12) }]
 };
+
+// What a person typed or what a source uploaded: deck and source names, slugs, addresses and commits, marked as-typed in the pages.
+const USER_CONTENT = ['.as-typed'];
 
 // The refusal boards answer 403 by design, and the browser logs that for the document itself.
 const REFUSALS = ['/login/login-failed', '/login/no-access'];
@@ -42,7 +46,7 @@ async function rendersWell(
 ) {
 	await ready();
 
-	await assertRenderPass(page, { language, keys: Object.keys(words) });
+	await assertRenderPass(page, { language, keys: Object.keys(words), words: templates, userContent: USER_CONTENT });
 	expect(problems).toEqual([]);
 }
 

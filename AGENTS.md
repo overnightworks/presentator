@@ -5,7 +5,7 @@
 - `uv run --locked pytest <module or -k expression>` from the root: runs the Python tests; run one module, CI runs the rest. A test that needs Postgres or Redis finds the server in `PRESENTATOR_TEST_POSTGRES_URL` or `PRESENTATOR_TEST_REDIS_URL` ([configuration](docs/configuration.md)) and fails without it.
 - `pnpm exec vitest run <file>` from `packages/slidev/` or `frontend/`: runs one front-end test file; needs `pnpm install --frozen-lockfile` there first.
 - `uv run --locked ruff check` and `uv run --locked ruff format --check` from the root: lint and format.
-- `uv run --locked pyright` and `uv run --locked vulture` from the root: types and dead code.
+- `uv run --locked pyright` from the root: types.
 - `uv run --locked python scripts/check_catalog_purity.py` from the root: finds literal page text.
 - `pnpm lint` and `pnpm check` from `frontend/`: lint and types of the lobby pages.
 - `uv run --locked design-catalogs` from the root, and `uv run --locked --project ../.. design-catalogs` from `packages/slidev/`: write the words of the lobby and of the overlay from their catalogs; `--check` holds them current.

@@ -19,6 +19,8 @@ _SUBPROCESS_SECONDS = 60
 _FURTHER = "nl"
 _FURTHER_VOICE_VARIABLE = f"PRESENTATOR_SPEECH_VOICES__{_FURTHER.upper()}"
 
+pytestmark = pytest.mark.integration
+
 
 def _words_with_a_further_language(project: Path) -> Path:
     """The words module the generator writes from the catalogs plus a Dutch one."""

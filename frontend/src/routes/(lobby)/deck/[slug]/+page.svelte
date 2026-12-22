@@ -29,14 +29,14 @@
 	{@const attempt = deck.attempt}
 	<a class="back" href={home}>{words['deck.back']}</a>
 	<h1><span class="as-typed">{deck.title}</span></h1>
-	<code>{deck.slug}</code>
+	<code class="as-typed">{deck.slug}</code>
 	<section class="status">
 		<h2>{words['deck.status']}</h2>
 		<div class="meta">
 			<span class="state" data-state={deck.state}><i></i>{stateWords(words)[deck.state]}</span>
 			<span>
-				{#if deck.source}<code>{deck.source}</code>{/if}
-				<code>{deck.commit}</code>
+				{#if deck.source}<code class="as-typed">{deck.source}</code>{/if}
+				<code class="as-typed">{deck.commit}</code>
 			</span>
 			{#if deck.built_at}
 				<span>{words['deck.built']({ age: ageInWords(deck.built_at, Date.now(), tag) })}</span>
@@ -55,7 +55,7 @@
 			<div>
 				{#if deck.state === 'building'}
 					<p>
-						<code>{attempt.commit}</code>
+						<code class="as-typed">{attempt.commit}</code>
 						{words['deck.buildingFor']({
 							age: durationInWords(attempt.started_at, Date.now(), tag)
 						})}
@@ -64,7 +64,7 @@
 				{:else}
 					<p>
 						<b>{words['deck.attemptLabel']}</b>
-						<code>{attempt.commit}</code>
+						<code class="as-typed">{attempt.commit}</code>
 						{ageInWords(attempt.started_at, Date.now(), tag)}
 					</p>
 					{#if failure === null}

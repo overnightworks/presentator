@@ -173,7 +173,7 @@
 <a class="back" href={resolve('/(lobby)/settings/sources')}>{words['source.back']}</a>
 <h1><span class="as-typed">{source.name}</span></h1>
 <div class="meta">
-	<code>{source.url}</code>
+	<code class="as-typed">{source.url}</code>
 	{#if source.folder !== ''}
 		<span><b>{words['source.folder']}</b>{source.folder}</span>
 	{/if}
@@ -352,7 +352,7 @@
 			{#each source.decks as deck (deck.slug)}
 				<a class="chip" href={resolve('/(lobby)/deck/[slug]', { slug: deck.slug })}>
 					<b class="as-typed">{deck.title}</b>
-					<code>{deck.slug}</code>
+					<code class="as-typed">{deck.slug}</code>
 				</a>
 			{/each}
 		</div>

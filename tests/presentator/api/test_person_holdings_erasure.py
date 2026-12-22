@@ -1,7 +1,5 @@
 """`DELETE /api/admin/people/{subject}`: the gate, the lock and the kinds."""
 
-import logging
-from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from http import HTTPStatus
@@ -9,7 +7,6 @@ from http import HTTPStatus
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from logline.testing import parse_lines
 from webauth.people import PEOPLE_PATH_PREFIX
 from webauth.testing import FakeIssuer
 
@@ -49,8 +46,6 @@ from tests.support.lobby_app import (
     behind_the_front,
 )
 from tests.support.sign_in_support import AccessTokenClaims, an_access_token, an_issuer
-
-pytestmark = pytest.mark.usefixtures("redis_environment")
 
 HAL = "hal-client"
 A_SECOND_CLIENT = "hal-second-client"
@@ -440,26 +435,3 @@ def test_the_talk_host_serves_no_such_route() -> None:
 
     assert answer.status_code != HTTPStatus.OK
     assert scene.state() == before
-
-
-@pytest.mark.usefixtures("json_logging")
-def test_the_server_logs_no_request_path(
-    main_without_serving: Callable[[], None], capsys: pytest.CaptureFixture[str]
-) -> None:
-    """PE-30: a path under the admin prefix carries a subject; no log line may."""
-    main_without_serving()
-    server_log = logging.getLogger("uvicorn.error")
-
-    # The rejected handshake, as the server writes it.
-    server_log.info(
-        '%s - "WebSocket %s" 403', "127.0.0.1", f"{PEOPLE_PATH_PREFIX}subject-id"
-    )
-    # A line that must still reach the log, so an empty log proves nothing;
-    # logline names a record it does not know without keeping its text.
-    server_log.error("server_part.failed")
-
-    assert [
-        line["event"]
-        for line in parse_lines(capsys.readouterr().out)
-        if line["logger"] == "uvicorn.error"
-    ] == ["uvicorn.unknown_record"]
