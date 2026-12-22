@@ -60,6 +60,18 @@ source's removal names, and DK-12.
   session of one host is no session at the other. The host name stays in
   configuration.
 
+## The talk's windows
+
+Decided by presentator's head.
+
+- DK-21: A projector or presenter window opened while another window of the
+  same talk is open joins it: it shows that window's slide and clicks and moves
+  none by appearing. A presenter window opened at the address of a slide after
+  the first leads the others there instead.
+
+More on DK-21: With no other window open, a window starts at its address. A
+window that reloads keeps its own position.
+
 ## How long a deck and its build stay
 
 Ruled by the operator.
