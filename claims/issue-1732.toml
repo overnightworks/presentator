@@ -1,0 +1,7 @@
+claim_id = "a28496fed25a4f9c8a2ba608b470ff2a"
+agent = "Claude 02a78dc8-3415-4ee3-ad7e-c9909d5ec73c"
+role = "builder"
+base = "18677f718b2f6e74d722fcbb2f8f257fe6c0ff02"
+branch = "claude/issue-1732-the-agent-front-says-whether-its-caller"
+scope = ["src/presentator/agent/mcp.py", "tests/presentator/agent/test_mcp_front.py"]
+opened_commit = "3d350505b510a1f8cd3a0b7b42f24bf7785c538f"
