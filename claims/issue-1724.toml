@@ -1,7 +1,0 @@
-claim_id = "c946f7ea034f406b87f2e1d98e5cc269"
-agent = "Claude 02a78dc8-3415-4ee3-ad7e-c9909d5ec73c"
-role = "builder"
-base = "7179369a56db26f2f1e318c47e594e6622f523bb"
-branch = "claude/issue-1724-logline-v1-23-0"
-scope = ["pyproject.toml", "tests/presentator/host/test_main_process_lines.py", "uv.lock"]
-opened_commit = "2dc34db90af8a976dfc6282527a52a82835455c2"
