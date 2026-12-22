@@ -8,6 +8,7 @@ from typing import Literal, Protocol, override
 from pydantic import SecretStr
 from webauth.ports import (
     AccountKind,
+    AccountTheme,
     AuditSink,
     SessionRecordStore,
     SignInTransaction,
@@ -89,6 +90,7 @@ class _RememberingSessions(SingleProcessSessionStore):
         refresh_token: SecretStr | None,
         id_token: SecretStr | None,
         account_language: str | None,
+        account_theme: AccountTheme | None,
     ) -> StoredSession:
         self.session_ids[session_id] = None
         return super().create(
@@ -99,6 +101,7 @@ class _RememberingSessions(SingleProcessSessionStore):
             refresh_token=refresh_token,
             id_token=id_token,
             account_language=account_language,
+            account_theme=account_theme,
         )
 
 

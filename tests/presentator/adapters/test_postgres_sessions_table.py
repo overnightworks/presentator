@@ -1,6 +1,6 @@
 """The sessions table is the shape webauth's Postgres extra publishes, and only that."""
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -29,6 +29,13 @@ _THE_OLD_SHAPE = (
     "INSERT INTO sessions (id, user_id, created_at, expires_at, refresh_token)"
     " VALUES ('old-session-id', 'u1', now(), now() + interval '1 hour', 'rt')"
 )
+_A_LIVE_SESSION = "the-id-a-cookie-has-held-since-before-the-theme"
+_A_LIVE_SESSION_ROW = text(
+    "INSERT INTO sessions (id_hash, account_id, created_at, expires_at,"
+    " refresh_token, id_token, account_language)"
+    " VALUES (:id_hash, 'u1', now(), now() + interval '1 hour', 'rt', 'it', 'de')"
+)
+_AN_ADA_ROW = "INSERT INTO users (id, username, role) VALUES ('u1', 'ada', 'admin')"
 
 
 def _only_the_sessions_table(
@@ -48,7 +55,7 @@ def database_before_the_extra() -> Iterator[Engine]:
     with database_at(
         "0004",
         rows=(
-            "INSERT INTO users (id, username, role) VALUES ('u1', 'ada', 'admin')",
+            _AN_ADA_ROW,
             (
                 "INSERT INTO host_key_pins (host, public_key)"
                 " VALUES ('git.example', 'ssh-ed25519 A')"
@@ -59,12 +66,28 @@ def database_before_the_extra() -> Iterator[Engine]:
         yield engine
 
 
-def _rows_of(engine: Engine, tables: tuple[str, ...]) -> dict[str, Sequence[object]]:
+@pytest.fixture
+def database_before_the_theme_column() -> Iterator[Engine]:
+    """A database one revision before `account_theme`, holding a live session."""
+    with database_at("0006", rows=(_AN_ADA_ROW,)) as engine:
+        with engine.begin() as connection:
+            connection.execute(
+                _A_LIVE_SESSION_ROW, {"id_hash": stored_key(_A_LIVE_SESSION)}
+            )
+        yield engine
+
+
+def _rows_of(
+    engine: Engine, tables: tuple[str, ...]
+) -> dict[str, list[tuple[object, ...]]]:
     with engine.connect() as connection:
         return {
-            table: connection.execute(
-                select(literal_column("*", Text)).select_from(sql_table(table))
-            ).all()
+            table: [
+                tuple(row)
+                for row in connection.execute(
+                    select(literal_column("*", Text)).select_from(sql_table(table))
+                )
+            ]
             for table in tables
         }
 
@@ -111,6 +134,23 @@ def test_migrating_over_live_sessions_ends_every_one_and_keeps_every_other_row(
     assert _rows_of(database_before_the_extra, _KEPT_TABLES) == kept_before
 
 
+def test_a_session_from_before_the_theme_column_stays_signed_in_with_no_theme(
+    database_before_the_theme_column: Engine,
+) -> None:
+    engine = database_before_the_theme_column
+    before = _rows_of(engine, ("sessions",))["sessions"]
+
+    migrate(engine)
+    migrated = _rows_of(engine, ("sessions",))
+    migrate(engine)
+
+    assert migrated == {"sessions": [(*row, None) for row in before]}
+    assert _rows_of(engine, ("sessions",)) == migrated
+    record = PostgresSessions(engine).load(_A_LIVE_SESSION)
+    assert record is not None
+    assert (record.user.id, record.account_theme) == ("u1", None)
+
+
 def test_removing_a_users_row_takes_its_sessions_and_leaves_another_accounts(
     engine: Engine,
 ) -> None:
@@ -126,6 +166,7 @@ def test_removing_a_users_row_takes_its_sessions_and_leaves_another_accounts(
             refresh_token=None,
             id_token=None,
             account_language=None,
+            account_theme=None,
         )
 
     with engine.begin() as connection:

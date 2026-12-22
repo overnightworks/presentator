@@ -113,6 +113,7 @@ def an_instance(
             refresh_token=None,
             id_token=SecretStr("an-id-token"),
             account_language=None,
+            account_theme=None,
         )
         resolved.key_drafts.mint(person.id, at=clock.now())
     preferences = FakePersonPreferencesStore(
