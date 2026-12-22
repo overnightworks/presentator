@@ -153,13 +153,19 @@ it('joins a presenter window opened again at the bare presenter address to the s
 })
 
 it('gives a new window the presenter window\'s position, not that of a slide window moved with its own keys', async () => {
-  await withTalk(async ({ slide, open }) => {
-    await step(slide, 'ArrowLeft')
+  await withRoom(async (open) => {
+    // the slide window opens first, so a new window hears its answer before the presenter's
+    const slide = await open('/2')
+    const presenter = await open('/presenter/')
+    await standsAt(presenter, '/presenter/2')
+    await step(presenter)
     await standsAt(slide, '/2?clicks=1')
+    await step(slide, 'ArrowLeft')
+    await standsAt(slide, '/2')
 
     const late = await open('/')
 
-    await standsAt(late, '/2?clicks=2')
+    await standsAt(late, '/2?clicks=1')
   })
 })
 

@@ -2,7 +2,7 @@ diff --git a/setup/root.ts b/setup/root.ts
 index 41a28abc07312f8975bfb1c402d1cf4423181af8..3c2071c0c835323ba25ec1c36492053d4a4d24d1 100644
 --- a/setup/root.ts
 +++ b/setup/root.ts
-@@ -56,8 +56,10 @@ export default function setupRoot() {
+@@ -56,8 +56,11 @@ export default function setupRoot() {
  
    usePrintStyles()
  
@@ -10,12 +10,13 @@ index 41a28abc07312f8975bfb1c402d1cf4423181af8..3c2071c0c835323ba25ec1c36492053d
 -  initDrawingState(`${slidesTitle} - drawings`)
 +  // every talk has one origin and two may have one title, so the deck's address tells them apart
 +  const talk = `${import.meta.env.BASE_URL} ${slidesTitle}`
++  const sharedChannel = `${talk} - shared`
 +
 +  initDrawingState(`${talk} - drawings`)
  
    const id = `${location.origin}_${makeId()}`
    const syncType = computed(() => isPresenter.value ? 'presenter' : 'viewer')
-@@ -69,6 +71,10 @@ export default function setupRoot() {
+@@ -69,6 +72,10 @@ export default function setupRoot() {
    let pending: { page: number, clicks: number } | undefined
    // Suppress sends and incoming patches until initial load settles.
    let loading = true
@@ -26,7 +27,7 @@ index 41a28abc07312f8975bfb1c402d1cf4423181af8..3c2071c0c835323ba25ec1c36492053d
  
    function canSend() {
      const shouldSend = isPresenter.value
-@@ -156,7 +162,7 @@ export default function setupRoot() {
+@@ -156,7 +163,7 @@ export default function setupRoot() {
      return enabled && hasPrimarySlide.value && !isPrintMode.value
    }
  
@@ -35,7 +36,7 @@ index 41a28abc07312f8975bfb1c402d1cf4423181af8..3c2071c0c835323ba25ec1c36492053d
      const target = { page: +state.page, clicks: +state.clicks || 0 }
      followed = pending = target
      hmrSkipTransition.value = false
-@@ -175,38 +181,103 @@ export default function setupRoot() {
+@@ -175,38 +182,103 @@ export default function setupRoot() {
        })
    }
  
@@ -114,7 +115,7 @@ index 41a28abc07312f8975bfb1c402d1cf4423181af8..3c2071c0c835323ba25ec1c36492053d
 +      // sends the whole shared state, its pointer on mount included, so its channel opens
 +      // only once the state holds the position.
 +      if (!isPresenter.value)
-+        initSharedState(`${talk} - shared`)
++        initSharedState(sharedChannel)
 +      let lead: Pick<SharedState, 'page' | 'clicks'> | undefined
 +      if (arrivals && joins && canReceive()) {
 +        const answer = await askOpenWindows(arrivals)
@@ -127,7 +128,7 @@ index 41a28abc07312f8975bfb1c402d1cf4423181af8..3c2071c0c835323ba25ec1c36492053d
 +          patch('page', taken.page)
 +          patch('clicks', taken.clicks)
 +        }
-+        initSharedState(`${talk} - shared`)
++        initSharedState(sharedChannel)
 +      }
 +      loading = false
 +      const takesServerPosition = __SLIDEV_HAS_SERVER__ && +sharedState.page > 0 && (reloaded || Boolean(from && !from.params.no))
