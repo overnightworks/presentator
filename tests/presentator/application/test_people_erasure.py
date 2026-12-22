@@ -419,7 +419,8 @@ def test_a_count_that_moves_under_the_hold_fails_loud_instead_of_skipping() -> N
     runs = _RunsThatGrowWhenRead()
     instance = an_instance(fakes=DecksFakes(source_runs=runs))
 
-    with pytest.raises(RuntimeError, match="changed under the refresh lock"):
+    message = f"^source {source_key_of('talks-id')} changed under the refresh lock$"
+    with pytest.raises(RuntimeError, match=message):
         erased(instance.people, THE_PERSON.id)
 
     assert instance.users.get(THE_PERSON.id) is not None
@@ -444,5 +445,7 @@ def test_a_source_that_vanishes_before_it_is_counted_fails_loud() -> None:
     instance = an_instance(source_store=sources)
     sources.listings_left = 1
 
-    with pytest.raises(RuntimeError, match="vanished while the person was counted"):
+    key = source_key_of("decks-id")
+    message = f"^source {key} vanished while the person was counted$"
+    with pytest.raises(RuntimeError, match=message):
         instance.people.census(THE_PERSON.id)
