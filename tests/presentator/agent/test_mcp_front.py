@@ -499,13 +499,7 @@ def test_an_admin_persons_bearer_beside_a_members_cookie_never_opens_an_admin_ro
 ) -> None:
     """The settings are admin-only: the member is refused, the bearer ignored."""
     with a_world(engine, token_clients=token_clients) as world:
-        admin_browser = world.scene.browser()
-        assert world.scene.sign_in(
-            admin_browser, subject=World.ADMIN, username="root", groups=ADMIN
-        )
-        bearer = world.bearer(
-            subject=World.ADMIN, groups=[*ADMIN, str(A_REALM.mcp_group)]
-        )
+        bearer = an_admins_agents_client(world)
 
         answer = world.felix.get(SETTINGS_PATH, headers={**bearer, **World.JSON})
 
