@@ -637,7 +637,7 @@ def test_a_failed_cell_prints_the_node_events_and_images_and_the_runner_disk_use
 
 
 def a_failed_end(refusal: Predicate | None) -> Document:
-    return twin_answer(refusal, terminated_state(1, message="plant failed: x"))
+    return twin_answer(refusal, terminated_state(1, message="plant.failed: x"))
 
 
 def an_unterminated_end(_refusal: Predicate | None) -> Document:
@@ -698,7 +698,7 @@ def test_a_failed_plant_prints_the_end_of_its_message(
     fixture = make_fixture(World(outcomes={residue: a_failed_end(refusal)}))
     with pytest.raises(SystemExit):
         fixture.drive()
-    assert f"cell 9: {residue}: message: plant failed: x" in capsys.readouterr().out
+    assert f"cell 9: {residue}: message: plant.failed: x" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("refusal", [Predicate.SCRATCH, Predicate.ALONE])
