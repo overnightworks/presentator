@@ -21,19 +21,27 @@ const deckFixture = fileURLToPath(new URL('./fixtures/two-window-deck.md', impor
 // deck is served under another name, as the talk host is.
 const TALK_HOST = 'talk.test'
 
+// A second talk on the same host: the same deck, built for another address.
+const OTHER_TALK = '/other-talk'
+
 let buildDirectory = ''
+let otherBuildDirectory = ''
 let deck: Awaited<ReturnType<typeof createOverlayDeckServer>>
 let talkOrigin = ''
 
 beforeAll(async () => {
   buildDirectory = await buildAddonDeck('/', deckFixture)
-  deck = await createOverlayDeckServer(buildDirectory)
+  otherBuildDirectory = await buildAddonDeck(`${OTHER_TALK}/`, deckFixture)
+  deck = await createOverlayDeckServer(buildDirectory, {
+    alsoServing: [{ directory: otherBuildDirectory, basePath: OTHER_TALK }],
+  })
   talkOrigin = `http://${TALK_HOST}:${new URL(deck.origin).port}`
-}, 60_000)
+}, 120_000)
 
 afterAll(async () => {
   await deck.close()
   await rm(buildDirectory, { recursive: true, force: true })
+  await rm(otherBuildDirectory, { recursive: true, force: true })
 })
 
 // The slide and the click a window stands on, as its address names them.
@@ -175,5 +183,17 @@ it('starts a window opened alone at its address', async () => {
     await standsAt(presenter, '/presenter/2?clicks=1')
 
     expect(visited).toEqual([])
+  })
+})
+
+it('starts a window of another talk with the same title at its address', async () => {
+  await withTalk(async ({ open }) => {
+    const other = await open(`${OTHER_TALK}/1`)
+
+    // A window answers only once it has arrived, so joining it proves it has.
+    const presenter = await open(`${OTHER_TALK}/presenter/`)
+    await standsAt(presenter, `${OTHER_TALK}/presenter/1`)
+
+    expect(positionOf(other.url())).toBe(`${OTHER_TALK}/1`)
   })
 })
