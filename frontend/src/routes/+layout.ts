@@ -1,5 +1,4 @@
 import { loadKitWords } from 'overnightworks-design';
-import '#lib/languages.ts';
 import { readSession } from '#lib/api/session.ts';
 import { loadWords } from '#lib/words/index.ts';
 import type { LayoutLoad } from './$types';
