@@ -179,7 +179,7 @@ it('DK-23: leads the other windows from a presenter window opened at a later sli
   })
 })
 
-it('starts a window opened alone at its address', async () => {
+it('DK-21: starts a window opened alone at its address and joins the next one to it', async () => {
   await withRoom(async (open) => {
     const alone = await open('/2?clicks=1')
     const visited = positionsVisitedBy(alone)
