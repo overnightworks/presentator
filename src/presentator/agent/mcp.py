@@ -12,6 +12,7 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
+from agents.mcp_server import Caller
 from agents.mcp_server.person import McpPersonFront
 from agents.mcp_server.routes import RouteTools, route_tools
 from agents.mcp_wire import MCP_ENDPOINT_PATH
@@ -94,10 +95,13 @@ def install_mcp_front(lobby: FastAPI, front: McpFront) -> ProtectedResource:
     """
     tools = marked_tools(lobby, trusted_proxies=front.trusted_proxies)
 
-    def person_of(scope: Scope) -> Principal:
+    def person_of(scope: Scope) -> Caller:
+        person = resource_person(HTTPConnection(scope))
         # The identity store keys an account by the issuer's `sub`, which is the id.
-        return Principal(
-            iss=front.issuer, sub=resource_person(HTTPConnection(scope)).id
+        # webauth sets `agent` exactly for a token of the realm's agent group.
+        return Caller(
+            Principal(iss=front.issuer, sub=person.id),
+            agent_account=person.agent is not None,
         )
 
     person_front = McpPersonFront(tools.tools, resolve_person=person_of)
