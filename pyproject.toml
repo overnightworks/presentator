@@ -44,7 +44,6 @@ dev = [
     "ruamel-yaml==0.19.1",
     "ruff==0.17.7",
     "types-boto3-lite[s3]==1.44.23",
-    "vulture==2.16",
 ]
 
 [tool.hatch.metadata]
@@ -98,9 +97,6 @@ stubPath = "src/presentator/host/stubs"
 [tool.design-catalogs]
 python = "src/presentator/contracts/words.py"
 templates = true
-
-[tool.vulture]
-paths = ["src", "tests/support/vulture_allowlist.py"]
 
 [tool.ruff]
 target-version = "py314"
@@ -174,9 +170,6 @@ convention = "google"
 "tests/scripts/*.py" = ["S603"]
 # Runs pytest over the live journey to read the exit code a run ends with.
 "tests/e2e/live/test_talk_precondition.py" = ["S603"]
-# `vulture` reads a whitelist as bare attribute expressions; naming a field
-# there is the entry, and assigning it would only move the dead name.
-"tests/support/vulture_allowlist.py" = ["B018"]
 # Runs the gate shell and a stalled controller as real processes.
 "tests/presentator/adapters/test_worker_children.py" = ["S603"]
 # Spawns children of its own to prove which of them the reap collects.

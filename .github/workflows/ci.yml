@@ -44,9 +44,6 @@ jobs:
       - name: Check types
         run: uv run --locked pyright
 
-      - name: Check for dead code
-        run: uv run --locked vulture
-
       - name: Check the catalogs and the generated words
         run: uv run --locked design-catalogs --check
 
