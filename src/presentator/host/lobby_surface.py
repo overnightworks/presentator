@@ -91,10 +91,8 @@ def lobby_shell(settings: Settings, preferences: Preferences) -> PageShell:
     try:
         return lobby_page_shell(settings.lobby_build, preferences)
     except PageBuildError as refused:
-        message = (
-            f"{settings.lobby_build} holds no lobby build this host can serve "
-            f"({refused}): run `pnpm build` in frontend/"
-        )
+        unusable = f"{settings.lobby_build} holds no lobby build this host can serve"
+        message = f"{unusable} ({refused}): run `pnpm build` in frontend/"
         raise cannot_start(message, variables=(variable_of("lobby_build"),)) from None
 
 
