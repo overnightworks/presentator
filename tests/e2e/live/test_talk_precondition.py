@@ -10,6 +10,7 @@ import pytest
 from playwright.sync_api import BrowserContext, Error
 
 from presentator.contracts.decks import DeckState
+from tests.e2e.live import test_live_journey as journey
 from tests.support.live_rounds import RequestTally
 from tests.support.live_talk import PreconditionMissing, deck_counts, found_talk
 
@@ -27,8 +28,17 @@ class _Context:
             raise reply
         return reply
 
+    def new_page(self) -> SimpleNamespace:
+        """A page whose host does not answer; the error names the address."""
+
+        def goto(url: str, **_waits: object) -> None:
+            message = f"Page.goto: net::ERR_CONNECTION_REFUSED at {url}"
+            raise Error(message)
+
+        return SimpleNamespace(goto=goto)
+
     def as_browser_context(self) -> BrowserContext:
-        """This stand-in where the journey expects a context; it answers `get` alone."""
+        """This stand-in where the journey expects a context."""
         return cast("BrowserContext", self)
 
 
@@ -101,6 +111,24 @@ def test_a_list_without_a_ready_deck_fails_with_its_counts_for_exit_3() -> None:
     browser_context = context.as_browser_context()
     with pytest.raises(PreconditionMissing, match="decks=1 building=1"):
         found_talk(browser_context, RequestTally(), "https://lobby.example")
+
+
+def test_an_unreached_talk_page_fails_with_its_counts_alone() -> None:
+    context = _Context(
+        [
+            _reply(200, {"decks": [{"state": "ready", "slug": "a"}]}),
+            _reply(200, {"talk": "https://talk.example/deck/a/"}),
+        ]
+    )
+    with pytest.raises(pytest.fail.Exception) as failure:
+        journey.test_lobby_and_talk_hold_round_after_round(
+            context.as_browser_context(),
+            "https://lobby.example",
+            0,
+            lambda _name, _value: None,
+        )
+    assert str(failure.value) == "rounds=0 failed=1 deck-talk-page=0 x1"
+    assert failure.value.__context__ is None
 
 
 def test_a_run_without_its_storage_state_ends_with_exit_4(
