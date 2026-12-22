@@ -21,6 +21,7 @@ from presentator.contracts.decks import (
     SourceRemoval,
     SourceRun,
     UnplacedBuildError,
+    source_key_of,
 )
 from presentator.contracts.people import (
     DeckExport,
@@ -163,7 +164,7 @@ class People:
         self.key_drafts.remove_for_owner(subject)
         refusals = self._every_source_removed(placed)
         if unplaced:
-            named = ", ".join(unplaced)
+            named = ", ".join(map(source_key_of, unplaced))
             message = f"source {named} has a build no run can be placed for"
             raise RuntimeError(message)
         if not refusals:
