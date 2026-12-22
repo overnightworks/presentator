@@ -1,8 +1,0 @@
-claim_id = "2beb420683a44f259d46f4e03aec7ee5"
-agent = "Claude 33aedc0d-47b8-4869-9b50-f0733ad22150"
-role = "builder"
-base = "870611a43f73b7d1e192a6066a058dea5e966b50"
-branch = "dependabot/uv/fleet-8bafcab3e9"
-scope = ["frontend/package.json", "frontend/pnpm-lock.yaml", "packages/slidev/package.json", "packages/slidev/pnpm-lock.yaml", "pyproject.toml", "uv.lock"]
-opened_commit = "6717f45d1849c4c45aa8a27497eb4ee1407137bc"
-whole_reason = "One fleet bump: the Python pins and the design tarball of both front ends move together."
