@@ -1,8 +1,0 @@
-claim_id = "96761570b04a4ed893b66e834a774d89"
-agent = "Claude 33aedc0d-47b8-4869-9b50-f0733ad22150"
-role = "builder"
-base = "b50b667dfafdacfbf202371c12782ae7727d8185"
-branch = "claude/issue-1748-log-lines-name-their-event"
-scope = ["scripts/probe_build_worker/plant_residue.py", "src/presentator/api/copresenter.py", "src/presentator/api/failure_frames.py", "tests/presentator/api/test_failure_frames.py", "tests/scripts/test_probe_build_worker_k3d.py", "tests/scripts/test_probe_build_worker_plant_residue.py"]
-opened_commit = "01fa1ebd06ecd14882a8b21073bb25b7e006fb1d"
-whole_reason = "The three rows of one gate rule, with the caller and the tests that name the changed text."
