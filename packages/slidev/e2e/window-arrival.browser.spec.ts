@@ -54,7 +54,7 @@ async function shown(window: Page) {
   await window.locator('#slide-content h1 >> visible=true').first().waitFor()
 }
 
-// DK-21. A presenter and a slide window of one browser, the talk on the second slide
+// A presenter and a slide window of one browser, the talk on the second slide
 // with two of its clicks shown, and the ways a case opens a further window.
 async function withTalk(scenario: (talk: {
   presenter: Page
@@ -122,7 +122,7 @@ it('keeps the slide window on the slide and clicks of a presenter window that re
   })
 })
 
-it.each(['/', '/1', '/2'])('joins a slide window opened late at %s to the talk and moves no other window', async (address) => {
+it.each(['/', '/1', '/2'])('DK-21: joins a slide window opened late at %s to the talk and moves no other window', async (address) => {
   await withTalk(async ({ presenter, slide, open }) => {
     const presenterVisited = positionsVisitedBy(presenter)
     const slideVisited = positionsVisitedBy(slide)
@@ -138,7 +138,7 @@ it.each(['/', '/1', '/2'])('joins a slide window opened late at %s to the talk a
   })
 })
 
-it('joins a presenter window opened again at the bare presenter address to the slide window', async () => {
+it('DK-21: joins a presenter window opened again at the bare presenter address to the slide window', async () => {
   await withTalk(async ({ presenter, slide, open }) => {
     await presenter.close()
     const visited = positionsVisitedBy(slide)
