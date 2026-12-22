@@ -81,6 +81,30 @@ def _stocked(
     return source_store
 
 
+def _signed_in(
+    users: FakeUserStore,
+    sessions: CountedSessions,
+    fakes: DecksFakes,
+) -> dict[str, str]:
+    """Add both people, each with a session and a key draft; session id by person."""
+    clock = FrozenClock(instant=_NOW)
+    session_ids = {person.id: a_session_id() for person in (THE_PERSON, ANOTHER)}
+    for person in (THE_PERSON, ANOTHER):
+        users.add(person)
+        sessions.create(
+            person.id,
+            session_id=session_ids[person.id],
+            now=clock.now(),
+            expires_at=clock.now() + timedelta(hours=1),
+            refresh_token=None,
+            id_token=SecretStr("an-id-token"),
+            account_language=None,
+            account_theme=None,
+        )
+        fakes.key_drafts.mint(person.id, at=clock.now())
+    return session_ids
+
+
 def an_instance(
     *,
     folders: FakeDeckFolders | None = None,
@@ -101,21 +125,7 @@ def an_instance(
     decks.refresh.refresh()
     users = FakeUserStore()
     sessions = CountedSessions(users.accounts)
-    clock = FrozenClock(instant=_NOW)
-    session_ids = {person.id: a_session_id() for person in (THE_PERSON, ANOTHER)}
-    for person in (THE_PERSON, ANOTHER):
-        users.add(person)
-        sessions.create(
-            person.id,
-            session_id=session_ids[person.id],
-            now=clock.now(),
-            expires_at=clock.now() + timedelta(hours=1),
-            refresh_token=None,
-            id_token=SecretStr("an-id-token"),
-            account_language=None,
-            account_theme=None,
-        )
-        resolved.key_drafts.mint(person.id, at=clock.now())
+    session_ids = _signed_in(users, sessions, resolved)
     preferences = FakePersonPreferencesStore(
         chosen={
             person.id: PersonPreferences(theme=ThemeChoice.DARK)
