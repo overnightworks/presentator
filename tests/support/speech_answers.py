@@ -19,6 +19,7 @@ from speech_client.testing import (
     FakeSpeechService,
     RefusalAnswer,
     Say,
+    Sentence,
     SessionAnswer,
     TakeAudio,
     health_offering,
@@ -201,7 +202,7 @@ def _a_marked_non_json_500() -> RawPeer:
 
 
 def _past_the_speak_cap() -> AudioAnswer:
-    return AudioAnswer(parts=(*AudioAnswer().parts, bytes(_PAST_THE_SPEAK_CAP)))
+    return AudioAnswer(Sentence((*AudioAnswer().parts, bytes(_PAST_THE_SPEAK_CAP))))
 
 
 AN_UNAVAILABLE_REFUSAL: Final = RefusalAnswer(
@@ -224,7 +225,7 @@ SPEAK_FAILURES: Final[dict[str, SpeakAnswer]] = {
     ),
     "marked-refusal": a_marked_refusal(wire.RefusalCode.FORBIDDEN),
     "non-json-500": _a_marked_non_json_500(),
-    "empty-body": AudioAnswer(parts=()),
+    "empty-body": AudioAnswer(Sentence(())),
     "cut-body": A_CUT_WAV,
     "past-the-cap": _past_the_speak_cap(),
 }
