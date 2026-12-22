@@ -51,8 +51,9 @@ def test_a_run_that_holds_writes_its_counts_into_the_report() -> None:
 
 def test_a_failed_run_carries_its_counts_in_the_failure_message() -> None:
     failures = Counter({"talk-session=429": 1, "decks=429": 2})
+    tally = _tally(17)
     with pytest.raises(pytest.fail.Exception) as failure:
-        report(3, failures, _tally(17), 1, lambda _name, _value: None)
+        report(3, failures, tally, 1, lambda _name, _value: None)
     assert str(failure.value) == (
         "rounds=3 failed=1 reconnected=1 decks=429 x2, talk-session=429 x1"
     )
