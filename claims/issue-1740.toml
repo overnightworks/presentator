@@ -1,8 +1,0 @@
-claim_id = "3826f43cc5ad4ee2afef6dc88865b958"
-agent = "Claude 33aedc0d-47b8-4869-9b50-f0733ad22150"
-role = "builder"
-base = "6d041e8f87a5450eab1cbf1853bb89f668174b3c"
-branch = "claude/issue-1740-webauth-v0-61-0"
-scope = ["docs/people.md", "pyproject.toml", "src/presentator/adapters/postgres", "src/presentator/api/person_holdings.py", "tests", "uv.lock"]
-opened_commit = "5513541a92c225f56658f716c56bb669d4efccbb"
-whole_reason = "One Breaking pin move: the column, the store wrapper, the export and the test stores must match the new library in the same change."
