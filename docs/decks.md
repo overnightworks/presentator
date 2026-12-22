@@ -65,8 +65,8 @@ source's removal names, and DK-12.
 Decided by the head.
 
 - DK-21: A projector or presenter window opened while another window of the
-  same talk is open joins it: it shows that window's slide and clicks and moves
-  none by appearing.
+  same talk is open joins it, DK-23 aside: it shows that window's slide and
+  clicks and moves none by appearing.
 - DK-22: Where the open windows stand apart, a joining window takes the
   presenter window's position.
 - DK-23: A presenter window opened at the address of a slide after the first
