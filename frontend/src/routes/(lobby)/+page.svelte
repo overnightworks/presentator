@@ -32,7 +32,7 @@
 					<td><span class="state" data-state={deck.state}><i></i>{states[deck.state]}</span></td>
 					<td>
 						<a class="as-typed" href={resolve('/(lobby)/deck/[slug]', { slug: deck.slug })}>{deck.title}</a>
-						<code>{deck.slug}</code>
+						<code class="as-typed">{deck.slug}</code>
 					</td>
 					<td class="changed">{ageInWords(deck.changed_at, Date.now(), tag)}</td>
 				</tr>
@@ -50,7 +50,7 @@
 			{/if}
 		</p>
 		{#if data.list.source_address}
-			<p><code>{data.list.source_address}</code></p>
+			<p><code class="as-typed">{data.list.source_address}</code></p>
 		{/if}
 	</section>
 {/if}

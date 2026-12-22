@@ -1,0 +1,46 @@
+// Generated from the catalogs by design-catalogs. Do not edit.
+
+export type Template = string | Readonly<Record<string, string>>;
+// prettier-ignore
+export const templates: Readonly<Record<string, Readonly<Record<string, Template>>>> = {
+    "de": {
+        "roomNotice.band": "Dieser Vortrag nutzt einen KI-Co-Presenter. Solange er eingeschaltet ist, wird Gesprochenes lokal in Text umgewandelt und mit den Folien an einen KI-Dienst gesendet. Welcher, steht in der Datenschutzerklärung.",
+        "roomNotice.listening": "KI hört zu",
+        "roomNotice.answering": "KI antwortet",
+        "controls.switch": "AI",
+        "controls.presenterOn": "KI-Co-Presenter an",
+        "controls.presenterOff": "KI-Co-Presenter aus",
+        "controls.home": "Startseite",
+        "controls.notEnabled": "Nicht aktiviert",
+        "controls.signInAgain": "Melde dich erneut an",
+        "controls.busyIn": "Gerade ausgelastet, versuch es in {seconds} s noch einmal",
+        "controls.busySoon": "Gerade ausgelastet, versuch es gleich noch einmal",
+        "controls.budgetUsedUp": "Budget aufgebraucht",
+        "controls.noAnswer": "Keine Antwort",
+        "controls.voiceOffline": "Stimme offline",
+        "controls.hearingNotReady": "Lokale Spracherkennung nicht bereit",
+        "controls.noHearing": "KI hört nicht zu",
+        "controls.unreachable": "Nicht erreichbar",
+        "controls.noSpeech": "Keine Sprachausgabe",
+    },
+    "en": {
+        "roomNotice.band": "This talk uses an AI co-presenter. While it is switched on, speech is converted to text locally and sent with the slides to an AI service. The Datenschutzerklärung (privacy notice) says which one.",
+        "roomNotice.listening": "AI is listening",
+        "roomNotice.answering": "AI is answering",
+        "controls.switch": "AI",
+        "controls.presenterOn": "Presenter on",
+        "controls.presenterOff": "Presenter off",
+        "controls.home": "Home",
+        "controls.notEnabled": "Not enabled",
+        "controls.signInAgain": "Sign in again",
+        "controls.busyIn": "Busy, try again in {seconds} s",
+        "controls.busySoon": "Busy, try again soon",
+        "controls.budgetUsedUp": "Budget used up",
+        "controls.noAnswer": "No answer",
+        "controls.voiceOffline": "Voice offline",
+        "controls.hearingNotReady": "Local hearing not ready",
+        "controls.noHearing": "No hearing",
+        "controls.unreachable": "Unreachable",
+        "controls.noSpeech": "No speech",
+    },
+};

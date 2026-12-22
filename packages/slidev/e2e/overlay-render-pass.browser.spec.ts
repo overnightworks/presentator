@@ -2,6 +2,7 @@ import { assertRenderPass, standardSizes } from 'overnightworks-design/testing'
 import type { Page } from 'playwright-chromium'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { templates } from '../words/templates'
 import {
   closeBrowser,
   openPageIn,
@@ -32,6 +33,8 @@ const scenarioDefaults = {
 }
 afterEach(() => { Object.assign(state, scenarioDefaults) })
 
+// The heard and answer lines show what a person said and what the agent answered, in the utterance's language.
+const USER_CONTENT = ['.line']
 const CONTROLS_ROOT = '.copresenter'
 const NOTICE_ROOT = '.room-notice'
 
@@ -56,7 +59,7 @@ function textLeavingPlacement(selector: string): string[] {
 }
 
 async function expectRendersWell(page: Page, root: string, language: Language, expectedWord: string) {
-  await assertRenderPass(page, { language, keys: Object.keys(wordsOf[language]), root })
+  await assertRenderPass(page, { language, keys: Object.keys(wordsOf[language]), words: templates, userContent: USER_CONTENT, root })
   const shown = await page.locator(root).evaluate((element) => [
     (element as HTMLElement).innerText,
     element.getAttribute('aria-label') ?? '',
