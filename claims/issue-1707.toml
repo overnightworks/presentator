@@ -1,0 +1,8 @@
+claim_id = "453ffc0669174c579919c981882ab48c"
+agent = "Claude 02a78dc8-3415-4ee3-ad7e-c9909d5ec73c"
+role = "builder"
+base = "ffeff7cc6b621b77ee7d4cd0df0b09ad54fb6000"
+branch = "claude/issue-1707-design-v0-51-0"
+scope = [".github/workflows", "frontend/e2e", "frontend/package.json", "frontend/pnpm-lock.yaml", "frontend/src", "packages/slidev/catalogs", "packages/slidev/e2e", "packages/slidev/package.json", "packages/slidev/pnpm-lock.yaml", "packages/slidev/pyproject.toml", "packages/slidev/words", "pyproject.toml", "quality", "src/presentator/contracts/words.py", "tests/presentator/api/test_person_holdings_erasure.py", "tests/presentator/host/test_config_further_language.py", "uv.lock"]
+opened_commit = "2663ad0d537645a0b9e453d0f0ee9b4b16a631dc"
+whole_reason = "The gate accepts the kit's new key only from v0.37.0 and names new findings from the same version, so the two pins, their locks, the regenerated words and the findings go together."
