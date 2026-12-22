@@ -188,12 +188,13 @@ it('starts a window opened alone at its address', async () => {
 
 // The strokes drawn on the slide a window shows.
 function strokesOn(window: Page) {
-  return window.locator('#slide-content svg path >> visible=true').count()
+  // the drawing layer's own paths: a presenter's pointer is a path in the slide window too
+  return window.locator('#slide-content svg.absolute.w-full > path >> visible=true').count()
 }
 
 async function drawStroke(window: Page) {
   await window.bringToFront()
-  await window.keyboard.press('c')
+  await window.getByTitle('Show drawing toolbar').click()
   const slide = (await window.locator('#slide-content').boundingBox())!
   await window.mouse.move(slide.x + slide.width / 4, slide.y + slide.height / 2)
   await window.mouse.down()
