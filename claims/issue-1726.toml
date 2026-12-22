@@ -1,0 +1,8 @@
+claim_id = "35b17922614b40f0bb318ae449a2b9f5"
+agent = "Claude 02a78dc8-3415-4ee3-ad7e-c9909d5ec73c"
+role = "builder"
+base = "9a8c0fa7e56ea8d9b416ed8ca42554bf1e55ed4c"
+branch = "claude/issue-1726-slidev-reload-keeps-slide"
+scope = ["Dockerfile", "packages/slidev"]
+opened_commit = "5a8276455294496b6893f7111af5b48ab0083b9d"
+whole_reason = "The update, the correction and the test that proves it cannot land apart: the update alone breaks a talk."
