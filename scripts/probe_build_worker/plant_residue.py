@@ -49,7 +49,7 @@ def as_build_user(identity: tuple[int, int], plant: Callable[[], object]) -> Non
             become(identity)
             plant()
         except BaseException:
-            LOG.exception("plant failed")
+            LOG.exception("plant.failed")
             os._exit(1)
         os._exit(0)
     _, status = os.waitpid(child, 0)
@@ -68,7 +68,7 @@ def leave_a_sleeping_child(identity: tuple[int, int]) -> None:
             os.close(ready_write)
             signal.pause()
         except BaseException:
-            LOG.exception("plant failed")
+            LOG.exception("plant.failed")
         finally:
             os._exit(1)
     os.close(ready_write)
