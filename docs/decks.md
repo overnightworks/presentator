@@ -62,7 +62,7 @@ source's removal names, and DK-12.
 
 ## The talk's windows
 
-Decided by presentator's head.
+Decided by the head.
 
 - DK-21: A projector or presenter window opened while another window of the
   same talk is open joins it: it shows that window's slide and clicks and moves
