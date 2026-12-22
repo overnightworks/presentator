@@ -211,7 +211,7 @@ async function drawStroke(window: Page) {
   await window.mouse.up()
 }
 
-it('keeps the windows and drawings of two talks with the same title apart', async () => {
+it('DK-21: keeps the windows and drawings of two talks with the same title apart', async () => {
   await withTalk(async ({ presenter, slide, open }) => {
     const other = await open(`${OTHER_TALK}/2`)
     const otherPresenter = await open(`${OTHER_TALK}/presenter/`)
