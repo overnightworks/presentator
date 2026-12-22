@@ -66,9 +66,11 @@ Decided by the head.
 
 - DK-21: A projector or presenter window opened while another window of the
   same talk is open joins it: it shows that window's slide and clicks and moves
-  none by appearing. Where the open windows stand apart, the presenter window's
-  position wins. A presenter window opened at the address of a slide after the
-  first leads the others there instead.
+  none by appearing.
+- DK-22: Where the open windows stand apart, a joining window takes the
+  presenter window's position.
+- DK-23: A presenter window opened at the address of a slide after the first
+  does not join: it leads the other windows there.
 
 More on DK-21: With no other window open, a window starts at its address. A
 window that reloads keeps its own position.

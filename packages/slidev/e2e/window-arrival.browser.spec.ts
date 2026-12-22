@@ -152,7 +152,7 @@ it('DK-21: joins a presenter window opened again at the bare presenter address t
   })
 })
 
-it('gives a new window the presenter window\'s position, not that of a slide window moved with its own keys', async () => {
+it('DK-22: gives a new window the presenter window\'s position, not that of a slide window moved with its own keys', async () => {
   await withRoom(async (open) => {
     // the slide window opens first, so a new window hears its answer before the presenter's
     const slide = await open('/2')
@@ -169,7 +169,7 @@ it('gives a new window the presenter window\'s position, not that of a slide win
   })
 })
 
-it('leads the other windows from a presenter window opened at a later slide', async () => {
+it('DK-23: leads the other windows from a presenter window opened at a later slide', async () => {
   await withTalk(async ({ presenter, slide, open }) => {
     const jumped = await open('/presenter/3')
 
