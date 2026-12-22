@@ -179,14 +179,17 @@ it('DK-23: leads the other windows from a presenter window opened at a later sli
   })
 })
 
-it('DK-21: starts a window opened alone at its address and joins the next one to it', async () => {
+it.each([
+  ['a presenter window', '/presenter/', '/presenter/2?clicks=1'],
+  ['a second projector window', '/', '/2?clicks=1'],
+])('DK-21: starts a window opened alone at its address and joins %s opened next to it', async (_, address, position) => {
   await withRoom(async (open) => {
     const alone = await open('/2?clicks=1')
     const visited = positionsVisitedBy(alone)
 
     // A window answers only once it has arrived, so joining it proves it has.
-    const presenter = await open('/presenter/')
-    await standsAt(presenter, '/presenter/2?clicks=1')
+    const next = await open(address)
+    await standsAt(next, position)
 
     expect(visited).toEqual([])
   })
