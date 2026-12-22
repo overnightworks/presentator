@@ -10,9 +10,14 @@ import pytest
 from playwright.sync_api import BrowserContext, Error
 
 from presentator.contracts.decks import DeckState
-from tests.e2e.live import test_live_journey as journey
 from tests.support.live_rounds import RequestTally
-from tests.support.live_talk import PreconditionMissing, deck_counts, found_talk
+from tests.support.live_talk import (
+    PreconditionMissing,
+    Talk,
+    deck_counts,
+    found_talk,
+    open_hearing,
+)
 
 _OK = 200
 
@@ -114,19 +119,10 @@ def test_a_list_without_a_ready_deck_fails_with_its_counts_for_exit_3() -> None:
 
 
 def test_an_unreached_talk_page_fails_with_its_counts_alone() -> None:
-    context = _Context(
-        [
-            _reply(200, {"decks": [{"state": "ready", "slug": "a"}]}),
-            _reply(200, {"talk": "https://talk.example/deck/a/"}),
-        ]
-    )
+    context = _Context([])
+    talk = Talk("https://lobby.example", "a", "https://talk.example/deck/a/")
     with pytest.raises(pytest.fail.Exception) as failure:
-        journey.test_lobby_and_talk_hold_round_after_round(
-            context.as_browser_context(),
-            "https://lobby.example",
-            0,
-            lambda _name, _value: None,
-        )
+        open_hearing(context.as_browser_context(), talk, "hear")
     assert str(failure.value) == "rounds=0 failed=1 deck-talk-page=0 x1"
     assert failure.value.__context__ is None
 
