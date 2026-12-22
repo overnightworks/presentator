@@ -1,8 +1,0 @@
-claim_id = "0d9bd4c709494dc98fce6452db1b775b"
-agent = "Claude 02a78dc8-3415-4ee3-ad7e-c9909d5ec73c"
-role = "builder"
-base = "9a8c0fa7e56ea8d9b416ed8ca42554bf1e55ed4c"
-branch = "claude/issue-1679-log-a-short-source-key"
-scope = ["src/presentator/adapters/builds.py", "src/presentator/adapters/decks.py", "src/presentator/application/build_retention.py", "src/presentator/application/deck_take_in.py", "src/presentator/contracts", "tests/presentator"]
-opened_commit = "bde6c80ebc401bece81c83030b3b38248d3acb4b"
-whole_reason = "One key replaces the stored id on every line that names a source; a split would leave lines of one source under two keys."
