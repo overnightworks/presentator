@@ -118,4 +118,6 @@ def test_a_run_without_its_storage_state_ends_with_exit_4(
         text=True,
         check=False,
     )
-    assert run.returncode == pytest.ExitCode.USAGE_ERROR, run.stdout + run.stderr
+    output = run.stdout + run.stderr
+    assert run.returncode == pytest.ExitCode.USAGE_ERROR, output
+    assert "--storage-state names no readable file" in output

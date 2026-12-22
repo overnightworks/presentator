@@ -54,7 +54,7 @@ allow-direct-references = true
 packages = ["src/presentator_gitmirror", "src/presentator"]
 
 [tool.pytest.ini_options]
-# `-m "not live"` leaves the live journeys collected and linted but never run;
+# `-m "not live"` leaves the live journey collected and linted but never run;
 # the live:journeys task passes its own `-m live`, which wins as the last one.
 addopts = "--strict-config --strict-markers --import-mode=importlib --durations=0 --durations-min=1 -m 'not live'"
 markers = [

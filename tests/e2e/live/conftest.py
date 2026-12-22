@@ -14,8 +14,8 @@ USAGE_ERROR = pytest.ExitCode.USAGE_ERROR
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    group = parser.getgroup("live", "live journeys")
-    group.addoption("--origin", help="the origin the journeys read, without a slash")
+    group = parser.getgroup("live", "live journey")
+    group.addoption("--origin", help="the origin the journey reads, without a slash")
     group.addoption(
         "--storage-state",
         help="a Playwright storage state holding the person's cookies",
