@@ -119,10 +119,10 @@ def test_a_list_without_a_ready_deck_fails_with_its_counts_for_exit_3() -> None:
 
 
 def test_an_unreached_talk_page_fails_with_its_counts_alone() -> None:
-    context = _Context([])
+    browser_context = _Context([]).as_browser_context()
     talk = Talk("https://lobby.example", "a", "https://talk.example/deck/a/")
     with pytest.raises(pytest.fail.Exception) as failure:
-        open_hearing(context.as_browser_context(), talk, "hear")
+        open_hearing(browser_context, talk, "hear")
     assert str(failure.value) == "rounds=0 failed=1 deck-talk-page=0 x1"
     assert failure.value.__context__ is None
 
