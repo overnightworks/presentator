@@ -1,16 +1,31 @@
-"""The test person's talk, found for the talk journey from the lobby's deck list."""
+"""The test person's talk for the live journey: found in the deck list and heard."""
 
 from collections import Counter
 from urllib.parse import urlsplit
 
 import pytest
-from playwright.sync_api import APIResponse, BrowserContext
+from playwright.sync_api import APIResponse, BrowserContext, Error, Page
 from webauth.sign_in_routes import SignInPaths
 
 from presentator.contracts.decks import DeckState
 from tests.support.live_rounds import UNANSWERED, RequestTally, answer, fail_run
 
 PRECONDITION_MISSING_EXIT = 3
+
+_SERVICE_RESTART = 1012
+_OPEN = "open"
+
+# A close is reported as its code; a socket the host refuses before accepting
+# closes with 1006.
+_OPEN_HEARING = """(path) => new Promise((resolve) => {
+  const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+  const state = { code: null };
+  window.hearing = state;
+  const socket = new WebSocket(`${scheme}://${location.host}${path}`);
+  socket.onopen = () => resolve('open');
+  socket.onclose = (event) => { state.code = event.code; resolve(String(event.code)); };
+})"""
+_HEARING_CLOSE_CODE = "() => window.hearing.code"
 
 
 class PreconditionMissing(pytest.fail.Exception):
@@ -67,3 +82,47 @@ def found_talk(context: BrowserContext, tally: RequestTally, origin: str) -> Tal
     slug = ready[0]["slug"]
     view = _succeeded(context, tally, "deck", f"{origin}/api/decks/{slug}")
     return Talk(origin, slug, view.json()["talk"])
+
+
+class Hearing:
+    """One open hearing, reopened when a rollout closes it with 1012."""
+
+    def __init__(self, page: Page, path: str) -> None:
+        """Hear on `page` at `path` of its host; no socket is open yet."""
+        self._page = page
+        self._path = path
+        self.reconnects = 0
+
+    def open(self, name: str) -> Counter[str]:
+        """Open the socket and count a failure as `<name>=<close code>`."""
+        reply = self._page.evaluate(_OPEN_HEARING, self._path)
+        return Counter() if reply == _OPEN else Counter([f"{name}={reply}"])
+
+    def hold(self, name: str) -> Counter[str]:
+        """Count a close other than 1012; reopen after a 1012."""
+        code = self._page.evaluate(_HEARING_CLOSE_CODE)
+        if code is None:
+            return Counter()
+        if code != _SERVICE_RESTART:
+            return Counter([f"{name}={code}"])
+        self.reconnects += 1
+        return self.open(name)
+
+
+def open_hearing(context: BrowserContext, talk: Talk, name: str) -> Hearing:
+    """Open the talk page and its hearing; fail the run naming what did not open."""
+    page = context.new_page()
+    unanswered: Counter[str] = Counter()
+    try:
+        page.goto(talk.page, wait_until="networkidle")
+    except Error:
+        unanswered[f"deck-talk-page={UNANSWERED}"] += 1
+    # Raised outside the handler: a chained Playwright error would put the talk
+    # address into the JUnit report.
+    if unanswered:
+        fail_run(0, unanswered)
+    hearing = Hearing(page, talk.hearing)
+    opened = hearing.open(name)
+    if opened:
+        fail_run(0, opened)
+    return hearing
