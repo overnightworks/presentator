@@ -174,6 +174,7 @@ def test_deleting_an_account_ends_its_sessions_and_leaves_the_others(
             refresh_token=None,
             id_token=None,
             account_language=None,
+            account_theme=None,
         )
 
     stores.writes.delete_account("leaver")
@@ -218,6 +219,7 @@ def test_deleting_an_account_cannot_split_a_sign_in_that_has_read_the_account(
                 refresh_token=None,
                 id_token=None,
                 account_language=None,
+                account_theme=None,
             )
     finally:
         deletion.join(timeout=_PATIENCE_SECONDS)
@@ -256,6 +258,7 @@ def _enter_and_raise(writes: PostgresIdentityWrites) -> None:
             refresh_token=None,
             id_token=None,
             account_language=None,
+            account_theme=None,
         )
         entry.audit.account_event(_AN_EVENT)
         raise _RefusedError

@@ -451,6 +451,7 @@ def stored_session_rows(hosts: Hosts) -> list[dict[str, object]]:
             "refresh_token": revealed(session.refresh_token),
             "id_token": revealed(session.id_token),
             "account_language": session.account_language,
+            "account_theme": session.account_theme,
         }
         for session in hosts.held.held_sessions()
     ]

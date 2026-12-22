@@ -50,6 +50,7 @@ class PresentatorHoldings:
         )
         return HeldExport(
             data=data,
+            files=(),
             withheld=tuple(
                 Withheld(kind=kind.value, count=count, reason=WithheldReason.SECRET)
                 for kind, count in exported.secrets_withheld.items()

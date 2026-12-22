@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 from pydantic import SecretStr
 from webauth.people import PEOPLE_PATH_PREFIX
+from webauth.ports import AccountTheme
 from webauth.testing import FakeIssuer
 
 from presentator.application.people import People
@@ -93,6 +94,7 @@ def a_scene() -> Scene:
         refresh_token=SecretStr(_A_REFRESH_WORD),
         id_token=SecretStr(_AN_ID_TOKEN),
         account_language="de",
+        account_theme=AccountTheme.DARK,
     )
     an_offset_instant = (NOW + timedelta(microseconds=123456)).astimezone(
         timezone(timedelta(hours=5, minutes=30))
@@ -158,6 +160,7 @@ def test_every_kind_of_row_is_exported_and_each_secret_kind_counted_withheld() -
         "started_at": {"2026-01-15T09:00:00Z"},
         "expires_at": {"2026-01-15T10:00:00Z"},
         "account_language": {None, "de"},
+        "account_theme": {None, "dark"},
     }
     sources = cast("list[dict[str, object]]", data["sources"])
     assert [
