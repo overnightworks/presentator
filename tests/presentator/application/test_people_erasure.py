@@ -410,7 +410,7 @@ class _RunsThatGrowWhenRead(FakeSourceRunStore):
 
     def recent(self, source_id: str) -> tuple[SourceRun, ...]:
         found = super().recent(source_id)
-        self.recorded.append(self.recorded[0])
+        self.recorded.append(found[0])
         return found
 
 
@@ -419,7 +419,7 @@ def test_a_count_that_moves_under_the_hold_fails_loud_instead_of_skipping() -> N
     runs = _RunsThatGrowWhenRead()
     instance = an_instance(fakes=DecksFakes(source_runs=runs))
 
-    message = f"^source {source_key_of('talks-id')} changed under the refresh lock$"
+    message = f"^source {source_key_of('decks-id')} changed under the refresh lock$"
     with pytest.raises(RuntimeError, match=message):
         erased(instance.people, THE_PERSON.id)
 
