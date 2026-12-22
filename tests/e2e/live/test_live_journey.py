@@ -12,7 +12,7 @@ from collections import Counter
 from collections.abc import Callable
 
 import pytest
-from playwright.sync_api import BrowserContext, Page
+from playwright.sync_api import BrowserContext, Error, Page
 
 from tests.support.live_rounds import (
     SIGNED_OUT,
@@ -114,7 +114,15 @@ def test_lobby_and_talk_hold_round_after_round(
     tally = RequestTally()
     talk = found_talk(context, tally, origin)
     page = context.new_page()
-    page.goto(talk.page, wait_until="networkidle")
+    unanswered: Counter[str] = Counter()
+    try:
+        page.goto(talk.page, wait_until="networkidle")
+    except Error:
+        unanswered[f"deck-talk-page={UNANSWERED}"] += 1
+    # Raised outside the handler: a chained Playwright error would put the talk
+    # address into the JUnit report.
+    if unanswered:
+        fail_run(0, unanswered)
     hearing = _Hearing(page, talk.hearing)
     opened = hearing.open(_STEP_HEARING)
     if opened:
