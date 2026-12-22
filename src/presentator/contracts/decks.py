@@ -509,10 +509,10 @@ class UnplacedBuildError(ValueError):
     """A stored build whose run is no single name under the builds root."""
 
     def __init__(self, source_id: str) -> None:
-        """Name the source whose row carries it, never the value it carries."""
+        """Name the source whose row carries it by its key, never the stored value."""
         self.source_id = source_id
         super().__init__(
-            f"source {source_id} has a build whose run is no single name"
+            f"source {source_key_of(source_id)} has a build whose run is no single name"
             " under the builds root"
         )
 
