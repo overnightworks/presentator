@@ -8,7 +8,12 @@ from typing import override
 
 from pydantic import SecretStr
 from sqlalchemy import Connection, Engine
-from webauth.ports import SessionRecord, SessionRecordStore, SessionSummary
+from webauth.ports import (
+    AccountTheme,
+    SessionRecord,
+    SessionRecordStore,
+    SessionSummary,
+)
 from webauth.postgres import (
     PostgresSessionStore,
     database_errors_as_store_errors,
@@ -44,6 +49,7 @@ class PostgresSessions(SessionRecordStore):
         refresh_token: SecretStr | None,
         id_token: SecretStr | None,
         account_language: str | None,
+        account_theme: AccountTheme | None,
     ) -> SessionRecord:
         """Open the session `session_id`, created at `now`, until `expires_at`."""
         with self._store() as store:
@@ -55,6 +61,7 @@ class PostgresSessions(SessionRecordStore):
                 refresh_token=refresh_token,
                 id_token=id_token,
                 account_language=account_language,
+                account_theme=account_theme,
             )
 
     def load(self, session_id: str) -> SessionRecord | None:
@@ -76,6 +83,16 @@ class PostgresSessions(SessionRecordStore):
         """Replace the token only while the row stands; a deleted session stays gone."""
         with self._store() as store:
             return store.replace_refresh_token(session_id, refresh_token=refresh_token)
+
+    def replace_account_theme(
+        self,
+        session_id: str,
+        *,
+        account_theme: AccountTheme | None,
+    ) -> bool:
+        """Replace the theme only while the row stands; a deleted session stays gone."""
+        with self._store() as store:
+            return store.replace_account_theme(session_id, account_theme=account_theme)
 
     def delete(self, session_id: str) -> None:
         """Delete the row, so logging out cannot be undone with the old cookie."""

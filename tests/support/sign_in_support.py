@@ -18,6 +18,7 @@ from webauth.oidc import (
     TokenRequest,
 )
 from webauth.ports import (
+    AccountTheme,
     SessionRecord,
     SessionRecordStore,
     SessionSummary,
@@ -109,11 +110,15 @@ def the_query_of_signing_in(
     groups: list[str],
     username: str | None,
 ) -> str:
-    """What the issuer sends the browser back with, after `subject` signs in."""
+    """What the issuer sends the browser back with, after `subject` signs in.
+
+    A claim the test gave the account at the issuer stays in its ID token.
+    """
     return issuer.authorize(
         authorization_url,
         subject=subject,
-        claims=_the_claims_of_signing_in(groups, username),
+        claims=issuer.subject_claims[subject]
+        | _the_claims_of_signing_in(groups, username),
     )
 
 
@@ -233,6 +238,7 @@ class SessionsAround(SessionRecordStore):
         refresh_token: SecretStr | None,
         id_token: SecretStr | None,
         account_language: str | None,
+        account_theme: AccountTheme | None,
     ) -> SessionRecord:
         return self.real.create(
             user_id,
@@ -242,6 +248,7 @@ class SessionsAround(SessionRecordStore):
             refresh_token=refresh_token,
             id_token=id_token,
             account_language=account_language,
+            account_theme=account_theme,
         )
 
     @override
@@ -257,6 +264,12 @@ class SessionsAround(SessionRecordStore):
         self, session_id: str, *, refresh_token: SecretStr
     ) -> bool:
         return self.real.replace_refresh_token(session_id, refresh_token=refresh_token)
+
+    @override
+    def replace_account_theme(
+        self, session_id: str, *, account_theme: AccountTheme | None
+    ) -> bool:
+        return self.real.replace_account_theme(session_id, account_theme=account_theme)
 
     @override
     def delete(self, session_id: str) -> None:

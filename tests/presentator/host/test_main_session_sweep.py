@@ -50,6 +50,7 @@ def test_the_sweep_reads_the_clock_on_every_run_and_not_once_at_the_start(
         refresh_token=None,
         id_token=SecretStr("an-id-token"),
         account_language=None,
+        account_theme=None,
     )
 
     asyncio.run(instance.session_sweep.tick())
@@ -95,6 +96,7 @@ def test_the_sweep_runs_while_the_server_serves(
             refresh_token=None,
             id_token=SecretStr("an-id-token"),
             account_language=None,
+            account_theme=None,
         )
         assert deleted_a_session.wait(PATIENCE.total_seconds())
 
@@ -117,6 +119,7 @@ def test_the_sweep_keeps_a_session_ending_this_second_and_deletes_the_one_before
             refresh_token=None,
             id_token=SecretStr("an-id-token"),
             account_language=None,
+            account_theme=None,
         )
         for expires_at in (_STARTED, _STARTED - timedelta(seconds=1))
     )

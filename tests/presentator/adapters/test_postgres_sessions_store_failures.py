@@ -9,7 +9,7 @@ import pytest
 from pydantic import SecretStr
 from sqlalchemy import Engine
 from sqlalchemy.exc import OperationalError
-from webauth.ports import AccountEventKind, SessionRecord
+from webauth.ports import AccountEventKind, AccountTheme, SessionRecord
 
 from presentator.api.auth import LOGOUT_PATH
 from tests.presentator.adapters.support.postgres_scene import a_postgres_scene
@@ -91,6 +91,7 @@ class DiskFailingSessions(SessionsAround):
         refresh_token: SecretStr | None,
         id_token: SecretStr | None,
         account_language: str | None,
+        account_theme: AccountTheme | None,
     ) -> SessionRecord:
         if self.failures:
             raise self.failures.pop()
@@ -102,6 +103,7 @@ class DiskFailingSessions(SessionsAround):
             refresh_token=refresh_token,
             id_token=id_token,
             account_language=account_language,
+            account_theme=account_theme,
         )
 
 

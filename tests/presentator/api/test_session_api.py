@@ -5,6 +5,7 @@ from http import HTTPStatus
 
 import pytest
 from fastapi.testclient import TestClient
+from webauth.ports import AccountTheme
 
 from presentator.api.auth import LOGOUT_PATH, START_SIGN_IN_PATH
 from presentator.api.session_api import SessionView
@@ -116,6 +117,30 @@ def test_a_persons_own_theme_wins_and_no_language_at_all_reads_the_catalog_sourc
     assert body["person"] == {"username": NEIGHBOUR, "role": "user"}
     assert body["theme"] == "dark"
     assert body["language"] == SOURCE_LANGUAGE
+
+
+@pytest.mark.parametrize(
+    ("chosen", "claimed"),
+    [
+        (ThemeChoice.DARK, AccountTheme.LIGHT),
+        (ThemeChoice.LIGHT, AccountTheme.DARK),
+        (ThemeChoice.FOLLOW_SYSTEM, AccountTheme.DARK),
+    ],
+    ids=["chosen dark stands", "chosen light stands", "follow system stands"],
+)
+def test_a_persons_own_theme_wins_over_the_opposite_one_of_their_sign_in(
+    scene: Scene, chosen: ThemeChoice, claimed: AccountTheme
+) -> None:
+    scene.sign_in()
+    choose(scene.lobby, theme=chosen)
+
+    scene.issuer.subject_claims["subject-1"]["theme"] = claimed.value
+    scene.sign_in()
+
+    session = scene.sessions.load(scene.session_id_of())
+    assert session is not None
+    assert session.account_theme is claimed
+    assert scene.lobby.client.get(_SESSION).json()["theme"] == chosen.value
 
 
 def test_an_admin_is_told_apart_by_role() -> None:

@@ -109,6 +109,9 @@ Ruled by the operator.
   sign-in, `null` where the account named none; the language is not withheld.
   webauth writes it.
 
+More on PE-31: Each exported session also carries `account_theme`, the light or
+dark choice stored at its sign-in, `null` where there is none; webauth writes it.
+
 A source address is exported as stored: its authority carries no credential
 part; a secret typed into a path or query is exported as typed.
 
