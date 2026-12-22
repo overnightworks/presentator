@@ -121,8 +121,12 @@ def test_a_persons_own_theme_wins_and_no_language_at_all_reads_the_catalog_sourc
 
 @pytest.mark.parametrize(
     ("chosen", "claimed"),
-    [(ThemeChoice.DARK, AccountTheme.LIGHT), (ThemeChoice.LIGHT, AccountTheme.DARK)],
-    ids=["chosen dark stands", "chosen light stands"],
+    [
+        (ThemeChoice.DARK, AccountTheme.LIGHT),
+        (ThemeChoice.LIGHT, AccountTheme.DARK),
+        (ThemeChoice.FOLLOW_SYSTEM, AccountTheme.DARK),
+    ],
+    ids=["chosen dark stands", "chosen light stands", "follow system stands"],
 )
 def test_a_persons_own_theme_wins_over_the_opposite_one_of_their_sign_in(
     scene: Scene, chosen: ThemeChoice, claimed: AccountTheme
