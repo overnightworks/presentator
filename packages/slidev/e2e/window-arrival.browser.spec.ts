@@ -203,12 +203,13 @@ async function drawStroke(window: Page) {
 
 it('keeps the windows and drawings of two talks with the same title apart', async () => {
   await withTalk(async ({ presenter, slide, open }) => {
-    const other = await open(`${OTHER_TALK}/1`)
+    const other = await open(`${OTHER_TALK}/2`)
     const otherPresenter = await open(`${OTHER_TALK}/presenter/`)
 
-    // the other slide window follows its own presenter, so it arrived at its own address
+    // the other presenter leaves its own address only on an answer, so it has arrived
+    await standsAt(otherPresenter, `${OTHER_TALK}/presenter/2`)
     await step(otherPresenter)
-    await standsAt(other, `${OTHER_TALK}/2`)
+    await standsAt(other, `${OTHER_TALK}/2?clicks=1`)
     await standsAt(presenter, '/presenter/2?clicks=2')
     await standsAt(slide, '/2?clicks=2')
 
@@ -216,7 +217,7 @@ it('keeps the windows and drawings of two talks with the same title apart', asyn
     await expect.poll(() => strokesOn(slide)).toBe(1)
     // messages arrive in order, so a window that follows this step has had the stroke too
     await step(otherPresenter)
-    await standsAt(other, `${OTHER_TALK}/2?clicks=1`)
+    await standsAt(other, `${OTHER_TALK}/2?clicks=2`)
 
     expect(await strokesOn(other)).toBe(0)
   })
