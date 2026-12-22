@@ -667,7 +667,7 @@ describe('presenter controls', () => {
     const overlayBuildDirectory = await buildAddonDeck(base)
     const asked: { said: string, deck: string }[] = []
     const whoDecks: (string | null)[] = []
-    const { server: overlayServer, origin: overlayOrigin, sockets: overlaySockets }
+    const { origin: overlayOrigin, sockets: overlaySockets, close: closeOverlayServer }
       = await createOverlayDeckServer(overlayBuildDirectory, {
         basePath: nested ? base.slice(0, -1) : '',
         onAsk: (said, deck) => asked.push({ said, deck }),
@@ -720,11 +720,7 @@ describe('presenter controls', () => {
         await closeBrowser(browser)
       }
     } finally {
-      for (const socket of overlaySockets) socket.destroy()
-      overlayServer.closeAllConnections()
-      await new Promise<void>((resolve, reject) => {
-        overlayServer.close((error) => (error ? reject(error) : resolve()))
-      })
+      await closeOverlayServer()
       await rm(overlayBuildDirectory, { recursive: true, force: true })
     }
   }, 60_000)
