@@ -186,14 +186,38 @@ it('starts a window opened alone at its address', async () => {
   })
 })
 
-it('starts a window of another talk with the same title at its address', async () => {
-  await withTalk(async ({ open }) => {
+// The strokes drawn on the slide a window shows.
+function strokesOn(window: Page) {
+  return window.locator('#slide-content svg path >> visible=true').count()
+}
+
+async function drawStroke(window: Page) {
+  await window.bringToFront()
+  await window.keyboard.press('c')
+  const slide = (await window.locator('#slide-content').boundingBox())!
+  await window.mouse.move(slide.x + slide.width / 4, slide.y + slide.height / 2)
+  await window.mouse.down()
+  await window.mouse.move(slide.x + slide.width / 2, slide.y + slide.height / 2, { steps: 5 })
+  await window.mouse.up()
+}
+
+it('keeps the windows and drawings of two talks with the same title apart', async () => {
+  await withTalk(async ({ presenter, slide, open }) => {
     const other = await open(`${OTHER_TALK}/1`)
+    const otherPresenter = await open(`${OTHER_TALK}/presenter/`)
 
-    // A window answers only once it has arrived, so joining it proves it has.
-    const presenter = await open(`${OTHER_TALK}/presenter/`)
-    await standsAt(presenter, `${OTHER_TALK}/presenter/1`)
+    // the other slide window follows its own presenter, so it arrived at its own address
+    await step(otherPresenter)
+    await standsAt(other, `${OTHER_TALK}/2`)
+    await standsAt(presenter, '/presenter/2?clicks=2')
+    await standsAt(slide, '/2?clicks=2')
 
-    expect(positionOf(other.url())).toBe(`${OTHER_TALK}/1`)
+    await drawStroke(presenter)
+    await expect.poll(() => strokesOn(slide)).toBe(1)
+    // messages arrive in order, so a window that follows this step has had the stroke too
+    await step(otherPresenter)
+    await standsAt(other, `${OTHER_TALK}/2?clicks=1`)
+
+    expect(await strokesOn(other)).toBe(0)
   })
 })
