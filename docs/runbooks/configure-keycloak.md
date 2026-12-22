@@ -1,48 +1,74 @@
 # Runbook: configure Keycloak for sign-in
 
-Reader: the administrator of the Keycloak realm.
+Symptom: an instance has no Keycloak client yet, or sign-in is wrong: every
+person lands on "No access", a logout ends on a Keycloak error page, a
+sign-out in Keycloak leaves the presentator session standing, or a person's
+agent is refused at `/mcp`. Impact: people or their agents cannot sign in, or a
+session outlives its sign-out until its 12 h cap.
 
-There is no password login and no `/setup`: [sign-in](../sign-in.md) (SI-2).
+Reader: the administrator of the Keycloak realm. There is no password login and
+no `/setup`: [sign-in](../sign-in.md) (SI-2). The platform's realm is declared
+in `infrastructure/keycloak/realm.yaml` of overnightworks/platform, client
+`presentator`: its values live there and change there. The steps say what any
+realm, one of your own included, must hold for presentator.
 
-## Before you start
+## Check
 
-The instance's `PRESENTATOR_PUBLIC_ORIGIN` and `PRESENTATOR_TALK_ORIGIN`
-(both https) are known, and so is the name under which Keycloak reaches the
-instance inside the internal network, because step 4 registers the back-channel
-logout URL under that name.
+1. `curl -s <issuer>/.well-known/openid-configuration` answers a document whose
+   `issuer` is exactly `PRESENTATOR_OIDC_ISSUER`.
+2. Sign in: a member of `REALM_LOGIN_GROUP` lands on the lobby, a non-member
+   sees "No access". Log out: the browser returns to `/login`. An INFO log line
+   records an account's creation or role change (event kind, Keycloak subject
+   id, role).
+3. Sign in, end that session in Keycloak, then reload the lobby: it goes to
+   Keycloak's sign-in instead of showing the lobby (SI-10).
+4. Where agents are used, ask the agent of a member of `REALM_MCP_GROUP` who
+   has signed in to list their decks: it answers with that person's decks.
 
-## Steps
+## Fix
 
-1. Create a client for the instance. Its id is `REALM_CLIENT_ID`; write its secret to a file whose absolute path
-   is `PRESENTATOR_OIDC_CLIENT_SECRET_FILE`. The file is read once at start,
-   minus one trailing newline.
+The instance's `PRESENTATOR_PUBLIC_ORIGIN` and `PRESENTATOR_TALK_ORIGIN` (both
+https) are known. The names starting `REALM_` are
+[settings](../configuration.md) the deployment hands the instance.
+
+1. Create a confidential client whose id is `REALM_CLIENT_ID`, with the
+   standard flow and service accounts on: the instance asks for a token of its
+   own to call the speech service. Write its secret to a file whose absolute
+   path is `PRESENTATOR_OIDC_CLIENT_SECRET_FILE`. The file is read once at
+   start, minus one trailing newline. Rollback: delete the client and the file.
 2. Set `PRESENTATOR_OIDC_ISSUER` exactly to the `issuer` of the realm's
    discovery document, without a trailing slash. The token's `iss` is compared
    with it character for character: nothing is normalised and an explicit port
-   stays part of it.
-3. Turn `full.path` on in the client's groups mapper. With bare group names
-   nobody matches `REALM_LOGIN_GROUP` and every sign-in shows "No access".
-   Members of `REALM_LOGIN_GROUP` are admitted; members of
-   `REALM_ADMIN_GROUP`, a group strictly below it, are admins.
-4. Register `http://<name>/auth/backchannel-logout` as the client's
-   back-channel logout URL, where `<name>` is the name under which Keycloak
-   reaches the instance inside the network, in plain HTTP: TLS ends before the
-   instance. The route answers a `POST` under any Host and port except the talk
-   host's, which never serves it, so a Service name works as well; the signed
-   Logout Token is its only control, and the deployment keeps the path off the
-   public internet. The route is not live until the client registers it; a valid
-   Logout Token then ends every session of its subject, on every device. Until
-   it is registered, a block in Keycloak ends a session only at its 12 h cap.
+   stays part of it. Rollback: restore the former value and restart.
+3. Give the client the scopes `profile` and `groups`, and the scope
+   `REALM_SPEECH_SCOPE` at least as an optional one: the sign-in asks for them.
+   Turn `full.path` on in the groups mapper. With bare group names nobody
+   matches `REALM_LOGIN_GROUP` and every sign-in shows "No access". Members of
+   `REALM_LOGIN_GROUP` are admitted; members of `REALM_ADMIN_GROUP`, a group
+   strictly below it, are admins. Rollback: undo the scope and mapper changes.
+4. Register the client's back-channel logout URL. It is the instance's
+   `/auth/backchannel-logout` at an address Keycloak reaches directly; the
+   platform's realm holds `http://web.presentator.svc:8000/auth/backchannel-logout`,
+   the web Service in plain HTTP. The route answers a `POST` under any Host but
+   the talk host's, and the signed Logout Token is its only control, so whoever
+   deploys keeps the path off the public internet. On the platform, Traefik
+   refuses the path on every host, and the namespace's NetworkPolicies admit
+   only Traefik's and Keycloak's pods to the web's port. A valid Logout Token
+   ends every session of its subject, on every device; without the URL, a block
+   in Keycloak ends a session only at its 12 h cap. Rollback: remove the URL.
 5. Register `<PRESENTATOR_PUBLIC_ORIGIN>/login` as the post-logout redirect
-   URI, or Keycloak shows an error page at every logout.
+   URI, or Keycloak shows an error page at every logout. Rollback: remove it.
 6. Register both `<PRESENTATOR_PUBLIC_ORIGIN>/auth/callback` and
    `<PRESENTATOR_TALK_ORIGIN>/auth/callback` as valid redirect URIs: the talk
-   host signs in at its own.
+   host signs in at its own. Rollback: remove them.
+7. Re-run the Check.
 
-## Let an agent act as a person
+### Let an agent act as a person
 
-The lobby always serves `/mcp` and its discovery document; the edge's `/mcp`
-line decides whether the internet reaches them. A person's agent reaches the
+For the symptom that a person's agent is refused at `/mcp` (Check step 4).
+
+The lobby always serves `/mcp` and its discovery document, and the platform's
+route to the lobby host takes them to the internet. A person's agent reaches the
 person's account through `<PRESENTATOR_PUBLIC_ORIGIN>/mcp`, as that person: it
 lists their decks, sees whether each is built and why a build failed, reads
 their text, reads who is signed in and the account's theme, and sets that
@@ -75,8 +101,11 @@ For a person's agent, the person must have signed in once in a browser: a token
 of a person's subject the app has no account for is refused, and no account is
 made from it.
 
-## Check
+Rollback: remove the scope, its assignment to the shared client and the
+`REALM_MCP_GROUP` group. After the steps, re-run the Check.
 
-Sign in: a member of the group lands on the lobby, a non-member sees "No
-access". Log out: the browser returns to `/login`. An INFO log line records an
-account's creation or role change (event kind, Keycloak subject id, role).
+## Escalate
+
+The platform's realm and its network rules belong to the platform owner. A
+sign-in that still fails with a client that holds all of the above goes to the
+webauth owner, and an agent still refused at `/mcp` goes to the agents owner.

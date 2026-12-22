@@ -356,10 +356,7 @@ class Artefacts:
 
 
 class BuildFailureReason(StrEnum):
-    """Why a build produced nothing; the codes a page words in its own language.
-
-    The server refusals are named as the build-worker probe names its cases.
-    """
+    """Why a build produced nothing; the codes a page words in its own language."""
 
     TOOLCHAIN = "toolchain"
     NO_WORDS = "no-words"
