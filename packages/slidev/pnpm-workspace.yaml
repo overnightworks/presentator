@@ -6,11 +6,14 @@ overrides:
   dompurify: 3.5.0
   image-size: ^2.0.3
   '@hono/node-server': ^2.1.6
+  # GHSA-fchq-xxfc-3c5m: this floor stays until the parents require the fixed range.
   hono: ^4.13.26
   '@modelcontextprotocol/node': 2.1.0
   katex: ^0.18.2
   minimatch: ^11.0.10
   '@comark/markdown-it>markdown-it': ^14.1.0
+  # GHSA-mc5p-3gj7-h877 and GHSA-67xj-gfww-g738: each override below stays until
+  # the parents require the fixed range.
   es-toolkit: ^1.53.1
   postcss-selector-parser: ^7.1.8
 
