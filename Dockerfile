@@ -74,6 +74,7 @@ RUN corepack enable pnpm \
 # its caches beside the project; pnpm and the browser are installed as root.
 WORKDIR /app
 COPY --chown=presentator packages/slidev/package.json packages/slidev/pnpm-lock.yaml packages/slidev/pnpm-workspace.yaml ./slidev/
+COPY --chown=presentator packages/slidev/patches ./slidev/patches
 WORKDIR /app/slidev
 # pnpm 12 fetches its native binary on its first run into the root-owned
 # corepack home, so that run happens here as root, before the user switch.

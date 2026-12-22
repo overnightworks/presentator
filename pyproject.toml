@@ -9,20 +9,20 @@ requires-python = ">=3.14"
 license = "MIT"
 dependencies = [
     "alembic==1.20.1",
-    "boto3==1.44.19",
+    "boto3==1.45.0",
     "cryptography==51.0.1",
-    "fastapi==0.165.1",
-    "httpx2==2.18.0",
+    "fastapi==0.168.1",
+    "httpx2==2.18.1",
     "overnightworks-agents[backend,mcp-server,voice]",
     "overnightworks-logline",
     "overnightworks-speech-client",
     "overnightworks-tandem",
     "overnightworks-webauth[postgres,redis]",
-    "psycopg[binary]==3.3.9",
+    "psycopg[binary]==3.3.10",
     "pydantic-settings==2.16.4",
     "sqlalchemy==2.1.10",
     "syntok==1.4.4",
-    "uvicorn==0.55.0",
+    "uvicorn==0.57.0",
     "wsproto==1.3.2",
 ]
 
@@ -34,16 +34,16 @@ presentator-worker = "presentator.host.console:presentator_worker"
 dev = [
     "coverage==7.18.0",
     "overnightworks-design[catalogs]",
-    "pypdf==7.2.0",
+    "pypdf==7.4.0",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
     "pytest-playwright==0.10.0",
     "pytest-randomly==5.1.0",
-    "pytest-xdist==3.8.0",
+    "pytest-xdist==3.9.0",
     "pyright==1.1.414",
     "ruamel-yaml==0.19.1",
-    "ruff==0.17.6",
-    "types-boto3-lite[s3]==1.44.19",
+    "ruff==0.17.7",
+    "types-boto3-lite[s3]==1.44.23",
     "vulture==2.16",
 ]
 
@@ -54,11 +54,11 @@ allow-direct-references = true
 packages = ["src/presentator_gitmirror", "src/presentator"]
 
 [tool.pytest.ini_options]
-# `-m "not live"` leaves the live journeys collected and linted but never run;
+# `-m "not live"` leaves the live journey collected and linted but never run;
 # the live:journeys task passes its own `-m live`, which wins as the last one.
 addopts = "--strict-config --strict-markers --import-mode=importlib --durations=0 --durations-min=1 -m 'not live'"
 markers = [
-  "live: journeys of the lobby and the talk that platform's live-check runs against a live origin (mise run live:journeys), never in CI",
+  "live: the journey through lobby and talk that platform's live-check runs against a live origin (mise run live:journeys), never in CI",
   "integration: a test module that reaches an adapter",
 ]
 pythonpath = ["."]
@@ -172,6 +172,8 @@ convention = "google"
 "scripts/answer_start.py" = ["INP001"]
 # Every script test runs its repository script as a subprocess with a fixed argv.
 "tests/scripts/*.py" = ["S603"]
+# Runs pytest over the live journey to read the exit code a run ends with.
+"tests/e2e/live/test_talk_precondition.py" = ["S603"]
 # `vulture` reads a whitelist as bare attribute expressions; naming a field
 # there is the entry, and assigning it would only move the dead name.
 "tests/support/vulture_allowlist.py" = ["B018"]
@@ -508,8 +510,8 @@ allow_indirect_imports = true
 
 [tool.uv.sources]
 overnightworks-agents = { git = "https://github.com/overnightworks/agents", tag = "v0.108.0" }
-overnightworks-design = { git = "https://github.com/overnightworks/design", tag = "v0.51.0" }
-overnightworks-logline = { git = "https://github.com/overnightworks/logline", tag = "v1.21.0" }
+overnightworks-design = { git = "https://github.com/overnightworks/design", tag = "v0.52.0" }
+overnightworks-logline = { git = "https://github.com/overnightworks/logline", tag = "v1.23.0" }
 overnightworks-speech-client = { git = "https://github.com/overnightworks/speech", tag = "v0.32.0", subdirectory = "packages/client" }
 overnightworks-tandem = { git = "https://github.com/overnightworks/tandem", tag = "v0.20.0" }
 overnightworks-webauth = { git = "https://github.com/overnightworks/webauth", tag = "v0.60.0" }

@@ -5,6 +5,7 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import StrEnum
+from hashlib import sha256
 from ipaddress import IPv6Address
 from pathlib import Path, PurePosixPath
 from typing import Final, assert_never
@@ -32,6 +33,25 @@ FAILURE_TAIL_BYTES: Final = 4 * FAILURE_TEXT_LIMIT
 # never reaches past the directory it is joined under.
 _NAMES_NO_FOLDER: Final = frozenset({"", ".", ".."})
 _NEVER_IN_A_FOLDER_NAME: Final = frozenset('/\\"')
+
+
+# Short enough for platform's `logs:count`, which counts a value of at most 40
+# characters and every longer one as `other`.
+_LOG_KEY_LENGTH: Final = 12
+
+
+def _log_key(named: str) -> str:
+    return sha256(named.encode()).hexdigest()[:_LOG_KEY_LENGTH]
+
+
+def deck_id_of(slug: str) -> str:
+    """The id a line names a deck by: a talk's folder name is its author's text."""
+    return _log_key(slug)
+
+
+def source_key_of(source_id: str) -> str:
+    """The key a line names a source by, never the stored id itself."""
+    return _log_key(source_id)
 
 
 class StepKind(StrEnum):
@@ -356,10 +376,7 @@ class Artefacts:
 
 
 class BuildFailureReason(StrEnum):
-    """Why a build produced nothing; the codes a page words in its own language.
-
-    The server refusals are named as the build-worker probe names its cases.
-    """
+    """Why a build produced nothing; the codes a page words in its own language."""
 
     TOOLCHAIN = "toolchain"
     NO_WORDS = "no-words"
@@ -492,10 +509,10 @@ class UnplacedBuildError(ValueError):
     """A stored build whose run is no single name under the builds root."""
 
     def __init__(self, source_id: str) -> None:
-        """Name the source whose row carries it, never the value it carries."""
+        """Name the source whose row carries it by its key, never the stored value."""
         self.source_id = source_id
         super().__init__(
-            f"source {source_id} has a build whose run is no single name"
+            f"source {source_key_of(source_id)} has a build whose run is no single name"
             " under the builds root"
         )
 

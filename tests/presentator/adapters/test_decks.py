@@ -32,6 +32,7 @@ from presentator.contracts.decks import (
     SourceRunFailure,
     SourceRunOutcome,
     SourceWrite,
+    source_key_of,
 )
 from presentator.contracts.models import Role, User
 from presentator_gitmirror.mirror import credential_arguments, unattended_environment
@@ -243,7 +244,7 @@ def test_a_folder_whose_manifest_is_unreadable_is_still_there_without_a_title(
         broken: None,
     }
     [refusal] = logged.events("manifest.refused")
-    assert refusal["source_id"] == source.id
+    assert refusal["source_id"] == source_key_of(source.id)
     assert refusal["reason"] == "unreadable"
     assert refusal["folder_count"] == 1
     assert broken not in logged.text()
@@ -376,7 +377,7 @@ def test_a_mirror_whose_parent_refuses_the_delete_is_reported_not_gone(
     assert mirror.directory.exists()
     assert str(left) == f"{mirrors.directory.name}/{mirror.directory.name}"
     [warning] = logged.events("mirror_removal.refused")
-    assert warning["source_id"] == source.id
+    assert warning["source_id"] == source_key_of(source.id)
     assert warning["reason"] == "directory_not_removable"
     for kept_private in (source.name, source.url):
         assert kept_private not in [*warning.values(), str(left)]

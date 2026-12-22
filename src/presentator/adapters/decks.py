@@ -31,6 +31,7 @@ from presentator.contracts.decks import (
     SourceRunOutcome,
     SourceWrite,
     access_kind_of,
+    source_key_of,
 )
 from presentator_gitmirror.mirror import (
     GitMirror,
@@ -126,7 +127,7 @@ class SourceMirrors:
         this goes whether or not `of` could still open it — a mount that
         vanished must not leave the mirror it once carried behind. A path
         that survives the attempt is answered under the mirrors directory's
-        own name and logged by the source's id, never its name or address,
+        own name and logged by the source's key, never its name or address,
         because a caller that must not delete a source's row while its mirror
         still stands needs to know, not just be told.
         """
@@ -135,7 +136,7 @@ class SourceMirrors:
         if directory.exists():
             _log.warning(
                 _MIRROR_REFUSED,
-                extra={"source_id": source.id, "reason": _MIRROR_STAYED},
+                extra={"source_id": source_key_of(source.id), "reason": _MIRROR_STAYED},
             )
             return PurePosixPath(self.directory.absolute().name, directory.name)
         return None
@@ -229,7 +230,9 @@ class MirroredDeckFolders:
         source could not be read, an info line where the read was refused,
         and either way the refresh goes on to the next one.
         """
-        with StepTimer(_SOURCE_FETCH_ENDED, _log, source_id=source.id) as fetch:
+        with StepTimer(
+            _SOURCE_FETCH_ENDED, _log, source_id=source_key_of(source.id)
+        ) as fetch:
             fetch.handled()
             try:
                 return self._read(source, fetch)
@@ -261,7 +264,7 @@ class MirroredDeckFolders:
             _log.info(
                 _MANIFEST_REFUSED,
                 extra={
-                    "source_id": source.id,
+                    "source_id": source_key_of(source.id),
                     "reason": _MANIFEST_UNREADABLE,
                     "folder_count": unreadable_manifests,
                 },

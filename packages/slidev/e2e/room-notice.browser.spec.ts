@@ -670,7 +670,7 @@ describe('the room notice', () => {
 
   it('Two addon decks on one origin keep their notices apart', async () => {
     const directories = [await buildAddonDeck('/deck/a/'), await buildAddonDeck('/deck/50%25off/')]
-    const { server, origin, sockets } = await createOverlayDeckServer(directories[0]!, {
+    const { origin, close } = await createOverlayDeckServer(directories[0]!, {
       basePath: '/deck/a',
       alsoServing: [{ directory: directories[1]!, basePath: '/deck/50%25off' }],
     })
@@ -687,9 +687,7 @@ describe('the room notice', () => {
       expect(await phasesSince(projectorB, 0)).toEqual([])
     } finally {
       await closeBrowser(browser)
-      for (const socket of sockets) socket.destroy()
-      server.closeAllConnections()
-      await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))
+      await close()
       await Promise.all(directories.map((directory) => rm(directory, { recursive: true, force: true })))
     }
   }, 180_000)

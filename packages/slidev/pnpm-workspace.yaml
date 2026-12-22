@@ -20,3 +20,10 @@ allowBuilds:
 permissions:
   '@slidev/cli':
     skills: false
+
+# A presenter window that reloads in a built deck otherwise sends every slide
+# window back to slide 1: no server keeps the shared state, and the client fills
+# its own copy only on the next step. The patch ends with the first Slidev
+# release on which e2e/presenter-reload.browser.spec.ts passes without it.
+patchedDependencies:
+  '@slidev/client@53.3.1': patches/@slidev__client@53.3.1.patch

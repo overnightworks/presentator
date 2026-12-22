@@ -1,0 +1,24 @@
+diff --git a/setup/root.ts b/setup/root.ts
+index 41a28abc07312f8975bfb1c402d1cf4423181af8..1864535bcc60b32ea0461e09ddc4e1522218e8c8 100644
+--- a/setup/root.ts
++++ b/setup/root.ts
+@@ -134,8 +134,17 @@ export default function setupRoot() {
+   const router = useRouter()
+   router.afterEach((_to, _from, failure) => {
+     // a failed or cancelled navigation moved nothing
+-    if (!failure)
+-      updateSharedState()
++    if (failure)
++      return
++    // Without a server the shared state of a reloaded window starts at page 1, and
++    // its first write, the presenter's pointer on mount, sends all of it. So it
++    // takes this window's position before the window mounts.
++    const reloaded = (performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload'
++    if (!__SLIDEV_HAS_SERVER__ && loading && reloaded && canSend()) {
++      patch('page', +currentSlideNo.value)
++      patch('clicks', queryClicks.value)
++    }
++    updateSharedState()
+   })
+   watch(clicksContext, updateSharedState)
+   watch(

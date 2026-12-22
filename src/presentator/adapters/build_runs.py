@@ -23,8 +23,8 @@ from typing import Final
 
 from presentator.contracts.decks import OUTPUT_DIRECTORY
 
-# Owner rwx, others read and enter: a run is never left closed to the backup
-# that reads the builds volume as another uid, even one that stays half removed.
+# Owner rwx, so a run that stays half removed is not left closed to the server
+# that owns it; others read and enter.
 RUN_DIRECTORY_MODE: Final = 0o755
 # A run's name never starts with a dot, so a fetch under way is never listed,
 # swept or dropped while it writes.

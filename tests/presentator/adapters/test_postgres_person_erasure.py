@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from sqlalchemy import text
 
+from presentator.contracts.decks import source_key_of
 from presentator.contracts.models import User
 from presentator.contracts.people import PersonRemains
 from tests.presentator.adapters.support.person_postgres_support import (
@@ -108,7 +109,10 @@ def test_a_build_whose_run_is_no_single_name_fails_loud_and_keeps_its_source(
             {"id": THE_PERSON.id},
         )
 
-    with pytest.raises(RuntimeError, match="no run can be placed"):
+    source, _, _ = instance.kept_by[THE_PERSON.id]
+    named = f"^source {source_key_of(source.id)} has a build no run can be placed for"
+
+    with pytest.raises(RuntimeError, match=named):
         erased(instance.people, THE_PERSON.id)
 
     after = _owned_by(instance, THE_PERSON.id)

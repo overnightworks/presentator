@@ -9,7 +9,12 @@ from threading import RLock
 
 import pytest
 
-from presentator.contracts.decks import BuildRun, Source, SourceRun
+from presentator.contracts.decks import (
+    BuildRun,
+    Source,
+    SourceRun,
+    source_key_of,
+)
 from presentator.contracts.models import Role, User
 from presentator.contracts.people import (
     KindCounts,
@@ -220,7 +225,7 @@ def test_the_lock_is_free_after_erase_raises() -> None:
     instance.fakes.store.lose_run(deck.slug)
 
     with (
-        pytest.raises(RuntimeError, match="decks-id"),
+        pytest.raises(RuntimeError, match=source_key_of("decks-id")),
         instance.people.stop_work(THE_PERSON.id),
     ):
         instance.people.erase(THE_PERSON.id)
@@ -351,7 +356,7 @@ def test_a_leftover_counts_only_what_this_attempt_removed() -> None:
 
 
 def test_a_build_no_run_owns_fails_loud_after_the_other_sources_went() -> None:
-    """PE-15: the erasure goes on, keeps the account, then names the id."""
+    """PE-15: the erasure goes on, keeps the account, then names the source's key."""
     instance = an_instance()
     store = instance.fakes.store
     (deck,) = store.for_source("decks-id")
@@ -359,10 +364,10 @@ def test_a_build_no_run_owns_fails_loud_after_the_other_sources_went() -> None:
     talks_runs = _runs_of(instance, "talks-id")
     store.lose_run(deck.slug)
 
-    with pytest.raises(RuntimeError, match="decks-id") as raised:
+    with pytest.raises(RuntimeError, match=source_key_of("decks-id")) as raised:
         erased(instance.people, THE_PERSON.id)
 
-    assert "decks" not in str(raised.value).replace("decks-id", "")
+    assert "decks" not in str(raised.value)
     assert _owned_source_ids(instance) == {"decks-id"}
     assert store.kept[deck.slug]
     assert store.for_source("talks-id") == ()
@@ -405,7 +410,7 @@ class _RunsThatGrowWhenRead(FakeSourceRunStore):
 
     def recent(self, source_id: str) -> tuple[SourceRun, ...]:
         found = super().recent(source_id)
-        self.recorded.append(self.recorded[0])
+        self.recorded.append(found[0])
         return found
 
 
@@ -414,7 +419,8 @@ def test_a_count_that_moves_under_the_hold_fails_loud_instead_of_skipping() -> N
     runs = _RunsThatGrowWhenRead()
     instance = an_instance(fakes=DecksFakes(source_runs=runs))
 
-    with pytest.raises(RuntimeError, match="changed under the refresh lock"):
+    message = f"^source {source_key_of('decks-id')} changed under the refresh lock$"
+    with pytest.raises(RuntimeError, match=message):
         erased(instance.people, THE_PERSON.id)
 
     assert instance.users.get(THE_PERSON.id) is not None
@@ -439,5 +445,7 @@ def test_a_source_that_vanishes_before_it_is_counted_fails_loud() -> None:
     instance = an_instance(source_store=sources)
     sources.listings_left = 1
 
-    with pytest.raises(RuntimeError, match="vanished while the person was counted"):
+    key = source_key_of("decks-id")
+    message = f"^source {key} vanished while the person was counted$"
+    with pytest.raises(RuntimeError, match=message):
         instance.people.census(THE_PERSON.id)

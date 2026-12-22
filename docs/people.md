@@ -72,16 +72,16 @@ and `leftover` may then be empty.
 
 More on PE-14: A mirror's hex name is the SHA-256 of the source address, so it
 can be checked against a guessed address. The mirror's own warning names the
-source's internal id.
+source by its short log key, never the stored id.
 
 - PE-15: A stored build that lies where no run can be placed (a corrupted row or
   a changed builds root) has no directory to name: the run still tries every
   other source, keeps the account, and fails with a plain 500.
 
 More on PE-15: No leftover is listed; the server logs
-the exception with the source's internal id. A source's removal that waits out
-the build timeout for another process's refresh fails with a plain 500 when that
-wait ends, and a repeat resumes the erasure.
+the exception, which names the source by its short log key, never the stored id.
+A source's removal that waits out the build timeout for another process's refresh
+fails with a plain 500 when that wait ends, and a repeat resumes the erasure.
 
 ## Export a person
 

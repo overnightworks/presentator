@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from logline.standard import EVENT_NAME_PATTERN
-from logline.testing import LogLine, captured, parse_lines
+from logline.testing import LogLine, LogStream, captured, parse_lines
 from pydantic import SecretStr
 
 from presentator.adapters.shared_redis import SharedRedis
@@ -17,12 +17,6 @@ from tests.support.redis import NOTHING_LISTENS_HERE
 
 pytestmark = pytest.mark.integration
 
-_LIFECYCLE = {
-    "process.started",
-    "store_connection.ended",
-    "process.ready",
-    ServerEvent.PROCESS_STOPPED,
-}
 _A_PASSWORD = "a-redis-password-that-must-not-leak"  # noqa: S105
 
 
@@ -36,9 +30,12 @@ def app(
 
 
 def _lifecycle(output: str) -> list[LogLine]:
-    return [
-        one for one in parse_lines(output, strict=False) if one["event"] in _LIFECYCLE
-    ]
+    return LogStream(output, strict=False).events(
+        "process.started",
+        "store_connection.ended",
+        "process.ready",
+        ServerEvent.PROCESS_STOPPED,
+    )
 
 
 def test_a_served_process_writes_start_one_line_per_store_ready_and_stop(
