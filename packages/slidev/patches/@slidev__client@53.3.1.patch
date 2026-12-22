@@ -1,24 +1,153 @@
 diff --git a/setup/root.ts b/setup/root.ts
-index 41a28abc07312f8975bfb1c402d1cf4423181af8..1864535bcc60b32ea0461e09ddc4e1522218e8c8 100644
+index 41a28abc07312f8975bfb1c402d1cf4423181af8..3c2071c0c835323ba25ec1c36492053d4a4d24d1 100644
 --- a/setup/root.ts
 +++ b/setup/root.ts
-@@ -134,8 +134,17 @@ export default function setupRoot() {
-   const router = useRouter()
-   router.afterEach((_to, _from, failure) => {
-     // a failed or cancelled navigation moved nothing
--    if (!failure)
--      updateSharedState()
-+    if (failure)
+@@ -56,8 +56,11 @@ export default function setupRoot() {
+ 
+   usePrintStyles()
+ 
+-  initSharedState(`${slidesTitle} - shared`)
+-  initDrawingState(`${slidesTitle} - drawings`)
++  // every talk has one origin and two may have one title, so the deck's address tells them apart
++  const talk = `${import.meta.env.BASE_URL} ${slidesTitle}`
++  const sharedChannel = `${talk} - shared`
++
++  initDrawingState(`${talk} - drawings`)
+ 
+   const id = `${location.origin}_${makeId()}`
+   const syncType = computed(() => isPresenter.value ? 'presenter' : 'viewer')
+@@ -69,6 +72,10 @@ export default function setupRoot() {
+   let pending: { page: number, clicks: number } | undefined
+   // Suppress sends and incoming patches until initial load settles.
+   let loading = true
++  let arrive: () => void
++  const arrived = new Promise<void>(resolve => arrive = resolve)
++  // another window wrote the shared state while this one was arriving
++  let heardWhileLoading = false
+ 
+   function canSend() {
+     const shouldSend = isPresenter.value
+@@ -156,7 +163,7 @@ export default function setupRoot() {
+     return enabled && hasPrimarySlide.value && !isPrintMode.value
+   }
+ 
+-  function follow(state: SharedState) {
++  function follow(state: Pick<SharedState, 'page' | 'clicks'>) {
+     const target = { page: +state.page, clicks: +state.clicks || 0 }
+     followed = pending = target
+     hmrSkipTransition.value = false
+@@ -175,38 +182,103 @@ export default function setupRoot() {
+       })
+   }
+ 
++  // where this window stands, or is on the way to
++  function position() {
++    return pending ?? { page: +currentSlideNo.value, clicks: queryClicks.value }
++  }
++
++  // Without a server nothing keeps the talk's position, so a new window asks the open
++  // ones for theirs. A presenter window's answer wins over a slide window's, which may
++  // have been moved with its own keys.
++  const arrivals = __SLIDEV_HAS_SERVER__ ? undefined : new BroadcastChannel(`${talk} - arrival`)
++
++  arrivals?.addEventListener('message', async ({ data }) => {
++    if (!data.asker)
 +      return
-+    // Without a server the shared state of a reloaded window starts at page 1, and
-+    // its first write, the presenter's pointer on mount, sends all of it. So it
-+    // takes this window's position before the window mounts.
-+    const reloaded = (performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload'
-+    if (!__SLIDEV_HAS_SERVER__ && loading && reloaded && canSend()) {
-+      patch('page', +currentSlideNo.value)
-+      patch('clicks', queryClicks.value)
-+    }
-+    updateSharedState()
++    // a window still arriving answers with the position it arrives at, not its start value
++    await arrived
++    // a presenter window that keeps its moves to itself keeps its position too
++    if (hasPrimarySlide.value && !isPrintMode.value && (!isPresenter.value || syncDirections.value.presenterSend))
++      arrivals.postMessage({ answers: data.asker, presenter: isPresenter.value, ...position() })
++  })
++
++  function askOpenWindows(channel: BroadcastChannel) {
++    return new Promise<{ page: number, clicks: number } | undefined>((resolve) => {
++      let fromSlideWindow: { page: number, clicks: number } | undefined
++      channel.addEventListener('message', ({ data }) => {
++        if (data.answers !== id)
++          return
++        if (data.presenter)
++          resolve(data)
++        else
++          fromSlideWindow = data
++      })
++      // the window already shows its address, so waiting delays nothing a person sees
++      setTimeout(() => resolve(fromSlideWindow), 300)
++      channel.postMessage({ asker: id })
++    })
++  }
++
+   onPatch((state) => {
++    if (loading)
++      heardWhileLoading = true
+     if (loading || !canReceive())
+       return
+     // only this window's own updates are skipped: any other window, presenter or viewer, may lead
+     if (state.lastUpdate?.id === id)
+       return
+     // already there, or on the way there
+-    const at = pending ?? { page: +currentSlideNo.value, clicks: queryClicks.value }
++    const at = position()
+     if (+state.page === at.page && (+state.clicks || 0) === at.clicks)
+       return
+     follow(state)
    })
-   watch(clicksContext, updateSharedState)
-   watch(
+ 
+-  // Reloads and bare entry URLs (`/` or `/presenter`) join the shared position instead of
+-  // pulling other windows to slide 1; explicit slide URLs and first loads share their own.
++  // What a window takes on arrival. With a server, a reload and a bare entry URL (`/` or
++  // `/presenter`) take the server's position. Without one, a slide window and a presenter
++  // window on slide 1 take the position of an open window. A reload, a presenter window on
++  // a later slide and a window that hears no answer keep their address.
+   router.isReady()
+-    .then(() => {
+-      loading = false
++    .then(async () => {
+       const nav = performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined
+       const from = router.currentRoute.value.redirectedFrom
+-      const join = nav?.type === 'reload' || Boolean(from && !from.params.no)
+-      if (!join || (__SLIDEV_HAS_SERVER__ && !(+sharedState.page > 0))) {
+-        updateSharedState()
+-        return
++      const reloaded = nav?.type === 'reload'
++      const joins = !reloaded && (!isPresenter.value || +currentSlideNo.value === 1)
++      // A slide window hears the talk while it asks. The first write of a presenter window
++      // sends the whole shared state, its pointer on mount included, so its channel opens
++      // only once the state holds the position.
++      if (!isPresenter.value)
++        initSharedState(sharedChannel)
++      let lead: Pick<SharedState, 'page' | 'clicks'> | undefined
++      if (arrivals && joins && canReceive()) {
++        const answer = await askOpenWindows(arrivals)
++        lead = heardWhileLoading ? sharedState : answer
++      }
++      const kept = arrivals && reloaded ? position() : undefined
++      if (isPresenter.value) {
++        const taken = lead ?? kept
++        if (taken) {
++          patch('page', taken.page)
++          patch('clicks', taken.clicks)
++        }
++        initSharedState(sharedChannel)
++      }
++      loading = false
++      const takesServerPosition = __SLIDEV_HAS_SERVER__ && +sharedState.page > 0 && (reloaded || Boolean(from && !from.params.no))
++      if (lead) {
++        follow(lead)
+       }
+-      if (__SLIDEV_HAS_SERVER__ && canReceive()
++      else if (takesServerPosition && canReceive()
+         // the URL's clicks: before the slide mounts, the clicks context reads 0
+         && (+sharedState.page !== +currentSlideNo.value || (+sharedState.clicks || 0) !== queryClicks.value)) {
+         follow(sharedState)
+       }
++      else if (takesServerPosition || kept) {
++        followed = position()
++      }
+       else {
+-        followed = { page: +currentSlideNo.value, clicks: queryClicks.value }
++        updateSharedState()
+       }
++      arrive()
+     })
+ }
