@@ -58,7 +58,7 @@ packages = ["src/presentator_gitmirror", "src/presentator"]
 # the live:journeys task passes its own `-m live`, which wins as the last one.
 addopts = "--strict-config --strict-markers --import-mode=importlib --durations=0 --durations-min=1 -m 'not live'"
 markers = [
-  "live: journeys of the lobby and the talk that platform's live-check runs against a live origin (mise run live:journeys), never in CI",
+  "live: the journey through lobby and talk that platform's live-check runs against a live origin (mise run live:journeys), never in CI",
   "integration: a test module that reaches an adapter",
 ]
 pythonpath = ["."]
@@ -171,6 +171,8 @@ convention = "google"
 "scripts/answer_start.py" = ["INP001"]
 # Every script test runs its repository script as a subprocess with a fixed argv.
 "tests/scripts/*.py" = ["S603"]
+# Runs pytest over the live journey to read the exit code a run ends with.
+"tests/e2e/live/test_talk_precondition.py" = ["S603"]
 # `vulture` reads a whitelist as bare attribute expressions; naming a field
 # there is the entry, and assigning it would only move the dead name.
 "tests/support/vulture_allowlist.py" = ["B018"]

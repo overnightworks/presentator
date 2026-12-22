@@ -1,4 +1,4 @@
-"""The test person's talk, found for the talk journey from the lobby's deck list."""
+"""The test person's talk, found for the live journey from the lobby's deck list."""
 
 from collections import Counter
 from urllib.parse import urlsplit

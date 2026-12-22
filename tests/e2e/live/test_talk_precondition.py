@@ -1,5 +1,8 @@
-"""The talk journey's missing-deck exit means only that the test person owns no deck."""
+"""What the live journey needs before its first round, and how a run lacking it ends."""
 
+import subprocess
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 from typing import cast
 
@@ -98,3 +101,21 @@ def test_a_list_without_a_ready_deck_fails_with_its_counts_for_exit_3() -> None:
     browser_context = context.as_browser_context()
     with pytest.raises(PreconditionMissing, match="decks=1 building=1"):
         found_talk(browser_context, RequestTally(), "https://lobby.example")
+
+
+def test_a_run_without_its_storage_state_ends_with_exit_4(
+    pytestconfig: pytest.Config, tmp_path: Path
+) -> None:
+    run = subprocess.run(
+        [
+            *(sys.executable, "-m", "pytest", "tests/e2e/live", "-m", "live"),
+            *("-p", "no:cacheprovider", "-p", "no:randomly"),
+            *("--origin", "https://lobby.example"),
+            *("--storage-state", str(tmp_path / "missing.json")),
+        ],
+        cwd=pytestconfig.rootpath,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert run.returncode == pytest.ExitCode.USAGE_ERROR, run.stdout + run.stderr

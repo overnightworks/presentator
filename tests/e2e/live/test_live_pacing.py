@@ -1,11 +1,11 @@
-"""Live rounds stay within the lobby's request budget; a failure names its counts."""
+"""Live rounds stay within the lobby's request budget; a run reports its counts."""
 
 from collections import Counter
 
 import pytest
 from webauth.policies import RateLimitBudget
 
-from tests.support.live_rounds import fail_run, pause_seconds
+from tests.support.live_rounds import RequestTally, pause_seconds, report
 
 _BUDGET = RateLimitBudget("lobby", max_requests=600, window_seconds=60)
 
@@ -32,9 +32,27 @@ def test_paced_rounds_stay_below_the_whole_budget(round_requests: int) -> None:
     assert per_window < _BUDGET.max_requests
 
 
+def _tally(requests: int) -> RequestTally:
+    tally = RequestTally()
+    for _ in range(requests):
+        tally.add()
+    return tally
+
+
+def test_a_run_that_holds_writes_its_counts_into_the_report() -> None:
+    recorded: dict[str, object] = {}
+
+    def record(name: str, value: object) -> None:
+        recorded[name] = value
+
+    report(3, Counter(), _tally(17), 1, record)
+    assert recorded == {"rounds": 3, "requests": 17, "reconnected": 1}
+
+
 def test_a_failed_run_carries_its_counts_in_the_failure_message() -> None:
+    failures = Counter({"talk-session=429": 1, "decks=429": 2})
     with pytest.raises(pytest.fail.Exception) as failure:
-        fail_run(3, Counter({"session=429": 1, "decks=429": 2}), note="reconnected=1")
+        report(3, failures, _tally(17), 1, lambda _name, _value: None)
     assert str(failure.value) == (
-        "rounds=3 failed=1 reconnected=1 decks=429 x2, session=429 x1"
+        "rounds=3 failed=1 reconnected=1 decks=429 x2, talk-session=429 x1"
     )
