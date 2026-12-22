@@ -20,6 +20,7 @@ from presentator.contracts.decks import (
     SourceRemoval,
     SourceRunFailure,
     SourceRunOutcome,
+    source_key_of,
 )
 from tests.presentator.application.support.build_runner_fake import (
     BUILDS_ROOT,
@@ -427,7 +428,7 @@ def test_a_folder_name_another_source_carries_stays_with_the_source_that_had_it(
     assert {deck.slug: deck.title for deck in listed} == {"kundenfeedback": "The first"}
     assert [deck.source_id for deck in store.all()] == [SOURCE.id]
     [refusal] = logged.events("take_in.refused")
-    assert refusal["source_id"] == ANOTHER_SOURCE.id
+    assert refusal["source_id"] == source_key_of(ANOTHER_SOURCE.id)
     assert refusal["reason"] == "name_held_by_another_source"
     assert "kundenfeedback" not in logged.text()
 

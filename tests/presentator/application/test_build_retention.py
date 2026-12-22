@@ -16,6 +16,7 @@ from presentator.contracts.decks import (
     DeckFolder,
     Source,
     SourcePoll,
+    source_key_of,
 )
 from tests.presentator.application.support.build_retention_support import (
     THE_MOMENT,
@@ -605,7 +606,7 @@ def test_a_re_push_after_another_source_took_the_address_is_skipped() -> None:
         instance.on_day(_KEPT + 1)
 
     [refusal] = logged.events("take_in.refused")
-    assert refusal["source_id"] == THE_SOURCE.id
+    assert refusal["source_id"] == source_key_of(THE_SOURCE.id)
     assert refusal["reason"] == "name_held_by_another_source"
     assert refusal["folder_count"] == 1
     assert instance.address_of(_A_DECK) == _ANOTHER_SOURCE.url
@@ -640,6 +641,6 @@ def test_a_purge_writes_one_line_with_its_source_id_and_deck_count() -> None:
 
     assert purges_on(_KEPT - 1) == []
     [purge] = purges_on(_KEPT)
-    assert purge["source_id"] == THE_SOURCE.id
+    assert purge["source_id"] == source_key_of(THE_SOURCE.id)
     assert purge["decks_deleted_count"] == 1
     assert purge["level"] == "info"

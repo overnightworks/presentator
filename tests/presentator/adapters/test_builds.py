@@ -31,6 +31,7 @@ from presentator.contracts.decks import (
     Deck,
     RunLeft,
     Source,
+    source_key_of,
     talk_address,
 )
 from tests.presentator.adapters.support.build_support import (
@@ -760,6 +761,7 @@ def test_a_build_that_delivers_writes_one_line_per_step_and_one_for_the_build(
     assert ended["outcome"] == "ok"
     assert steps[-1]["entry_count"] == len(list(built.directory.parent.rglob("*")))
     assert all(one["deck_id"] == ended["deck_id"] for one in steps)
+    assert ended["source_id"] == source_key_of(_SOURCE_ID)
     assert isinstance(ended["duration_ms"], float)
     assert EXAMPLE_SLUG not in logged.text()
     assert str(tmp_path) not in logged.text()

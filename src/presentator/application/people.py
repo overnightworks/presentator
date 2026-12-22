@@ -21,6 +21,7 @@ from presentator.contracts.decks import (
     SourceRemoval,
     SourceRun,
     UnplacedBuildError,
+    source_key_of,
 )
 from presentator.contracts.people import (
     DeckExport,
@@ -163,7 +164,7 @@ class People:
         self.key_drafts.remove_for_owner(subject)
         refusals = self._every_source_removed(placed)
         if unplaced:
-            named = ", ".join(unplaced)
+            named = ", ".join(map(source_key_of, unplaced))
             message = f"source {named} has a build no run can be placed for"
             raise RuntimeError(message)
         if not refusals:
@@ -212,14 +213,17 @@ class People:
         if isinstance(outcome, SourceRemovalRefused):
             return outcome
         if outcome is None or isinstance(outcome, SourceRemovalStale):
-            message = f"source {source.name} changed under the refresh lock"
+            message = (
+                f"source {source_key_of(source.id)} changed under the refresh lock"
+            )
             raise RuntimeError(message)
         return None
 
     def _removal_of(self, source: Source) -> SourceRemoval:
         removal = self.refresh.removal(source.name)
         if removal is None:
-            message = f"source {source.name} vanished while the person was counted"
+            key = source_key_of(source.id)
+            message = f"source {key} vanished while the person was counted"
             raise RuntimeError(message)
         return removal
 

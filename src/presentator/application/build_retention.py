@@ -18,7 +18,7 @@ from datetime import datetime, timedelta
 from operator import attrgetter
 from typing import Final
 
-from presentator.contracts.decks import Build, BuildRun, Deck, RunLeft
+from presentator.contracts.decks import Build, BuildRun, Deck, RunLeft, source_key_of
 from presentator.ports.decks import BuildRunner, DeckStore, SourceStore
 
 _RETENTION_REFUSED: Final = "build_retention.refused"
@@ -99,7 +99,10 @@ def delete_absent(
     if deleted:
         _log.info(
             _DECK_RETENTION_COMPLETED,
-            extra={"source_id": source_id, "decks_deleted_count": deleted},
+            extra={
+                "source_id": source_key_of(source_id),
+                "decks_deleted_count": deleted,
+            },
         )
 
 
