@@ -22,8 +22,8 @@ realm, one of your own included, must hold for presentator.
    id, role).
 3. Sign in, end that session in Keycloak, then reload the lobby: it goes to
    Keycloak's sign-in instead of showing the lobby (SI-10).
-4. Where agents are used, ask the agent of a person who has signed in to list
-   their decks: it answers with that person's decks.
+4. Where agents are used, ask the agent of a member of `REALM_MCP_GROUP` who
+   has signed in to list their decks: it answers with that person's decks.
 
 ## Fix
 
@@ -108,4 +108,4 @@ Rollback: remove the scope, its assignment to the shared client and the
 
 The platform's realm and its network rules belong to the platform owner. A
 sign-in that still fails with a client that holds all of the above goes to the
-webauth owner.
+webauth owner, and an agent still refused at `/mcp` goes to the agents owner.
