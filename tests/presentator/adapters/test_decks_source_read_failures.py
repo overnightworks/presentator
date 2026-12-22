@@ -16,6 +16,7 @@ from presentator.contracts.decks import (
     SourceRunFailure,
     SourceRunOutcome,
     SourceState,
+    source_key_of,
 )
 from presentator_gitmirror.model import CredentialReference
 from tests.presentator.application.support.decks_support import DecksFakes, decks_over
@@ -289,7 +290,7 @@ def test_a_stored_address_with_userinfo_that_resolves_to_no_mirror_logs_the_id_o
     assert poll.folders is None
     [fetch] = logged.all()
     assert fetch["event"] == "source_fetch.ended"
-    assert fetch["source_id"] == source.id
+    assert fetch["source_id"] == source_key_of(source.id)
     assert fetch["outcome"] == "failed"
     for kept_private in (name, "its-password", "a-user", "git.example.invalid"):
         assert kept_private not in logged.text()

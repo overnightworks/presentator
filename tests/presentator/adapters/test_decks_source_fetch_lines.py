@@ -4,6 +4,7 @@ A failure's line and the state its source is listed in agree on whether it is
 a refusal.
 """
 
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
@@ -11,6 +12,7 @@ from typing import Final
 import pytest
 from logline.testing import captured
 
+from presentator.adapters.identity import TokenIdentifierFactory
 from presentator.adapters.secrets import generate_deploy_key
 from presentator.application.source_state import source_state_of
 from presentator.contracts.decks import (
@@ -18,6 +20,7 @@ from presentator.contracts.decks import (
     SourceRunFailure,
     SourceRunOutcome,
     SourceState,
+    source_key_of,
 )
 from presentator_gitmirror.model import CredentialReference, CredentialResolver
 from tests.support.deck_source_support import PUSHED_AT, a_source, folders_under
@@ -25,6 +28,12 @@ from tests.support.git_remote import GitRemote, with_the_program
 from tests.support.mirror_support import FixedSecret
 
 pytestmark = pytest.mark.integration
+
+
+def test_the_key_of_a_minted_source_id_is_one_logs_count_admits() -> None:
+    key = source_key_of(TokenIdentifierFactory().new_id())
+
+    assert re.fullmatch(r"[A-Za-z0-9._:/+-]{1,40}", key)
 
 
 def test_a_poll_that_reaches_a_source_writes_one_ok_fetch_line_with_its_duration(
@@ -39,7 +48,7 @@ def test_a_poll_that_reaches_a_source_writes_one_ok_fetch_line_with_its_duration
 
     [fetch] = logged.all()
     assert fetch["event"] == "source_fetch.ended"
-    assert fetch["source_id"] == source.id
+    assert fetch["source_id"] == source_key_of(source.id)
     assert fetch["outcome"] == "ok"
     assert fetch["level"] == "info"
     assert isinstance(fetch["duration_ms"], float)
@@ -139,7 +148,7 @@ def test_a_fetch_line_and_the_listed_state_agree_on_whether_a_failure_is_a_refus
     assert poll.failure is unread.failure
     [fetch] = logged.all()
     assert fetch["event"] == "source_fetch.ended"
-    assert fetch["source_id"] == source.id
+    assert fetch["source_id"] == source_key_of(source.id)
     assert fetch["reason"] == unread.failure.value
     outcome, level = ("refused", "info") if unread.refused else ("failed", "warning")
     assert fetch["outcome"] == outcome

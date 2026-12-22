@@ -26,7 +26,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
-from hashlib import sha256
 from pathlib import Path
 from tempfile import mkdtemp
 from time import monotonic
@@ -62,8 +61,10 @@ from presentator.contracts.decks import (
     StepKind,
     ToolchainIdentity,
     ToolchainUnavailable,
+    deck_id_of,
     failure_text,
     run_name_holding,
+    source_key_of,
     talk_address,
 )
 from presentator_gitmirror.model import MirrorError, Revision
@@ -84,7 +85,6 @@ _DEPENDENCY_SECTIONS: Final = ("dependencies", "devDependencies")
 # deck's own build-time code.
 _INHERITED: Final = ("PATH", "HOME")
 _READ_AT_ONCE: Final = 64 * 1024
-_DECK_ID_LENGTH: Final = 12
 _BUILD_EVENT: Final = "deck_build.ended"
 _STEP_EVENT: Final = "build_step.ended"
 _ARTEFACTS_REFUSED_EVENT: Final = "build_artefacts.refused"
@@ -106,11 +106,6 @@ class BuildFault(StrEnum):
     ADDING_UP_TIMED_OUT = "adding_up_timed_out"
     NOT_AS_WRITTEN = "not_as_written"
     NOT_KEPT = "not_kept"
-
-
-def deck_id_of(slug: str) -> str:
-    """The id a line names a deck by: a talk's folder name is its author's text."""
-    return sha256(slug.encode()).hexdigest()[:_DECK_ID_LENGTH]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -368,7 +363,7 @@ class SlidevBuilds:
             _BUILD_EVENT,
             _log,
             deck_id=deck_id_of(deck.slug),
-            source_id=deck.source_id,
+            source_id=source_key_of(deck.source_id),
         ) as line:
             try:
                 broke = self._what_broke(deck, source=source, place=place, line=line)

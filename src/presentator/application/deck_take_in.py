@@ -16,6 +16,7 @@ from presentator.contracts.decks import (
     DeckFolder,
     Source,
     is_a_plain_folder_name,
+    source_key_of,
 )
 from presentator.ports.decks import DeckStore
 
@@ -67,7 +68,7 @@ def take_in(
         _log.info(
             _TAKE_IN_REFUSED,
             extra={
-                "source_id": source.id,
+                "source_id": source_key_of(source.id),
                 "reason": reason,
                 "folder_count": folder_count,
             },
