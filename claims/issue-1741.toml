@@ -1,0 +1,8 @@
+claim_id = "d0144745c9074d2bad4b24c079275031"
+agent = "Claude 33aedc0d-47b8-4869-9b50-f0733ad22150"
+role = "builder"
+base = "58c5b87c6664c946c974ef1105f029bdb20c2afd"
+branch = "claude/issue-1741-pages-through-webauths-shell"
+scope = [".github/workflows/ci.yml", "docs/ARCHITECTURE.md", "docs/lobby.md", "frontend/e2e/csp.ts", "frontend/e2e/home.spec.ts", "frontend/e2e/settings.instance.spec.ts", "frontend/src/app.html", "frontend/src/lib/session.svelte.ts", "frontend/src/lib/session.test.ts", "frontend/vite.config.ts", "src/presentator/api/auth.py", "src/presentator/api/lobby_shell.py", "src/presentator/api/session_api.py", "src/presentator/application/preferences.py", "src/presentator/contracts/preferences.py", "src/presentator/host/lobby_surface.py", "src/presentator/host/main.py", "src/presentator/host/oidc.py", "tests/presentator/api/fixtures/lobby_build", "tests/presentator/api/test_lobby_pages.py", "tests/presentator/api/test_lobby_shell.py", "tests/presentator/api/test_session_api.py", "tests/presentator/application/test_preferences.py", "tests/presentator/host/test_main.py", "tests/presentator/host/test_oidc.py", "tests/support/lobby.py", "tests/support/lobby_app.py", "tests/support/lobby_drive.py"]
+opened_commit = "3d24af22f46d08e49b0e2f9bd71bc76e22e57f95"
+whole_reason = "The page, its marks, the test build and the host change together: webauth refuses today's page and our copy refuses the new one."
