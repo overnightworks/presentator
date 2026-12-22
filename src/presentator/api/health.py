@@ -1,4 +1,4 @@
-"""The health address both hosts answer, so edge may publish a name.
+"""The health address both hosts answer; the platform's probe reads it.
 
 The answer is a fixed body for any caller. It is 200 while the instance may
 serve and 503 while what it serves from cannot answer or is not ready, with a
@@ -66,6 +66,6 @@ def add_health_route(app: FastAPI, readiness: Readiness = always_ready) -> None:
         health,
         methods=["GET"],
         openapi_extra=not_an_agent_tool(
-            reason="The edge's health probe, not a person's action."
+            reason="The platform's health probe, not a person's action."
         ),
     )

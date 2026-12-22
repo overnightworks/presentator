@@ -102,7 +102,7 @@
         "type": "object"
       },
       "BuildFailureReason": {
-        "description": "Why a build produced nothing; the codes a page words in its own language.\n\nThe server refusals are named as the build-worker probe names its cases.",
+        "description": "Why a build produced nothing; the codes a page words in its own language.",
         "enum": [
           "toolchain",
           "no-words",
