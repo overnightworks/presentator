@@ -6,14 +6,18 @@ calls with a bearer alone.
 """
 
 import json
-from collections.abc import Generator, Iterator
+from collections.abc import Callable, Generator, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from datetime import timedelta
 from http import HTTPStatus
 from typing import Any
 
 import pytest
+from agents.mcp_server import Caller
+from agents.mcp_server.person_request import current_caller
 from agents.mcp_wire import MCP_ENDPOINT_PATH, PROTOCOL_VERSION
+from agents.tools import Principal
 from fastapi.testclient import TestClient
 from logline.testing import LogStream
 from mcp_types import UNSUPPORTED_PROTOCOL_VERSION
@@ -25,6 +29,8 @@ from webauth.proxies import TrustedProxies
 from presentator.api.copresenter import OpenTalks
 from presentator.api.deck_list_api import DECK_LIST_PATH
 from presentator.api.preference_api import ACCOUNT_PATH, SETTINGS_PATH
+from presentator.contracts.copresenter import DeckText
+from presentator.contracts.decks import Deck, Source
 from presentator.contracts.models import Role
 from presentator.contracts.preferences import ThemeChoice
 from presentator.host.main import Instance, served_by_host
@@ -41,8 +47,15 @@ from tests.presentator.agent.support.mcp_world import (
     post_mcp,
     slugs_of,
 )
+from tests.support.deck_text_support import FakeDeckTexts
 from tests.support.instance_settings import A_REALM, a_settings
-from tests.support.lobby import A_BROWSERS_ADDRESS, A_TALK_ADDRESS, AN_ISSUER, a_crowd
+from tests.support.lobby import (
+    A_BROWSERS_ADDRESS,
+    A_TALK_ADDRESS,
+    AN_ISSUER,
+    a_crowd,
+    put_a_built_deck,
+)
 from tests.support.lobby_app import a_talk_app
 from tests.support.sign_in_support import ADMIN, MEMBER
 
@@ -82,6 +95,21 @@ def the_served_lobby(world: World) -> Generator[TestClient]:
         follow_redirects=False,
     ) as lobby:
         yield lobby
+
+
+def an_own_account_agent(world: World) -> dict[str, str]:
+    """The token of an agent account in presentator's groups."""
+    return world.own_agent(
+        groups=[*MEMBER, str(A_REALM.mcp_group), str(A_REALM.agent_group)]
+    )
+
+
+def an_admins_agents_client(world: World) -> dict[str, str]:
+    """The agents client's token of an admin who signed in before."""
+    assert world.scene.sign_in(
+        world.scene.browser(), subject=World.ADMIN, username="root", groups=ADMIN
+    )
+    return world.bearer(subject=World.ADMIN, groups=[*ADMIN, str(A_REALM.mcp_group)])
 
 
 def test_one_world_answers_several_requests_through_its_one_running_front(
@@ -128,9 +156,7 @@ def test_an_own_account_agent_in_presentators_groups_is_admitted_with_no_decks(
     world: World,
 ) -> None:
     """Its account is created on that first admission, as an agent."""
-    headers = world.own_agent(
-        groups=[*MEMBER, str(A_REALM.mcp_group), str(A_REALM.agent_group)]
-    )
+    headers = an_own_account_agent(world)
 
     listed = listed_through_mcp(world.program(), headers)
 
@@ -309,6 +335,63 @@ def test_an_invalid_resource_bearer_beside_a_valid_cookie_gets_no_cookie_fallbac
     assert through_mcp.status_code in {HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN}
 
 
+@dataclass
+class CallerHearingTexts(FakeDeckTexts):
+    """Reads as the fake does and keeps whom the front is answering then."""
+
+    callers: list[Caller] = field(default_factory=list[Caller])
+
+    def text_of(self, deck: Deck, source: Source) -> DeckText | None:
+        self.callers.append(current_caller())
+        return super().text_of(deck, source)
+
+
+@pytest.mark.parametrize(
+    ("token_of", "subject", "kind"),
+    [
+        pytest.param(
+            an_own_account_agent,
+            World.AGENT_BOT,
+            AccountKind.AGENT,
+            id="own-account agent",
+        ),
+        pytest.param(
+            World.bearer,
+            World.FELIX,
+            AccountKind.PERSON,
+            id="person's agents client",
+        ),
+        pytest.param(
+            an_admins_agents_client,
+            World.ADMIN,
+            AccountKind.PERSON,
+            id="admin's agents client",
+        ),
+    ],
+)
+def test_the_front_says_whether_the_caller_is_an_agent_account(
+    engine: Engine,
+    token_of: Callable[[World], dict[str, str]],
+    subject: str,
+    kind: AccountKind,
+) -> None:
+    """The token passes the real gate; a tool's route reads the library's caller."""
+    texts = CallerHearingTexts()
+    with a_world(engine, texts=texts) as world:
+        put_a_built_deck(world.store, slug="the-callers-deck", owner_id=subject)
+
+        called = called_through_mcp(
+            world.program(),
+            token_of(world),
+            "get_deck_text",
+            {"slug": "the-callers-deck"},
+        )
+
+    assert not called.is_error
+    principal = Principal(iss=AN_ISSUER, sub=subject)
+    assert texts.callers == [Caller(principal, agent_account=kind is AccountKind.AGENT)]
+
+
 def test_get_account_and_get_session_answer_the_person_whose_token_the_agent_holds(
     world: World,
 ) -> None:
@@ -332,11 +415,7 @@ def test_an_admin_persons_agents_client_bearer_never_reads_as_admin(
     world: World,
 ) -> None:
     """The role is the one the library caps for a bearer request."""
-    admin_browser = world.scene.browser()
-    assert world.scene.sign_in(
-        admin_browser, subject=World.ADMIN, username="root", groups=ADMIN
-    )
-    headers = world.bearer(subject=World.ADMIN, groups=[*ADMIN, str(A_REALM.mcp_group)])
+    headers = an_admins_agents_client(world)
 
     session = called_through_mcp(world.program(), headers, "get_session")
 
@@ -370,9 +449,7 @@ def test_set_account_theme_changes_only_the_theme_of_the_person_whose_token_it_i
 
 def test_an_own_account_agent_sets_only_its_own_theme(world: World) -> None:
     """No person's preference changes."""
-    headers = world.own_agent(
-        groups=[*MEMBER, str(A_REALM.mcp_group), str(A_REALM.agent_group)]
-    )
+    headers = an_own_account_agent(world)
     before = [
         browser.get(ACCOUNT_PATH, headers=World.JSON).json()
         for browser in (world.felix, world.anna)
@@ -422,13 +499,7 @@ def test_an_admin_persons_bearer_beside_a_members_cookie_never_opens_an_admin_ro
 ) -> None:
     """The settings are admin-only: the member is refused, the bearer ignored."""
     with a_world(engine, token_clients=token_clients) as world:
-        admin_browser = world.scene.browser()
-        assert world.scene.sign_in(
-            admin_browser, subject=World.ADMIN, username="root", groups=ADMIN
-        )
-        bearer = world.bearer(
-            subject=World.ADMIN, groups=[*ADMIN, str(A_REALM.mcp_group)]
-        )
+        bearer = an_admins_agents_client(world)
 
         answer = world.felix.get(SETTINGS_PATH, headers={**bearer, **World.JSON})
 
