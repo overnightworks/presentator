@@ -1,7 +1,0 @@
-claim_id = "840b1a9888354357a13d61321da4c0a7"
-agent = "Claude 02a78dc8-3415-4ee3-ad7e-c9909d5ec73c"
-role = "builder"
-base = "21dd568560767d704297c0e51be156ceccdea608"
-branch = "claude/issue-1687-load-call-proves-languages"
-scope = ["frontend/src/lib/languages.ts", "frontend/src/routes/+layout.ts"]
-opened_commit = "ec319584c38debbf99464890826918ee62a6424b"
