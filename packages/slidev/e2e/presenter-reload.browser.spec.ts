@@ -32,9 +32,7 @@ beforeAll(async () => {
 }, 60_000)
 
 afterAll(async () => {
-  for (const socket of deck.sockets) socket.destroy()
-  deck.server.closeAllConnections()
-  await new Promise((resolve) => deck.server.close(resolve))
+  await deck.close()
   await rm(buildDirectory, { recursive: true, force: true })
 })
 

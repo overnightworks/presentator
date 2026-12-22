@@ -287,6 +287,15 @@ async function handleOverlayDeckRequest(
   await serveFile(matched?.directory ?? config.directory, matched?.pathname ?? url.pathname, response)
 }
 
+// `closeAllConnections` does not reach an upgraded (WebSocket) connection
+// (Node's own documented behaviour), so a server's `close()` never calls back
+// until its tracked sockets are destroyed.
+async function closeWithSockets(closing: Server, sockets: Iterable<Duplex>) {
+  for (const socket of sockets) socket.destroy()
+  closing.closeAllConnections()
+  await new Promise<void>((resolve, reject) => closing.close((error) => (error ? reject(error) : resolve())))
+}
+
 // The minimal server the addon-deck proof needs: the static build plus
 // the two routes `startLocalHear`'s own path calls before it ever reaches the
 // capture (`/who`, then the hearing socket the capture opens). `/ask` only
@@ -297,10 +306,6 @@ export async function createOverlayDeckServer(
   directory: string,
   { basePath = '', alsoServing = [], onAsk = () => undefined, onWho = () => undefined }: OverlayDeckOptions = {},
 ) {
-  // `closeAllConnections` does not reach an upgraded (WebSocket) connection
-  // (Node's own documented behaviour) — the same reason `startServer` below
-  // tracks `hearingSockets` and destroys them itself before closing, which
-  // this server has to do too or its own `close()` never calls back.
   const sockets = new Set<Duplex>()
   const decks: MountedDeck[] = [{ directory, basePath }, ...alsoServing]
   const deckServer = createServer((request, response) =>
@@ -311,7 +316,7 @@ export async function createOverlayDeckServer(
     socket.on('close', () => sockets.delete(socket))
   })
   const origin = await listenLoopback(deckServer, 'overlay deck server')
-  return { server: deckServer, origin, sockets }
+  return { origin, sockets, close: () => closeWithSockets(deckServer, sockets) }
 }
 
 function isRefusedMode(mode: AnswerMode): mode is keyof typeof REFUSED_REQUESTS {
@@ -683,9 +688,7 @@ export function registerOverlayHarness() {
 
   afterAll(async () => {
     if (!providedBuild) await rm(buildDirectory, { recursive: true, force: true })
-    for (const socket of hearingSockets) socket.destroy()
-    server.closeAllConnections()
-    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
+    await closeWithSockets(server, hearingSockets)
   })
 
   beforeEach(() => {
