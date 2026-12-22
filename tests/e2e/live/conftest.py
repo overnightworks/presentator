@@ -1,4 +1,4 @@
-"""What the live journeys are given: an origin, a person's cookies and a span."""
+"""What the live journey is given: an origin, a person's cookies and a span."""
 
 import json
 import os
@@ -9,13 +9,13 @@ import pytest
 
 from tests.support.live_talk import PRECONDITION_MISSING_EXIT, PreconditionMissing
 
-DEFAULT_LOOP_SPAN_SECONDS = 120
+DEFAULT_LOOP_SPAN_SECONDS = 900
 USAGE_ERROR = pytest.ExitCode.USAGE_ERROR
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
-    group = parser.getgroup("live", "live journeys")
-    group.addoption("--origin", help="the origin the journeys read, without a slash")
+    group = parser.getgroup("live", "live journey")
+    group.addoption("--origin", help="the origin the journey reads, without a slash")
     group.addoption(
         "--storage-state",
         help="a Playwright storage state holding the person's cookies",
@@ -24,7 +24,7 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         "--loop-span",
         type=int,
         default=DEFAULT_LOOP_SPAN_SECONDS,
-        help="seconds a journey keeps starting rounds",
+        help="seconds the journey keeps starting rounds",
     )
 
 
@@ -48,9 +48,9 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
 
 
 def pytest_collection_finish(session: pytest.Session) -> None:
-    """End a run that selects a journey but has no readable storage state or origin.
+    """End a run that selects the journey but has no readable storage state or origin.
 
-    This runs before any round; a run that deselects the journeys, CI's included,
+    This runs before any round; a run that deselects the journey, CI's included,
     has no live item and never checks.
     """
     if not any(item.get_closest_marker("live") for item in session.items):

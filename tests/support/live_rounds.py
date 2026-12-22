@@ -1,4 +1,4 @@
-"""What the live journeys share: a counted page load and the paced rounds loop.
+"""The live journey's counted page load, paced rounds loop and report.
 
 The loop paces its rounds under the lobby's per-address request budget, counting
 the requests each round makes. The output is counts of `<step>=<status>` only, so
@@ -6,7 +6,7 @@ it carries no cookie, URL or page content. A status of 0 is a request that got n
 answer.
 """
 
-# ruff: noqa: T201 - the journeys' one output is their round and failure counts
+# ruff: noqa: T201 - the journey's one output is its round and failure counts
 
 import time
 from collections import Counter
@@ -30,10 +30,10 @@ _LOBBY_BUDGET = LOBBY_RATE_LIMIT.default
 
 
 class RequestTally:
-    """The requests a journey has made; each counts against the lobby's budget.
+    """The requests the journey has made; each counts against the lobby's budget.
 
     The talk host's deck files have a budget of their own, so counting them here
-    only paces a talk round slower than it needs.
+    only paces a round slower than it needs.
     """
 
     def __init__(self) -> None:
@@ -151,8 +151,22 @@ def fail_run(rounds: int, failures: Counter[str], note: str = "") -> NoReturn:
     pytest.fail(counts, pytrace=False)
 
 
-def report(rounds: int, failures: Counter[str], note: str = "") -> None:
-    """Print the run's counts and fail it when a round failed."""
+def report(
+    rounds: int,
+    failures: Counter[str],
+    tally: RequestTally,
+    reconnected: int,
+    record_property: Callable[[str, object], None],
+) -> None:
+    """Fail the run when a round failed; else write and print its counts.
+
+    A run that holds has no message, so its counts go to the report through
+    `record_property`.
+    """
+    note = f"reconnected={reconnected}"
     if failures:
         fail_run(rounds, failures, note)
+    record_property("rounds", rounds)
+    record_property("requests", tally.requests)
+    record_property("reconnected", reconnected)
     print(_counts(rounds, failures, note))
