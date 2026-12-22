@@ -138,12 +138,12 @@ it.each(['/', '/1', '/2'])('DK-21: joins a slide window opened late at %s to the
   })
 })
 
-it('DK-21: joins a presenter window opened again at the bare presenter address to the slide window', async () => {
+it.each(['/presenter/', '/presenter/1'])('DK-21: joins a presenter window opened again at %s to the slide window', async (address) => {
   await withTalk(async ({ presenter, slide, open }) => {
     await presenter.close()
     const visited = positionsVisitedBy(slide)
 
-    const reopened = await open('/presenter/')
+    const reopened = await open(address)
     await standsAt(reopened, '/presenter/2?clicks=2')
     await step(reopened)
     await standsAt(slide, '/2?clicks=3')
