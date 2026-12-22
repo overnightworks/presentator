@@ -144,9 +144,9 @@ export async function saveEvidence(page: Page, name: string) {
 // A deck folder outside the repository and the toolchain that holds only the
 // fixture's `slides.md`: the overlay reaches it by the addon's name, never by
 // a copy.
-export async function stageAddonDeck(): Promise<string> {
+export async function stageAddonDeck(fixtureDeck = addonFixtureDeck): Promise<string> {
   const deckDirectory = await mkdtemp(join(tmpdir(), 'presenter-addon-deck-'))
-  await copyFile(addonFixtureDeck, join(deckDirectory, 'slides.md'))
+  await copyFile(fixtureDeck, join(deckDirectory, 'slides.md'))
   return deckDirectory
 }
 
@@ -160,8 +160,8 @@ export async function buildStagedDeck(deckDirectory: string, outDirectory: strin
   )
 }
 
-export async function buildAddonDeck(base = '/'): Promise<string> {
-  const deckDirectory = await stageAddonDeck()
+export async function buildAddonDeck(base = '/', fixtureDeck?: string): Promise<string> {
+  const deckDirectory = await stageAddonDeck(fixtureDeck)
   const outDirectory = await mkdtemp(join(tmpdir(), 'presenter-addon-build-'))
   try {
     await buildStagedDeck(deckDirectory, outDirectory, base)
@@ -588,8 +588,8 @@ export async function installCoverageReport(page: Page) {
   })
 }
 
-export function launchBrowser(): Promise<Browser> {
-  return chromium.launch({ headless: true })
+export function launchBrowser(args: string[] = []): Promise<Browser> {
+  return chromium.launch({ headless: true, args })
 }
 
 // Saves the counters of every page still open, then closes the browser.
@@ -619,8 +619,8 @@ export async function openPresenterAt(
 
 // One browser context, so its pages share an origin's BroadcastChannel the way
 // a presenter window and a projector window of one browser do.
-export async function openRoomBrowser(colorScheme: 'light' | 'dark' = 'light') {
-  const browser = await launchBrowser()
+export async function openRoomBrowser(colorScheme: 'light' | 'dark' = 'light', args: string[] = []) {
+  const browser = await launchBrowser(args)
   const context = await browser.newContext({ colorScheme })
   return { browser, context }
 }
