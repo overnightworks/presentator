@@ -29,7 +29,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import HTTPConnection
 from starlette.responses import Response
 
-from presentator.api.failure_frames import log_failure
+from presentator.api.failure_frames import failure_fields
 from presentator.api.health import never_stopping
 from presentator.api.session_api import language_of
 from presentator.application.copresenter import Hearing
@@ -627,11 +627,15 @@ async def serve_hearing(
         return
     except (RuntimeError, ExceptionGroup) as error:
         # A voice loop raises its unexpected failures inside an ExceptionGroup.
-        log_failure(_log, "hearing.failed", error)
-        with suppress(RuntimeError):
-            await socket.close(code=INTERNAL_ERROR)
+        await _end_failed_hearing(socket, error)
     finally:
         await finish_tasks((session_watch,))
+
+
+async def _end_failed_hearing(socket: WebSocket, error: Exception) -> None:
+    _log.error("hearing.failed", extra=failure_fields(error))
+    with suppress(RuntimeError):
+        await socket.close(code=INTERNAL_ERROR)
 
 
 async def read_tokens(
