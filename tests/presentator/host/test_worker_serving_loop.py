@@ -4,6 +4,7 @@ import errno
 import socket
 import threading
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
@@ -211,6 +212,37 @@ def test_a_kept_life_connection_is_handed_to_a_gated_child_then_swept(
     assert life.events == 2 * ANSWERED_HEADER
     assert [spawned.environment for spawned in life.spawned] == 2 * [
         {"PATH": ADMITTING_PATH}
+    ]
+
+
+@pytest.mark.parametrize(
+    ("exit_status", "connections", "phases"),
+    [
+        (WireExit.CLOSED, 2, ["idle"]),
+        (WireExit.ACCEPTED, 1, ["idle", "upload", "step", "send"]),
+    ],
+    ids=["two connections the life keeps", "a connection that runs a whole step"],
+)
+def test_each_connection_has_its_own_trace_which_its_line_and_its_phases_share(
+    volume: Path, exit_status: int, connections: int, phases: list[str]
+) -> None:
+    life = ScriptedLife(exit_status=exit_status)
+    with listening_with(volume, accepts=connections) as listener:
+        reads = [reading_after_a_proven_hello(volume) for _ in range(connections)]
+        with captured("test") as logged, suppress(StopServingError):
+            accept_from(life, listener)
+        for read in reads:
+            read()
+
+    lines_by_trace: dict[object, list[object]] = {}
+    for line in logged.all():
+        if line["event"] in ("wire_phase.ended", "connection.ended"):
+            lines_by_trace.setdefault(line["trace_id"], []).append(
+                line.get("phase", line["event"])
+            )
+    assert None not in lines_by_trace
+    assert list(lines_by_trace.values()) == connections * [
+        [*phases, "connection.ended"]
     ]
 
 

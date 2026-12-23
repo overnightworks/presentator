@@ -1,6 +1,7 @@
 """The background poll: it keeps ticking, and never twice at once."""
 
 import asyncio
+import logging
 import threading
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -89,6 +90,7 @@ class ChoreThatFailsTwiceThenWorks:
     made: int = 0
 
     def __call__(self) -> None:
+        logging.getLogger(__name__).warning("chore.ran")
         self.made += 1
         self.calls.release()
         if self.made <= 2:  # noqa: PLR2004 - two failures, then a recovery
@@ -136,6 +138,27 @@ def test_a_failing_chore_writes_its_first_failure_and_its_recovery_with_the_coun
         "ok",
         2,
     )
+
+
+def test_each_run_has_its_own_trace_which_its_chore_lines_and_its_line_share() -> None:
+    chore = ChoreThatFailsTwiceThenWorks()
+
+    async def run_through_the_failures() -> bool:
+        async with Schedule(
+            chore=chore, chore_code=ChoreCode.SESSION_SWEEP, interval=_TIGHT
+        ).polling():
+            return await asyncio.to_thread(chore.wait_for_calls, 4)
+
+    with captured("test") as logged:
+        assert asyncio.run(run_through_the_failures())
+
+    first, second, third = [line["trace_id"] for line in logged.events("chore.ran")][:3]
+    assert None not in (first, second, third)
+    assert len({first, second, third}) == 3  # noqa: PLR2004 - one per run
+    assert [line["trace_id"] for line in logged.events("scheduled_run.ended")] == [
+        first,
+        third,
+    ]
 
 
 def test_a_chore_that_works_writes_no_line() -> None:

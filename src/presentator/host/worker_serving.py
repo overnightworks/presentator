@@ -11,7 +11,7 @@ from functools import partial
 from pathlib import Path
 from typing import Final, Protocol
 
-from logline import StepTimer
+from logline import StepTimer, unit_trace
 
 from presentator.adapters import build_wire
 from presentator.adapters.worker_children import ChildSurroundings
@@ -657,7 +657,7 @@ def _served_connection(
     The connection's line carries what ended the life, and a refused hello as
     its refusal named by the hello's fault; the consumed end is the line's success.
     """
-    with StepTimer(CONNECTION_EVENT, logger) as line:
+    with unit_trace(None), StepTimer(CONNECTION_EVENT, logger) as line:
         with connection:
             life_end = None
             try:
