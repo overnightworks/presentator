@@ -1,8 +1,0 @@
-claim_id = "1cfe3ce77a454b8dbda09b0120f9664d"
-agent = "Claude 33aedc0d-47b8-4869-9b50-f0733ad22150"
-role = "builder"
-base = "384974653b3e7a43996c9c941b5895fa057a41fb"
-branch = "claude/issue-1758-one-trace-per-run-and-connection"
-scope = ["src/presentator/host/polling.py", "src/presentator/host/worker_serving.py", "tests/presentator/host"]
-opened_commit = "d4e3f995ac97d11cfce6c9b9d1b3385f2a8f8ee7"
-whole_reason = "Both are the same one rule at the two places where presentator takes a unit off a timer or a wire."
