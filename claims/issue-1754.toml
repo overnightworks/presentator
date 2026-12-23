@@ -1,0 +1,7 @@
+claim_id = "82d01e66bf2c4c229660543a06378dc5"
+agent = "Claude 33aedc0d-47b8-4869-9b50-f0733ad22150"
+role = "builder"
+base = "e2e8aaacd06f5e3c5a701bc6086468cb99cc4dfa"
+branch = "claude/issue-1754-logline-v1-24-0-keeps-object-keys-out-of"
+scope = ["pyproject.toml", "uv.lock"]
+opened_commit = "2d8f778c90526d7d4ac0cb9f3ae6fb7156b725ed"
