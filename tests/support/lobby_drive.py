@@ -29,7 +29,6 @@ from pydantic import BaseModel, ConfigDict, SecretStr, model_validator
 from webauth.config import WebAuthConfig
 
 from presentator.api.auth import web_auth_config_for
-from presentator.api.lobby_shell import LobbyShell
 from presentator.contracts.decks import (
     Artefacts,
     Build,
@@ -268,7 +267,6 @@ class AdmitEveryRequest:
 def _driven_lobby(build: Path, origin: str) -> FastAPI:
     """The lobby over in-memory stores inside the outer app that makes its people."""
     people = a_crowd()
-    shell = LobbyShell.read(build)
     config = web_auth_config_for(
         _SECRET,
         origin=origin,
@@ -288,7 +286,7 @@ def _driven_lobby(build: Path, origin: str) -> FastAPI:
             sessions=people.sessions,
             transaction=SessionsOnly(people.sessions),
             config=config,
-            shell=shell,
+            lobby_build=build,
             agent=an_agent_front(),
         ),
     )

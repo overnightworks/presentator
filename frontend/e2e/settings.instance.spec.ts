@@ -163,7 +163,7 @@ test.describe('as an admin', () => {
 		await arrangeBaseline();
 		const words = await wordsOf(page);
 		await page.goto(SETTINGS_ADDRESS);
-		await expect(page.locator('html')).toHaveAttribute('data-theme', 'follow-system');
+		await expect(page.locator('html')).not.toHaveAttribute('data-theme');
 		const entries = await entriesOf(page);
 		// A document navigation would drop this mark.
 		await page.evaluate(() => Object.assign(window, { stillTheSameDocument: true }));
@@ -278,7 +278,7 @@ test.describe('as an admin', () => {
 		await expect.poll(() => errors.length).toBe(1);
 		await expect(page.getByRole('button', { name: words['settings.save'] })).toBeEnabled();
 		await expect(page.getByLabel(words['settings.instanceName'])).toHaveValue('Hafen');
-		await expect(page.locator('html')).toHaveAttribute('data-theme', 'follow-system');
+		await expect(page.locator('html')).not.toHaveAttribute('data-theme');
 		await page.unroute(`**${SETTINGS_API}`);
 		expect(await storedSettings(page)).toEqual(baseline);
 	});

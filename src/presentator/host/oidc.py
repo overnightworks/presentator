@@ -6,6 +6,7 @@ from typing import Final
 from pydantic import SecretStr
 from webauth.admission import AdmissionConfig
 from webauth.oidc import OidcClientConfig
+from webauth.page_shell import PageShell
 from webauth.ports import SessionRecordStore, SignInTransaction
 from webauth.web_auth import IssuerCalls, WebAuth
 
@@ -18,9 +19,7 @@ from presentator.api.auth import (
     sign_in_client,
     web_auth_config_for,
 )
-from presentator.api.lobby_shell import LobbyShell
 from presentator.api.talk import talk_web_auth
-from presentator.application.preferences import Preferences
 from presentator.host.config import Settings, read_secret_file
 from presentator.host.environment import REALM_PREFIX, cannot_start, variable_of
 
@@ -86,8 +85,7 @@ class AuthOwners:
 
     sign_in: SignInTransaction
     sessions: SessionRecordStore
-    preferences: Preferences
-    shell: LobbyShell
+    shell: PageShell
     redis: SharedRedis
     own_body_readers: frozenset[str]
     issuer_calls: IssuerCalls | None = None
@@ -119,7 +117,6 @@ def built_auths(settings: Settings, owners: AuthOwners) -> tuple[WebAuth, WebAut
             sessions=owners.sessions,
             issuer_calls=owners.issuer_calls,
         ),
-        preferences=owners.preferences,
         shell=owners.shell,
         own_body_readers=owners.own_body_readers,
     )

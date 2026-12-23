@@ -27,8 +27,13 @@ $effect.root(() => {
 		if (view === undefined) {
 			return;
 		}
-		// The same marks the server's shell writes on first paint.
-		document.documentElement.dataset.theme = view.theme;
+		// The same marks the server's shell writes on first paint: following the
+		// device names no theme.
+		if (view.theme === 'follow-system') {
+			delete document.documentElement.dataset.theme;
+		} else {
+			document.documentElement.dataset.theme = view.theme;
+		}
 		document.documentElement.lang = view.language;
 	});
 });

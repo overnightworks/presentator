@@ -8,9 +8,9 @@ person's own and, with none chosen, follows the device.
 from dataclasses import dataclass
 
 from presentator.contracts.preferences import (
-    Appearance,
     InstanceSettings,
     PersonPreferences,
+    ThemeChoice,
 )
 from presentator.contracts.words import LANGUAGES, SOURCE_LANGUAGE, Language
 from presentator.ports.preferences import (
@@ -50,9 +50,9 @@ class Preferences:
         """Keep that person's choice; the instance settings stay untouched."""
         self.people.write(user_id, chosen)
 
-    def appearance_for(self, user_id: str | None, *, language: Language) -> Appearance:
-        """The given language and the person's own theme."""
+    def theme_for(self, user_id: str | None) -> ThemeChoice:
+        """The person's own theme; nobody signed in follows the device."""
         chosen = (
             PersonPreferences() if user_id is None else self.preferences_of(user_id)
         )
-        return Appearance(language=language, theme=chosen.theme)
+        return chosen.theme

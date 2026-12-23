@@ -396,6 +396,22 @@ jobs:
             }
           done
 
+      # The web refuses to start on a lobby build the page shell cannot serve,
+      # and the browser drive reads only the instrumented build. Loading asks no
+      # store, so it needs no settings.
+      - name: Load the image's lobby build with the host's page shell
+        run: |
+          docker run --rm presentator:${{ github.sha }} python -I -c '
+          import os
+          from pathlib import Path
+
+          from presentator.api.auth import lobby_page_shell
+          from presentator.application.preferences import Preferences
+
+          build = Path(os.environ["PRESENTATOR_LOBBY_BUILD"])
+          lobby_page_shell(build, Preferences(instance=None, people=None))
+          '
+
       - name: Prove the image holds no Docker client (cell B17)
         run: docker run --rm presentator:${{ github.sha }} sh -c '! command -v docker'
 

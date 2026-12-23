@@ -30,7 +30,6 @@ from tests.support.lobby import (
     A_TALK_ADDRESS,
     AN_ISSUER,
     LOBBY_SHELL,
-    a_preferences,
 )
 
 pytestmark = pytest.mark.integration
@@ -352,7 +351,6 @@ def test_each_host_signs_its_cookies_under_its_own_key_and_begins_a_login_at_the
         AuthOwners(
             sign_in=PostgresIdentityWrites(engine, LoggingAuditSink()),
             sessions=PostgresSessions(engine),
-            preferences=a_preferences(),
             shell=LOBBY_SHELL,
             redis=SharedRedis(settings.redis_url.get_secret_value()),
             own_body_readers=frozenset(),

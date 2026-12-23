@@ -271,7 +271,7 @@ test.describe('the theme', () => {
 		const backgroundOf = () =>
 			page.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor);
 		await page.goto('/');
-		await expect(page.locator('html')).toHaveAttribute('data-theme', 'follow-system');
+		await expect(page.locator('html')).not.toHaveAttribute('data-theme');
 		await opensTheMenu(page);
 		await expect((await themeRow(page, 'followSystem'))).toBeChecked();
 		await page.keyboard.press('Escape');
@@ -298,7 +298,7 @@ test.describe('the theme', () => {
 
 		await page.goto('/');
 		await chooseTheme(page, 'followSystem');
-		await expect(page.locator('html')).toHaveAttribute('data-theme', 'follow-system');
+		await expect(page.locator('html')).not.toHaveAttribute('data-theme');
 		await page.emulateMedia({ colorScheme: 'dark' });
 		await expect(page.locator('body')).toHaveCSS('background-color', darkBackground);
 		await page.emulateMedia({ colorScheme: 'light' });
@@ -331,7 +331,7 @@ test.describe('the theme', () => {
 
 		await expect((await themeRow(page, 'dark'))).not.toBeChecked();
 		await expect((await themeRow(page, 'followSystem'))).toBeChecked();
-		await expect(page.locator('html')).toHaveAttribute('data-theme', 'follow-system');
+		await expect(page.locator('html')).not.toHaveAttribute('data-theme');
 	});
 });
 

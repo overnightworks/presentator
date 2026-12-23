@@ -51,10 +51,11 @@ flowchart TD
 - **`src/presentator_gitmirror`** mirrors any remote read-only through `git` and does not import `presentator`;
   only adapters import it.
 - **`speech_client`** is the pinned package that owns the speech wire; only adapters import it.
-- **webauth** owns the sign-in routes, the gate, the origin check, the body caps and the cookies;
-  presentator's stores fill its ports.
-- **`frontend/`** is a SvelteKit single-page shell built in the image; FastAPI serves it and no Node
-  service runs.
+- **webauth** owns the sign-in routes, the gate, the origin check, the body caps, the cookies and the
+  page shell; presentator's stores fill its ports, and `api` tells the shell each reader's language
+  and theme.
+- **`frontend/`** is a SvelteKit single-page shell built in the image; FastAPI serves it through
+  webauth's page shell and no Node service runs.
 - **`packages/slidev/`** owns every theme and addon a deck may name, among them the overlay addon
   `slidev-addon-presentator`.
 

@@ -17,7 +17,7 @@ declare global {
 // Every drive fails on a CSP violation: the page's
 // securitypolicyviolation event and the console line a browser writes for one,
 // so a new inline script is red here, and an announcer style only when the
-// build's plugin misreads it.
+// page shell misreads it from the build.
 //
 // Firefox fetches /favicon.ico on its own for a page that declares no icon and
 // reports a refusal under that page's policy both as the event, whose source

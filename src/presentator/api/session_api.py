@@ -18,7 +18,7 @@ from webauth.languages import AppLanguages
 from presentator.api.admission import signed_in_person
 from presentator.application.preferences import Preferences, offered_language
 from presentator.contracts.models import Role
-from presentator.contracts.preferences import Appearance, ThemeChoice
+from presentator.contracts.preferences import ThemeChoice
 from presentator.contracts.words import LANGUAGES, SOURCE_LANGUAGE, Language
 
 SESSION_PATH: Final = "/api/session"
@@ -63,13 +63,10 @@ def language_of(request: HTTPConnection) -> Language:
     return offered_language(request_language(request))
 
 
-def appearance_of(request: Request, preferences: Preferences) -> Appearance:
-    """The language and the look the person behind this request reads in."""
+def chosen_theme(request: Request, preferences: Preferences) -> ThemeChoice:
+    """The theme the person behind this request chose, follow-system for nobody."""
     person = signed_in_person(request)
-    return preferences.appearance_for(
-        None if person is None else person.id,
-        language=language_of(request),
-    )
+    return preferences.theme_for(None if person is None else person.id)
 
 
 def session_routes(
@@ -90,13 +87,12 @@ def session_routes(
         The answer carries the language as a tag and no sentence.
         """
         person = signed_in_person(request)
-        appearance = appearance_of(request, preferences)
         return SessionView(
             person=None
             if person is None
             else SessionPerson(username=person.username, role=person.role),
-            theme=appearance.theme,
-            language=appearance.language,
+            theme=chosen_theme(request, preferences),
+            language=language_of(request),
             sign_in=addresses,
         )
 

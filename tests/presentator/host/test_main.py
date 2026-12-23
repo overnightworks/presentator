@@ -290,10 +290,15 @@ def test_a_copy_a_dead_process_left_half_fetched_is_gone_after_the_start() -> No
 def test_an_instance_without_a_lobby_build_refuses_to_start(
     environment: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    environment.setenv("PRESENTATOR_LOBBY_BUILD", str(tmp_path / "no-build-here"))
+    no_build = tmp_path / "no-build-here"
+    environment.setenv("PRESENTATOR_LOBBY_BUILD", str(no_build))
 
-    with pytest.raises(ConfigurationError, match="no built lobby"):
+    with pytest.raises(ConfigurationError) as refused:
         a_real_instance()
+
+    assert refused.value.variables == ("PRESENTATOR_LOBBY_BUILD",)
+    assert str(no_build) in str(refused.value)
+    assert "pnpm build" in str(refused.value)
 
 
 @pytest.mark.usefixtures("bare_environment")
