@@ -1,8 +1,0 @@
-claim_id = "cef9fb64ce6b48cca37d3187d08173a5"
-agent = "Claude 33aedc0d-47b8-4869-9b50-f0733ad22150"
-role = "builder"
-base = "ecb219d8341f3215c548a1daa729725f381d0c7f"
-branch = "claude/issue-1760-presentator-pins-quality-v0-39-0"
-scope = [".github/workflows/ci.yml", ".github/workflows/code-scanning.yml", ".github/workflows/release.yml", "quality/config.toml"]
-opened_commit = "5c8c8f70d113be771183f5523510bfa902cdba39"
-whole_reason = "The pin and the entries it turns red move together."
