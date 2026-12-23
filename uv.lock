@@ -687,8 +687,8 @@ catalogs = [
 
 [[package]]
 name = "overnightworks-logline"
-version = "1.23.0"
-source = { git = "https://github.com/overnightworks/logline?tag=v1.23.0#9be360ba9e0074508f59e3f62e38fec39675f620" }
+version = "1.24.0"
+source = { git = "https://github.com/overnightworks/logline?tag=v1.24.0#259568d31b027db9be5c5a74c6e63178696478c0" }
 dependencies = [
     { name = "opentelemetry-api" },
     { name = "structlog" },
@@ -741,7 +741,7 @@ requires-dist = [
     { name = "fastapi", specifier = "==0.168.1" },
     { name = "httpx2", specifier = "==2.18.1" },
     { name = "overnightworks-agents", extras = ["backend", "mcp-server", "voice"], git = "https://github.com/overnightworks/agents?tag=v0.116.0" },
-    { name = "overnightworks-logline", git = "https://github.com/overnightworks/logline?tag=v1.23.0" },
+    { name = "overnightworks-logline", git = "https://github.com/overnightworks/logline?tag=v1.24.0" },
     { name = "overnightworks-speech-client", git = "https://github.com/overnightworks/speech?subdirectory=packages%2Fclient&tag=v0.36.0" },
     { name = "overnightworks-tandem", git = "https://github.com/overnightworks/tandem?tag=v0.22.0" },
     { name = "overnightworks-webauth", extras = ["postgres", "redis"], git = "https://github.com/overnightworks/webauth?tag=v0.62.0" },
