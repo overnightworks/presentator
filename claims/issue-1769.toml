@@ -1,0 +1,8 @@
+claim_id = "53f5ea3669c149ec995fc23c5a4cfb02"
+agent = "Claude 33aedc0d-47b8-4869-9b50-f0733ad22150"
+role = "builder"
+base = "341f63eb274aff5a7c859563843c8b5dbb9fae11"
+branch = "claude/issue-1769-uv-and-the-uv-image-wait-seven-days-for"
+scope = ["Dockerfile", "pyproject.toml", "scripts/read_uv_version", "tests/scripts/test_read_uv_version.py", "uv.lock"]
+opened_commit = "3d5250af60864aa060c79d152901a2a83bcfdc20"
+whole_reason = "The wait is one setting with its lock, and the uv image with the one script that reads its line."
