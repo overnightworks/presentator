@@ -9,12 +9,13 @@
 # .python-version names. Every image named here is held by digest, because a
 # tag is a name its owner may move. uv's tag is read from the `uv` stage by
 # scripts/read_uv_version for CI (.github/actions/setup-uv) and mise.toml, so the
-# image, CI and local runs use one uv.
+# image, CI and local runs use one uv. The uv image comes from Docker Hub because
+# Dependabot reads an image's push date, which its cooldown needs, only there.
 #
 # The runtime user's uid is named by number in the final USER, because a pod
 # with runAsNonRoot can verify a number but not a name.
 ARG PRESENTATOR_RUNTIME_UID=1001
-FROM ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv
+FROM docker.io/astral/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv
 
 FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS runtime-user
 
