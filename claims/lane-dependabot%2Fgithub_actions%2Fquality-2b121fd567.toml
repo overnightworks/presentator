@@ -1,0 +1,8 @@
+claim_id = "c9def6d73721472f9a18c8de187cac35"
+agent = "Claude 33aedc0d-47b8-4869-9b50-f0733ad22150"
+role = "builder"
+base = "ed1deb4ca3a5f38e9a254ecda2ea40e21b0d323e"
+branch = "dependabot/github_actions/quality-2b121fd567"
+scope = [".github/workflows/ci.yml", ".github/workflows/code-scanning.yml", ".github/workflows/release.yml"]
+opened_commit = "bdab3ca8827d78a9f656363b54708c62e5d73d0b"
+whole_reason = "One Dependabot group's pins and lock land together."
