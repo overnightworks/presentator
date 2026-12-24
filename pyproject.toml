@@ -501,6 +501,9 @@ forbidden_modules = ["speech_client"]
 as_packages = true
 allow_indirect_imports = true
 
+[tool.uv]
+exclude-newer = "7 days"
+
 [tool.uv.sources]
 overnightworks-agents = { git = "https://github.com/overnightworks/agents", tag = "v0.120.0" }
 overnightworks-design = { git = "https://github.com/overnightworks/design", tag = "v0.56.0" }

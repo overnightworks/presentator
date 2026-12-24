@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 _SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "read_uv_version"
-_OTHER_STAGE = "FROM ghcr.io/astral-sh/uv:9.9.9 AS other\n"
+_OTHER_STAGE = "FROM docker.io/astral/uv:9.9.9 AS other\n"
 
 
 def _read(tmp_path: Path, dockerfile: str) -> subprocess.CompletedProcess[str]:
@@ -28,8 +28,8 @@ def _read(tmp_path: Path, dockerfile: str) -> subprocess.CompletedProcess[str]:
 @pytest.mark.parametrize(
     "line",
     [
-        "FROM ghcr.io/astral-sh/uv:1.2.3@sha256:abcdef AS uv",
-        "FROM ghcr.io/astral-sh/uv:1.2.3 AS uv",
+        "FROM docker.io/astral/uv:1.2.3@sha256:abcdef AS uv",
+        "FROM docker.io/astral/uv:1.2.3 AS uv",
     ],
     ids=["tag-with-digest", "tag-without-digest"],
 )
