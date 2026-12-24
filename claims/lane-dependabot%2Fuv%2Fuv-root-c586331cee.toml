@@ -1,0 +1,8 @@
+claim_id = "6f585dd789794c7897bbf3c01d2a27b2"
+agent = "Claude 33aedc0d-47b8-4869-9b50-f0733ad22150"
+role = "builder"
+base = "b9f0722aaece19d05220991aab059930e5147935"
+branch = "dependabot/uv/uv-root-c586331cee"
+scope = ["pyproject.toml", "uv.lock"]
+opened_commit = "667c7082112197b8938c592f8595ff3738f6503b"
+whole_reason = "One Dependabot group's pins and lock land together."
