@@ -251,8 +251,8 @@ importers:
         specifier: https://github.com/overnightworks/design/releases/download/v0.56.0/overnightworks-design-0.56.0.tgz
         version: https://github.com/overnightworks/design/releases/download/v0.56.0/overnightworks-design-0.56.0.tgz(svelte@5.59.2(@typescript-eslint/types@8.76.0))
       overnightworks-speech-browser:
-        specifier: https://github.com/overnightworks/speech/releases/download/v0.36.0/overnightworks-speech-browser-0.36.0.tgz
-        version: https://github.com/overnightworks/speech/releases/download/v0.36.0/overnightworks-speech-browser-0.36.0.tgz
+        specifier: https://github.com/overnightworks/speech/releases/download/v0.38.0/overnightworks-speech-browser-0.38.0.tgz
+        version: https://github.com/overnightworks/speech/releases/download/v0.38.0/overnightworks-speech-browser-0.38.0.tgz
       playwright-chromium:
         specifier: 1.66.0
         version: 1.66.0
@@ -3343,9 +3343,9 @@ packages:
       svelte:
         optional: true
 
-  overnightworks-speech-browser@https://github.com/overnightworks/speech/releases/download/v0.36.0/overnightworks-speech-browser-0.36.0.tgz:
-    resolution: {integrity: sha512-GsY+zQ23ZtOjX/uWWtVzt0f8HHJTKaqssKQbTO0N3iSiZQ7atBrrviX4lhr8jmz405iysmEVAyYjw8C1FFsYZQ==, tarball: https://github.com/overnightworks/speech/releases/download/v0.36.0/overnightworks-speech-browser-0.36.0.tgz}
-    version: 0.36.0
+  overnightworks-speech-browser@https://github.com/overnightworks/speech/releases/download/v0.38.0/overnightworks-speech-browser-0.38.0.tgz:
+    resolution: {integrity: sha512-Dpcu5DtPmnMzD2PM5vyqHYWOiUjcGAqZnNzpOUzLA/cz4zbnbqzVsSqnX/nk0rTip2sWzEIn8zj94gsnAfQ30w==, tarball: https://github.com/overnightworks/speech/releases/download/v0.38.0/overnightworks-speech-browser-0.38.0.tgz}
+    version: 0.38.0
 
   oxc-parser@0.153.0:
     resolution: {integrity: sha512-cEnpyyV1OJRXv++SFNw0z8i+2o/cr88rVLaOYJafELDoHM5yHvCAbwGRLvxuany6SNLcbblSMUyZaGzH+quSYg==}
@@ -7922,7 +7922,7 @@ snapshots:
     optionalDependencies:
       svelte: 5.59.2(@typescript-eslint/types@8.76.0)
 
-  overnightworks-speech-browser@https://github.com/overnightworks/speech/releases/download/v0.36.0/overnightworks-speech-browser-0.36.0.tgz: {}
+  overnightworks-speech-browser@https://github.com/overnightworks/speech/releases/download/v0.38.0/overnightworks-speech-browser-0.38.0.tgz: {}
 
   oxc-parser@0.153.0:
     dependencies:

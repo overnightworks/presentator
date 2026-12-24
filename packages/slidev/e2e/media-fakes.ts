@@ -164,6 +164,7 @@ function installAudioContext() {
       }
       return { gain, connect: () => undefined }
     }
+    createConstantSource() { return { offset: { value: 0 }, connect: () => undefined, start: () => undefined } }
     decodeAudioData = playback.decodeAudioData
     createBufferSource = playback.createBufferSource
     addEventListener() {}
