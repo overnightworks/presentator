@@ -1,0 +1,8 @@
+claim_id = "f5a15e00e84848609ca688092755f8c0"
+agent = "Claude 33aedc0d-47b8-4869-9b50-f0733ad22150"
+role = "builder"
+base = "f6dcd3422fc3218e536de2e18e34401b01e93ad4"
+branch = "claude/issue-1767-take-speech-0-38-0"
+scope = ["packages/slidev/e2e/media-fakes.ts", "packages/slidev/package.json", "packages/slidev/pnpm-lock.yaml", "pyproject.toml", "uv.lock"]
+opened_commit = "1e858230772212981e1b52cec3843a1e4ed85832"
+whole_reason = "One release's pins, locks and the fake that must answer its new call cannot land apart."
