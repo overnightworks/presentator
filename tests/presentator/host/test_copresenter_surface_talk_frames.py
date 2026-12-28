@@ -13,7 +13,7 @@ from logline.testing import captured
 from speech_client import wire
 from speech_client.testing import Say
 
-from presentator.api.copresenter_talk import (
+from presentator.api.copresenter_talk_sounds import (
     PlayedFrame,
     ShownFrame,
     SoundEnd,
