@@ -138,7 +138,8 @@ def plant(residue: str, identity: tuple[int, int]) -> None:
             sys.exit(1)
 
 
-residue, owner, *command = sys.argv[1:]
-uid, gid = owner.split(":")
-plant(residue, (int(uid), int(gid)))
-os.execvp(command[0], command)  # noqa: S606 - the command is the worker service's own
+if __name__ == "__main__":
+    residue, owner, *command = sys.argv[1:]
+    uid, gid = owner.split(":")
+    plant(residue, (int(uid), int(gid)))
+    os.execvp(command[0], command)

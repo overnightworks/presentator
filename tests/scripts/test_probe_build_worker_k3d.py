@@ -362,9 +362,9 @@ def test_the_process_listing_gives_a_commands_output_and_refuses_its_failure(
 
 @pytest.mark.parametrize("stop", ["kill_children", "close"])
 def test_stopping_the_stream_kills_and_reaps_its_child(
-    cluster_module: ModuleType, stop: str
+    driver_module: ModuleType, stop: str
 ) -> None:
-    runner = cluster_module.SubprocessRunner()
+    runner = driver_module.SubprocessRunner()
     program = "import time; print('ready', flush=True); time.sleep(60)"
     lines = runner.stream((sys.executable, "-c", program), {})
     assert next(lines) == "ready\n"
@@ -376,9 +376,9 @@ def test_stopping_the_stream_kills_and_reaps_its_child(
 
 
 def test_a_stream_starts_its_command_before_its_first_line_is_asked_for(
-    cluster_module: ModuleType,
+    driver_module: ModuleType,
 ) -> None:
-    runner = cluster_module.SubprocessRunner()
+    runner = driver_module.SubprocessRunner()
     lines = runner.stream((sys.executable, "-c", "import time; time.sleep(60)"), {})
     (child,) = runner.children
     assert child.poll() is None
@@ -387,9 +387,9 @@ def test_a_stream_starts_its_command_before_its_first_line_is_asked_for(
 
 
 def test_closing_one_stream_leaves_the_command_of_another_running(
-    cluster_module: ModuleType,
+    driver_module: ModuleType,
 ) -> None:
-    runner = cluster_module.SubprocessRunner()
+    runner = driver_module.SubprocessRunner()
     program = (sys.executable, "-c", "import time; time.sleep(60)")
     first = runner.stream(program, {})
     (first_child,) = runner.children
@@ -403,9 +403,9 @@ def test_closing_one_stream_leaves_the_command_of_another_running(
 
 
 def test_killing_the_children_stops_every_stream_the_runner_started(
-    cluster_module: ModuleType,
+    driver_module: ModuleType,
 ) -> None:
-    runner = cluster_module.SubprocessRunner()
+    runner = driver_module.SubprocessRunner()
     program = (sys.executable, "-c", "import time; time.sleep(60)")
     streams = [runner.stream(program, {}), runner.stream(program, {})]
     started = list(runner.children)
@@ -419,9 +419,9 @@ def test_killing_the_children_stops_every_stream_the_runner_started(
 
 
 def test_the_runner_hands_the_run_environment_to_the_child(
-    cluster_module: ModuleType,
+    driver_module: ModuleType,
 ) -> None:
-    runner = cluster_module.SubprocessRunner()
+    runner = driver_module.SubprocessRunner()
     done = runner(
         (
             sys.executable,
@@ -435,9 +435,9 @@ def test_the_runner_hands_the_run_environment_to_the_child(
 
 
 def test_the_runner_keeps_the_order_of_both_streams_when_it_merges_them(
-    cluster_module: ModuleType,
+    driver_module: ModuleType,
 ) -> None:
-    runner = cluster_module.SubprocessRunner()
+    runner = driver_module.SubprocessRunner()
     program = (
         "import sys\n"
         "for stream, line in ((sys.stdout, 'first'), (sys.stderr, 'second'),"

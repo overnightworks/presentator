@@ -68,6 +68,7 @@ from presentator.contracts.decks import (
     talk_address,
 )
 from presentator_gitmirror.model import MirrorError, Revision
+from presentator_gitmirror.processes import start_in_own_session
 
 _TOOLCHAIN: Final = "pnpm"
 _SLIDEV: Final = "slidev"
@@ -643,17 +644,15 @@ def _what_a_step_said(
     reading, writing = os.pipe()
     with os.fdopen(reading, "rb", buffering=0) as printed:
         try:
-            process = subprocess.Popen(  # noqa: S603 - argv is the build step command line with no shell and run in its own session under a bound
+            # A step spawns processes of its own — pnpm runs slidev, and an
+            # export runs a browser under that — so only a session of its own
+            # lets the bound reach every one of them, not just the child this
+            # call started directly.
+            process = start_in_own_session(
                 command,
-                stdout=subprocess.DEVNULL,
                 stderr=writing,
                 cwd=how.in_directory,
                 env=how.environment,
-                # A step spawns processes of its own — pnpm runs slidev, and an
-                # export runs a browser under that — so only a session of its
-                # own lets the bound reach every one of them, not just the
-                # child this call started directly.
-                start_new_session=True,
             )
         except OSError:
             # A toolchain that cannot be started is this host's fault, and what

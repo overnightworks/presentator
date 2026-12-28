@@ -21,7 +21,7 @@ _LEAVES_A_HOLDER_OF_THE_OUTPUT = (
 
 
 def test_a_held_open_output_fails_the_stop_naming_the_app_and_its_last_lines() -> None:
-    with subprocess.Popen(  # noqa: S603 - the command is this test's own
+    with subprocess.Popen(
         [sys.executable, "-c", _LEAVES_A_HOLDER_OF_THE_OUTPUT],
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,
@@ -46,7 +46,7 @@ def test_an_app_ending_while_starting_reports_code_and_log_lines_not_answers() -
         f"print({ANSWER_PREFIX + 'a-token'!r}, flush=True);"
         "sys.exit(3)"
     )
-    with subprocess.Popen(  # noqa: S603 - the command is this test's own
+    with subprocess.Popen(
         [sys.executable, "-c", ends_after_one_line_and_one_answer],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,

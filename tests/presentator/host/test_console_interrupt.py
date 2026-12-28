@@ -40,7 +40,7 @@ class _Interrupted:
 def _interrupted_while_held(console_script: Path, held_at: str) -> _Interrupted:
     """Start the script with no settings, and SIGINT it once it holds at `held_at`."""
     read_end, write_end = os.pipe()
-    with subprocess.Popen(  # noqa: S603 - the console script of this environment
+    with subprocess.Popen(
         [str(console_script), "--check"]
         if console_script == WORKER_CONSOLE_ENTRY_POINT
         else [str(console_script)],

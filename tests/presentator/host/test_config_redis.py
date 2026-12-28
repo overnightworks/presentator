@@ -137,7 +137,7 @@ def test_a_refused_start_writes_neither_the_url_nor_its_password_anywhere(
         and not name.startswith("PRESENTATOR_TEST_")
     }
 
-    started = subprocess.run(  # noqa: S603 - the interpreter of this run
+    started = subprocess.run(
         [str(CONSOLE_ENTRY_POINT)],
         env={"PATH": os.environ["PATH"], **settings},
         capture_output=True,

@@ -201,7 +201,7 @@ def test_a_sigint_before_any_serving_ends_the_process_in_its_stop_line_alone(
         try:
             with engine.connect() as holder:
                 hold(holder)
-                with subprocess.Popen(  # noqa: S603 - the command is this repository's own
+                with subprocess.Popen(
                     [str(CONSOLE_ENTRY_POINT), *arguments],
                     env=presentator_environment(
                         database_url,

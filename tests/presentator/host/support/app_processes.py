@@ -387,7 +387,7 @@ def serving_presentator(
     """
     with (
         held_ports(1) as (port,),
-        subprocess.Popen(  # noqa: S603 - the command is this repository's own
+        subprocess.Popen(
             [str(CONSOLE_ENTRY_POINT)],
             env=presentator_environment(database_url, directory, port, environment),
             stdin=subprocess.DEVNULL,
