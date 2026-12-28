@@ -454,10 +454,7 @@ async def _talking(
     guard: SessionGuard,
     session_watch: asyncio.Task[None],
 ) -> None:
-    """Hear and answer until the talk ends; a session end ends it in order.
-
-    A stopping pod lets the running decision end, then closes the talk 1012.
-    """
+    """Hear and answer until the talk ends; a session end or pod stop, in order."""
     socket = talk.socket
     down = _DownFrames(socket)
     hearing = _TalkHearing()
