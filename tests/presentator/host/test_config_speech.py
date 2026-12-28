@@ -75,6 +75,9 @@ def test_each_missing_value_refuses_naming_the_field(name: str) -> None:
         A_CREDENTIALED_ORIGIN,
         "ftp://speech:8080",
         "not an origin",
+        "http://speech:0",
+        "http://speech:",
+        "http://spe\u200bech:8080",
     ],
 )
 def test_an_origin_that_is_not_one_canonical_http_origin_refuses_without_echoing_it(
@@ -83,9 +86,11 @@ def test_an_origin_that_is_not_one_canonical_http_origin_refuses_without_echoing
     with pytest.raises(ValidationError) as refused:
         _settings_with(speech_service=origin)
 
-    assert origin not in str(
-        refused.value.errors(include_input=False, include_context=False)
+    messages = " ".join(
+        error["msg"]
+        for error in refused.value.errors(include_input=False, include_context=False)
     )
+    assert origin not in messages
     assert "speech_service" in str(refused.value)
 
 
