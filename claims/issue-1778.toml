@@ -1,0 +1,8 @@
+claim_id = "3132815176e8453ebc9d484e45b72bc7"
+agent = "Claude 32098952-eed5-4a0d-a4de-6cf5544f3b4d"
+role = "builder"
+base = "5d43769d27a9df38ddadf6e5fb5bccb8950bb850"
+branch = "claude/issue-1778-the-co-presenter-speaks-through-the-answ"
+scope = ["docs/co-presenter.md", "src/presentator/adapters/speech.py", "src/presentator/agent/voice_loop.py", "src/presentator/api/copresenter_talk.py", "src/presentator/application/copresenter.py", "src/presentator/application/spoken_answer.py", "src/presentator/contracts/copresenter.py", "src/presentator/ports/copresenter.py", "tests/presentator/adapters", "tests/presentator/agent", "tests/presentator/application", "tests/presentator/host", "tests/support"]
+opened_commit = "8c6916fa626065917c99ef6f79bb60ba43a3fe81"
+whole_reason = "One speaking call changes its result, so its port, its adapter and each reader change together."
