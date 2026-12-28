@@ -41,14 +41,14 @@ def said_by_a_start_in_its_own_session(
             return printed.read()
 
 
-@pytest.fixture(
-    params=[said_by_a_captured_run, said_by_a_start_in_its_own_session],
+with_either_start = pytest.mark.parametrize(
+    "said",
+    [said_by_a_captured_run, said_by_a_start_in_its_own_session],
     ids=["captured", "own-session"],
 )
-def said(request: pytest.FixtureRequest) -> Said:
-    return request.param
 
 
+@with_either_start
 def test_the_childs_path_decides_which_program_runs(
     said: Said, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -59,12 +59,14 @@ def test_the_childs_path_decides_which_program_runs(
     assert said(("greet",), {"PATH": str(childs.parent)}) == b"childs\n"
 
 
+@with_either_start
 def test_an_absolute_path_is_taken_as_it_is(said: Said, tmp_path: Path) -> None:
     program = a_program(tmp_path / "bin", "greet", "echo absolute >&2")
 
     assert said((str(program),), {"PATH": ""}) == b"absolute\n"
 
 
+@with_either_start
 def test_a_name_the_childs_path_does_not_hold_starts_nothing(
     said: Said, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
