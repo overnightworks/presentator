@@ -218,6 +218,29 @@ def test_a_slide_the_model_shows_goes_down_as_a_slide_frame() -> None:
     assert {"kind": "slide", "number": 3} in frames
 
 
+def test_a_move_reaches_the_next_request_as_one_line_before_the_browser_shows_it() -> (
+    None
+):
+    replies = (
+        tool_round(tool_call("call-1", "show_slide", {"number": 3})),
+        completion(SENTENCES[0]),
+    )
+    with a_talk(*replies) as talk:
+        talk.say(A_LINE)
+        talk.play_through()
+        talk.say("Noch eine Zeile.")
+        talk.play_through()
+        talk.shown(3)
+        talk.microphone()
+        talk.say("Und noch eine.")
+        talk.next_sound()
+
+        *_, second, third = requests_of(talk)
+
+    assert len(_act_lines(second)) == 1
+    assert _act_lines(third) == []
+
+
 def test_a_failed_slide_move_goes_down_as_no_frame() -> None:
     replies = (
         tool_round(tool_call("call-1", "show_slide", {"number": 0})),
