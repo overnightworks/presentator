@@ -20,6 +20,7 @@ from speech_client.hearing import (
     NoToken,
     ReconnectFailed,
 )
+from speech_client.origin import check_origin
 from speech_client.outcomes import (
     Busy,
     Cut,
@@ -75,6 +76,12 @@ _HEALTH_CAP_BYTES: Final = 64 * 1024
 _HELD_LIMIT_BYTES: Final = 2 * 1024 * 1024
 # Past any talk the operator gives.
 _HEARING_DEADLINE_SECONDS: Final = 4 * 60 * 60.0
+
+
+def one_speech_origin(given: str) -> str:
+    """The origin, unchanged, once the client says its calls would accept it."""
+    check_origin(given)
+    return given
 
 
 def voice_speaks(voice: VoiceId, language: Language) -> bool:

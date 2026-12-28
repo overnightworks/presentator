@@ -28,7 +28,7 @@ from presentator.adapters.build_wire import (
     is_a_hello_key,
 )
 from presentator.adapters.postgres.engine import LONGEST_TIMEOUT
-from presentator.adapters.speech import VoiceId, voice_speaks
+from presentator.adapters.speech import VoiceId, one_speech_origin, voice_speaks
 from presentator.agent.settings import AgentSettings
 from presentator.contracts.copresenter import TALK_DRAIN_SECONDS
 from presentator.contracts.words import LANGUAGES, Language
@@ -139,16 +139,6 @@ def _split_client_ids(given: str) -> list[str]:
     return [entry.strip() for entry in given.split(",")]
 
 
-def _one_public_origin(given: str) -> str:
-    """Require one canonical https origin, without any address suffix."""
-    return _one_origin(given, schemes=("https",))
-
-
-def _one_http_origin(given: str) -> str:
-    """Require one canonical http origin; the speech client refuses any other."""
-    return _one_origin(given, schemes=("http",))
-
-
 def _one_scope_token(given: str) -> str:
     """Require one RFC 6749 scope token, so one grant asks for exactly one scope."""
     if _SCOPE_TOKEN.fullmatch(given) is None:
@@ -157,10 +147,11 @@ def _one_scope_token(given: str) -> str:
     return given
 
 
-def _one_origin(given: str, *, schemes: tuple[str, ...]) -> str:
+def _one_origin(given: str) -> str:
+    """Require one canonical https origin, without any address suffix."""
     parsed = urlsplit(given)
     if (
-        parsed.scheme not in schemes
+        parsed.scheme != "https"
         or not parsed.hostname
         or parsed.username is not None
         or parsed.password is not None
@@ -169,10 +160,7 @@ def _one_origin(given: str, *, schemes: tuple[str, ...]) -> str:
         or parsed.fragment
         or given != f"{parsed.scheme}://{parsed.netloc}"
     ):
-        message = (
-            f"is one canonical {' or '.join(schemes)} origin"
-            " without credentials or a path"
-        )
+        message = "is one canonical https origin without credentials or a path"
         raise ValueError(message)
     try:
         _port = parsed.port
@@ -428,10 +416,10 @@ class Settings(
     host: str = "127.0.0.1"
     # The ports a socket can bind; another number would fail only at the bind.
     port: int = Field(default=8000, ge=0, le=65535)
-    public_origin: Annotated[str, AfterValidator(_one_public_origin)]
+    public_origin: Annotated[str, AfterValidator(_one_origin)]
     # The talk host is an origin of its own, so a deck's code runs on a site the
     # lobby's cookies never reach. It is a deployment fact: no default.
-    talk_origin: Annotated[str, AfterValidator(_one_public_origin)]
+    talk_origin: Annotated[str, AfterValidator(_one_origin)]
     # The issuer is the realm the lobby signs people in at; the secret is read
     # from a file once at start, so it never rides the environment.
     oidc_issuer: Annotated[str, AfterValidator(_an_https_realm_url)]
@@ -445,7 +433,7 @@ class Settings(
     # Where the shared speech service answers is a deployment fact: no default.
     # The client reaches only a plain http origin on internal networks, so this
     # is the one origin here that is not https.
-    speech_service: Annotated[str, AfterValidator(_one_http_origin)]
+    speech_service: Annotated[str, AfterValidator(one_speech_origin)]
     # The voice an answer is spoken in, by the offered language of the answer:
     # each a catalogue voice that speaks that language. An entry set here takes
     # the place of the shipped one; every offered language needs one.
