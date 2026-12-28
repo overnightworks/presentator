@@ -180,7 +180,7 @@ def test_the_answer_start_script_reports_a_silent_decision_as_silent() -> None:
         talk.until_freed()
         recorded = logged.text()
 
-    read = subprocess.run(  # noqa: S603 - the interpreter and this repository's own script
+    read = subprocess.run(
         [sys.executable, str(_ANSWER_START)],
         input=recorded,
         capture_output=True,

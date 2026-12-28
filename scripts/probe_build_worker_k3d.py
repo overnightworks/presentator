@@ -621,7 +621,7 @@ class SubprocessRunner:
     ) -> subprocess.Popen[str]:
         # A session of its own makes the child's process group killable as one:
         # `timeout` and the program it runs die together.
-        return subprocess.Popen(  # noqa: S603 - argv is literal words and run values and runs without a shell
+        return subprocess.Popen(
             command,
             env=dict(environment),
             stdin=stdin,
@@ -691,8 +691,11 @@ class SubprocessRunner:
 
 
 def _git_head(checkout: Path) -> str:
-    return subprocess.run(  # noqa: S603 - argv is literal words and the checkout path and runs without a shell
-        ("git", "-C", str(checkout), "rev-parse", "HEAD"),  # noqa: S607 - git is picked from the trusted PATH of the machine that runs the probe
+    git = shutil.which("git")
+    if git is None:
+        refuse("git is not on PATH")
+    return subprocess.run(
+        (git, "-C", str(checkout), "rev-parse", "HEAD"),
         check=True,
         capture_output=True,
         text=True,

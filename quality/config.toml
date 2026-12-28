@@ -3,3 +3,13 @@ mandatory_jobs = ["Python: architecture, lint, types", "Python: tests", "Fronten
 
 [languages]
 render_pass = "Lobby: lint, types, tests, drive"
+
+[[program.owner]]
+program = "presentator"
+process = "src/presentator_gitmirror/processes.py"
+reason = "the web starts git and the build step there"
+
+[[program.owner]]
+program = "presentator-worker"
+process = "src/presentator/adapters/worker_children.py"
+reason = "the sealed build worker starts every child of its own there"

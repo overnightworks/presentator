@@ -27,7 +27,7 @@ _A_MISPLACED_WORD = "a-word-that-must-not-leak"
 def _run(
     console_script: Path, arguments: list[str]
 ) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(  # noqa: S603 - the console script of this environment
+    return subprocess.run(
         [str(console_script), *arguments],
         env=measured({"PATH": "/usr/bin:/bin"}),
         capture_output=True,

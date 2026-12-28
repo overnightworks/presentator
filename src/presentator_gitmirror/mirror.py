@@ -11,7 +11,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Generator
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -33,6 +33,7 @@ from presentator_gitmirror.model import (
     Revision,
     TreeEntry,
 )
+from presentator_gitmirror.processes import run_captured
 
 _CREDENTIAL_VARIABLE: Final = "GITMIRROR_CREDENTIAL"
 # A remote's tree is data nobody here wrote; an entry with one of these names
@@ -246,20 +247,15 @@ class GitMirror:
                 _credentials(url, secret) as (credential, ssh_key),
                 _pinned_hosts(ssh_key, self.known_hosts) as hosts,
             ):
-                pulled = subprocess.run(  # noqa: S603 - argv is a list led by the resolved git executable with no shell
-                    [
-                        _git_executable(),
-                        *credential_arguments(credential),
-                        "--git-dir",
-                        str(self.directory),
-                        "fetch",
-                        "--no-tags",
-                        "--",
-                        url,
-                        f"+refs/heads/{ref}:refs/heads/{ref}",
-                    ],
-                    capture_output=True,
-                    check=False,
+                pulled = _git(
+                    *credential_arguments(credential),
+                    "--git-dir",
+                    str(self.directory),
+                    "fetch",
+                    "--no-tags",
+                    "--",
+                    url,
+                    f"+refs/heads/{ref}:refs/heads/{ref}",
                     env=unattended_environment(
                         credential,
                         ssh_key=ssh_key,
@@ -293,16 +289,11 @@ class GitMirror:
         return self._run(*arguments).decode().strip()
 
     def _run(self, *arguments: str) -> bytes:
-        completed = subprocess.run(  # noqa: S603 - argv is a list led by the resolved git executable with no shell
-            [
-                _git_executable(),
-                "--literal-pathspecs",
-                "--git-dir",
-                str(self.directory),
-                *arguments,
-            ],
-            capture_output=True,
-            check=False,
+        completed = _git(
+            "--literal-pathspecs",
+            "--git-dir",
+            str(self.directory),
+            *arguments,
             env=unattended_environment(secret=None),
         )
         if completed.returncode != 0:
@@ -336,18 +327,13 @@ def check_connection(
             _credentials(url, secret) as (credential, ssh_key),
             _pinned_hosts(ssh_key, known_hosts) as hosts,
         ):
-            probed = subprocess.run(  # noqa: S603 - argv is a list led by the resolved git executable with no shell
-                [
-                    _git_executable(),
-                    *credential_arguments(credential),
-                    "ls-remote",
-                    "--exit-code",
-                    "--",
-                    url,
-                    f"refs/heads/{ref}",
-                ],
-                capture_output=True,
-                check=False,
+            probed = _git(
+                *credential_arguments(credential),
+                "ls-remote",
+                "--exit-code",
+                "--",
+                url,
+                f"refs/heads/{ref}",
                 env=unattended_environment(
                     credential,
                     ssh_key=ssh_key,
@@ -389,11 +375,13 @@ def _check_answered_by(
     )
 
 
-def _git_executable() -> str:
-    git = shutil.which("git")
-    if git is None:
-        raise GitUnavailableError(_GIT_MISSING)
-    return git
+def _git(
+    *arguments: str, env: Mapping[str, str], timeout: float | None = None
+) -> subprocess.CompletedProcess[bytes]:
+    try:
+        return run_captured(("git", *arguments), env=env, timeout=timeout)
+    except FileNotFoundError as missing:
+        raise GitUnavailableError(_GIT_MISSING) from missing
 
 
 def credential_arguments(secret: str | None) -> tuple[str, ...]:

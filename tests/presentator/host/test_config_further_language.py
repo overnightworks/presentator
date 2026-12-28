@@ -34,7 +34,7 @@ def _words_with_a_further_language(project: Path) -> Path:
         'catalogs = "catalogs"\ntypescript = "words"\npython = "words.py"\n',
         encoding="utf-8",
     )
-    subprocess.run(  # noqa: S603 - the generator beside this interpreter
+    subprocess.run(
         [Path(sys.executable).with_name("design-catalogs")],
         cwd=project,
         capture_output=True,
@@ -55,7 +55,7 @@ class _Decided:
 
 
 def _decided(words: Path) -> _Decided:
-    probed = subprocess.run(  # noqa: S603 - the interpreter and this repository's probe
+    probed = subprocess.run(
         [
             sys.executable,
             "-m",
