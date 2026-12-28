@@ -9,9 +9,9 @@ requires-python = ">=3.14"
 license = "MIT"
 dependencies = [
     "alembic==1.20.1",
-    "boto3==1.45.2",
+    "boto3==1.45.3",
     "cryptography==51.0.1",
-    "fastapi==0.168.1",
+    "fastapi==0.168.3",
     "httpx2==2.18.1",
     "overnightworks-agents[backend,mcp-server,voice]",
     "overnightworks-logline",
@@ -34,7 +34,7 @@ presentator-worker = "presentator.host.console:presentator_worker"
 dev = [
     "coverage==7.18.0",
     "overnightworks-design[catalogs]",
-    "pypdf==7.4.0",
+    "pypdf==7.4.1",
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
     "pytest-playwright==0.10.0",
@@ -42,7 +42,7 @@ dev = [
     "pytest-xdist==3.9.0",
     "pyright==1.1.414",
     "ruamel-yaml==0.19.1",
-    "ruff==0.17.7",
+    "ruff==0.17.8",
     "types-boto3-lite[s3]==1.44.23",
 ]
 
