@@ -91,6 +91,15 @@ def test_a_name_the_childs_path_does_not_hold_starts_nothing(
     assert not started.exists()
 
 
+@with_either_start
+def test_a_variable_the_caller_did_not_state_does_not_reach_the_child(
+    said: Said, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PARENT_ONLY", "inherited")
+
+    assert said(("/bin/sh", "-c", 'echo "${PARENT_ONLY-unset}" >&2'), {}) == b"unset\n"
+
+
 def test_a_captured_run_past_its_bound_is_ended() -> None:
     sleeps = (sys.executable, "-c", "import time; time.sleep(60)")
     bound = timedelta(milliseconds=200).total_seconds()
