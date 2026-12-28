@@ -36,6 +36,7 @@ pytestmark = pytest.mark.integration
 
 _NORMAL_CLOSURE: Final = 1000
 _SERVICE_RESTART: Final = 1012
+_INTERNAL_ERROR: Final = 1011
 _A_TRACE: Final = "1" * 32
 _A_TURN: Final = f"00-{_A_TRACE}-{'2' * 16}-01"
 _WORDS_OVER: Final = "Halt mal."
@@ -500,3 +501,26 @@ def test_a_hold_the_talk_ends_under_writes_its_line_as_cut(
     assert _holds(logged) == [("cut", _A_TRACE)]
     assert len(logged.events("answer.ended")) == 1
     assert len(requests_of(talk)) == 1
+
+
+async def _breaks(_request: object) -> object:
+    """A gateway transport that fails in a way nothing expects."""
+    message = "the gateway transport is broken"
+    raise RuntimeError(message)
+
+
+def test_a_loop_that_fails_under_a_hold_writes_its_line_as_cut(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with captured("test") as logged, a_talk() as talk:
+        first = _the_answer_starts(talk)
+        _held_by(talk)
+        monkeypatch.setattr(talk.instance.gateway, "handle_async_request", _breaks)
+        _words_heard(talk)
+        talk.paused(first["id"], 1)
+        closed_with = talk.until_closed()
+
+    assert closed_with == _INTERNAL_ERROR
+    assert _holds(logged) == [("cut", _A_TRACE)]
+    (answer,) = logged.events("answer.ended")
+    assert (answer["outcome"], answer["reason"]) == ("failed", "unexpected")
