@@ -187,12 +187,7 @@ def _read_whole(
 def _words_of(marks: Sequence[SentenceMarks]) -> tuple[SpokenWord, ...] | None:
     """The words the voice sentences carried, in order, or None where none did."""
     words = tuple(
-        SpokenWord(
-            start_char=word.start_char,
-            end_char=word.end_char,
-            start_seconds=word.start,
-            end_seconds=word.end,
-        )
+        SpokenWord(end_char=word.end_char, end_seconds=word.end)
         for sentence in marks
         for word in sentence.words or ()
     )

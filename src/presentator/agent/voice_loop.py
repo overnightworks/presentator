@@ -13,7 +13,13 @@ from typing import TYPE_CHECKING, Final, assert_never
 import agents.voice as agents_voice
 from agents.agent_file import load_agent
 from agents.backend import TurnStopKind, TurnStopped
-from agents.member import PlaceEntry
+from agents.member import (
+    PlaceEntry,
+    SentenceTiming,
+    WordEnd,
+    code_points_heard,
+    stop_times,
+)
 from agents.turn import FailureCode, RejectionCode, StopOutcome
 from agents.voice.loop import run_voice_loop
 
@@ -28,7 +34,6 @@ from presentator.agent.backend import (
 from presentator.contracts.copresenter import (
     AccessRefusal,
     AnswerStopReason,
-    Audio,
     CoPresenterUnavailableError,
     DecisionBegan,
     DecisionEnd,
@@ -42,7 +47,10 @@ from presentator.contracts.copresenter import (
     HoldEnding,
     RetryAfter,
     ShownSlide,
+    SoundHeld,
+    SoundPlayedOut,
     SoundRefusedError,
+    SpokenSentence,
     SpokenSound,
 )
 
@@ -68,6 +76,8 @@ _PLACE_KIND: Final = "talk"
 _SPEAKER: Final = "speaker"
 _LEASE_DETAIL: Final = "ask_lease"
 _ACCESS_DETAIL: Final = "person_access"
+# A held sentence with less than this left plays to its end.
+_PLAY_OUT_BOUND_MS: Final = 1000
 _REASONS: Final = {
     StopOutcome.NOT_ENABLED: AnswerStopReason.NOT_ENABLED,
     StopOutcome.BUSY: AnswerStopReason.BUSY,
@@ -80,9 +90,9 @@ class TalkLease:
     """The session's ask lease for one talk: held from a decision's turn to its end.
 
     A hold decision belongs to the answer that holds the lease, so its turn takes
-    no second one. It holds at most one ticket. The release of an ended decision's ticket runs on
-    its own, so the loop's synchronous report can start it; the next take and the
-    close wait for it.
+    no second one. It holds at most one ticket. The release of an ended decision's
+    ticket runs on its own, so the loop's synchronous report can start it; the
+    next take and the close wait for it.
     """
 
     def __init__(self, limiter: AskLimiter, session_id: str) -> None:
@@ -148,14 +158,14 @@ class LeasedBackend:
         self,
         gateway: AgentBackend,
         lease: TalkLease,
-        browser: TalkBrowser,
+        show_slide: Callable[[int], None],
         *,
         monotonic: Callable[[], float] = time.monotonic,
     ) -> None:
         """Run turns on this gateway, each under the talk's lease."""
         self._gateway = gateway
         self._lease = lease
-        self._browser = browser
+        self._show_slide = show_slide
         self._monotonic = monotonic
 
     async def run(
@@ -171,7 +181,7 @@ class LeasedBackend:
                     summary.note(event)
                     if (number := moves.moved(event)) is not None:
                         summary.note_move()
-                        self._browser.show_slide(number)
+                        self._show_slide(number)
                     yield event
             summary.note_end()
         except TurnStopped as stopped:
@@ -221,8 +231,8 @@ async def lines_of(heard: AsyncIterator[HeardInTalk]) -> AsyncGenerator[PlaceEnt
                 assert_never(item)
 
 
-class TalkVoice(agents_voice.VoiceOut[Audio]):
-    """The model's voice: the speech service speaks, the browser plays."""
+class TalkVoice(agents_voice.VoiceOut[SpokenSentence]):
+    """The model's voice: the speech service speaks, the browser plays and holds."""
 
     def __init__(
         self,
@@ -234,29 +244,65 @@ class TalkVoice(agents_voice.VoiceOut[Audio]):
         self._speak = speak
         self._browser = browser
         self._controls_language = controls_language
+        # The loop pauses only while a play runs, which names its sentence here.
+        self._playing: SpokenSentence
+        self._heard_nothing = False
 
-    async def render(self, sentence: str, *, language: SpokenLanguage | None) -> Audio:
+    async def render(
+        self, sentence: str, *, language: SpokenLanguage | None
+    ) -> SpokenSentence:
         """The sentence as sound; a speech outage ends the answer."""
         try:
             sound = await self._speak(sentence, language or self._controls_language)
         except CoPresenterUnavailableError:
             raise agents_voice.VoiceRefused from None
-        return Audio(text=sentence, wav=sound.wav)
+        return SpokenSentence(text=sentence, sound=sound)
 
-    async def play(self, audio: Audio) -> None:
+    async def play(self, audio: SpokenSentence) -> None:
         """Play the sound and return when the browser says it ended."""
+        self._playing = audio
         try:
             await self._browser.play(audio)
         except SoundRefusedError:
             raise agents_voice.VoiceRefused from None
 
-    async def pause(self) -> None:
-        """Refuse: nothing here is held."""
-        raise agents_voice.VoiceRefused
+    async def pause(self) -> int | None:
+        """Hold the sound at its next word end; the code points heard by then."""
+        sentence = self._playing
+        timing = _timing_of(sentence)
+        stops = stop_times(timing, bound_ms=_PLAY_OUT_BOUND_MS)
+        paused = await self._browser.pause(
+            stops_ms=stops.stops_ms, plays_out_from_ms=stops.plays_out_from_ms
+        )
+        match paused:
+            case SoundHeld():
+                heard = code_points_heard(timing, paused.at_ms)
+            case SoundPlayedOut():
+                heard = len(sentence.text)
+            case None:
+                heard = None
+            case _:
+                assert_never(paused)
+        self._heard_nothing = heard == 0
+        return heard
 
     async def resume(self) -> None:
-        """Refuse: nothing here is held."""
-        raise agents_voice.VoiceRefused
+        """Go on with the held sound; from its start when no word was heard."""
+        self._browser.resume(from_start=self._heard_nothing)
+
+
+def _timing_of(sentence: SpokenSentence) -> SentenceTiming:
+    """What the loop's stop rules read of a finished sound."""
+    sound = sentence.sound
+    return SentenceTiming(
+        sentence=sentence.text,
+        word_ends=tuple(
+            WordEnd(end_char=word.end_char, end_ms=word.end_ms)
+            for word in sound.words or ()
+        ),
+        words_proven=sound.words_proven,
+        length_ms=sound.length_ms,
+    )
 
 
 def _every_line(line: PlaceEntry, *, first_after_answer: bool) -> bool:
@@ -273,6 +319,19 @@ class _Tally:
     spoke: bool = False
     refused: bool = False
     failed: bool = False
+
+    def note(self, event: agents_voice.VoiceEvent) -> None:
+        match event:
+            case agents_voice.StayedSilent():
+                self.silent = True
+            case agents_voice.SentenceStarted():
+                self.spoke = True
+            case agents_voice.SentenceRefused():
+                self.refused = True
+            case agents_voice.DecisionFailed():
+                self.failed = True
+            case _:
+                return
 
     def end(self) -> DecisionEnd:
         """How the decision ended, and the tally cleared for the next one."""
@@ -326,6 +385,7 @@ def told(
     spans = _Spans(report)
 
     def tell(event: agents_voice.VoiceEvent) -> None:
+        tally.note(event)
         match event:
             case agents_voice.Woke():
                 spans.woke()
@@ -333,14 +393,7 @@ def told(
                 spans.held()
             case agents_voice.HoldEnded():
                 spans.hold_ended(HoldEnding(event.ending.value))
-            case agents_voice.StayedSilent():
-                tally.silent = True
-            case agents_voice.SentenceStarted():
-                tally.spoke = True
-            case agents_voice.SentenceRefused():
-                tally.refused = True
             case agents_voice.DecisionFailed():
-                tally.failed = True
                 report(
                     DecisionStopped(
                         reason=_REASONS[event.outcome],
@@ -379,7 +432,7 @@ class VoiceLoopTalks:
         try:
             await run_voice_loop(
                 self._agent,
-                LeasedBackend(self._gateway, lease, talk.browser),
+                LeasedBackend(self._gateway, lease, talk.browser.show_slide),
                 turn_person(
                     self._relying_party,
                     subject=talk.subject,

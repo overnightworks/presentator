@@ -98,9 +98,7 @@ def test_the_sound_is_byte_for_byte_what_the_plain_speak_answers() -> None:
     assert plain == Spoken(spoken.wav)
 
 
-_FIRST_WORD: Final = SpokenWord(
-    start_char=0, end_char=3, start_seconds=0.1, end_seconds=0.25
-)
+_FIRST_WORD: Final = SpokenWord(end_char=3, end_seconds=0.25)
 
 
 @pytest.mark.parametrize(
@@ -110,12 +108,8 @@ _FIRST_WORD: Final = SpokenWord(
             _TWO_VOICE_SENTENCES,
             (
                 _FIRST_WORD,
-                SpokenWord(
-                    start_char=4, end_char=8, start_seconds=0.3, end_seconds=0.45
-                ),
-                SpokenWord(
-                    start_char=10, end_char=15, start_seconds=0.5, end_seconds=0.75
-                ),
+                SpokenWord(end_char=8, end_seconds=0.45),
+                SpokenWord(end_char=15, end_seconds=0.75),
             ),
             True,
             id="every voice sentence with words",

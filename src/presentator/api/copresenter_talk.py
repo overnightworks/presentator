@@ -33,6 +33,7 @@ from presentator.api.copresenter import (
     serve_hearing,
 )
 from presentator.api.copresenter_talk_sounds import (
+    PausedFrame,
     PlayedFrame,
     ShownFrame,
     TalkSounds,
@@ -288,6 +289,8 @@ def _handler_of(browser: TalkSounds, hearing: _TalkHearing) -> Callable[[str], N
         match frame:
             case PlayedFrame():
                 browser.played(frame.id, frame.end)
+            case PausedFrame():
+                browser.paused(frame.id, frame.at_ms)
             case ShownFrame():
                 hearing.show(frame.slide)
             case _:
@@ -404,6 +407,11 @@ def _heard_by(
     return heard
 
 
+def _relay_task(surface: CoPresenterSurface, hearing: Hearing) -> asyncio.Task[None]:
+    """Start the relay that hears the browser through the speech service."""
+    return asyncio.create_task(surface.use.relay_hearing(hearing))
+
+
 def _talk_task(
     talk: _Talk,
     surface: CoPresenterSurface,
@@ -445,20 +453,21 @@ async def _talking(
     down = _DownFrames(socket)
     hearing = _TalkHearing()
     decisions = _Decisions(down)
-    browser = TalkSounds(down.send, decisions.first_output)
+    browser = TalkSounds(
+        down.send, decisions.first_output, delay=surface.delay, moved=hearing.show
+    )
     ended = asyncio.Event()
     sender = asyncio.create_task(down.send_all())
-    relay = asyncio.create_task(
-        surface.use.relay_hearing(
-            Hearing(
-                browser=socket,
-                language=talk.language,
-                tokens=tokens,
-                ended=ended,
-                heard=_heard_by(down, hearing),
-                text=_handler_of(browser, hearing),
-            )
-        )
+    relay = _relay_task(
+        surface,
+        Hearing(
+            browser=socket,
+            language=talk.language,
+            tokens=tokens,
+            ended=ended,
+            heard=_heard_by(down, hearing),
+            text=_handler_of(browser, hearing),
+        ),
     )
     talking = _talk_task(talk, surface, browser, hearing, decisions)
     drain = asyncio.create_task(_drained(surface, guard, hearing, decisions))

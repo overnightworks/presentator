@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 import pytest
 from agents.backend import TurnStopKind
@@ -18,7 +18,6 @@ from agents.voice import (
     SentenceRefused,
     SentenceStarted,
     StayedSilent,
-    VoiceRefused,
     Woke,
 )
 
@@ -27,10 +26,14 @@ from presentator.contracts.copresenter import (
     DecisionBegan,
     DecisionEnd,
     HeardInTalk,
-    HoldBegan,
     HearingTranscript,
+    HoldBegan,
     ShownSlide,
+    SoundHeld,
+    SoundPlayedOut,
+    SpokenSentence,
     SpokenSound,
+    SpokenWord,
 )
 from presentator.contracts.copresenter import DecisionEnded as ContractDecisionEnded
 from presentator.contracts.copresenter import HoldEnded as ContractHoldEnded
@@ -45,8 +48,7 @@ if TYPE_CHECKING:
     from agents.member import PlaceEntry
     from agents.voice import VoiceEvent
 
-    from presentator.contracts.copresenter import RetryAfter, TalkEvent
-    from presentator.ports.copresenter import TalkBrowser
+    from presentator.contracts.copresenter import RetryAfter, SoundPause, TalkEvent
 
 
 _FAILED = DecisionFailed(
@@ -264,15 +266,141 @@ def test_each_way_a_hold_ends_is_told_by_its_name(ending: HoldEnding) -> None:
     assert reported[-1] == ContractHoldEnded(ContractHoldEnding(ending.value))
 
 
-@pytest.mark.parametrize("hold", ["pause", "resume"])
+_HELD_SENTENCE = "Erster Satz hier"
+_WORDS = (
+    SpokenWord(end_char=6, end_seconds=0.5),
+    SpokenWord(end_char=11, end_seconds=1.2),
+    SpokenWord(end_char=16, end_seconds=2.5),
+)
+
+
+def _sentence(
+    words: tuple[SpokenWord, ...] | None = _WORDS, *, proven: bool = True
+) -> SpokenSentence:
+    sound = SpokenSound(wav=b"RIFF", seconds=3.0, words=words, words_proven=proven)
+    return SpokenSentence(text=_HELD_SENTENCE, sound=sound)
+
+
+class _HoldingBrowser:
+    """A browser whose sound plays on until the test ends, held as the test says."""
+
+    def __init__(self, paused: SoundPause) -> None:
+        self._paused = paused
+        self.asked_to_hold: list[tuple[tuple[int, ...], int | None]] = []
+        self.resumed_from_start: list[bool] = []
+
+    async def play(self, sentence: SpokenSentence) -> None:
+        del sentence
+        await asyncio.Future()
+
+    async def pause(
+        self, *, stops_ms: tuple[int, ...], plays_out_from_ms: int | None
+    ) -> SoundPause:
+        self.asked_to_hold.append((stops_ms, plays_out_from_ms))
+        return self._paused
+
+    def resume(self, *, from_start: bool) -> None:
+        self.resumed_from_start.append(from_start)
+
+    def show_slide(self, number: int) -> None:
+        raise AssertionError(number)
+
+
+async def _held(
+    browser: _HoldingBrowser, sentence: SpokenSentence
+) -> tuple[int | None, TalkVoice]:
+    async def speak(text: str, language: str) -> SpokenSound:
+        raise AssertionError((text, language))
+
+    voice = TalkVoice(speak, browser, "de")
+    playing = asyncio.create_task(voice.play(sentence))
+    await asyncio.sleep(0)
+    heard = await voice.pause()
+    playing.cancel()
+    await asyncio.wait({playing})
+    return heard, voice
+
+
+@pytest.mark.parametrize(
+    ("sentence", "paused", "heard"),
+    [
+        pytest.param(
+            _sentence(), SoundPlayedOut(), len(_HELD_SENTENCE), id="played-to-its-end"
+        ),
+        pytest.param(_sentence(), SoundHeld(1200), 11, id="held-at-a-word-end"),
+        pytest.param(_sentence(), SoundHeld(900), 6, id="held-inside-a-word"),
+        pytest.param(_sentence(), SoundHeld(0), 0, id="held-before-it-started"),
+        pytest.param(_sentence(), SoundHeld(2600), 11, id="held-past-the-last-word"),
+        pytest.param(_sentence(), SoundHeld(9000), 11, id="held-past-the-sound"),
+        pytest.param(_sentence(), None, None, id="the-browser-cannot-tell"),
+        pytest.param(
+            _sentence(None, proven=False), SoundHeld(700), None, id="no-word-marks"
+        ),
+        pytest.param(
+            _sentence(None, proven=False),
+            SoundHeld(0),
+            0,
+            id="no-word-marks-not-started",
+        ),
+        pytest.param(
+            _sentence(_WORDS[:1], proven=False),
+            SoundHeld(500),
+            6,
+            id="within-partial-marks",
+        ),
+        pytest.param(
+            _sentence(_WORDS[:1], proven=False),
+            SoundHeld(2000),
+            None,
+            id="past-partial-marks",
+        ),
+    ],
+)
 @on_an_event_loop
-async def test_a_voice_holds_no_sound_so_it_refuses_to_pause_or_resume(
-    hold: str,
+async def test_a_held_sentence_says_how_far_it_was_heard(
+    sentence: SpokenSentence, paused: SoundPause, heard: int | None
 ) -> None:
-    async def speak(sentence: str, language: str) -> SpokenSound:
-        raise AssertionError((sentence, language))
+    told_back, _voice = await _held(_HoldingBrowser(paused), sentence)
 
-    voice = TalkVoice(speak, cast("TalkBrowser", object()), "de")
+    assert told_back == heard
 
-    with pytest.raises(VoiceRefused):
-        await getattr(voice, hold)()
+
+@pytest.mark.parametrize(
+    ("sentence", "stops_ms", "plays_out_from_ms"),
+    [
+        pytest.param(_sentence(), (500, 1200, 2500), 1200, id="every-word-proven"),
+        pytest.param(
+            _sentence(_WORDS[:1], proven=False), (500,), 2001, id="partial-marks"
+        ),
+        pytest.param(_sentence(None, proven=False), (), 2001, id="no-marks"),
+    ],
+)
+@on_an_event_loop
+async def test_the_browser_is_given_each_word_end_and_where_the_sentence_plays_out(
+    sentence: SpokenSentence, stops_ms: tuple[int, ...], plays_out_from_ms: int
+) -> None:
+    browser = _HoldingBrowser(None)
+
+    await _held(browser, sentence)
+
+    assert browser.asked_to_hold == [(stops_ms, plays_out_from_ms)]
+
+
+@pytest.mark.parametrize(
+    ("paused", "from_start"),
+    [
+        pytest.param(SoundHeld(0), True, id="nothing-heard"),
+        pytest.param(SoundHeld(1200), False, id="words-heard"),
+        pytest.param(None, False, id="cannot-tell"),
+    ],
+)
+@on_an_event_loop
+async def test_a_resume_starts_the_sentence_again_only_when_nothing_was_heard(
+    paused: SoundPause, *, from_start: bool
+) -> None:
+    browser = _HoldingBrowser(paused)
+    _heard_part, voice = await _held(browser, _sentence())
+
+    await voice.resume()
+
+    assert browser.resumed_from_start == [from_start]

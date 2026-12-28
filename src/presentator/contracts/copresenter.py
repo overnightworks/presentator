@@ -142,16 +142,19 @@ class Sentence:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SpokenWord:
-    """A word of a spoken sentence and when it is heard.
+    """Where a word of a spoken sentence ends.
 
-    `start_char` and `end_char` count the sentence's code points, `end_char`
-    exclusive; the seconds count from the sound's first sample.
+    `end_char` counts the sentence's code points, exclusive; `end_seconds` count
+    from the sound's first sample.
     """
 
-    start_char: int
     end_char: int
-    start_seconds: float
     end_seconds: float
+
+    @property
+    def end_ms(self) -> int:
+        """Where the word ends, to the nearest millisecond."""
+        return round(self.end_seconds * 1000)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -168,6 +171,35 @@ class SpokenSound:
     seconds: float
     words: tuple[SpokenWord, ...] | None
     words_proven: bool
+
+    @property
+    def length_ms(self) -> int:
+        """How long the sound plays, to the nearest millisecond."""
+        return round(self.seconds * 1000)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SpokenSentence:
+    """One answer sentence as the talk's voice plays it."""
+
+    text: str
+    sound: SpokenSound
+
+
+@dataclass(frozen=True, slots=True)
+class SoundHeld:
+    """The browser holds the sound this many milliseconds from its first sample."""
+
+    at_ms: int
+
+
+@dataclass(frozen=True, slots=True)
+class SoundPlayedOut:
+    """The sound to hold ran to its end instead."""
+
+
+type SoundPause = SoundHeld | SoundPlayedOut | None
+"""How a sound's pause came out; None where the browser cannot tell."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
