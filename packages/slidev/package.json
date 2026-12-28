@@ -43,16 +43,16 @@
     "istanbul-lib-report": "3.0.1",
     "istanbul-lib-source-maps": "5.0.6",
     "istanbul-reports": "3.2.0",
-    "magic-string": "1.4.5",
+    "magic-string": "1.5.1",
     "overnightworks-design": "https://github.com/overnightworks/design/releases/download/v0.56.0/overnightworks-design-0.56.0.tgz",
     "overnightworks-speech-browser": "https://github.com/overnightworks/speech/releases/download/v0.38.0/overnightworks-speech-browser-0.38.0.tgz",
-    "playwright-chromium": "1.66.0",
+    "playwright-chromium": "1.66.1",
     "slidev-addon-presentator": "link:.",
     "typescript": "6.0.3",
     "typescript-eslint": "8.76.0",
     "vitest": "5.1.2",
     "vue": "3.5.47",
     "vue-eslint-parser": "10.5.1",
-    "vue-tsc": "3.4.1"
+    "vue-tsc": "3.4.3"
   }
 }
