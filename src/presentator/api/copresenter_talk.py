@@ -49,6 +49,9 @@ from presentator.contracts.copresenter import (
     EchoDropped,
     HeardInTalk,
     HearingTranscript,
+    HoldBegan,
+    HoldEnded,
+    HoldEnding,
     ShownSlide,
     TalkEvent,
     UnreadableTalkMessageError,
@@ -162,11 +165,15 @@ class _OpenDecision:
 
 
 class _Decisions:
-    """The `answer.ended` line of each decision, in its waking line's trace."""
+    """The `answer.ended` line of each answer and the `hold.ended` line of each hold.
+
+    Both are written in the trace of the line that woke the answer.
+    """
 
     def __init__(self, down: _DownFrames) -> None:
         self._down = down
         self._open: _OpenDecision | None = None
+        self._hold: StepTimer | None = None
         self._idle = asyncio.Event()
         self._idle.set()
 
@@ -187,6 +194,10 @@ class _Decisions:
                 self._ended(event)
             case EchoDropped():
                 _log.info("echo.dropped")
+            case HoldBegan():
+                self._hold = self._decision().trace.run(StepTimer, "hold.ended", _log)
+            case HoldEnded():
+                self._end_hold(event.ending)
             case _:
                 assert_never(event)
 
@@ -198,6 +209,7 @@ class _Decisions:
         """End the decision the talk's end cut, in the trace it began in."""
         if self._open is None:
             return
+        self._end_hold(HoldEnding.CUT)
         decision, self._open = self._open, None
         self._idle.set()
         decision.trace.run(_end_cut, decision.step, how)
@@ -206,9 +218,16 @@ class _Decisions:
         """End the decision the loop's failure cut; the line carries its type."""
         if self._open is None:
             return
+        self._end_hold(HoldEnding.CUT)
         decision, self._open = self._open, None
         self._idle.set()
         decision.trace.run(_end_failed, decision.step, error)
+
+    def _end_hold(self, ending: HoldEnding) -> None:
+        """End the hold that stands, if one does, in the trace of its answer."""
+        step, self._hold = self._hold, None
+        if step is not None:
+            self._decision().trace.run(_end_held, step, ending)
 
     def _decision(self) -> _OpenDecision:
         # The loop reports a decision's start before anything else of it.
@@ -239,6 +258,11 @@ class _Decisions:
         else:
             step.refuse(event.reason.name.lower())
         self._down.send(_error_frame(event.reason, retry_after_s=event.retry_after_s))
+
+
+def _end_held(step: StepTimer, ending: HoldEnding) -> None:
+    step.add(ending=ending.value)
+    step.end()
 
 
 def _end_cut(step: StepTimer, how: _Cut) -> None:

@@ -11,22 +11,30 @@ from agents.turn import FailureCode
 from agents.voice import (
     DecisionEnded,
     DecisionFailed,
+    Held,
+    HoldEnded,
+    HoldEnding,
     ReplyUnreadable,
     SentenceRefused,
     SentenceStarted,
     StayedSilent,
     VoiceRefused,
+    Woke,
 )
 
 from presentator.agent.voice_loop import TalkLease, TalkVoice, lines_of, told
 from presentator.contracts.copresenter import (
+    DecisionBegan,
     DecisionEnd,
     HeardInTalk,
+    HoldBegan,
     HearingTranscript,
     ShownSlide,
     SpokenSound,
 )
 from presentator.contracts.copresenter import DecisionEnded as ContractDecisionEnded
+from presentator.contracts.copresenter import HoldEnded as ContractHoldEnded
+from presentator.contracts.copresenter import HoldEnding as ContractHoldEnding
 from tests.presentator.agent.support.driving import on_an_event_loop
 
 pytestmark = pytest.mark.integration
@@ -121,10 +129,28 @@ class _SlowTicket:
 class _OneTicketLimiter:
     def __init__(self, ticket: _SlowTicket) -> None:
         self._ticket = ticket
+        self.admitted: list[str] = []
 
     async def admit(self, session_id: str) -> _SlowTicket | RetryAfter:
-        del session_id
+        self.admitted.append(session_id)
         return self._ticket
+
+
+@on_an_event_loop
+async def test_a_second_turn_of_the_same_decision_takes_no_second_lease() -> None:
+    ticket = _SlowTicket()
+    ticket.may_end.set()
+    limiter = _OneTicketLimiter(ticket)
+    lease = TalkLease(limiter, ticket.session_id)
+
+    await lease.take()
+    await lease.take()
+
+    assert limiter.admitted == [ticket.session_id]
+    lease.end_span()
+    await lease.take()
+    assert limiter.admitted == [ticket.session_id] * 2
+    await lease.close()
 
 
 @on_an_event_loop
@@ -197,6 +223,45 @@ def test_each_decision_is_told_apart_from_the_one_before() -> None:
         DecisionEnd.SPOKE,
         DecisionEnd.SILENT,
     ]
+
+
+def _told_of(*events: VoiceEvent) -> list[TalkEvent]:
+    reported: list[TalkEvent] = []
+    tell = told(reported.append)
+    for event in events:
+        tell(event)
+    return reported
+
+
+def test_a_wake_inside_an_open_span_is_a_hold_decision_and_begins_nothing() -> None:
+    reported = _told_of(Woke(), Held(), Woke(), DecisionEnded(), Woke())
+
+    assert [type(event) for event in reported] == [
+        DecisionBegan,
+        HoldBegan,
+        ContractDecisionEnded,
+        DecisionBegan,
+    ]
+
+
+def test_a_hold_that_stands_again_after_a_voided_choice_begins_no_second_hold() -> None:
+    reported = _told_of(
+        Woke(), Held(), Woke(), Held(), HoldEnded(HoldEnding.WENT_ON), Held()
+    )
+
+    assert [type(event) for event in reported] == [
+        DecisionBegan,
+        HoldBegan,
+        ContractHoldEnded,
+        HoldBegan,
+    ]
+
+
+@pytest.mark.parametrize("ending", list(HoldEnding))
+def test_each_way_a_hold_ends_is_told_by_its_name(ending: HoldEnding) -> None:
+    reported = _told_of(Woke(), Held(), HoldEnded(ending))
+
+    assert reported[-1] == ContractHoldEnded(ContractHoldEnding(ending.value))
 
 
 @pytest.mark.parametrize("hold", ["pause", "resume"])

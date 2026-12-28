@@ -226,7 +226,7 @@ type HeardInTalk = HearingTranscript | ShownSlide
 
 @dataclass(frozen=True, slots=True)
 class DecisionBegan:
-    """A heard line woke the model."""
+    """A heard line woke the model; the answer's span begins."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -263,7 +263,40 @@ class EchoDropped:
     """A heard line repeated the answer just played; it woke nothing and is not kept."""
 
 
-type TalkEvent = DecisionBegan | DecisionStopped | DecisionEnded | EchoDropped
+class HoldEnding(StrEnum):
+    """How a hold on the answer ended: the `ending` code of `hold.ended`."""
+
+    WENT_ON = "went_on"
+    CONTINUED = "continued"
+    FINISHED = "finished"
+    SAID_THEN_CONTINUED = "said_then_continued"
+    STOPPED = "stopped"
+    ANSWERED = "answered"
+    DROPPED = "dropped"
+    CUT = "cut"
+    """The talk or the model's loop ended while the hold stood."""
+
+
+@dataclass(frozen=True, slots=True)
+class HoldBegan:
+    """A person talked over the answer: its sound stops and waits."""
+
+
+@dataclass(frozen=True, slots=True)
+class HoldEnded:
+    """The hold is over; the answer goes on, stops or is replaced as `ending` says."""
+
+    ending: HoldEnding
+
+
+type TalkEvent = (
+    DecisionBegan
+    | DecisionStopped
+    | DecisionEnded
+    | EchoDropped
+    | HoldBegan
+    | HoldEnded
+)
 """What a talk tells its route about the model's decisions, for the log."""
 
 

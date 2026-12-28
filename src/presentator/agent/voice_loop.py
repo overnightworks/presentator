@@ -37,6 +37,9 @@ from presentator.contracts.copresenter import (
     EchoDropped,
     HeardInTalk,
     HearingTranscript,
+    HoldBegan,
+    HoldEnded,
+    HoldEnding,
     RetryAfter,
     ShownSlide,
     SoundRefusedError,
@@ -76,7 +79,8 @@ _REASONS: Final = {
 class TalkLease:
     """The session's ask lease for one talk: held from a decision's turn to its end.
 
-    It holds at most one ticket. The release of an ended decision's ticket runs on
+    A hold decision belongs to the answer that holds the lease, so its turn takes
+    no second one. It holds at most one ticket. The release of an ended decision's ticket runs on
     its own, so the loop's synchronous report can start it; the next take and the
     close wait for it.
     """
@@ -95,6 +99,8 @@ class TalkLease:
         Raises TurnStopped when another holder has it or the store does not answer.
         """
         await self._released()
+        if self._ticket is not None:
+            return
         try:
             admitted = await self._limiter.admit(self._session_id)
         except CoPresenterUnavailableError:
@@ -283,16 +289,50 @@ class _Tally:
         return how
 
 
+@dataclass(slots=True)
+class _Spans:
+    """What is open of the loop's run: the answer's span and the hold on it."""
+
+    report: Callable[[TalkEvent], None]
+    answering: bool = False
+    holding: bool = False
+
+    def woke(self) -> None:
+        """A decision inside an open span is a hold decision, not a new answer."""
+        if not self.answering:
+            self.answering = True
+            self.report(DecisionBegan())
+
+    def held(self) -> None:
+        """A hold that stands again after a voided choice is the same hold."""
+        if not self.holding:
+            self.holding = True
+            self.report(HoldBegan())
+
+    def hold_ended(self, ending: HoldEnding) -> None:
+        self.holding = False
+        self.report(HoldEnded(ending))
+
+    def ended(self, decision: DecisionEnded) -> None:
+        self.answering = False
+        self.report(decision)
+
+
 def told(
     report: Callable[[TalkEvent], None],
 ) -> Callable[[agents_voice.VoiceEvent], None]:
     """The loop's events as the route's records; the others tell it nothing."""
     tally = _Tally()
+    spans = _Spans(report)
 
     def tell(event: agents_voice.VoiceEvent) -> None:
         match event:
             case agents_voice.Woke():
-                report(DecisionBegan())
+                spans.woke()
+            case agents_voice.Held():
+                spans.held()
+            case agents_voice.HoldEnded():
+                spans.hold_ended(HoldEnding(event.ending.value))
             case agents_voice.StayedSilent():
                 tally.silent = True
             case agents_voice.SentenceStarted():
@@ -308,7 +348,7 @@ def told(
                     )
                 )
             case agents_voice.DecisionEnded():
-                report(DecisionEnded(tally.end()))
+                spans.ended(DecisionEnded(tally.end()))
             case agents_voice.EchoDropped():
                 report(EchoDropped())
             case _:
