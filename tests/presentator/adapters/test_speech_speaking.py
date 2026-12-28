@@ -6,7 +6,7 @@ import asyncio
 from typing import TYPE_CHECKING, Final
 
 import pytest
-from logline.testing import captured
+from logline.testing import LogStream, captured
 from speech_client import wire
 from speech_client.outcomes import OverCap, PastDeadline
 from speech_client.speak import SpeakingBounds, Spoken, speak
@@ -209,6 +209,12 @@ def test_the_request_carries_both_tokens_in_the_clients_headers() -> None:
         assert asked.headers[name.lower()] == value
 
 
+def _speak_ended(logged: LogStream) -> tuple[object, object, object]:
+    """The `(outcome, reason, level)` of the one `speak.ended` line."""
+    (line,) = logged.events("speak.ended")
+    return (line["outcome"], line["reason"], line["level"])
+
+
 _REFUSED: Final = ("failed", "refused", "error")
 _MALFORMED: Final = ("failed", "malformed", "error")
 
@@ -245,9 +251,7 @@ def test_every_refusal_or_broken_answer_is_unavailable(
     with captured("test") as logged, pytest.raises(CoPresenterUnavailableError):
         speak_against(service)
 
-    (line,) = logged.events("speak.ended")
-    actual = (line["outcome"], line["reason"], line["level"])
-    assert actual == expected
+    assert _speak_ended(logged) == expected
     assert TOKENS.person not in logged.text()
     assert TOKENS.workload not in logged.text()
     assert SENTENCE not in logged.text()
@@ -261,12 +265,7 @@ def test_a_refused_connection_is_unavailable() -> None:
     with captured("test") as logged, pytest.raises(CoPresenterUnavailableError):
         asyncio.run(running)
 
-    (line,) = logged.events("speak.ended")
-    assert (line["outcome"], line["reason"], line["level"]) == (
-        "failed",
-        "unreachable",
-        "error",
-    )
+    assert _speak_ended(logged) == ("failed", "unreachable", "error")
 
 
 @pytest.mark.parametrize(
@@ -325,12 +324,7 @@ def test_a_speak_the_client_ended_at_its_own_bound_is_unavailable(
     with captured("test") as logged, pytest.raises(CoPresenterUnavailableError):
         asyncio.run(running)
 
-    (line,) = logged.events("speak.ended")
-    assert (line["outcome"], line["reason"], line["level"]) == (
-        "failed",
-        reason,
-        "error",
-    )
+    assert _speak_ended(logged) == ("failed", reason, "error")
 
 
 def test_a_sentence_the_wire_cannot_carry_is_one_chain_free_unavailable_error() -> None:
