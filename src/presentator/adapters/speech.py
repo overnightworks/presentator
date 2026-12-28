@@ -65,7 +65,7 @@ from presentator.contracts.copresenter import (
 from presentator.contracts.words import LANGUAGES, Language
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Generator, Mapping, Sequence
+    from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
 
     from speech_client.health import HealthOutcome
     from speech_client.hearing import Reconnected
@@ -505,10 +505,6 @@ class _Openings:
             pending.end_cancelled()
 
 
-def _nobody_listens(change: VoiceChanged) -> None:
-    del change
-
-
 class _LastingVoice:
     """The voice heard now: the items whose speech has lasted, by their id.
 
@@ -552,8 +548,23 @@ class _LastingVoice:
         self._tell(VoiceChanged(text=" ".join(filter(None, texts))))
 
 
+def _lasting_speech_callback(
+    openings: _Openings, voice: _LastingVoice | None
+) -> Callable[[SustainedVoice], Awaitable[None]] | None:
+    """The callback whose presence asks the service for lasting speech, or none."""
+    if voice is None:
+        return None
+
+    # The client awaits the callback; it only notes what it is told.
+    async def lasted(sustained: SustainedVoice) -> None:  # NOSONAR(S7503)
+        openings.opened()
+        voice.lasted(sustained.item_id)
+
+    return lasted
+
+
 def _hearing_callbacks(openings: _Openings, hearing: Hearing) -> HearingCallbacks:
-    voice = _LastingVoice(hearing.voice or _nobody_listens)
+    voice = None if hearing.voice is None else _LastingVoice(hearing.voice)
     heard = hearing.heard
 
     async def heard_utterance(utterance: Utterance) -> None:
@@ -571,35 +582,33 @@ def _hearing_callbacks(openings: _Openings, hearing: Hearing) -> HearingCallback
     async def heard_partial(partial: Partial) -> None:
         openings.opened()
         await heard(HearingTranscript(text=partial.text, final=False))
-        voice.heard(partial.item_id, partial.text)
+        if voice is not None:
+            voice.heard(partial.item_id, partial.text)
 
     # The client awaits each callback; these only note what they are told.
     async def opened(event: object) -> None:  # NOSONAR(S7503)
         del event
         openings.opened()
 
-    async def lasted(sustained: SustainedVoice) -> None:  # NOSONAR(S7503)
-        openings.opened()
-        voice.lasted(sustained.item_id)
-
     async def turn_ended(turn: TurnEnd) -> None:  # NOSONAR(S7503)
         openings.opened()
-        voice.ended(turn.item_id)
+        if voice is not None:
+            voice.ended(turn.item_id)
 
     async def reconnected(reopened: Reconnected) -> None:  # NOSONAR(S7503)
         openings.opened(
             cause=reopened.cause.value,
             unheard_ms=reopened.unheard_end_ms - reopened.unheard_start_ms,
         )
-        voice.forget()
+        if voice is not None:
+            voice.forget()
 
     return HearingCallbacks(
         on_utterance=heard_utterance,
         ended=hearing.ended,
         on_partial=heard_partial,
         on_speech_started=opened,
-        # Passing this is what asks the service for lasting speech.
-        on_speech_sustained=None if hearing.voice is None else lasted,
+        on_speech_sustained=_lasting_speech_callback(openings, voice),
         on_turn_ended=turn_ended,
         on_reconnected=reconnected,
         on_text=hearing.text,
