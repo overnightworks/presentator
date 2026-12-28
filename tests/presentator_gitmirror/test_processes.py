@@ -67,6 +67,17 @@ def test_an_absolute_path_is_taken_as_it_is(said: Said, tmp_path: Path) -> None:
 
 
 @with_either_start
+def test_an_absolute_path_that_cannot_run_is_not_reported_as_missing(
+    said: Said, tmp_path: Path
+) -> None:
+    program = a_program(tmp_path / "bin", "greet", "echo absolute >&2")
+    program.chmod(0o644)
+
+    with pytest.raises(PermissionError):
+        said((str(program),), {"PATH": ""})
+
+
+@with_either_start
 def test_a_name_the_childs_path_does_not_hold_starts_nothing(
     said: Said, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
