@@ -93,8 +93,7 @@ def test_a_name_the_childs_path_does_not_hold_starts_nothing(
 
 def test_a_captured_run_past_its_bound_is_ended() -> None:
     sleeps = (sys.executable, "-c", "import time; time.sleep(60)")
+    bound = timedelta(milliseconds=200).total_seconds()
 
     with pytest.raises(subprocess.TimeoutExpired):
-        run_captured(
-            sleeps, env={}, timeout=timedelta(milliseconds=200).total_seconds()
-        )
+        run_captured(sleeps, env={}, timeout=bound)
