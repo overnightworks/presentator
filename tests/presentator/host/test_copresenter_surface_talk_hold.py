@@ -361,7 +361,9 @@ def test_the_decision_on_a_hold_says_how_the_answer_goes_on(case: str) -> None:
     assert _holds(logged) == [(ending, _A_TRACE)]
     # The answer's one line keeps what its first sound marked before the hold.
     (answer,) = logged.events("answer.ended")
-    assert (answer["outcome"], answer.get("reason")) == answered
+    outcome, reason = answered
+    assert answer["outcome"] == outcome
+    assert answer.get("reason") == reason
     assert isinstance(answer["first_output_ms"], float | int)
     assert _WORDS_OVER not in json.dumps(logged.events("hold.ended"))
 
