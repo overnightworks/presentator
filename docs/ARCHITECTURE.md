@@ -50,6 +50,10 @@ flowchart TD
   their own request bodies travel on the `AgentFront` the host builds, so `api` never names the MCP wire.
 - **`src/presentator_gitmirror`** mirrors any remote read-only through `git` and does not import `presentator`;
   only adapters import it.
+- **Process starts** have one owner per program, named in `quality/config.toml`: `presentator` starts
+  `git` and the development build step in `src/presentator_gitmirror/processes.py`, and
+  `presentator-worker` starts its children in `adapters/worker_children.py`, so its root controller
+  loads nothing of the mirror.
 - **`speech_client`** is the pinned package that owns the speech wire; only adapters import it.
 - **webauth** owns the sign-in routes, the gate, the origin check, the body caps, the cookies and the
   page shell; presentator's stores fill its ports, and `api` tells the shell each reader's language

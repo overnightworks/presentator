@@ -131,7 +131,7 @@ def spawn_gated(
     """Spawn the command as the identity behind the gate; the caller releases it."""
     gate_read, gate_write = os.pipe()
     try:
-        process = subprocess.Popen(  # noqa: S603 - argv is the fixed gate shell script plus the worker command never a shell string
+        process = subprocess.Popen(
             ["/bin/sh", "-c", GATE_SCRIPT, *command],
             stdin=gate_read,
             stdout=subprocess.DEVNULL if surroundings.discard_stdout else None,
@@ -166,7 +166,7 @@ def program_output_as(
     """
     uid, gid = identity if identity is not None else (None, None)
     try:
-        finished = subprocess.run(  # noqa: S603 - the interpreter and a fixed program
+        finished = subprocess.run(
             [sys.executable, "-I", "-c", program],
             capture_output=True,
             check=False,

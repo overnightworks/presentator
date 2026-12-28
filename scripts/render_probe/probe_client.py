@@ -39,7 +39,7 @@ def run_step(kind: StepKind, error: int) -> int:
     """Start the step launcher for one step, and return its exit status."""
     with TemporaryFile() as record:
         write_record(record.fileno(), StepHeader(step=kind, slug=SLUG))
-        completed = subprocess.run(  # noqa: S603 - no shell
+        completed = subprocess.run(
             (
                 sys.executable,
                 "-I",

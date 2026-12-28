@@ -42,7 +42,7 @@ def _read_until(process: subprocess.Popen[str], event: str) -> list[str]:
 def test_a_stop_signal_ends_the_worker_in_its_stop_line_alone(
     phase: Phase, reached: str, stop_signal: signal.Signals
 ) -> None:
-    with subprocess.Popen(  # noqa: S603 - the command is this repository's own
+    with subprocess.Popen(
         [sys.executable, "-m", _CHILD, phase],
         env={"PATH": os.environ["PATH"], "PYTHONPATH": str(_REPOSITORY_ROOT)},
         stdin=subprocess.PIPE,

@@ -1,4 +1,4 @@
-"""The k3d probe's runner, run, preflight, cluster identity and teardown.
+"""The k3d probe's run, preflight, cluster identity and teardown.
 
 Every command of a run goes through `Run` with the run's own kubeconfig, cache
 and `KUBERC=off`, so nothing reads or writes the operator's kubeconfig. The
@@ -12,8 +12,6 @@ import contextlib
 import json
 import os
 import shutil
-import signal
-import subprocess
 import tomllib
 from collections.abc import Callable, Generator, Iterable, Mapping
 from dataclasses import dataclass
@@ -50,91 +48,6 @@ class Completed:
     returncode: int
     stdout: str
     stderr: str
-
-
-class SubprocessRunner:
-    """Runs subprocesses and streams, and can kill every one still running."""
-
-    def __init__(self) -> None:
-        """Start with no child running."""
-        self.children: list[subprocess.Popen[str]] = []
-
-    @staticmethod
-    def _start(
-        command: tuple[str, ...],
-        environment: Mapping[str, str],
-        stdin: int,
-        stderr: int | None,
-    ) -> subprocess.Popen[str]:
-        # A session of its own makes the child's process group killable as one:
-        # `timeout` and the program it runs die together.
-        return subprocess.Popen(  # noqa: S603 - argv is literal words and run values and runs without a shell
-            command,
-            env=dict(environment),
-            stdin=stdin,
-            stdout=subprocess.PIPE,
-            stderr=stderr,
-            text=True,
-            start_new_session=True,
-        )
-
-    def __call__(
-        self,
-        command: tuple[str, ...],
-        environment: Mapping[str, str],
-        stdin: str | None,
-        *,
-        stderr_into_stdout: bool = False,
-    ) -> Completed:
-        """Run the command to its end with exactly this environment.
-
-        With `stderr_into_stdout`, both streams share one pipe, so stdout holds
-        the lines in the order the command wrote them and stderr stays empty.
-        """
-        piped = subprocess.PIPE if stdin is not None else subprocess.DEVNULL
-        errors = subprocess.STDOUT if stderr_into_stdout else subprocess.PIPE
-        with self._start(command, environment, piped, errors) as child:
-            self.children.append(child)
-            stdout, stderr = child.communicate(stdin)
-        self.children.remove(child)
-        return Completed(child.returncode, stdout, stderr or "")
-
-    def stream(
-        self, command: tuple[str, ...], environment: Mapping[str, str]
-    ) -> Generator[str]:
-        """The lines a command prints as it prints them; closing it kills the command.
-
-        The command starts when this is called, not when its first line is asked
-        for: a caller that follows a log before an action must not miss the
-        action's lines. The command's own errors go to this process's stderr.
-        """
-        lines = self._lines(command, environment)
-        next(lines)
-        return lines
-
-    def _lines(
-        self, command: tuple[str, ...], environment: Mapping[str, str]
-    ) -> Generator[str]:
-        with self._start(command, environment, subprocess.DEVNULL, None) as child:
-            self.children.append(child)
-            try:
-                yield ""  # the hand-over `stream` waits for: the child runs
-                yield from child.stdout or ()
-            finally:
-                self._kill(child)
-                self.children.remove(child)
-
-    def kill_children(self) -> None:
-        """Kill every running child's process group and reap the children."""
-        for child in self.children:
-            self._kill(child)
-
-    @staticmethod
-    def _kill(child: subprocess.Popen[str]) -> None:
-        if child.poll() is None:
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(child.pid, signal.SIGKILL)
-            child.wait()
 
 
 class CommandRunner(Protocol):
