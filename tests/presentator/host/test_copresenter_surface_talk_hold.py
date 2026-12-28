@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
+import threading
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Any, Final
+from typing import TYPE_CHECKING, Any, Final, cast
 
 import pytest
-from agents.backend.fake_gateway import Reply, completion
+from agents.backend.fake_gateway import Reply, completion, tool_call, tool_round
 from logline.testing import LogStream, captured
 from speech_client import wire
 from speech_client.testing import AudioAnswer, Close, Say, Sentence, wait_until
@@ -29,6 +31,9 @@ from tests.support.talk_drive import (
 if TYPE_CHECKING:
     from collections.abc import Callable, Generator
 
+    import httpx2
+    from agents.backend.fake_gateway import FakeGateway
+
     from tests.support.talk_drive import Talking
 
 pytestmark = pytest.mark.integration
@@ -44,6 +49,9 @@ _WORDS_OVER: Final = "Halt mal."
 _ANSWER_AND_ITS_HOLD: Final = 2
 # The first hold decision is thrown away and decided again.
 _ANSWER_AND_TWO_HOLD_DECISIONS: Final = 3
+# The answer's turn, the hold turn's slide move and the choice that follows it.
+_UP_TO_THE_CHOICE_AFTER_THE_MOVE: Final = 3
+_RELEASE_WITHIN_S: Final = 5.0
 # The talk's own admission and the refused ask's.
 _THE_TALK_AND_AN_ASK: Final = 2
 _RATE: Final = 1_000
@@ -373,6 +381,49 @@ def test_a_voice_that_goes_on_while_its_choice_waits_is_one_hold() -> None:
 
         assert came == ["resume", f"audio {SENTENCES[1]}"]
         assert len(requests_of(talk)) == _ANSWER_AND_TWO_HOLD_DECISIONS
+    assert [line["ending"] for line in logged.events("hold.ended")] == ["continued"]
+
+
+def test_a_thrown_away_decision_that_moved_the_deck_is_not_carried_out_twice(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    replies = (
+        completion(" ".join(SENTENCES)),
+        tool_round(tool_call("call-1", "show_slide", {"number": 3})),
+        completion("[continue]"),
+        completion("[continue]"),
+    )
+    release = threading.Event()
+    with captured("test") as logged, a_talk(*replies) as talk:
+        gateway = cast("FakeGateway", talk.instance.gateway)
+        answered = gateway.handle_async_request
+
+        async def holds_the_choice(request: httpx2.Request) -> httpx2.Response:
+            response = await answered(request)
+            if len(gateway.requests) == _UP_TO_THE_CHOICE_AFTER_THE_MOVE:
+                await asyncio.to_thread(release.wait, _RELEASE_WITHIN_S)
+            return response
+
+        monkeypatch.setattr(gateway, "handle_async_request", holds_the_choice)
+        first = _the_answer_starts(talk)
+        _held_by(talk)
+        talk.paused(first["id"], 1500)
+        _words_heard(talk)
+        moved = next(_frames_of(talk))
+        wait_until(lambda: len(gateway.requests) == _UP_TO_THE_CHOICE_AFTER_THE_MOVE)
+        talk.talks_over("again")
+        talk.session.play(Say(a_delta("Halt", "again")))
+        talk.until("heard")
+        release.set()
+        talk.says_over("Halt warte.", "again")
+        came = _play_out_the_answer(talk, first["id"], ["resume", "audio"])
+        talk.until_freed()
+
+        assert moved == {"kind": "slide", "number": 3}
+        assert came == ["resume", f"audio {SENTENCES[1]}"]
+        # The turn that decides again is told of the move as the deck's own line.
+        decided_again = requests_of(talk)[-1]
+        assert [line.get("name") for line in lines_in(decided_again)].count("deck") == 1
     assert [line["ending"] for line in logged.events("hold.ended")] == ["continued"]
 
 
