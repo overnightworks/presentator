@@ -176,7 +176,12 @@ def _read_whole(
                     failure = item
     if failure is not None:
         return failure
-    return SpokenSound(wav=bytes(audio), seconds=seconds, words=_words_of(marks))
+    return SpokenSound(
+        wav=bytes(audio),
+        seconds=seconds,
+        words=_words_of(marks),
+        words_proven=bool(marks) and all(one.words is not None for one in marks),
+    )
 
 
 def _words_of(marks: Sequence[SentenceMarks]) -> tuple[SpokenWord, ...] | None:

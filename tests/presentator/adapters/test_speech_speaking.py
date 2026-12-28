@@ -104,7 +104,7 @@ _FIRST_WORD: Final = SpokenWord(
 
 
 @pytest.mark.parametrize(
-    ("answer", "words"),
+    ("answer", "words", "proven"),
     [
         pytest.param(
             _TWO_VOICE_SENTENCES,
@@ -117,6 +117,7 @@ _FIRST_WORD: Final = SpokenWord(
                     start_char=10, end_char=15, start_seconds=0.5, end_seconds=0.75
                 ),
             ),
+            True,
             id="every voice sentence with words",
         ),
         pytest.param(
@@ -128,17 +129,19 @@ _FIRST_WORD: Final = SpokenWord(
                 Sentence((_samples(250),)),
             ),
             (_FIRST_WORD,),
+            False,
             id="one voice sentence without proven words",
         ),
     ],
 )
 def test_the_sound_says_how_long_it_plays_and_hands_its_words_on(
-    answer: AudioAnswer, words: tuple[SpokenWord, ...]
+    answer: AudioAnswer, words: tuple[SpokenWord, ...], *, proven: bool
 ) -> None:
     spoken = speak_against(a_service_speaking(answer))
 
     assert spoken.seconds == 750 / _SAMPLE_RATE
     assert spoken.words == words
+    assert spoken.words_proven is proven
 
 
 @pytest.mark.parametrize(
@@ -160,7 +163,7 @@ def test_a_voice_without_word_times_speaks_and_has_no_words(
     spoken = speak_against(a_service_speaking(answer))
 
     assert spoken.wav.startswith(A_WAV)
-    assert spoken.words is None
+    assert (spoken.words, spoken.words_proven) == (None, False)
 
 
 def test_the_request_names_the_format_and_exactly_the_sentence() -> None:

@@ -97,7 +97,9 @@ class RecordingSpeaking:
         self.tokens.append(tokens)
         if self._fail_on == len(self.calls):
             raise CoPresenterUnavailableError
-        return SpokenSound(wav=f"wav:{text}".encode(), seconds=1.0, words=None)
+        return SpokenSound(
+            wav=f"wav:{text}".encode(), seconds=1.0, words=None, words_proven=False
+        )
 
 
 async def _deltas(*deltas: str | ShowSlide) -> AsyncIterator[str | ShowSlide]:

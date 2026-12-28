@@ -159,12 +159,15 @@ class SpokenSound:
     """One sentence as speech gave it: the whole WAV and how long it plays.
 
     `words` are the voice's word marks as they came, or None where it gives
-    none; text no word covers has no proven time.
+    none; text no word covers has no proven time. `words_proven` says that
+    marks came and every voice sentence had its words, so a list that covers
+    only part of the sound never reads as a complete one.
     """
 
     wav: bytes
     seconds: float
     words: tuple[SpokenWord, ...] | None
+    words_proven: bool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

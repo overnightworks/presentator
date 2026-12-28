@@ -268,7 +268,7 @@ class FakeSpeaking:
     ) -> SpokenSound:
         self.spoken_with.append(tokens)
         self.spoken.append((text, language))
-        return SpokenSound(wav=b"RIFF", seconds=1.0, words=None)
+        return SpokenSound(wav=b"RIFF", seconds=1.0, words=None, words_proven=False)
 
 
 @dataclass
