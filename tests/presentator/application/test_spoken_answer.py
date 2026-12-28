@@ -19,6 +19,7 @@ from presentator.contracts.copresenter import (
     Sentence,
     ShowSlide,
     SpeechTokens,
+    SpokenSound,
 )
 from presentator.contracts.words import SOURCE_LANGUAGE, Language
 from tests.presentator.application.support.fakes import split_after_terminators
@@ -89,12 +90,14 @@ class RecordingSpeaking:
         self.tokens: list[SpeechTokens] = []
         self._fail_on = fail_on
 
-    async def speak(self, text: str, language: str, tokens: SpeechTokens) -> bytes:
+    async def speak(
+        self, text: str, language: str, tokens: SpeechTokens
+    ) -> SpokenSound:
         self.calls.append((text, language))
         self.tokens.append(tokens)
         if self._fail_on == len(self.calls):
             raise CoPresenterUnavailableError
-        return f"wav:{text}".encode()
+        return SpokenSound(wav=f"wav:{text}".encode(), seconds=1.0, words=None)
 
 
 async def _deltas(*deltas: str | ShowSlide) -> AsyncIterator[str | ShowSlide]:

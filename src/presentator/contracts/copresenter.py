@@ -141,6 +141,33 @@ class Sentence:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class SpokenWord:
+    """A word of a spoken sentence and when it is heard.
+
+    `start_char` and `end_char` count the sentence's code points, `end_char`
+    exclusive; the seconds count from the sound's first sample.
+    """
+
+    start_char: int
+    end_char: int
+    start_seconds: float
+    end_seconds: float
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SpokenSound:
+    """One sentence as speech gave it: the whole WAV and how long it plays.
+
+    `words` are the voice's marks as they came, or None where it gives no word
+    times for the whole sentence.
+    """
+
+    wav: bytes
+    seconds: float
+    words: tuple[SpokenWord, ...] | None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Audio:
     """The spoken WAV for one answer sentence."""
 

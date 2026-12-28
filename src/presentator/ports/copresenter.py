@@ -24,6 +24,7 @@ if TYPE_CHECKING:
         ShowSlide,
         SpeechTokens,
         SpeechTokenSource,
+        SpokenSound,
         TalkEvent,
     )
     from presentator.contracts.decks import Deck, Source
@@ -122,8 +123,10 @@ SentenceBoundaries = Callable[[str], tuple[str, ...]]
 class Speaking(Protocol):
     """Speaks one sentence through the shared speech service."""
 
-    async def speak(self, text: str, language: str, tokens: SpeechTokens) -> bytes:
-        """The sentence as one whole WAV.
+    async def speak(
+        self, text: str, language: str, tokens: SpeechTokens
+    ) -> SpokenSound:
+        """The sentence as one whole WAV, its length and its word marks.
 
         Raises CoPresenterUnavailableError when speech cannot speak it.
         """
@@ -203,8 +206,8 @@ class Talk:
     groups: Callable[[], Awaitable[frozenset[str] | AccessRefusal]]
     """The person's groups now, read at each decision."""
     context: str
-    speak: Callable[[str, str], Awaitable[bytes]]
-    """One sentence in a language as a WAV, with tokens read at each call."""
+    speak: Callable[[str, str], Awaitable[SpokenSound]]
+    """One sentence in a language as sound, with tokens read at each call."""
     controls_language: Language
     limiter: AskLimiter
     browser: TalkBrowser

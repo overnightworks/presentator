@@ -40,6 +40,7 @@ from presentator.contracts.copresenter import (
     RetryAfter,
     ShownSlide,
     SoundRefusedError,
+    SpokenSound,
 )
 
 if TYPE_CHECKING:
@@ -219,7 +220,7 @@ class TalkVoice(agents_voice.VoiceOut[Audio]):
 
     def __init__(
         self,
-        speak: Callable[[str, str], Awaitable[bytes]],
+        speak: Callable[[str, str], Awaitable[SpokenSound]],
         browser: TalkBrowser,
         controls_language: Language,
     ) -> None:
@@ -231,10 +232,10 @@ class TalkVoice(agents_voice.VoiceOut[Audio]):
     async def render(self, sentence: str, *, language: SpokenLanguage | None) -> Audio:
         """The sentence as sound; a speech outage ends the answer."""
         try:
-            wav = await self._speak(sentence, language or self._controls_language)
+            sound = await self._speak(sentence, language or self._controls_language)
         except CoPresenterUnavailableError:
             raise agents_voice.VoiceRefused from None
-        return Audio(text=sentence, wav=wav)
+        return Audio(text=sentence, wav=sound.wav)
 
     async def play(self, audio: Audio) -> None:
         """Play the sound and return when the browser says it ended."""

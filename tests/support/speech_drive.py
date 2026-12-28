@@ -203,6 +203,12 @@ def _past_deadline(*_args: object, **_kwargs: object) -> PastDeadline:
     return PastDeadline()
 
 
+def _speaking_past_its_deadline(
+    *_args: object, **_kwargs: object
+) -> Generator[PastDeadline]:
+    yield _past_deadline()
+
+
 def _stand_in_for(
     origin: str, scenario: SpeechScenario
 ) -> Callable[[CoPresenterUse], CoPresenterUse]:
@@ -217,7 +223,7 @@ def _stand_in_for(
                     origin, voices=voices, bounded_health_fetch=_past_deadline
                 ),
                 speaking=SpeechSpeaking(
-                    origin, voices=voices, bounded_speak=_past_deadline
+                    origin, voices=voices, bounded_speak=_speaking_past_its_deadline
                 ),
             )
         elif scenario.hearing_seconds is not None:

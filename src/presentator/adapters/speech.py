@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from contextlib import closing
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final, assert_never
@@ -30,7 +31,13 @@ from speech_client.outcomes import (
     Unreachable,
 )
 from speech_client.relay import AppEnded, BrowserLeft, HopClose, RuleBroken
-from speech_client.speak import SpeakingBounds, SpeakOutcome, Spoken, speak
+from speech_client.speak import (
+    Finished,
+    SentenceMarks,
+    SpeakingBounds,
+    SpokenChunk,
+    speak_stream,
+)
 from speech_client.utterances import (
     HearingCallbacks,
     Partial,
@@ -47,15 +54,18 @@ from presentator.contracts.copresenter import (
     HearingTranscript,
     SessionEndedError,
     SpeechTokens,
+    SpokenSound,
+    SpokenWord,
     UnreadableTalkMessageError,
 )
 from presentator.contracts.words import LANGUAGES, Language
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Mapping
+    from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
 
     from speech_client.health import HealthOutcome
     from speech_client.hearing import Reconnected
+    from speech_client.speak import MarkedStreamItem, StreamFailure
 
     from presentator.ports.copresenter import Hearing, HearingSocket
 
@@ -98,40 +108,92 @@ class SpeechSpeaking:
         origin: str,
         *,
         voices: Mapping[Language, VoiceId],
-        bounded_speak: Callable[..., SpeakOutcome] = speak,
+        bounded_speak: Callable[..., Generator[MarkedStreamItem]] = speak_stream,
     ) -> None:
         """Keep the service's origin and the voice of each language."""
         self._origin = origin
         self._voices = voices
         self._bounded_speak = bounded_speak
 
-    async def speak(self, text: str, language: str, tokens: SpeechTokens) -> bytes:
-        """The sentence as one whole WAV, exactly as the service sent it."""
+    async def speak(
+        self, text: str, language: str, tokens: SpeechTokens
+    ) -> SpokenSound:
+        """The sentence as one whole WAV, byte for byte, with the voice's marks."""
         spoken = _offered(language)
         with StepTimer(
             "speak.ended", _LOGGER, language=language, character_count=len(text)
         ) as step:
             try:
-                outcome: SpeakOutcome | None = await asyncio.to_thread(
-                    self._bounded_speak,
-                    SpeakingBounds(
-                        self._origin, _SPEAK_DEADLINE_SECONDS, _SPEAK_CAP_BYTES
-                    ),
+                outcome: SpokenSound | StreamFailure | None = await asyncio.to_thread(
+                    self._streamed,
                     Speech(text, self._voices[spoken], language=wire.Language(spoken)),
                     CallerTokens(
                         workload_token=tokens.workload, person_token=tokens.person
                     ),
-                    response_format=wire.ResponseFormat.WAV,
                 )
             # Start refuses a voice outside the catalogue, and the origin is
             # checked apart, so what the request can still refuse here is the
             # sentence.
             except ValidationError:
                 outcome = None
-            audio = _audio_of(outcome, step)
-        if audio is None:
+            sound = _sound_of(outcome, step)
+        if sound is None:
             raise CoPresenterUnavailableError
-        return audio
+        return sound
+
+    def _streamed(
+        self, speech: Speech, tokens: CallerTokens
+    ) -> SpokenSound | StreamFailure:
+        """Speak and read the event stream to its end; blocks, so off the loop."""
+        service = SpeakingBounds(
+            self._origin, _SPEAK_DEADLINE_SECONDS, _SPEAK_CAP_BYTES
+        )
+        return _read_whole(
+            self._bounded_speak(
+                service, speech, tokens, stream_format=wire.StreamFormat.SSE
+            )
+        )
+
+
+def _read_whole(
+    items: Generator[MarkedStreamItem],
+) -> SpokenSound | StreamFailure:
+    """The stream as one sound, or the failure that ended it."""
+    audio = bytearray()
+    marks: list[SentenceMarks] = []
+    seconds = 0.0
+    failure: StreamFailure | None = None
+    with closing(items):
+        for item in items:
+            match item:
+                case SpokenChunk():
+                    audio += item.wav
+                case SentenceMarks():
+                    marks.append(item)
+                case Finished():
+                    seconds = item.seconds
+                case _:
+                    failure = item
+    if failure is not None:
+        return failure
+    return SpokenSound(wav=bytes(audio), seconds=seconds, words=_words_of(marks))
+
+
+def _words_of(marks: Sequence[SentenceMarks]) -> tuple[SpokenWord, ...] | None:
+    """Every voice sentence's words in order, or None unless each one has them."""
+    timed = [sentence.words for sentence in marks if sentence.words is not None]
+    if not marks or len(timed) < len(marks):
+        return None
+    return tuple(
+        SpokenWord(
+            start_char=word.start_char,
+            end_char=word.end_char,
+            start_seconds=word.start,
+            end_seconds=word.end,
+        )
+        for words in timed
+        for word in words
+    )
 
 
 class SpeakFailure(StrEnum):
@@ -147,14 +209,16 @@ class SpeakFailure(StrEnum):
     UNREACHABLE = "unreachable"
 
 
-def _audio_of(outcome: SpeakOutcome | None, step: StepTimer) -> bytes | None:
-    """The audio, or nothing after the step has recorded why there is none."""
+def _sound_of(
+    outcome: SpokenSound | StreamFailure | None, step: StepTimer
+) -> SpokenSound | None:
+    """The sound, or nothing after the step has recorded why there is none."""
     match outcome:
         case None:
             step.fail(SpeakFailure.SENTENCE_UNSENDABLE)
-        case Spoken():
-            step.add(audio_bytes=len(outcome.audio))
-            return outcome.audio
+        case SpokenSound():
+            step.add(audio_bytes=len(outcome.wav))
+            return outcome
         case Refused():
             step.add(status=outcome.status, code=outcome.code.value)
             step.fail(SpeakFailure.REFUSED)

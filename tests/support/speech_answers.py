@@ -97,6 +97,37 @@ def a_raw_answer(status: HTTPStatus, body: bytes, *headers: tuple[str, str]) -> 
     return RawPeer("\r\n".join(lines).encode() + body)
 
 
+def a_marked_stream(*events: bytes) -> RawPeer:
+    """A whole chunked 200 that answers a speak with these events, as they are."""
+    media_type = wire.answer_media_type(wire.ResponseFormat.WAV, wire.StreamFormat.SSE)
+    head = (
+        f"HTTP/1.1 200 OK\r\nContent-Type: {media_type}\r\n"
+        "Transfer-Encoding: chunked\r\n\r\n"
+    )
+    chunks = b"".join(b"%x\r\n%b\r\n" % (len(event), event) for event in events)
+    return RawPeer(head.encode() + chunks + b"0\r\n\r\n")
+
+
+def _an_unreadable_mark() -> RawPeer:
+    """Sound, then a marks event whose time the wire does not allow, then `done`."""
+    return a_marked_stream(
+        wire.audio_delta_event(A_WAV),
+        wire.audio_event(
+            wire.AudioEventType.MARKS,
+            words=[
+                {
+                    "text": PLANTED,
+                    "start_char": 0,
+                    "end_char": 1,
+                    "start": -1.0,
+                    "end": 0.0,
+                }
+            ],
+        ),
+        wire.audio_event(wire.AudioEventType.DONE),
+    )
+
+
 def a_voice_the_instance_does_not_speak() -> wire.VoiceId:
     """A voice of the catalogue that no language of an instance is spoken in."""
     return next(
@@ -228,6 +259,7 @@ SPEAK_FAILURES: Final[dict[str, SpeakAnswer]] = {
     "empty-body": AudioAnswer(Sentence(())),
     "cut-body": A_CUT_WAV,
     "past-the-cap": _past_the_speak_cap(),
+    "unreadable-mark": _an_unreadable_mark(),
 }
 
 UNEXPECTED_HEALTH_STATUS: Final = HTTPStatus.SERVICE_UNAVAILABLE

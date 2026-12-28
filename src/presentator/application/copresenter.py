@@ -22,6 +22,7 @@ from presentator.contracts.copresenter import (
     SessionEndedError,
     SpeechTokens,
     SpeechTokenSource,
+    SpokenSound,
     TalkEvent,
 )
 from presentator.contracts.models import Role
@@ -179,7 +180,7 @@ class CoPresenterUse:
         if deck_text is None:
             raise CoPresenterUnavailableError
 
-        async def speak(sentence: str, language: str) -> bytes:
+        async def speak(sentence: str, language: str) -> SpokenSound:
             tokens = await self._read_tokens(start.session_id)
             return await self.speaking.speak(sentence, language, tokens)
 

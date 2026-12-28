@@ -24,6 +24,7 @@ from presentator.contracts.copresenter import (
     HeardInTalk,
     HearingTranscript,
     ShownSlide,
+    SpokenSound,
 )
 from presentator.contracts.copresenter import DecisionEnded as ContractDecisionEnded
 from tests.presentator.agent.support.driving import on_an_event_loop
@@ -203,7 +204,7 @@ def test_each_decision_is_told_apart_from_the_one_before() -> None:
 async def test_a_voice_holds_no_sound_so_it_refuses_to_pause_or_resume(
     hold: str,
 ) -> None:
-    async def speak(sentence: str, language: str) -> bytes:
+    async def speak(sentence: str, language: str) -> SpokenSound:
         raise AssertionError((sentence, language))
 
     voice = TalkVoice(speak, cast("TalkBrowser", object()), "de")
