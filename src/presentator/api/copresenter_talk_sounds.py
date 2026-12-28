@@ -74,8 +74,9 @@ class PauseFrame(BaseModel, extra="forbid", frozen=True):
 
     - A sound that has not started is held at once and reported at `at_ms` 0.
       This wins over playing out.
-    - Else, once the place it plays is `plays_out_from_ms` or later, the sound
-      plays to its end and is reported `played`; null means it never does.
+    - Else, if the place it plays when the pause arrives is `plays_out_from_ms`
+      or later, the sound plays to its end and is reported `played`; null means
+      it never does.
     - Else it stops at the first of `stops_ms` after the place it plays, or at
       once when there is none, and reports `paused` with the place it holds.
     - While a sound is held it sends no `played`. After a `stop` of a held

@@ -141,8 +141,9 @@ such as "Mhm." stops the answer too.
 **When someone talks over an answer on the loop route.** A voice that lasts
 (about 0.4 s) holds the answer; a shorter one reaches the model only as its
 line. The route sends `pause` with the places the sound may stop at, the end of
-each word, and from where it plays to its end instead, since less than a second
-of it remains. The browser holds there, or at once without word marks, and
+each word, and from where it plays to its end instead: once less than a second
+of it remains or only its last word is left. The browser holds there, or at once
+without word marks, and
 reports the place, so the model is told how far the sentence was heard, or that
 this cannot be told. A sound that has not started is held before its first word.
 The server waits for that report no longer than the latest stop is due plus a

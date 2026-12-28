@@ -306,22 +306,32 @@ def test_a_talk_over_without_a_word_goes_on_by_itself_without_a_decision(
     assert isinstance(hold["duration_ms"], int | float)
 
 
-_HOLD_DECISIONS: Final[dict[str, tuple[Reply, str, list[str]]]] = {
-    "continue": (completion("[continue]"), "continued", ["resume", "second"]),
+_OK: Final = ("ok", None)
+_HOLD_DECISIONS: Final[
+    dict[str, tuple[Reply, str, tuple[str, str | None], list[str]]]
+] = {
+    "continue": (completion("[continue]"), "continued", _OK, ["resume", "second"]),
     "continue and words": (
         completion("[continue] Gern."),
         "said_then_continued",
+        _OK,
         ["stop", "audio Gern.", "second"],
     ),
-    "finish": (completion("[finish]"), "finished", ["resume"]),
-    "silent": (completion("[silent]"), "stopped", ["stop"]),
-    "speech": (completion("Neu."), "answered", ["stop", "audio Neu."]),
-    "unreadable": (completion("[weiter]"), "dropped", ["stop"]),
-    "gateway fails": (Reply(500), "dropped", ["error", "stop"]),
-    "busy": (Reply(429), "dropped", ["error", "stop"]),
+    "finish": (completion("[finish]"), "finished", _OK, ["resume"]),
+    "silent": (completion("[silent]"), "stopped", _OK, ["stop"]),
+    "speech": (completion("Neu."), "answered", _OK, ["stop", "audio Neu."]),
+    "unreadable": (completion("[weiter]"), "dropped", _OK, ["stop"]),
+    "gateway fails": (
+        Reply(500),
+        "dropped",
+        ("failed", "unavailable"),
+        ["error", "stop"],
+    ),
+    "busy": (Reply(429), "dropped", ("refused", "busy"), ["error", "stop"]),
     "budget spent": (
         Reply(422, body=a_gateway_error("budget_exceeded")),
         "dropped",
+        ("refused", "budget_spent"),
         ["error", "stop"],
     ),
 }
@@ -329,7 +339,7 @@ _HOLD_DECISIONS: Final[dict[str, tuple[Reply, str, list[str]]]] = {
 
 @pytest.mark.parametrize("case", _HOLD_DECISIONS)
 def test_the_decision_on_a_hold_says_how_the_answer_goes_on(case: str) -> None:
-    reply, ending, moves = _HOLD_DECISIONS[case]
+    reply, ending, answered, moves = _HOLD_DECISIONS[case]
     expected = [f"audio {SENTENCES[1]}" if move == "second" else move for move in moves]
     with (
         captured("test") as logged,
@@ -351,6 +361,7 @@ def test_the_decision_on_a_hold_says_how_the_answer_goes_on(case: str) -> None:
     assert _holds(logged) == [(ending, _A_TRACE)]
     # The answer's one line keeps what its first sound marked before the hold.
     (answer,) = logged.events("answer.ended")
+    assert (answer["outcome"], answer.get("reason")) == answered
     assert isinstance(answer["first_output_ms"], float | int)
     assert _WORDS_OVER not in json.dumps(logged.events("hold.ended"))
 
