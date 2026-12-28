@@ -255,8 +255,19 @@ class ShownSlide:
     number: int
 
 
-type HeardInTalk = HearingTranscript | ShownSlide
-"""What a talk hears: a person's finished line, or the slide the deck shows now."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class VoiceChanged:
+    """The voice heard now, one that has lasted, and what it has said so far.
+
+    `text` is empty while it has said no word yet, and None once nobody speaks.
+    """
+
+    text: str | None
+
+
+type HeardInTalk = HearingTranscript | ShownSlide | VoiceChanged
+"""What a talk hears: a person's finished line, the slide the deck shows now, or
+a change of the voice heard."""
 
 
 @dataclass(frozen=True, slots=True)

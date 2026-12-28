@@ -42,6 +42,8 @@ from speech_client.utterances import (
     HearingCallbacks,
     Partial,
     ServiceFailed,
+    SustainedVoice,
+    TurnEnd,
     Utterance,
     UtteranceOutcome,
     hear_utterances,
@@ -57,11 +59,12 @@ from presentator.contracts.copresenter import (
     SpokenSound,
     SpokenWord,
     UnreadableTalkMessageError,
+    VoiceChanged,
 )
 from presentator.contracts.words import LANGUAGES, Language
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
+    from collections.abc import Callable, Generator, Mapping, Sequence
 
     from speech_client.health import HealthOutcome
     from speech_client.hearing import Reconnected
@@ -337,7 +340,7 @@ class SpeechHearing:
                 opening_seconds=self._opening_seconds,
             ),
             HearingOpening(opening_tokens, _hearing_languages(hears)),
-            _hearing_callbacks(openings, hearing.heard, hearing.text, hearing.ended),
+            _hearing_callbacks(openings, hearing),
         )
 
     async def refuse(
@@ -495,12 +498,57 @@ class _Openings:
             pending.end_cancelled()
 
 
-def _hearing_callbacks(
-    openings: _Openings,
-    heard: Callable[[HearingTranscript], Awaitable[None]],
-    text: Callable[[str], None] | None,
-    ended: asyncio.Event,
-) -> HearingCallbacks:
+def _nobody_listens(change: VoiceChanged) -> None:
+    del change
+
+
+class _LastingVoice:
+    """The voice heard now: the items whose speech has lasted, by their id.
+
+    Each unfinished item's text is kept, so a voice that has only just lasted
+    says what was already heard of it. The voice stands until the last lasting
+    item ends, or until the service reconnects and forgets them.
+    """
+
+    def __init__(self, tell: Callable[[VoiceChanged], None]) -> None:
+        self._tell = tell
+        self._texts: dict[str, str] = {}
+        # A dict keeps the order the items lasted in.
+        self._lasting: dict[str, None] = {}
+
+    def heard(self, item_id: str, text: str) -> None:
+        self._texts[item_id] = text
+        if item_id in self._lasting:
+            self._changed()
+
+    def lasted(self, item_id: str) -> None:
+        self._lasting[item_id] = None
+        self._changed()
+
+    def ended(self, item_id: str) -> None:
+        self._texts.pop(item_id, None)
+        if item_id in self._lasting:
+            del self._lasting[item_id]
+            self._changed()
+
+    def forget(self) -> None:
+        self._texts.clear()
+        if self._lasting:
+            self._lasting.clear()
+            self._changed()
+
+    def _changed(self) -> None:
+        if not self._lasting:
+            self._tell(VoiceChanged(text=None))
+            return
+        texts = (self._texts.get(item_id, "") for item_id in self._lasting)
+        self._tell(VoiceChanged(text=" ".join(filter(None, texts))))
+
+
+def _hearing_callbacks(openings: _Openings, hearing: Hearing) -> HearingCallbacks:
+    voice = _LastingVoice(hearing.voice or _nobody_listens)
+    heard = hearing.heard
+
     async def heard_utterance(utterance: Utterance) -> None:
         openings.opened()
         openings.utterances += 1
@@ -516,26 +564,38 @@ def _hearing_callbacks(
     async def heard_partial(partial: Partial) -> None:
         openings.opened()
         await heard(HearingTranscript(text=partial.text, final=False))
+        voice.heard(partial.item_id, partial.text)
 
-    # The client awaits each callback; these two only note the opening as open.
+    # The client awaits each callback; these only note what they are told.
     async def opened(event: object) -> None:  # NOSONAR(S7503)
         del event
         openings.opened()
+
+    async def lasted(sustained: SustainedVoice) -> None:  # NOSONAR(S7503)
+        openings.opened()
+        voice.lasted(sustained.item_id)
+
+    async def turn_ended(turn: TurnEnd) -> None:  # NOSONAR(S7503)
+        openings.opened()
+        voice.ended(turn.item_id)
 
     async def reconnected(reopened: Reconnected) -> None:  # NOSONAR(S7503)
         openings.opened(
             cause=reopened.cause.value,
             unheard_ms=reopened.unheard_end_ms - reopened.unheard_start_ms,
         )
+        voice.forget()
 
     return HearingCallbacks(
         on_utterance=heard_utterance,
-        ended=ended,
+        ended=hearing.ended,
         on_partial=heard_partial,
         on_speech_started=opened,
-        on_turn_ended=opened,
+        # Passing this is what asks the service for lasting speech.
+        on_speech_sustained=None if hearing.voice is None else lasted,
+        on_turn_ended=turn_ended,
         on_reconnected=reconnected,
-        on_text=text,
+        on_text=hearing.text,
     )
 
 

@@ -56,6 +56,7 @@ from presentator.contracts.copresenter import (
     ShownSlide,
     TalkEvent,
     UnreadableTalkMessageError,
+    VoiceChanged,
 )
 from presentator.contracts.words import Language
 
@@ -104,23 +105,25 @@ def _error_frame(
 
 
 class _TalkHearing:
-    """What the talk hears: finished lines in order, and the slide the deck shows now.
+    """What the talk hears, and the slide the deck shows now.
 
-    A slide the browser shows overwrites the one not yet read, so a browser that
-    shows slides without pause never grows it.
+    Finished lines and changes of the voice keep their order, so a line comes
+    before the change that drops its voice. A slide the browser shows overwrites
+    the one not yet read, so a browser that shows slides without pause never
+    grows it.
     """
 
     def __init__(self) -> None:
-        self._finals = deque[HearingTranscript]()
+        self._heard = deque[HearingTranscript | VoiceChanged]()
         self._slide: int | None = None
         self._ended = False
         self._draining = False
         self._moved = asyncio.Event()
 
-    def hear(self, transcript: HearingTranscript) -> None:
+    def hear(self, heard: HearingTranscript | VoiceChanged) -> None:
         if self._draining:
             return
-        self._finals.append(transcript)
+        self._heard.append(heard)
         self._moved.set()
 
     def show(self, number: int) -> None:
@@ -128,9 +131,15 @@ class _TalkHearing:
         self._moved.set()
 
     def drain(self) -> None:
-        """Yield no line from now on: the unread ones are dropped, new ones ignored."""
+        """Yield no line and no voice from now on, but the end of the voice.
+
+        What is unread is dropped and what comes is ignored. The voice ends, so a
+        hold that waits for it goes on and its answer can finish.
+        """
+        self.hear(VoiceChanged(text=None))
         self._draining = True
-        self._finals.clear()
+        while len(self._heard) > 1:
+            self._heard.popleft()
 
     def end(self) -> None:
         self._ended = True
@@ -144,8 +153,8 @@ class _TalkHearing:
             if self._slide is not None:
                 number, self._slide = self._slide, None
                 return ShownSlide(number=number)
-            if self._finals:
-                return self._finals.popleft()
+            if self._heard:
+                return self._heard.popleft()
             if self._ended:
                 raise StopAsyncIteration
             self._moved.clear()
@@ -467,6 +476,7 @@ async def _talking(
             ended=ended,
             heard=_heard_by(down, hearing),
             text=_handler_of(browser, hearing),
+            voice=hearing.hear,
         ),
     )
     talking = _talk_task(talk, surface, browser, hearing, decisions)

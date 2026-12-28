@@ -27,6 +27,7 @@ if TYPE_CHECKING:
         SpokenSentence,
         SpokenSound,
         TalkEvent,
+        VoiceChanged,
     )
     from presentator.contracts.decks import Deck, Source
     from presentator.contracts.models import Role
@@ -69,6 +70,9 @@ class Hearing:
     ended: asyncio.Event
     heard: Callable[[HearingTranscript], Awaitable[None]]
     text: Callable[[str], None] | None = None
+    voice: Callable[[VoiceChanged], None] | None = None
+    """Told of each change of a voice that has lasted; without it the hearing
+    asks the service for none."""
 
 
 class SpeechHearing(Protocol):
@@ -90,6 +94,8 @@ class SpeechHearing(Protocol):
 
         Each text frame of the browser goes to `text` unread and synchronously,
         in order with the audio; without `text` a text frame ends the hearing.
+        Each change of a lasting voice goes to `voice`, a finished line's transcript
+        before the change that drops that line's voice.
         An `UnreadableTalkMessageError` that `text` raises ends the hearing
         refused and passes to the caller unchanged.
         """

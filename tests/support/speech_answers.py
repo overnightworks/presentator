@@ -303,6 +303,16 @@ def a_delta(text: str, item: str = AN_ITEM) -> realtime_wire.TranscriptDelta:
     return realtime_wire.TranscriptDelta(item_id=item, delta=text)
 
 
+def a_started(item: str = AN_ITEM) -> realtime_wire.SpeechStarted:
+    """A person starts speaking: the item `item` begins."""
+    return realtime_wire.SpeechStarted(audio_start_ms=0, item_id=item)
+
+
+def a_lasting(item: str = AN_ITEM) -> realtime_wire.SpeechSustained:
+    """The voice of `item` has lasted the bound."""
+    return realtime_wire.SpeechSustained(audio_end_ms=400, item_id=item)
+
+
 def a_completed(
     text: str,
     item: str = AN_ITEM,

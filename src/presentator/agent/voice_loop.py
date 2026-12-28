@@ -14,6 +14,7 @@ import agents.voice as agents_voice
 from agents.agent_file import load_agent
 from agents.backend import TurnStopKind, TurnStopped
 from agents.member import (
+    PartialSpeech,
     PlaceEntry,
     SentenceTiming,
     WordEnd,
@@ -52,6 +53,7 @@ from presentator.contracts.copresenter import (
     SoundRefusedError,
     SpokenSentence,
     SpokenSound,
+    VoiceChanged,
 )
 
 if TYPE_CHECKING:
@@ -60,6 +62,7 @@ if TYPE_CHECKING:
     from agents.agent_file import TurnRequest
     from agents.backend import AgentBackend, TurnEvent, TurnPerson
     from agents.member import SpokenLanguage
+    from agents.voice import HearingEvent
     from webauth.oidc import OidcRelyingParty
 
     from presentator.contracts.copresenter import TalkEvent
@@ -74,6 +77,8 @@ if TYPE_CHECKING:
 # The lines' labels are the model's own view of the talk, never a person's name.
 _PLACE_KIND: Final = "talk"
 _SPEAKER: Final = "speaker"
+# A slide's line is no one's words, so it never carries the speaker's name.
+_DECK: Final = "deck"
 _LEASE_DETAIL: Final = "ask_lease"
 _ACCESS_DETAIL: Final = "person_access"
 # A held sentence with less than this left plays to its end.
@@ -195,8 +200,12 @@ class LeasedBackend:
             summary.log()
 
 
-async def lines_of(heard: AsyncIterator[HeardInTalk]) -> AsyncGenerator[PlaceEntry]:
-    """The talk as the loop reads it: lines, and an act line for each new slide."""
+async def lines_of(heard: AsyncIterator[HeardInTalk]) -> AsyncGenerator[HearingEvent]:
+    """The talk as the loop reads it.
+
+    Each finished line, an act line for each new slide and the speaker's partial
+    speech whenever the lasting voice changes.
+    """
     shown: int | None = None
     seq = 0
     async for item in heard:
@@ -219,7 +228,7 @@ async def lines_of(heard: AsyncIterator[HeardInTalk]) -> AsyncGenerator[PlaceEnt
                 yield PlaceEntry(
                     seq=seq,
                     kind=_PLACE_KIND,
-                    name=_SPEAKER,
+                    name=_DECK,
                     text=f"The deck shows slide {item.number}.",
                     own=False,
                     act=True,
@@ -227,6 +236,13 @@ async def lines_of(heard: AsyncIterator[HeardInTalk]) -> AsyncGenerator[PlaceEnt
                 )
             case ShownSlide():
                 continue
+            case VoiceChanged():
+                speaking = (
+                    ()
+                    if item.text is None
+                    else (PartialSpeech(name=_SPEAKER, text=item.text),)
+                )
+                yield agents_voice.PartialsChanged(speaking)
             case _:
                 assert_never(item)
 

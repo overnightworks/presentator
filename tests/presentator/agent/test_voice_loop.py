@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 from agents.backend import TurnStopKind
+from agents.member import PartialSpeech, PlaceEntry
 from agents.turn import FailureCode
 from agents.voice import (
     DecisionEnded,
@@ -14,6 +15,7 @@ from agents.voice import (
     Held,
     HoldEnded,
     HoldEnding,
+    PartialsChanged,
     ReplyUnreadable,
     SentenceRefused,
     SentenceStarted,
@@ -34,6 +36,7 @@ from presentator.contracts.copresenter import (
     SpokenSentence,
     SpokenSound,
     SpokenWord,
+    VoiceChanged,
 )
 from presentator.contracts.copresenter import DecisionEnded as ContractDecisionEnded
 from presentator.contracts.copresenter import HoldEnded as ContractHoldEnded
@@ -45,8 +48,7 @@ pytestmark = pytest.mark.integration
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
 
-    from agents.member import PlaceEntry
-    from agents.voice import VoiceEvent
+    from agents.voice import HearingEvent, VoiceEvent
 
     from presentator.contracts.copresenter import RetryAfter, SoundPause, TalkEvent
 
@@ -67,8 +69,12 @@ async def _heard(*items: HeardInTalk) -> AsyncGenerator[HeardInTalk]:
         yield item
 
 
+async def _events(*items: HeardInTalk) -> list[HearingEvent]:
+    return [event async for event in lines_of(_heard(*items))]
+
+
 async def _entries(*items: HeardInTalk) -> list[PlaceEntry]:
-    return [entry async for entry in lines_of(_heard(*items))]
+    return [event for event in await _events(*items) if isinstance(event, PlaceEntry)]
 
 
 @on_an_event_loop
@@ -112,6 +118,25 @@ async def test_the_names_of_a_line_are_the_loops_own_and_a_persons_never() -> No
     (line,) = await _entries(_final("Eins."))
 
     assert (line.kind, line.name) == ("talk", "speaker")
+
+
+@on_an_event_loop
+async def test_a_voice_that_changes_is_the_speakers_partial_and_takes_no_line() -> None:
+    changed, gone, line = await _events(
+        VoiceChanged(text="Warte"), VoiceChanged(text=None), _final("Eins.")
+    )
+
+    assert changed == PartialsChanged((PartialSpeech(name="speaker", text="Warte"),))
+    assert gone == PartialsChanged(())
+    assert isinstance(line, PlaceEntry)
+    assert line.seq == 1
+
+
+@on_an_event_loop
+async def test_a_slides_line_is_never_the_speakers_own() -> None:
+    act, line = await _entries(ShownSlide(number=3), _final("Eins."))
+
+    assert act.name != line.name
 
 
 class _SlowTicket:
