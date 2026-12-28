@@ -1,0 +1,8 @@
+claim_id = "fae11ab229aa4a5eb5156beb23cf0c2e"
+agent = "Claude 32098952-eed5-4a0d-a4de-6cf5544f3b4d"
+role = "builder"
+base = "5d43769d27a9df38ddadf6e5fb5bccb8950bb850"
+branch = "claude/issue-1779-one-process-owner-per-program-starts-eve"
+scope = ["docs/ARCHITECTURE.md", "pyproject.toml", "quality/config.toml", "scripts/probe_build_worker/plant_residue.py", "scripts/probe_build_worker_k3d.py", "scripts/probe_build_worker_k3d_cluster.py", "scripts/render_probe/probe_client.py", "src/presentator/adapters/builds.py", "src/presentator/adapters/worker_children.py", "src/presentator_gitmirror/mirror.py", "src/presentator_gitmirror/processes.py", "tests"]
+opened_commit = "21763cf632ceb4f7dfa6fdfb33bbc8b07b2272b9"
+whole_reason = "RUF100 turns red on every leftover comment once the two codes are ignored, so the owners, the setting and the comments change together."
