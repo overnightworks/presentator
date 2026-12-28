@@ -98,28 +98,53 @@ def test_the_sound_is_byte_for_byte_what_the_plain_speak_answers() -> None:
     assert plain == Spoken(spoken.wav)
 
 
-def test_the_sound_says_how_long_it_plays_and_hands_its_words_on() -> None:
-    spoken = speak_against(a_service_speaking(_TWO_VOICE_SENTENCES))
+_FIRST_WORD: Final = SpokenWord(
+    start_char=0, end_char=3, start_seconds=0.1, end_seconds=0.25
+)
+
+
+@pytest.mark.parametrize(
+    ("answer", "words"),
+    [
+        pytest.param(
+            _TWO_VOICE_SENTENCES,
+            (
+                _FIRST_WORD,
+                SpokenWord(
+                    start_char=4, end_char=8, start_seconds=0.3, end_seconds=0.45
+                ),
+                SpokenWord(
+                    start_char=10, end_char=15, start_seconds=0.5, end_seconds=0.75
+                ),
+            ),
+            id="every voice sentence with words",
+        ),
+        pytest.param(
+            AudioAnswer(
+                Sentence(
+                    (wav_header(_SAMPLE_RATE), _samples(500)),
+                    _marked(("Ein", 0, 3, 0.1, 0.25)),
+                ),
+                Sentence((_samples(250),)),
+            ),
+            (_FIRST_WORD,),
+            id="one voice sentence without proven words",
+        ),
+    ],
+)
+def test_the_sound_says_how_long_it_plays_and_hands_its_words_on(
+    answer: AudioAnswer, words: tuple[SpokenWord, ...]
+) -> None:
+    spoken = speak_against(a_service_speaking(answer))
 
     assert spoken.seconds == 750 / _SAMPLE_RATE
-    assert spoken.words == (
-        SpokenWord(start_char=0, end_char=3, start_seconds=0.1, end_seconds=0.25),
-        SpokenWord(start_char=4, end_char=8, start_seconds=0.3, end_seconds=0.45),
-        SpokenWord(start_char=10, end_char=15, start_seconds=0.5, end_seconds=0.75),
-    )
+    assert spoken.words == words
 
 
 @pytest.mark.parametrize(
     "answer",
     [
         pytest.param(AudioAnswer(), id="a voice that marks nothing"),
-        pytest.param(
-            AudioAnswer(
-                Sentence(AudioAnswer().parts, _marked(("Ein", 0, 3, 0.0, 0.0))),
-                Sentence((_samples(1),)),
-            ),
-            id="one voice sentence without proven words",
-        ),
         pytest.param(
             a_marked_stream(
                 wire.audio_delta_event(A_WAV),

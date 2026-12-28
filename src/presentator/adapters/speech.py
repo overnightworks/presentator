@@ -180,20 +180,18 @@ def _read_whole(
 
 
 def _words_of(marks: Sequence[SentenceMarks]) -> tuple[SpokenWord, ...] | None:
-    """Every voice sentence's words in order, or None unless each one has them."""
-    timed = [sentence.words for sentence in marks if sentence.words is not None]
-    if not marks or len(timed) < len(marks):
-        return None
-    return tuple(
+    """The words the voice sentences carried, in order, or None where none did."""
+    words = tuple(
         SpokenWord(
             start_char=word.start_char,
             end_char=word.end_char,
             start_seconds=word.start,
             end_seconds=word.end,
         )
-        for words in timed
-        for word in words
+        for sentence in marks
+        for word in sentence.words or ()
     )
+    return words or None
 
 
 class SpeakFailure(StrEnum):

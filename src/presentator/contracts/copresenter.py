@@ -158,8 +158,8 @@ class SpokenWord:
 class SpokenSound:
     """One sentence as speech gave it: the whole WAV and how long it plays.
 
-    `words` are the voice's marks as they came, or None where it gives no word
-    times for the whole sentence.
+    `words` are the voice's word marks as they came, or None where it gives
+    none; text no word covers has no proven time.
     """
 
     wav: bytes
