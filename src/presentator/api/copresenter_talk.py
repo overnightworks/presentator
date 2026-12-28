@@ -136,10 +136,9 @@ class _TalkHearing:
         What is unread is dropped and what comes is ignored. The voice ends, so a
         hold that waits for it goes on and its answer can finish.
         """
+        self._heard.clear()
         self.hear(VoiceChanged(text=None))
         self._draining = True
-        while len(self._heard) > 1:
-            self._heard.popleft()
 
     def end(self) -> None:
         self._ended = True
