@@ -1,8 +1,0 @@
-claim_id = "60820588fbe140ceb74c57385c25418a"
-agent = "Claude 32098952-eed5-4a0d-a4de-6cf5544f3b4d"
-role = "builder"
-base = "0480154bc45a4437d2d67ce965fd72a2c66feb2e"
-branch = "claude/issue-1783-presentator-checks-the-speech-service-s"
-scope = ["pyproject.toml", "src/presentator/adapters/speech.py", "src/presentator/host/config.py", "tests/presentator/adapters", "tests/presentator/host/test_config_speech.py", "tests/support", "uv.lock"]
-opened_commit = "d000355e52e8a199b8bb4b2073ccf0bc0040e2f8"
-whole_reason = "One check with its one caller: the copy goes only when the setting uses the client's rule."
