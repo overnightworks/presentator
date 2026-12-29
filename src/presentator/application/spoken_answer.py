@@ -113,7 +113,8 @@ async def _speak(
     sentence: str, speaking: Speaking, language: str, tokens: SpeechTokens
 ) -> AsyncIterator[AnswerEvent]:
     yield Sentence(text=sentence)
-    yield Audio(text=sentence, wav=await speaking.speak(sentence, language, tokens))
+    sound = await speaking.speak(sentence, language, tokens)
+    yield Audio(text=sentence, wav=sound.wav)
 
 
 def _last_word_start(text: str, not_before: int) -> int:
