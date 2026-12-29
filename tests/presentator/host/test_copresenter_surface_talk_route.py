@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 from functools import partial
 from operator import itemgetter
@@ -672,10 +671,12 @@ def test_a_slow_browser_gets_one_sign_in_again_before_the_close(
     with captured("test") as logged:
 
         async def late(socket: WebSocket, data: object) -> None:
-            async with asyncio.timeout(THREAD_WAIT_SECONDS):
+            # A gate that never opens drops the frame: raising here would end the
+            # talk's sender and hang the close instead of failing the test.
+            with anyio.move_on_after(THREAD_WAIT_SECONDS):
                 await logged.await_for("hearing_opening.ended", count=opening_lines)
-            await anyio.wait_all_tasks_blocked()
-            await send_json(socket, data)
+                await anyio.wait_all_tasks_blocked()
+                await send_json(socket, data)
 
         monkeypatch.setattr(WebSocket, "send_json", late)
         got = read(the_refresh_token_is_revoked)
