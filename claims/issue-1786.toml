@@ -1,8 +1,0 @@
-claim_id = "48841dbbe06047619a4bf8787f983088"
-agent = "Claude 32098952-eed5-4a0d-a4de-6cf5544f3b4d"
-role = "builder"
-base = "2482d1ae2df8474c35af8fbe84ab6b312ff126e4"
-branch = "claude/issue-1786-no-comment-silences-s105-plr2004-ble001"
-scope = ["pyproject.toml", "scripts/probe_build_worker_k3d_manifests.py", "src/presentator/adapters/session_access.py", "src/presentator/contracts/people.py", "src/presentator/host/console.py", "src/presentator/host/polling.py", "tests/presentator/adapters/test_shared_redis.py", "tests/presentator/api/test_failure_frames.py", "tests/presentator/api/test_person_holdings_export.py", "tests/presentator/api/test_source_api_shell.py", "tests/presentator/api/test_talk_routing.py", "tests/presentator/application/test_source_refresh_ownership.py", "tests/presentator/host/support/app_process.py", "tests/presentator/host/test_config_database.py", "tests/presentator/host/test_config_redis.py", "tests/presentator/host/test_main_database_readiness.py", "tests/presentator/host/test_main_process_lines.py", "tests/presentator/host/test_polling.py"]
-opened_commit = "24f04cc4a95ebc8642578df4dbd6549d87597340"
-whole_reason = "One settings change makes all 26 comments dead at once, and ruff is red until every one of them leaves with it."
