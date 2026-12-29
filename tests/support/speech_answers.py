@@ -26,12 +26,13 @@ from speech_client.testing import (
     transcript_completed,
 )
 
+from presentator.contracts.copresenter import HeardVoice, VoiceChanged
 from tests.presentator.adapters.support.serving import RawPeer, a_served_origin
 from tests.support.instance_settings import the_speech_voices
 from tests.support.leak_support import PLANTED
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Mapping
 
 type UpgradeAnswer = SessionAnswer | RefusalAnswer | BareAnswer
 type SpeakAnswer = AudioAnswer | RefusalAnswer | RawPeer
@@ -95,6 +96,37 @@ def a_raw_answer(status: HTTPStatus, body: bytes, *headers: tuple[str, str]) -> 
         "",
     ]
     return RawPeer("\r\n".join(lines).encode() + body)
+
+
+def a_marked_stream(*events: bytes) -> RawPeer:
+    """A whole chunked 200 that answers a speak with these events, as they are."""
+    media_type = wire.answer_media_type(wire.ResponseFormat.WAV, wire.StreamFormat.SSE)
+    head = (
+        f"HTTP/1.1 200 OK\r\nContent-Type: {media_type}\r\n"
+        "Transfer-Encoding: chunked\r\n\r\n"
+    )
+    chunks = b"".join(b"%x\r\n%b\r\n" % (len(event), event) for event in events)
+    return RawPeer(head.encode() + chunks + b"0\r\n\r\n")
+
+
+def _an_unreadable_mark() -> RawPeer:
+    """Sound, then a marks event whose time the wire does not allow, then `done`."""
+    return a_marked_stream(
+        wire.audio_delta_event(A_WAV),
+        wire.audio_event(
+            wire.AudioEventType.MARKS,
+            words=[
+                {
+                    "text": PLANTED,
+                    "start_char": 0,
+                    "end_char": 1,
+                    "start": -1.0,
+                    "end": 0.0,
+                }
+            ],
+        ),
+        wire.audio_event(wire.AudioEventType.DONE),
+    )
 
 
 def a_voice_the_instance_does_not_speak() -> wire.VoiceId:
@@ -228,6 +260,7 @@ SPEAK_FAILURES: Final[dict[str, SpeakAnswer]] = {
     "empty-body": AudioAnswer(Sentence(())),
     "cut-body": A_CUT_WAV,
     "past-the-cap": _past_the_speak_cap(),
+    "unreadable-mark": _an_unreadable_mark(),
 }
 
 UNEXPECTED_HEALTH_STATUS: Final = HTTPStatus.SERVICE_UNAVAILABLE
@@ -269,6 +302,24 @@ MALFORMED_PEERS: Final[dict[str, bytes]] = {
 def a_delta(text: str, item: str = AN_ITEM) -> realtime_wire.TranscriptDelta:
     """One delta of the transcript of `item`."""
     return realtime_wire.TranscriptDelta(item_id=item, delta=text)
+
+
+def a_started(item: str = AN_ITEM) -> realtime_wire.SpeechStarted:
+    """A person starts speaking: the item `item` begins."""
+    return realtime_wire.SpeechStarted(audio_start_ms=0, item_id=item)
+
+
+def a_lasting(item: str = AN_ITEM) -> realtime_wire.SpeechSustained:
+    """The voice of `item` has lasted the bound."""
+    return realtime_wire.SpeechSustained(audio_end_ms=400, item_id=item)
+
+
+def voices_heard(words_by_item: Mapping[str, str]) -> VoiceChanged:
+    """What the talk hears of these lasting voices: each item's words, in order."""
+    voices = [
+        HeardVoice(item_id=item, text=words) for item, words in words_by_item.items()
+    ]
+    return VoiceChanged(voices=tuple(voices))
 
 
 def a_completed(

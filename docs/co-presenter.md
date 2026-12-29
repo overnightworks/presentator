@@ -125,7 +125,9 @@ More on CP-16: The overlay opens the hearing again at the same address, which
 any ready pod answers, with no fault word; any other close shows "No hearing".
 On the loop route a running decision ends, no new one starts, and the talk
 closes 1012 as soon as no decision runs on it, or at the drain's limit
-(`PRESENTATOR_TALK_DRAIN_SECONDS`), which cuts a decision still running.
+(`PRESENTATOR_TALK_DRAIN_SECONDS`), which cuts a decision still running. The
+stop also ends the voice heard over an answer, so a hold without a word goes on
+and its answer can finish.
 
 - CP-17: A final transcript heard while an answer is spoken or streamed stops
   that answer at once, its queued and playing audio included, and is asked as
@@ -135,6 +137,26 @@ More on CP-17: This holds until the talk-over rule decides what an interjection
 does; from then that rule says whether the answer stops, finishes its sentence
 or goes on, and what becomes of the heard words. Until then a backchannel final
 such as "Mhm." stops the answer too.
+
+**When someone talks over an answer on the loop route.** A voice that lasts
+(about 0.4 s) holds the answer; a shorter one reaches the model only as its
+line. Each voice counts for itself: one heard since before the answer never
+holds it, and keeps no later one from holding it. The route sends `pause` with
+the places the sound may stop at, the end of each word, and from where it plays
+to its end instead: once less than a second of it remains or only its last word
+is left. The browser holds there, or at once without word marks, and reports the
+place, so the model is told how far the sentence was heard, or that this cannot
+be told. A sound that has not started is held before its first word. The server
+waits for that report no longer than the latest stop is due plus a second. A
+talk-over without a word goes on by itself once nobody speaks, and no model is
+asked. One with words is put to the model, which goes on, finishes its sentence,
+says a short line and goes on, says something else or stops; after a decision
+that fails or cannot be read the rest of the answer is dropped and nothing more
+is said by itself, but a line still being spoken then is heard as a new one and
+may be answered. The hold has no timer: it stands as long as someone speaks,
+also past the life of the session's answer lease, after which another question
+can start a second answer. No text is filtered from what is heard: the
+co-presenter's own voice is kept out by the browser's echo cancellation.
 
 **What the log keeps of a hearing.** Each hearing is a trace of its own and
 writes one `hearing_session.ended`, with its language, how many openings and
@@ -179,7 +201,12 @@ same fields whatever its reason: `outcome` (`refused` or `failed`), `reason` (th
 gateway's code, or `request_invalid` for an ask whose message never became a
 request), `stop_outcome` (the wording it ends in), `detail` and `retry_after_s`
 (null where none exists). The loop route writes one `answer.ended` for each
-decision, in the trace of the heard line that woke it, and one `echo.dropped`
+answer, in the trace of the heard line that woke it, its holds and the
+decisions on them included, so a turn that fails in a hold fails that line. Each
+hold writes one `hold.ended` in the same trace, with its `duration_ms` and its
+`ending` (`went_on`, `continued`, `finished`, `said_then_continued`,
+`answered`, `stopped`, `dropped`, or `cut` when the talk or the model's loop
+ended under it). The route also writes one `echo.dropped`
 for each heard line that repeats the answer just played, without its text. A
 decision the model kept silent (it answered `[silent]` and played no sentence)
 ends `ok` with `reason` `silent` and no `first_output_ms`; an answer the model
@@ -199,7 +226,8 @@ scripts/answer_start.py <files>` (or the lines on standard input) reads both
 services' JSON lines of a release, joins them by `trace_id` and prints `turns`,
 `p50_ms` and `p95_ms` (nearest rank), then one `unjoined <trace_id> <reason>`
 per trace it leaves out: `no_end_of_speech` (an ask under a fresh trace),
-`no_answer` (a turn nobody asked), `silent` (a decision the model kept silent,
+`no_answer` (a turn nobody asked, or a line said over an answer and answered
+within its hold), `silent` (a decision the model kept silent,
 which is no fault), `no_first_audio` (an answer that sent no audio, such as an
 unspoken one whose speech failed before any sound; one whose sound the browser
 refused did send audio and joins as a figure), `repeated` or `malformed`. It

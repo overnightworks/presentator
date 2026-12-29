@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 import pytest
 from logline.testing import captured
 from speech_client import realtime_wire, wire
 from speech_client.relay import HOP_FRAME_BYTES, HopClose
 from speech_client.testing import (
+    Close,
     Say,
     SessionAnswer,
     UpgradeAsked,
@@ -22,6 +23,7 @@ from presentator.contracts.copresenter import (
     CoPresenterUnavailableError,
     HearingTranscript,
     SpeechTokens,
+    VoiceChanged,
 )
 from presentator.contracts.words import LANGUAGES, Language
 from presentator.ports.copresenter import Hearing
@@ -32,10 +34,13 @@ from tests.support.speech_answers import (
     a_completed,
     a_delta,
     a_failed_item,
+    a_lasting,
     a_speech_service,
+    a_started,
     an_error_event,
     busy_at_the_upgrade,
     sending,
+    voices_heard,
 )
 
 pytestmark = pytest.mark.integration
@@ -117,8 +122,12 @@ def _interim(text: str) -> HearingTranscript:
     return HearingTranscript(text=text, final=False)
 
 
-def _final(text: str, language: Language = "de") -> HearingTranscript:
-    return HearingTranscript(text=text, final=True, language=language)
+def _final(
+    text: str, language: Language = "de", *, voice_item: str | None = None
+) -> HearingTranscript:
+    return HearingTranscript(
+        text=text, final=True, language=language, voice_item=voice_item
+    )
 
 
 def test_deltas_grow_per_item_and_the_completed_text_replaces_them() -> None:
@@ -370,3 +379,179 @@ def test_tokens_that_cannot_be_read_end_the_hearing_as_a_service_failure(
     for minted in map(MintedTokens.pair, (1, 2)):
         assert minted.person not in logged.text()
         assert minted.workload not in logged.text()
+
+
+async def _voices_through(
+    *answers: SessionAnswer,
+) -> list[VoiceChanged | HearingTranscript]:
+    """What a talk's hearing gives, voice changes and finished lines, in order."""
+    fake = a_speech_service(*answers)
+    given: list[VoiceChanged | HearingTranscript] = []
+
+    async def heard(transcript: HearingTranscript) -> None:
+        if transcript.final:
+            given.append(transcript)
+
+    with fake:
+        await SpeechHearing(fake.origin, voices=the_speech_voices()).relay(
+            Hearing(
+                browser=ASilentBrowser(),
+                language="de",
+                tokens=MintedTokens(),
+                ended=asyncio.Event(),
+                heard=heard,
+                voice=given.append,
+            )
+        )
+    return given
+
+
+_NOBODY: Final = voices_heard({})
+
+
+@pytest.mark.parametrize(
+    ("events", "given"),
+    [
+        pytest.param(
+            (a_started(), a_delta("Mm"), a_completed("Mm.")),
+            [_final("Mm.")],
+            id="a voice too short is only its line",
+        ),
+        pytest.param(
+            (a_started(), a_lasting(), a_delta("Gu"), a_completed("Gut.")),
+            [
+                voices_heard({AN_ITEM: ""}),
+                voices_heard({AN_ITEM: "Gu"}),
+                _final("Gut.", voice_item=AN_ITEM),
+                _NOBODY,
+            ],
+            id="a lasting voice says what it has said",
+        ),
+        pytest.param(
+            (a_started(), a_delta("Halt"), a_lasting(), a_completed("Halt.")),
+            [
+                voices_heard({AN_ITEM: "Halt"}),
+                _final("Halt.", voice_item=AN_ITEM),
+                _NOBODY,
+            ],
+            id="words heard before the voice lasted",
+        ),
+        pytest.param(
+            (a_started(), a_lasting(), a_completed("")),
+            [voices_heard({AN_ITEM: ""}), _NOBODY],
+            id="a voice that said nothing",
+        ),
+        pytest.param(
+            (
+                a_started("one"),
+                a_lasting("one"),
+                a_started("two"),
+                a_completed("Eins.", item="one"),
+                a_completed("Zwei.", item="two"),
+            ),
+            [
+                voices_heard({"one": ""}),
+                _final("Eins.", voice_item="one"),
+                _NOBODY,
+                _final("Zwei."),
+            ],
+            id="lasting then short",
+        ),
+        pytest.param(
+            (
+                a_started("one"),
+                a_started("two"),
+                a_lasting("two"),
+                a_completed("Eins.", item="one"),
+                a_completed("Zwei.", item="two"),
+            ),
+            [
+                voices_heard({"two": ""}),
+                _final("Eins."),
+                _final("Zwei.", voice_item="two"),
+                _NOBODY,
+            ],
+            id="short then lasting",
+        ),
+        pytest.param(
+            (
+                a_started("one"),
+                a_lasting("one"),
+                a_delta("Erst", item="one"),
+                a_started("two"),
+                a_lasting("two"),
+                a_delta("dann", item="two"),
+                a_completed("Erst.", item="one"),
+                a_completed("Dann.", item="two"),
+            ),
+            [
+                voices_heard({"one": ""}),
+                voices_heard({"one": "Erst"}),
+                voices_heard({"one": "Erst", "two": ""}),
+                voices_heard({"one": "Erst", "two": "dann"}),
+                _final("Erst.", voice_item="one"),
+                voices_heard({"two": "dann"}),
+                _final("Dann.", voice_item="two"),
+                _NOBODY,
+            ],
+            id="both lasting",
+        ),
+    ],
+)
+def test_the_voice_stands_until_the_last_lasting_item_ends(
+    events: tuple[realtime_wire.ServerEvent, ...],
+    given: list[VoiceChanged | HearingTranscript],
+) -> None:
+    assert asyncio.run(_voices_through(sending(*events))) == given
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        pytest.param(
+            (a_started(), a_lasting()),
+            [voices_heard({AN_ITEM: ""}), _NOBODY],
+            id="a lasting voice",
+        ),
+        pytest.param((a_started(),), [], id="a voice too short"),
+    ],
+)
+def test_a_reconnect_ends_the_lasting_voice(
+    before: tuple[realtime_wire.ServerEvent, ...], after: list[VoiceChanged]
+) -> None:
+    drained = SessionAnswer(Say(*before), Close(wire.DRAIN_CLOSE_CODE))
+
+    given = asyncio.run(_voices_through(drained, sending(a_completed("Wieder da."))))
+
+    assert given == [*after, _final("Wieder da.")]
+
+
+@pytest.mark.parametrize("listens", [False, True], ids=["ask path", "talk"])
+def test_only_a_hearing_that_listens_for_voices_asks_for_lasting_speech(
+    *, listens: bool
+) -> None:
+    fake = a_speech_service(sending(a_completed("Ja.")))
+
+    async def hear() -> None:
+        async def heard(transcript: HearingTranscript) -> None:
+            del transcript
+
+        def voice(change: VoiceChanged) -> None:
+            del change
+
+        with fake:
+            await SpeechHearing(fake.origin, voices=the_speech_voices()).relay(
+                Hearing(
+                    browser=ASilentBrowser(),
+                    language="de",
+                    tokens=MintedTokens(),
+                    ended=asyncio.Event(),
+                    heard=heard,
+                    voice=voice if listens else None,
+                )
+            )
+
+    asyncio.run(hear())
+
+    (session,) = fake.sessions
+    assert ("sustain" in str(session.frames[0])) is listens
