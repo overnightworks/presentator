@@ -466,7 +466,7 @@ def test_a_sentences_tokens_that_cannot_be_read_end_the_answer_with_one_error_fr
         assert "audio" not in [frame["kind"] for frame in frames]
 
     (answer,) = logged.events("answer.ended")
-    assert (answer["outcome"], answer["reason"]) == logged_as
+    assert _outcome_and_reason(answer) == logged_as
     _assert_no_token_and_no_line_in(logged)
 
 
