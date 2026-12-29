@@ -1,5 +1,5 @@
-// The microphone and its one hearing connection: open, reopen after a restart,
-// end, and hand each message over.
+// The microphone and its one talk socket: open, reopen after a restart, end,
+// and hand each frame over with the way back up the socket that brought it.
 import { HopClose, startCapture, type Capture, type CaptureEnd } from 'overnightworks-speech-browser'
 // `no-inline`: the file is under Vite's inline limit, and a `data:` URL would
 // break the production CSP.
@@ -7,43 +7,58 @@ import WORKLET_URL from 'overnightworks-speech-browser/capture-worklet.js?url&no
 import { ref } from 'vue'
 
 import type { Language } from '../words'
+import type { Report } from './answer-sound'
+import type { components } from './talk-frames'
 import { COPRESENTER } from './who'
 
 // WebSocket close code 1012: the server is restarting and another one serves.
 const SERVICE_RESTART = 1012
 
-export type Transcript = { text: string, final: boolean, language?: Language, traceparent?: string }
+type Frames = components['schemas']
 
-// Whose hearing it is, and what it is told.
+// Whose talk it is, and what it is told.
 export type Listener = {
+  deck: string
   language: Language
   // False once the switch went off or on again; a connection then says nothing.
   isActive: () => boolean
-  heard: (transcript: Transcript) => void
-  // The server closed the hearing in order.
+  // The talk streams, at first and after each reopening.
+  streaming: () => void
+  received: (frame: Frames['DownFrame'], report: Report) => void
+  // The server restarts: what this socket sent is over, and another one opens.
+  restarting: () => void
+  // The server closed the talk in order.
   closed: () => void
   lost: () => void
 }
 
-// Echo cancellation and noise suppression stay on as a second layer and are not
-// relied on: the room's speakers are not the browser's loopback. The transcript
-// filter isEcho of the asking path is the first layer.
+// Echo cancellation and noise suppression stay on: nothing else on this page
+// keeps the co-presenter's own voice out of what is heard.
 function openMicrophone() {
   return navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
   })
 }
 
+// Says nothing once the capture has ended, so a frame never goes up another socket.
+function sendUp(capture: Capture, frame: Frames['UpFrame']) {
+  capture.send(JSON.stringify(frame))
+}
+
 function captureFor(stream: MediaStream, listener: Listener) {
-  return startCapture({
+  const running: Capture = startCapture({
     stream,
     // `http:` becomes `ws:`, `https:` becomes `wss:`.
-    hopUrl: `${window.location.origin.replace(/^http/, 'ws')}${COPRESENTER}/hear?language=${listener.language}`,
+    hopUrl: `${window.location.origin.replace(/^http/, 'ws')}${COPRESENTER}/talk?deck=${encodeURIComponent(listener.deck)}&language=${listener.language}`,
     workletUrl: WORKLET_URL,
     // The capture hands over no message after it ends, and the server sends
-    // each transcript as a JSON text message.
-    onMessage: (data) => listener.heard(JSON.parse(String(data)) as Transcript),
+    // each frame as a JSON text message.
+    onMessage: (data) => listener.received(
+      JSON.parse(String(data)) as Frames['DownFrame'],
+      (frame) => sendUp(running, frame),
+    ),
   })
+  return running
 }
 
 export function useHearing() {
@@ -66,7 +81,7 @@ export function useHearing() {
     }
   }
 
-  // One hearing connection on the microphone the switch holds. The same URL
+  // One talk connection on the microphone the switch holds. The same URL
   // serves a reconnect, which the platform routes to any ready pod.
   async function open(stream: MediaStream, listener: Listener) {
     const running = captureFor(stream, listener)
@@ -74,19 +89,26 @@ export function useHearing() {
     void running.ended.then((end) => ended(end, stream, listener))
     if (await running.started === 'streaming' && listener.isActive() && capture === running) {
       capturing.value = true
+      listener.streaming()
     }
   }
 
-  // The one place that says what a lost hearing shows: nothing for the server's
+  // The one place that says what a lost talk shows: nothing for the server's
   // orderly close, nothing but a new connection for a pod that restarts (the
   // sentence being heard is lost), "No hearing" for every other end.
   function ended(end: CaptureEnd, stream: MediaStream, listener: Listener) {
     if (!listener.isActive()) return
     if (end.kind === 'socket' && end.code === SERVICE_RESTART) {
       capturing.value = false
+      listener.restarting()
       void open(stream, listener)
     } else if (end.kind === 'hop' && end.close === HopClose.NORMAL) listener.closed()
     else listener.lost()
+  }
+
+  // Sends a frame up the talk that is open now.
+  function send(frame: Frames['UpFrame']) {
+    if (capture) sendUp(capture, frame)
   }
 
   function stopStream(stream: MediaStream) {
@@ -103,5 +125,5 @@ export function useHearing() {
     if (mediaStream) stopStream(mediaStream)
   }
 
-  return { capturing, start, release }
+  return { capturing, start, send, release }
 }

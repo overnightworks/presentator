@@ -548,9 +548,9 @@ describe('presenter controls', () => {
     try {
       await page.getByRole('switch', { name: en['controls.switch'] }).click({ timeout: 2_000 })
       await expect.poll(() => sentUp('shown')).toHaveLength(1)
-      await page.keyboard.press('ArrowRight')
-      await expect.poll(() => new URL(page.url()).pathname).not.toBe('/presenter/1')
-      await page.keyboard.press('ArrowLeft')
+      await page.getByTitle('Go to next slide', { exact: true }).click()
+      await expect.poll(() => new URL(page.url()).pathname).toBe('/presenter/2')
+      await page.getByTitle('Go to previous slide', { exact: true }).click()
       await expect.poll(() => sentUp('shown').map((sent) => sent.slide)).toEqual([1, 2, 1])
     } finally {
       await closeBrowser(browser)
