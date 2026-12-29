@@ -8,6 +8,7 @@ import copy
 import json
 import logging
 import re
+import threading
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Final, cast
@@ -39,6 +40,7 @@ from tests.support.copresenter_hosts import (
     SurfaceFakes,
     a_good_gateway,
     a_surface_factory,
+    at_the_refresh,
     nothing_happens,
     settings_over,
 )
@@ -522,22 +524,21 @@ def _cookie_header(instance: SpeechInstance) -> bytes:
     ).encode()
 
 
-def _asked_scope(instance: SpeechInstance) -> Scope:
+def _browser_scope(
+    instance: SpeechInstance, path: str, headers: Mapping[str, str]
+) -> Scope:
+    """The scope the signed-in browser's request of `path` reaches the host with."""
     return {
-        "type": "http",
-        "asgi": {"version": "3.0", "spec_version": "2.3"},
         "http_version": "1.1",
-        "method": "POST",
         "scheme": urlsplit(A_TALK_ADDRESS).scheme,
-        "path": "/copresenter/ask",
-        "raw_path": b"/copresenter/ask",
+        "path": path,
+        "raw_path": path.encode(),
         "query_string": b"",
         "headers": [
             (b"host", urlsplit(A_TALK_ADDRESS).netloc.encode()),
-            (b"content-type", b"application/json"),
             *(
                 (name.lower().encode(), value.encode())
-                for name, value in A_BROWSERS_HEADERS.items()
+                for name, value in {**A_BROWSERS_HEADERS, **headers}.items()
             ),
             (b"cookie", _cookie_header(instance)),
         ],
@@ -545,6 +546,52 @@ def _asked_scope(instance: SpeechInstance) -> Scope:
         "server": ("testserver", 443),
         "state": {},
     }
+
+
+def _asked_scope(instance: SpeechInstance) -> Scope:
+    asked = {"content-type": "application/json"}
+    return {
+        **_browser_scope(instance, "/copresenter/ask", asked),
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "method": "POST",
+    }
+
+
+async def talk_and_leave_during_the_first_read(
+    instance: SpeechInstance, *, deck: str
+) -> None:
+    """Open a talk and leave while its first token read is in the refresh grant.
+
+    The host learns of it as ASGI 2.4 tells it: a send after the leave raises
+    OSError. Returns once the talk's route has.
+    """
+    left = threading.Event()
+    at_the_refresh(instance.hosts, 1, lambda _hosts: left.set())
+    messages: list[Message] = [{"type": "websocket.connect"}]
+
+    async def receive() -> Message:
+        if messages:
+            return messages.pop(0)
+        await asyncio.to_thread(left.wait, THREAD_WAIT_SECONDS)
+        return {"type": "websocket.disconnect", "code": 1001}
+
+    async def send(_message: Message) -> None:
+        if left.is_set():
+            raise OSError
+
+    scope: Scope = {
+        **_browser_scope(instance, "/copresenter/talk", ORIGIN),
+        "type": "websocket",
+        "asgi": {"version": "3.0", "spec_version": "2.4"},
+        "scheme": "wss",
+        "query_string": f"deck={deck}&language=de".encode(),
+        "subprotocols": [],
+    }
+    await asyncio.wait_for(
+        instance.hosts.router(scope, receive, send), timeout=THREAD_WAIT_SECONDS
+    )
+    assert left.is_set(), "the talk never read its tokens"
 
 
 async def ask_and_leave_at_the_first_speak(instance: SpeechInstance) -> None:

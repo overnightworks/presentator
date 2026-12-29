@@ -38,6 +38,9 @@ try again soon" for one that names none, "Budget used up" for a spent budget,
 and "No answer" for every other stop. A fault word stands until the next
 finished line or turning the AI off clears it; a second stop or a close that is
 not in order, which comes before that, leaves it as it is.
+On the loop route a refresh the issuer refuses as the talk opens its hearing,
+or reopens it, sends one `error` frame with `sign-in-again` and then closes
+4502; an issuer or store outage closes 4502 without a frame.
 
 - CP-7: The overlay's speech words are "Voice offline" (the service does not
   answer, or a configured voice cannot speak), "Local hearing not ready"
