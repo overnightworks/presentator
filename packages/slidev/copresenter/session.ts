@@ -33,9 +33,9 @@ export function useSession() {
   const room = useRoom(hearing.capturing, sound.playing)
   const transcript = useTranscript(asking.onFinal)
 
-  function setOn(value: boolean) {
-    if (value) void turnOn()
-    else turnOff()
+  function toggle() {
+    if (on.value) turnOff()
+    else void turnOn()
   }
 
   async function turnOn() {
@@ -75,7 +75,7 @@ export function useSession() {
     error,
     speaking: sound.speaking,
     capturing: hearing.capturing,
-    setOn,
+    toggle,
   }
 }
 

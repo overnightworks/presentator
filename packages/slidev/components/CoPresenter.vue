@@ -5,7 +5,7 @@ import { controlLanguage, controlWords, currentWords } from '../controls-words'
 import { useSession } from '../copresenter/session'
 
 const words = computed(currentWords)
-const { on, heard, heardLanguage, answer, answerLanguage, error, speaking, capturing, setOn } = useSession()
+const { on, heard, heardLanguage, answer, answerLanguage, error, speaking, capturing, toggle } = useSession()
 </script>
 
 <template>
@@ -28,7 +28,7 @@ const { on, heard, heardLanguage, answer, answerLanguage, error, speaking, captu
       :aria-checked="on"
       :aria-label="words['controls.switch']"
       :title="words['controls.switch']"
-      @click="setOn(!on)"
+      @click="toggle"
     >
       <span
         class="track"
