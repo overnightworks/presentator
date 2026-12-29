@@ -93,6 +93,17 @@ def pod(sealed_root: Path) -> Path:
     return sealed_root
 
 
+@pytest.fixture
+def fix_up_then_read_events(pod: Path) -> list[tuple[str, object]]:
+    audit_recording.start()
+    try:
+        worker.fix_up_mounts(pod)
+        read_sealed_snapshot(pod)
+    finally:
+        audit_recording.stop()
+    return audit_recording.events
+
+
 def judged(root: Path) -> Predicate | None:
     return first_failing_predicate(read_staged_root_as_sealed_process(root))
 
@@ -571,22 +582,13 @@ def test_a_symlinked_table_root_refuses_and_its_target_keeps_its_mode(
 
 
 def test_the_fix_up_opens_the_table_paths_then_the_read_starts(
-    pod: Path,
+    pod: Path, fix_up_then_read_events: list[tuple[str, object]]
 ) -> None:
-    audit_recording.start()
-    try:
-        worker.fix_up_mounts(pod)
-        read_sealed_snapshot(pod)
-    finally:
-        audit_recording.stop()
-    events = audit_recording.events
-    opened = [(name, Path(str(path))) for name, path in events if name in READ_EVENTS]
-    at_host_root = {Path("/") / name for name in (*MOUNT_ROOT_MODES, *SCRATCH_ROOTS)}
-    assert at_host_root.isdisjoint(path for _, path in opened)
+    events = fix_up_then_read_events
     reads = [
-        (name, path.relative_to(pod))
-        for name, path in opened
-        if path.is_relative_to(pod)
+        (event, Path(str(path)).relative_to(pod))
+        for event, path in events
+        if event in READ_EVENTS and Path(str(path)).is_relative_to(pod)
     ]
 
     table_paths = [Path(path) for path in MOUNT_ROOT_MODES]
@@ -605,6 +607,19 @@ def test_the_fix_up_opens_the_table_paths_then_the_read_starts(
         if event in {"os.scandir", "os.listdir"}
     ]
     assert all(path.parts[0] == "opt" for path in later_scans)
+
+
+def test_no_table_or_scratch_root_is_opened_or_listed_at_the_hosts_root(
+    fix_up_then_read_events: list[tuple[str, object]],
+) -> None:
+    opened = {
+        Path(str(path))
+        for event, path in fix_up_then_read_events
+        if event in READ_EVENTS
+    }
+    at_host_root = {Path("/") / name for name in (*MOUNT_ROOT_MODES, *SCRATCH_ROOTS)}
+
+    assert at_host_root.isdisjoint(opened)
 
 
 def test_without_no_new_privileges_the_pod_refuses_as_capabilities(pod: Path) -> None:
