@@ -294,7 +294,7 @@ test.describe('as an admin', () => {
 			}
 		});
 
-		test('SR-14: chips link to the deck page by client navigation and Back returns', async ({
+		test('SR-14: an own source with decks carries no foreign sentence, and its chips link to the deck page by client navigation and Back returns', async ({
 			page
 		}) => {
 			const words = await wordsOf(page);
