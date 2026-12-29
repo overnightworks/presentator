@@ -3,7 +3,7 @@
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum, auto
-from typing import Final
+from typing import Final, assert_never
 
 from presentator.contracts.decks import Deck, Source
 from presentator.contracts.models import Role
@@ -67,6 +67,19 @@ class AccessRefusal(Enum):
     SIGN_IN_AGAIN = auto()
     SESSION_ENDED = auto()
     ISSUER_UNAVAILABLE = auto()
+
+
+def access_error(refusal: AccessRefusal) -> CoPresenterUnavailableError:
+    """The error that tells this refusal of the person's tokens or groups."""
+    match refusal:
+        case AccessRefusal.SIGN_IN_AGAIN:
+            return SignInAgainError()
+        case AccessRefusal.SESSION_ENDED:
+            return SessionEndedError()
+        case AccessRefusal.ISSUER_UNAVAILABLE:
+            return CoPresenterUnavailableError()
+        case _:
+            assert_never(refusal)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

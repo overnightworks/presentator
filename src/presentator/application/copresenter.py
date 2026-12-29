@@ -5,7 +5,6 @@ from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from functools import partial
-from typing import assert_never
 
 from presentator.application.copresenter_prompt import deck_context, user_message
 from presentator.application.own_decks import OwnDecks
@@ -20,12 +19,11 @@ from presentator.contracts.copresenter import (
     CoPresenterUnavailableError,
     HeardInTalk,
     Question,
-    SessionEndedError,
-    SignInAgainError,
     SpeechTokens,
     SpeechTokenSource,
     SpokenSound,
     TalkEvent,
+    access_error,
 )
 from presentator.contracts.models import Role
 from presentator.contracts.words import Language
@@ -161,17 +159,9 @@ class CoPresenterUse:
 
     async def _read_tokens(self, session_id: str) -> SpeechTokens:
         tokens = await self.person_access.speech_tokens_of(session_id)
-        match tokens:
-            case SpeechTokens():
-                return tokens
-            case AccessRefusal.SIGN_IN_AGAIN:
-                raise SignInAgainError
-            case AccessRefusal.SESSION_ENDED:
-                raise SessionEndedError
-            case AccessRefusal.ISSUER_UNAVAILABLE:
-                raise CoPresenterUnavailableError
-            case _:
-                assert_never(tokens)
+        if isinstance(tokens, AccessRefusal):
+            raise access_error(tokens)
+        return tokens
 
     async def relay_hearing(self, hearing: Hearing) -> None:
         """Hear for the person whose tokens these are until the hearing ends."""

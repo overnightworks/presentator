@@ -57,6 +57,7 @@ from presentator.contracts.copresenter import (
     SpokenSentence,
     SpokenSound,
     VoiceChanged,
+    access_error,
 )
 
 if TYPE_CHECKING:
@@ -91,13 +92,6 @@ _SPEAKER: Final = "speaker"
 _DECK: Final = "deck"
 _LEASE_DETAIL: Final = "ask_lease"
 _ACCESS_DETAIL: Final = "person_access"
-_SIGN_IN_DETAIL: Final = "sign_in_again"
-_SESSION_DETAIL: Final = "session_ended"
-# The stops of the person's groups that name their reason, by their log label.
-_ACCESS_REASONS: Final[Mapping[str | None, AnswerStopReason]] = {
-    _SIGN_IN_DETAIL: AnswerStopReason.SIGN_IN_AGAIN,
-    _SESSION_DETAIL: AnswerStopReason.SESSION_ENDED,
-}
 # A held sentence with less than this left plays to its end.
 _PLAY_OUT_BOUND_MS: Final = 1000
 _REASONS: Final = {
@@ -352,7 +346,7 @@ class TalkVoice(agents_voice.VoiceOut[SpokenSentence]):
 
 
 def _reason_of(unavailable: CoPresenterUnavailableError) -> AnswerStopReason | None:
-    """The reason a sentence that could not be spoken names; none for an outage."""
+    """The reason an unreadable token or group names; none for an outage."""
     match unavailable:
         case SignInAgainError():
             return AnswerStopReason.SIGN_IN_AGAIN
@@ -360,6 +354,19 @@ def _reason_of(unavailable: CoPresenterUnavailableError) -> AnswerStopReason | N
             return AnswerStopReason.SESSION_ENDED
         case _:
             return None
+
+
+def _access_detail(reason: AnswerStopReason | None) -> str:
+    """The closed log label of a stop of the person's groups."""
+    return _ACCESS_DETAIL if reason is None else reason.name.lower()
+
+
+# The stops of the person's groups that name their reason, by their log label.
+_ACCESS_REASONS: Final[Mapping[str | None, AnswerStopReason]] = {
+    _access_detail(reason): reason
+    for reason in (_reason_of(access_error(refusal)) for refusal in AccessRefusal)
+    if reason is not None
+}
 
 
 def _timing_of(sentence: SpokenSentence) -> SentenceTiming:
@@ -528,22 +535,16 @@ async def _groups_of(talk: Talk) -> frozenset[str]:
     """The person's groups now; a refusal or an unreadable store stops the turn."""
     try:
         groups = await talk.groups()
-    except CoPresenterUnavailableError:
-        raise _person_access_failed(_ACCESS_DETAIL) from None
-    match groups:
-        case frozenset():
-            return groups
-        case AccessRefusal.SIGN_IN_AGAIN:
-            raise _person_access_failed(_SIGN_IN_DETAIL)
-        case AccessRefusal.SESSION_ENDED:
-            raise _person_access_failed(_SESSION_DETAIL)
-        case AccessRefusal.ISSUER_UNAVAILABLE:
-            raise _person_access_failed(_ACCESS_DETAIL)
-        case _:
-            assert_never(groups)
+    except CoPresenterUnavailableError as unavailable:
+        raise _person_access_failed(unavailable) from None
+    if isinstance(groups, AccessRefusal):
+        raise _person_access_failed(access_error(groups))
+    return groups
 
 
-def _person_access_failed(detail: str) -> TurnStopped:
+def _person_access_failed(unavailable: CoPresenterUnavailableError) -> TurnStopped:
     return TurnStopped(
-        TurnStopKind.FAILED, FailureCode.PROVIDER_UNAVAILABLE, detail=detail
+        TurnStopKind.FAILED,
+        FailureCode.PROVIDER_UNAVAILABLE,
+        detail=_access_detail(_reason_of(unavailable)),
     )
