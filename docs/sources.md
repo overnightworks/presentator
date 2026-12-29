@@ -64,6 +64,7 @@ disk, or that the store refuses, deletes no row and answers 500 with a problem
 whose `reason` is `disk-leftover` or `store-unavailable`, with no `leftover`
 key.
 
-- SR-14: A source another member owns says on its page that its decks are
-  therefore not shown, and the list marks it. An own source looks the same with
-  or without decks, and neither surface names the owner or their decks.
+- SR-14: A source another member owns says so on its page, and that its decks
+  are therefore not shown to the viewer; the list marks it. An own source
+  carries neither that sentence nor that mark, with or without decks, and
+  neither surface names the owner or their decks.
