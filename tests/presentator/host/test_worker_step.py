@@ -164,6 +164,8 @@ def snapshot(path: Path) -> tuple[int, list[str] | str]:
 def test_the_step_paths_are_open_directories_and_an_empty_append_only_step_err(
     work: Path,
 ) -> None:
+    # No umask, so the modes are the ones the preparation asks for.
+    os.umask(0)
     descriptor = worker_scratch.prepare_step_paths(work)
     try:
         flags = fcntl.fcntl(descriptor, fcntl.F_GETFL)

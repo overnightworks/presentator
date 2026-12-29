@@ -404,7 +404,9 @@ def test_every_path_to_the_reply_quiesces_once_and_hands_the_sender_its_plan(
 
     assert outcome == LifeEnd.CONSUMED
     assert quiesce_sweeps(life) == [sweep]
-    assert life.events[life.events.index(sweep) + 1] == "spawn"
+    opened = ["open-error"] if plan == "failed-text" else []
+    swept = life.events.index(sweep) + 1
+    assert life.events[swept : swept + len(opened) + 1] == [*opened, "spawn"]
     assert planned(life) == plan
     idle, upload, sender = life.spawned
     assert len(life.error_descriptors) == (plan == "failed-text")

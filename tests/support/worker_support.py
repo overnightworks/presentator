@@ -510,6 +510,7 @@ class ScriptedLife:
         return descriptor
 
     def open_error(self, _work: Path) -> int:
+        self.events.append("open-error")
         descriptor = os.open(os.devnull, os.O_RDONLY)
         self.error_descriptors.append(descriptor)
         return descriptor

@@ -249,18 +249,12 @@ def unavailable_without_a_worker(
     return None
 
 
-def two_ready_pods(
-    run: Run, selector: str, workers: str
-) -> tuple[list[Document], str | None]:
+def two_ready_pods(run: Run, selector: str, workers: str) -> list[Document] | str:
     """Apply the workers, run two web pods; give them once both kinds are Ready."""
     run("kubectl apply --filename -", stdin=workers)
     run("kubectl scale deployment web", "--replicas", str(WEB_PODS), *IN_NAMESPACE)
-    webs, web_ready = await_ready(run, selector, WEB_PODS)
-    _, worker_ready = await_ready(run, WORKER_SELECTOR, WORKER_PODS)
-    if web_ready and worker_ready:
-        return webs, None
-    waited = f"within {TERMINATION_WINDOW_SECONDS} s"
-    return webs, f"two web pods and two worker pods were not Ready {waited}"
+    pods = both_kinds_ready(run, selector)
+    return pods if isinstance(pods, str) else pods[0]
 
 
 def delivering_outcome(
@@ -328,9 +322,9 @@ def built_over_two_workers(
     run: Run, deployment: Document, selector: str, workers: str
 ) -> str | None:
     """Cell 11: two web pods build through one Service over two worker pods."""
-    webs, problem = two_ready_pods(run, selector, workers)
-    if problem:
-        return problem
+    webs = two_ready_pods(run, selector, workers)
+    if isinstance(webs, str):
+        return webs
     first, second = webs
     if problem := first_build_problem(run, deployment, first):
         return problem
