@@ -451,8 +451,20 @@ def test_a_step_runs_the_launcher_with_its_paths_environment_and_streams(
     assert (work / "out" / "talk" / "index.html").read_text() == "built"
 
 
+AT_THE_SENDERS_RELEASE: dict[str, Callable[[Path], None]] = {
+    "with step.err in place": lambda _step_error: None,
+    "with step.err gone": Path.unlink,
+}
+
+
+@pytest.mark.parametrize(
+    "at_release", AT_THE_SENDERS_RELEASE.values(), ids=AT_THE_SENDERS_RELEASE.keys()
+)
 def test_a_failing_step_is_answered_with_the_last_characters_of_its_stderr_only(
-    sandbox: Path, monkeypatch: pytest.MonkeyPatch, capfd: pytest.CaptureFixture[str]
+    sandbox: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+    at_release: Callable[[Path], None],
 ) -> None:
     work = sandbox / "work"
     work.mkdir()
@@ -462,7 +474,12 @@ def test_a_failing_step_is_answered_with_the_last_characters_of_its_stderr_only(
         sandbox / "bin", FAILING_PNPM.format(older=1000, tail=FAILURE_TEXT_LIMIT)
     )
     monkeypatch.setenv("PATH", f"{pnpm}:{PATH}")
-    spawn = ChainSpawn(real_launcher=True)
+    spawn = ChainSpawn(
+        real_launcher=True,
+        sender_gate=lambda child: ActingChild(
+            child, "release", lambda: at_release(work / "step.err")
+        ),
+    )
 
     life = run_life(SENT, spawn, LifeScenario(work=work, project=project))
 

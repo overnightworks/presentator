@@ -25,7 +25,6 @@ pytestmark = pytest.mark.integration
 
 CONTROLLER_UMASK = 0o077
 OPEN_DIRECTORY_MODE = 0o1777
-STEP_ERROR_MODE = 0o644
 NOISE = b"\x00\xff\x10 noise"
 
 
@@ -182,7 +181,7 @@ def test_the_step_paths_are_open_directories_and_an_empty_append_only_step_err(
         assert mode_of(work / directory) == OPEN_DIRECTORY_MODE
     step_error = work / "step.err"
     assert stat.S_ISREG(step_error.stat().st_mode)
-    assert mode_of(step_error) == STEP_ERROR_MODE
+    assert not mode_of(step_error) & (stat.S_IRWXG | stat.S_IRWXO)
     assert step_error.read_bytes() == b""
     assert flags & os.O_ACCMODE == os.O_WRONLY
     assert flags & os.O_APPEND
