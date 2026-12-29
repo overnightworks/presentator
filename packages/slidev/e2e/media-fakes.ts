@@ -29,8 +29,9 @@ export type Fakes = {
   played: { onended: (() => void) | null, context: { state: string } }[]
   // How many sources were ever started.
   started: number
-  // Lets the decode that waits on cue finish.
+  // Lets the decode that waits on cue finish, or fail.
   releaseDecode: () => void
+  failDecode: () => void
   releaseMicrophone: () => void
   endPlayback: () => void
   report: (event: string) => void
@@ -57,6 +58,7 @@ function installControls() {
     played: [],
     started: 0,
     releaseDecode: () => {},
+    failDecode: () => {},
     releaseMicrophone: () => {},
     endPlayback: () => fakes.played.splice(0).forEach((source) => source.onended?.()),
     report: (event) => {
@@ -99,12 +101,16 @@ function installMicrophone() {
 // The decode and playback methods of the fake AudioContext, published as `__fakePlayback`.
 function installPlayback() {
   const fakes = (window as unknown as { __fakes: Fakes }).__fakes
+  const undecodable = () => new DOMException('undecodable', 'EncodingError')
   const methods = {
     decodeAudioData() {
       if (fakes.playback === 'pending') return new Promise<object>(() => undefined)
-      if (fakes.playback === 'rejected') return Promise.reject(new DOMException('undecodable', 'EncodingError'))
+      if (fakes.playback === 'rejected') return Promise.reject(undecodable())
       if (fakes.playback === 'on-cue') {
-        return new Promise<object>((resolve) => { fakes.releaseDecode = () => resolve({ duration: 1 }) })
+        return new Promise<object>((resolve, reject) => {
+          fakes.releaseDecode = () => resolve({ duration: 1 })
+          fakes.failDecode = () => reject(undecodable())
+        })
       }
       return Promise.resolve({ duration: 1 })
     },

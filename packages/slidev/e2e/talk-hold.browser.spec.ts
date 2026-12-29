@@ -150,6 +150,22 @@ describe('talking over an answer', () => {
     await expect.poll(() => sentUp('played')).toEqual([ended(1)])
   }))
 
+  it('CP-17: reports a held sound that cannot be decoded once, as failed, with "No speech", and plays the next', () => inTalk(async (page) => {
+    await setFakes(page, { playback: 'on-cue' })
+    sendDown(audioFrame(1))
+    await pause(page, [400])
+    await expect.poll(() => sentUp('paused')).toEqual([{ kind: 'paused', id: 1, at_ms: 0 }])
+    await page.evaluate(() => (window as unknown as { __fakes: Fakes }).__fakes.failDecode())
+    const failed: components['schemas']['PlayedFrame'] = { kind: 'played', id: 1, end: 'failed' }
+    await expect.poll(() => sentUp('played')).toEqual([failed])
+    await page.getByText(en['controls.noSpeech'], { exact: true }).waitFor({ state: 'visible' })
+    await setFakes(page, { playback: 'resolve' })
+    await play(page, 2)
+    await expect.poll(() => soundsAudible(page)).toBe(1)
+    await endPlayback(page)
+    await expect.poll(() => sentUp('played')).toEqual([failed, ended(2)])
+  }))
+
   it('CP-17: goes on at the place it holds', () => inTalk(async (page) => {
     await holdTheFirstSound(page)
     await resume(page)
