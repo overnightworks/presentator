@@ -17,7 +17,7 @@ from tests.support.redis import NOTHING_LISTENS_HERE
 
 pytestmark = pytest.mark.integration
 
-_A_PASSWORD = "a-redis-password-that-must-not-leak"  # noqa: S105
+_A_PASSWORD = "a-redis-password-that-must-not-leak"
 
 
 @pytest.fixture

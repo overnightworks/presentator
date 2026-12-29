@@ -93,7 +93,7 @@ class ChoreThatFailsTwiceThenWorks:
         logging.getLogger(__name__).warning("chore.ran")
         self.made += 1
         self.calls.release()
-        if self.made <= 2:  # noqa: PLR2004 - two failures, then a recovery
+        if self.made <= 2:
             raise ChoreBrokeError
 
     def wait_for_calls(self, calls: int) -> bool:
@@ -154,7 +154,7 @@ def test_each_run_has_its_own_trace_which_its_chore_lines_and_its_line_share() -
 
     first, second, third = [line["trace_id"] for line in logged.events("chore.ran")][:3]
     assert None not in (first, second, third)
-    assert len({first, second, third}) == 3  # noqa: PLR2004 - one per run
+    assert len({first, second, third}) == 3
     assert [line["trace_id"] for line in logged.events("scheduled_run.ended")] == [
         first,
         third,

@@ -126,7 +126,7 @@ async def _in_a_worker[Granted](
     try:
         return await asyncio.to_thread(read)
     # Every thread failure is one unavailable error; its text may hold a token.
-    except Exception as error:  # noqa: BLE001
+    except Exception as error:
         failure = type(error).__name__
     step.fail(TokenFailure.READ_FAILED)
     step.add(cause=failure)

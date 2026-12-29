@@ -121,6 +121,17 @@ ignore = [
     # one file of each program that may start one, and reads none of these settings.
     "S603",
     "S606",
+    # quality's secret rule judges a password text at a name, so this rule only
+    # meets names of variables and scenario data.
+    "S105",
+    # The rule accepts a broad catch only where the traceback is logged, and no
+    # log line carries an exception's message, which may hold a token. A
+    # supervisor that catches broadly logs the error's type.
+    "BLE001",
+    # A console script gives SIGINT its default action before it imports its
+    # program, and ruff exempts no single import. import-linter reads an import
+    # inside a function too, so the layer rules lose nothing.
+    "PLC0415",
 ]
 
 [tool.ruff.lint.flake8-type-checking]
@@ -143,7 +154,9 @@ convention = "google"
 # Test directories are namespace packages on purpose: pytest imports them by path
 # (importlib mode), so duplicate basenames across layers do not collide.
 # A test may use webauth's in-memory limiter as a double of the shared Redis.
-"tests/**" = ["S101", "D102", "D103", "ARG002", "INP001", "TID251"]
+# The number a test expects is the scenario's own, and a name for it repeats the
+# assertion.
+"tests/**" = ["S101", "D102", "D103", "ARG002", "INP001", "TID251", "PLR2004"]
 # Standalone probes, run by path, not packages.
 "scripts/probe_build_worker_harness.py" = ["INP001"]
 "scripts/probe_build_worker_k3d.py" = ["INP001"]

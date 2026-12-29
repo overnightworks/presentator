@@ -46,7 +46,7 @@ _ADMINS: Final = ["/apps/presentator", "/apps/presentator/admin"]
 _A_HOOK_HASH: Final = b"hook-hash-nobody-may-read"
 _A_REFRESH_WORD: Final = "refresh-word-nobody-may-read"
 _A_CREDENTIAL_WORD: Final = "credential-nobody-may-read"
-_AN_ID_TOKEN: Final = "an-id-token"  # noqa: S105
+_AN_ID_TOKEN: Final = "an-id-token"
 _SECRET_WORDS: Final = (
     "hook-hash-nobody-may-read",
     _A_REFRESH_WORD,

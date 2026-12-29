@@ -24,8 +24,8 @@ from tests.presentator.host.support.config_refusals import (
 pytestmark = pytest.mark.integration
 
 _URL = "PRESENTATOR_DATABASE_URL"
-_PASSWORD_FILE = "PRESENTATOR_DATABASE_PASSWORD_FILE"  # noqa: S105 - a variable name
-A_PASSWORD = "the-password-only-this-test-has"  # noqa: S105 - a marker the refusals must not quote
+_PASSWORD_FILE = "PRESENTATOR_DATABASE_PASSWORD_FILE"
+A_PASSWORD = "the-password-only-this-test-has"
 A_DATABASE = "postgresql://presentator@postgres:5432/presentator"
 type Loader = Callable[[], Settings | DatabaseSettings]
 _LOADERS: list[Loader] = [load_database_settings, load_settings]

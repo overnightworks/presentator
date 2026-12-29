@@ -25,7 +25,7 @@ def _interrupt_at_its_default_action() -> None:
 def presentator() -> None:
     """Run the `presentator` command."""
     _interrupt_at_its_default_action()
-    from presentator.host.main import main  # noqa: PLC0415 - imported once SIGINT is silent
+    from presentator.host.main import main
 
     main()
 
@@ -33,6 +33,6 @@ def presentator() -> None:
 def presentator_worker() -> int:
     """Run the `presentator-worker` command; its exit status."""
     _interrupt_at_its_default_action()
-    from presentator.host.worker import main  # noqa: PLC0415 - imported once SIGINT is silent
+    from presentator.host.worker import main
 
     return main()
