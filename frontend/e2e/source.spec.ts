@@ -72,7 +72,7 @@ test.describe('as an admin', () => {
 	test.use({ person: { role: 'admin', source: OWN_SOURCE } });
 
 	for (const width of [390, 1280]) {
-		test(`another member's source says so on its page and in the list at ${width} px`, async ({
+		test(`SR-14: another member's source says so on its page and in the list at ${width} px`, async ({
 			page,
 			browser,
 			baseURL
