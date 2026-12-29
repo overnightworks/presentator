@@ -556,7 +556,7 @@ def test_a_fresh_lasting_voice_holds_beside_an_older_one_and_is_the_talk_over(
         )
         assert _the_move_once_heard(talk, first["id"], "Stopp") == "pause"
         talk.paused(first["id"], 1)
-        talk.until("stop")
+        wait_until(lambda: len(requests_of(talk)) == _ANSWER_AND_ITS_HOLD)
 
         told = _the_held_line(requests_of(talk)[1])
 
