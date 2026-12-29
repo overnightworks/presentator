@@ -9,10 +9,12 @@ import socket
 import threading
 from collections.abc import Generator
 from contextlib import contextmanager, suppress
+from typing import Protocol
 from urllib.parse import urlsplit
 
 import pytest
-from redis import Redis
+from redis import Redis, from_url
+from redis.typing import ZSetRangeResponse
 from webauth.ports import RateLimitBackend
 from webauth.rate_limit import SingleProcessRateLimitBackend
 
@@ -62,17 +64,36 @@ def emptied_database_url() -> str:
 
 def opened(url: str) -> Redis:
     """A client of the database `url` names, for a test to inspect it."""
-    return Redis.from_url(url)  # pyright: ignore[reportUnknownMemberType] - redis-py leaves `from_url` untyped
+    return from_url(url)
+
+
+class Inspected(Protocol):
+    """The commands of a client whose own signatures are partly untyped."""
+
+    def flushdb(self) -> bool: ...
+
+    def keys(self) -> list[bytes | str]: ...
+
+    def time(self) -> tuple[int, int]: ...
+
+    def zrange(
+        self, name: str, start: int, end: int, *, withscores: bool
+    ) -> ZSetRangeResponse: ...
+
+
+def inspected(redis: Redis) -> Inspected:
+    """The client, with those commands typed."""
+    return redis
 
 
 def empty(redis: Redis) -> None:
     """Remove every key of the client's database."""
-    redis.flushdb()  # pyright: ignore[reportUnknownMemberType] - redis-py leaves its keyword arguments untyped
+    inspected(redis).flushdb()
 
 
 def stored_keys(redis: Redis) -> list[str]:
     """Every key of the client's database."""
-    keys = redis.keys()  # pyright: ignore[reportUnknownMemberType] - redis-py leaves its keyword arguments untyped
+    keys = inspected(redis).keys()
     return [key.decode() if isinstance(key, bytes) else key for key in keys]
 
 
