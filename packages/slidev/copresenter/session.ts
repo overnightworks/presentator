@@ -2,7 +2,7 @@
 // hearing, the asking path and the answer's sound, and returns what the view
 // shows.
 import { useNav } from '@slidev/client'
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
 
 import { useAccountLanguage } from '../controls-words'
 import { publish } from '../room-notice'
@@ -20,36 +20,18 @@ const DECK_SLUG = decodeURIComponent(
 )
 
 export function useSession() {
-  const on = ref(false)
-  const heard = ref('')
-  // The language of the latest final transcript, the only kind that names one.
-  const heardLanguage = ref('')
-  const error = ref('')
-  const showFault = (line: string) => { error.value = line }
+  const activation = useActivation(() => {
+    asking.abort()
+    hearing.release()
+    sound.silence()
+  })
+  const { on, error, showFault, turnOff, fail } = activation
 
   const sound = useAnswerSound(showFault)
   const hearing = useHearing()
   const asking = useAsking({ deck: DECK_SLUG, nav: useNav(), sound, showFault })
-
-  // The deck's language, which the server reports before the hearing opens. It
-  // drives the hearing request and the room facts; a question carries the
-  // language of its utterance, and the controls' words the account's.
-  let deckLanguage: Language = sourceLanguage
-  let activationGeneration = 0
-
-  function publishRoomFacts() {
-    publish({
-      capturing: hearing.capturing.value,
-      playing: sound.playing.value,
-      language: deckLanguage,
-    })
-  }
-  // Synchronous, so a window that turns off has said so when its handler returns.
-  watch([hearing.capturing, sound.playing], publishRoomFacts, { flush: 'sync' })
-
-  function stillActive(generation: number) {
-    return on.value && generation === activationGeneration
-  }
+  const room = useRoom(hearing.capturing, sound.playing)
+  const transcript = useTranscript(asking.onFinal)
 
   function setOn(value: boolean) {
     if (value) void turnOn()
@@ -57,36 +39,96 @@ export function useSession() {
   }
 
   async function turnOn() {
+    const isActive = activation.begin()
+    transcript.clear()
+    asking.reset()
+    let hearingReady
+    try {
+      hearingReady = await room.readWhoAtSwitchOn()
+    } catch (error_) {
+      if (isActive()) showFault(whoFaultLine(error_))
+      return
+    }
+    if (!isActive()) return
+    if (!hearingReady) return fail(faultLine(HEARING_NOT_READY))
+    await hearing.start({
+      language: room.deckLanguage(),
+      isActive,
+      heard: transcript.onHeard,
+      closed: turnOff,
+      lost: () => fail(faultLine(NO_HEARING)),
+    })
+  }
+
+  useSwitchedOffOnLeaving(turnOff, () => {
+    sound.close()
+    // Vue stops this component's watchers before onUnmounted runs.
+    room.publishRoomFacts()
+  })
+
+  return {
+    on,
+    heard: transcript.heard,
+    heardLanguage: transcript.heardLanguage,
+    answer: asking.answer,
+    answerLanguage: asking.answerLanguage,
+    error,
+    speaking: sound.speaking,
+    capturing: hearing.capturing,
+    setOn,
+  }
+}
+
+// The switch and its fault line. Each switch on or off begins a new activation,
+// so the late results of an older one say nothing.
+function useActivation(stopWork: () => void) {
+  const on = ref(false)
+  const error = ref('')
+  let activationGeneration = 0
+
+  function showFault(line: string) {
+    error.value = line
+  }
+
+  // Switches on and returns whether this activation still stands.
+  function begin() {
     const generation = ++activationGeneration
     on.value = true
     error.value = ''
-    heard.value = ''
-    heardLanguage.value = ''
-    asking.reset()
-    let hearingReady
-    let fault = null
-    try {
-      hearingReady = await readWhoAtSwitchOn()
-    } catch (error_) {
-      fault = error_
-    }
-    if (!stillActive(generation)) return
-    if (fault) {
-      error.value = whoFaultLine(fault)
-      return
-    }
-    if (hearingReady) {
-      await hearing.start({
-        language: deckLanguage,
-        isActive: () => stillActive(generation),
-        heard: onHeard,
-        closed: turnOff,
-        lost: () => fail(faultLine(NO_HEARING)),
-      })
-      return
-    }
-    fail(faultLine(HEARING_NOT_READY))
+    return () => on.value && generation === activationGeneration
   }
+
+  function end() {
+    activationGeneration += 1
+    stopWork()
+  }
+
+  function turnOff() {
+    end()
+    on.value = false
+    error.value = ''
+  }
+
+  function fail(message: string) {
+    end()
+    on.value = true
+    error.value = message
+  }
+
+  return { on, error, showFault, begin, turnOff, fail }
+}
+
+// The deck's language, which the server reports before the hearing opens. It
+// drives the hearing request and the room facts; a question carries the
+// language of its utterance, and the controls' words the account's.
+function useRoom(capturing: Ref<boolean>, playing: Ref<boolean>) {
+  let deckLanguage: Language = sourceLanguage
+
+  function publishRoomFacts() {
+    publish({ capturing: capturing.value, playing: playing.value, language: deckLanguage })
+  }
+  // Synchronous, so a window that turns off has said so when its handler returns.
+  watch([capturing, playing], publishRoomFacts, { flush: 'sync' })
 
   // Takes the deck's and the account's language from `/who`, which a switch-off
   // meanwhile does not undo, and tells whether the hearing is ready.
@@ -97,23 +139,18 @@ export function useSession() {
     return report.speech?.hearing?.ready
   }
 
-  function turnOff() {
-    stopWork()
-    on.value = false
-    error.value = ''
-  }
+  return { publishRoomFacts, readWhoAtSwitchOn, deckLanguage: () => deckLanguage }
+}
 
-  function fail(message: string) {
-    stopWork()
-    on.value = true
-    error.value = message
-  }
+// The latest heard line, and each final one handed on to be asked.
+function useTranscript(onFinal: ReturnType<typeof useAsking>['onFinal']) {
+  const heard = ref('')
+  // The language of the latest final transcript, the only kind that names one.
+  const heardLanguage = ref('')
 
-  function stopWork() {
-    activationGeneration += 1
-    asking.abort()
-    hearing.release()
-    sound.silence()
+  function clear() {
+    heard.value = ''
+    heardLanguage.value = ''
   }
 
   function onHeard({ text, final, language, traceparent }: Transcript) {
@@ -121,9 +158,13 @@ export function useSession() {
     heard.value = text
     if (language) heardLanguage.value = language
     // A final transcript names its language.
-    if (final) asking.onFinal(text, language!, traceparent)
+    if (final) onFinal(text, language!, traceparent)
   }
 
+  return { heard, heardLanguage, clear, onHeard }
+}
+
+function useSwitchedOffOnLeaving(turnOff: () => void, close: () => void) {
   onMounted(() => {
     window.addEventListener('pagehide', turnOff)
     void learnAccountLanguage(DECK_SLUG)
@@ -131,20 +172,6 @@ export function useSession() {
   onUnmounted(() => {
     window.removeEventListener('pagehide', turnOff)
     turnOff()
-    sound.close()
-    // Vue stops this component's watchers before onUnmounted runs.
-    publishRoomFacts()
+    close()
   })
-
-  return {
-    on,
-    heard,
-    heardLanguage,
-    answer: asking.answer,
-    answerLanguage: asking.answerLanguage,
-    error,
-    speaking: sound.speaking,
-    capturing: hearing.capturing,
-    setOn,
-  }
 }
