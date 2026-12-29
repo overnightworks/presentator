@@ -1,8 +1,0 @@
-claim_id = "daa8e55f873a4adbbffd71e8e72243dd"
-agent = "Claude 32098952-eed5-4a0d-a4de-6cf5544f3b4d"
-role = "builder"
-base = "80589291173060df00622f9c6636b809c0cd9177"
-branch = "claude/issue-1788-test-programs-print-without-noqa"
-scope = ["scripts/probe_build_worker/plant_residue.py", "tests/presentator/adapters/support/deck_writer_process.py", "tests/presentator/adapters/support/source_writer_process.py", "tests/presentator/host/support/app_process.py", "tests/presentator/host/support/further_language.py", "tests/support/live_rounds.py", "tests/support/lobby_drive.py", "tests/support/two_processes.py"]
-opened_commit = "2bfce59c847894fed7374153577bc4f54b10d06b"
-whole_reason = "The seven prints and the planter's two copied paths are one row of the same day, each a line or two."
