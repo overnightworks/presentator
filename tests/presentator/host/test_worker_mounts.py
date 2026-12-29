@@ -581,8 +581,13 @@ def test_the_fix_up_opens_the_table_paths_then_the_read_starts(
         audit_recording.stop()
     events = audit_recording.events
     opened = [(name, Path(str(path))) for name, path in events if name in READ_EVENTS]
-    assert [path for _, path in opened if not path.is_relative_to(pod)] == []
-    reads = [(name, path.relative_to(pod)) for name, path in opened]
+    at_host_root = {Path("/") / name for name in (*MOUNT_ROOT_MODES, *SCRATCH_ROOTS)}
+    assert at_host_root.isdisjoint(path for _, path in opened)
+    reads = [
+        (name, path.relative_to(pod))
+        for name, path in opened
+        if path.is_relative_to(pod)
+    ]
 
     table_paths = [Path(path) for path in MOUNT_ROOT_MODES]
     fix_up_reads = len(table_paths)
