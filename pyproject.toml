@@ -158,6 +158,15 @@ convention = "google"
 # assertion.
 "tests/**" = ["S101", "D102", "D103", "ARG002", "INP001", "TID251", "PLR2004"]
 # Standalone probes, run by path, not packages.
+"scripts/probe_build_worker_harness.py" = ["INP001"]
+"scripts/probe_build_worker_k3d.py" = ["INP001"]
+"scripts/probe_build_worker_k3d_builds.py" = ["INP001"]
+"scripts/probe_build_worker_k3d_cluster.py" = ["INP001"]
+"scripts/probe_build_worker_k3d_lives.py" = ["INP001"]
+"scripts/probe_build_worker_k3d_manifests.py" = ["INP001"]
+"scripts/probe_build_worker_k3d_web.py" = ["INP001"]
+"scripts/probe_build_worker_starts.py" = ["INP001"]
+"scripts/probe_build_worker_web.py" = ["INP001"]
 "scripts/probe_build_worker/plant_residue.py" = ["INP001"]
 "scripts/probe_build_worker/web_client.py" = ["INP001"]
 "scripts/probe_build_worker/hello_client.py" = ["INP001"]
@@ -170,6 +179,10 @@ convention = "google"
 # the line length, exception messages built in place, and the typography of the
 # texts (dashes, quotation marks) that RUF001 reads as ambiguous.
 "src/presentator/contracts/words.py" = ["D100", "D103", "E501", "EM102", "Q000", "RUF001", "TRY003"]
+# Standalone gate, not a package.
+"scripts/check_catalog_purity.py" = ["INP001"]
+# Standalone read of a release's log lines, run by path.
+"scripts/answer_start.py" = ["INP001"]
 # Builds the temporary git repositories every layer that reads one is proven on.
 "tests/support/git_remote.py" = ["S607"]
 # Asks the real `git` whether it accepts the credential configuration it is given.

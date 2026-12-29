@@ -1,12 +1,15 @@
 """Every frame of the talk socket, up and down.
 
 The overlay's `talk-frames.ts` is generated from these models, their docstrings
-included; a changed frame regenerates it. Times on the frames of a sound are
-whole milliseconds from its first sample.
+included; a changed frame regenerates it. Run as a module, this prints the
+OpenAPI document `openapi-typescript` turns into that file. Times on the frames
+of a sound are whole milliseconds from its first sample.
 """
 
 from __future__ import annotations
 
+import json
+import sys
 from enum import StrEnum
 from typing import Annotated, Final, Literal
 
@@ -169,3 +172,24 @@ type DownFrame = Annotated[
     | ErrorFrame,
     Field(discriminator="kind"),
 ]
+
+
+def _print_document() -> None:
+    _, schemas = TypeAdapter.json_schemas(
+        [
+            ("up", "validation", _UP_FRAME),
+            ("down", "serialization", TypeAdapter(DownFrame)),
+        ],
+        ref_template="#/components/schemas/{model}",
+    )
+    document = {
+        "openapi": "3.1.0",
+        "info": {"title": "The talk socket's frames", "version": "1"},
+        "paths": {},
+        "components": {"schemas": schemas["$defs"]},
+    }
+    sys.stdout.write(json.dumps(document))
+
+
+if __name__ == "__main__":
+    _print_document()
