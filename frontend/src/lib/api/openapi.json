@@ -945,6 +945,10 @@
             "title": "Name",
             "type": "string"
           },
+          "owned_by_viewer": {
+            "title": "Owned By Viewer",
+            "type": "boolean"
+          },
           "reason": {
             "anyOf": [
               {
@@ -969,7 +973,8 @@
           "access",
           "state",
           "reason",
-          "fetched_at"
+          "fetched_at",
+          "owned_by_viewer"
         ],
         "title": "SourceSummary",
         "type": "object"
@@ -1018,6 +1023,10 @@
             "title": "Name",
             "type": "string"
           },
+          "owned_by_viewer": {
+            "title": "Owned By Viewer",
+            "type": "boolean"
+          },
           "public_key": {
             "anyOf": [
               {
@@ -1061,6 +1070,7 @@
           "state",
           "reason",
           "fetched_at",
+          "owned_by_viewer",
           "hook_url",
           "folder",
           "public_key",

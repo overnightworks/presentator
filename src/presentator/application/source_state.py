@@ -34,8 +34,10 @@ def shown_run(run: SourceRun) -> ShownSourceRun:
     )
 
 
-def listed_source(source: Source, newest: SourceRun | None) -> ListedSource:
-    """The row for that source, derived from its newest run and nothing else."""
+def listed_source(
+    source: Source, newest: SourceRun | None, *, viewer: str
+) -> ListedSource:
+    """The viewer's row for that source, its state derived from the newest run."""
     return ListedSource(
         name=source.name,
         url=source.url,
@@ -43,6 +45,7 @@ def listed_source(source: Source, newest: SourceRun | None) -> ListedSource:
         state=SourceState.NEVER_FETCHED if newest is None else source_state_of(newest),
         reason=None if newest is None else newest.reason,
         fetched_at=None if newest is None else newest.at,
+        owned_by_viewer=source.is_owned_by(viewer),
     )
 
 

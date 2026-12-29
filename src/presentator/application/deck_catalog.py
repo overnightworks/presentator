@@ -54,7 +54,7 @@ class DeckCatalog:
         source = source_named(self.sources, name)
         if source is None:
             return None
-        listed = self._listed_source(source)
+        listed = self._listed_source(source, viewer)
         return SourcePage(
             name=listed.name,
             url=listed.url,
@@ -64,6 +64,7 @@ class DeckCatalog:
             reason=listed.reason,
             fetched_at=listed.fetched_at,
             public_key=source.public_key,
+            owned_by_viewer=listed.owned_by_viewer,
             runs=tuple(shown_run(run) for run in self.source_runs.recent(source.id)),
             decks=tuple(
                 SourceDeck(slug=deck.slug, title=deck.title)
@@ -78,14 +79,16 @@ class DeckCatalog:
             ),
         )
 
-    def listed_sources(self) -> tuple[ListedSource, ...]:
-        """Each source as the list shows it, reading the newest run only.
+    def listed_sources(self, *, viewer: str) -> tuple[ListedSource, ...]:
+        """Each source as the viewer's list shows it, reading the newest run only.
 
         No run is never-fetched and a successful newest run is reachable; a
         failed one carries its state, reason and instant, worded by
         `source_state_of`.
         """
-        return tuple(self._listed_source(source) for source in self.sources.all())
+        return tuple(
+            self._listed_source(source, viewer) for source in self.sources.all()
+        )
 
     def listed(self, *, viewer: str) -> tuple[ListedDeck, ...]:
         """The viewer's own decks, newest changed first, reading no source.
@@ -181,9 +184,12 @@ class DeckCatalog:
         With a second source of their own there is no single address the list
         could name, so it says only that it is empty.
         """
-        sources = [source for source in self.sources.all() if source.owner_id == viewer]
+        sources = [
+            source for source in self.sources.all() if source.is_owned_by(viewer)
+        ]
         return sources[0].url if len(sources) == 1 else None
 
-    def _listed_source(self, source: Source) -> ListedSource:
-        """The row for that source, derived from its newest run and nothing else."""
-        return listed_source(source, self.source_runs.newest(source.id))
+    def _listed_source(self, source: Source, viewer: str) -> ListedSource:
+        """The viewer's row for that source, reading its newest run."""
+        newest = self.source_runs.newest(source.id)
+        return listed_source(source, newest, viewer=viewer)

@@ -84,7 +84,9 @@ class _Instance:
     def board_state_of_the_spoiled(self) -> SourceState:
         return next(
             listed.state
-            for listed in self.decks.catalog.listed_sources()
+            for listed in self.decks.catalog.listed_sources(
+                viewer=self.spoiled.owner_id
+            )
             if listed.name == self.spoiled.name
         )
 

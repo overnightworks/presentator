@@ -79,6 +79,7 @@ class SourceSummary(BaseModel):
     state: SourceState
     reason: SourceRunFailure | None
     fetched_at: datetime | None
+    owned_by_viewer: bool
 
 
 class SourceListView(BaseModel):
@@ -296,7 +297,9 @@ class _SourceData:
     refresh: SourceRefresh
     onboarding: SourceOnboarding
 
-    def source_list(self) -> SourceListView:
+    def source_list(
+        self, admin: Annotated[User, Depends(gated_admin)]
+    ) -> SourceListView:
         return SourceListView(
             sources=[
                 SourceSummary(
@@ -306,8 +309,9 @@ class _SourceData:
                     state=source.state,
                     reason=source.reason,
                     fetched_at=source.fetched_at,
+                    owned_by_viewer=source.owned_by_viewer,
                 )
-                for source in self.catalog.listed_sources()
+                for source in self.catalog.listed_sources(viewer=admin.id)
             ]
         )
 
@@ -324,6 +328,7 @@ class _SourceData:
             state=page.state,
             reason=page.reason,
             fetched_at=page.fetched_at,
+            owned_by_viewer=page.owned_by_viewer,
             hook_url=hook_url(request, page.name),
             folder=page.folder,
             public_key=page.public_key,

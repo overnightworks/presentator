@@ -67,12 +67,14 @@ export type Words = {
     readonly "sources.fetchNow": string;
     readonly "sources.busyFetch": string;
     readonly "sources.requestFailed": string;
+    readonly "sources.foreign": string;
     readonly "sources.add": string;
     readonly "sources.emptyTitle": string;
     readonly "sources.emptyExplanation": string;
     readonly "sources.emptyNeed": readonly (string | { readonly marker: "code"; readonly text: string })[];
     readonly "source.back": string;
     readonly "source.folder": string;
+    readonly "source.foreign": string;
     readonly "source.columnFetched": string;
     readonly "source.fetchNow": string;
     readonly "source.busyFetch": string;
@@ -241,12 +243,14 @@ export const words: Words = {
     "sources.fetchNow": "Jetzt abrufen",
     "sources.busyFetch": "Wird abgerufen…",
     "sources.requestFailed": "Die Anfrage ist fehlgeschlagen. Versuch es noch einmal.",
+    "sources.foreign": "Nicht deine Quelle",
     "sources.add": "Quelle hinzufügen",
     "sources.emptyTitle": "Noch keine Quelle",
     "sources.emptyExplanation": "Eine Quelle ist ein Git-Repository, das der Server alle paar Minuten liest – GitHub, GitLab, firmenintern oder Bare.",
     "sources.emptyNeed": ["Du brauchst die Git-URL und ein Secret mit reinem Lesezugriff: ", { marker: "code", text: "SSH-Deploy-Key" }, " oder ", { marker: "code", text: "HTTPS-Token" }] as readonly (string | { readonly marker: "code"; readonly text: string })[],
     "source.back": "← Quellen",
     "source.folder": "Ordner",
+    "source.foreign": "Gehört einem anderen Mitglied. Die Vorträge siehst du deshalb nicht.",
     "source.columnFetched": "Abgerufen",
     "source.fetchNow": "Jetzt abrufen",
     "source.busyFetch": "Wird abgerufen…",

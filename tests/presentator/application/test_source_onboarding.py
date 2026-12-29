@@ -334,7 +334,9 @@ def test_refusing_a_control_character_url_leaves_other_sources_to_poll() -> None
     run = run_store.newest(added.source.id)
     assert run is not None
     assert run.outcome is SourceRunOutcome.SUCCESS
-    assert [source.name for source in decks.catalog.listed_sources()] == ["talks"]
+    assert [source.name for source in decks.catalog.listed_sources(viewer=OWNER)] == [
+        "talks"
+    ]
 
 
 def test_a_duplicate_name_or_url_is_refused() -> None:

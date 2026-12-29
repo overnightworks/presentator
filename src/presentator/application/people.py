@@ -229,7 +229,7 @@ class People:
 
     def _sources_of(self, subject: str) -> tuple[Source, ...]:
         return tuple(
-            source for source in self.sources.all() if source.owner_id == subject
+            source for source in self.sources.all() if source.is_owned_by(subject)
         )
 
     def _census(self, subject: str, owned: tuple[Source, ...]) -> KindCounts:

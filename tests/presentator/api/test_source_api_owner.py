@@ -27,7 +27,13 @@ from tests.presentator.application.support.fakes import (
     FakeDeckFolders,
     FakePersonDirectory,
 )
-from tests.support.lobby import ADMIN, NEIGHBOUR, USERNAME, account_id_of
+from tests.support.lobby import (
+    ADMIN,
+    NEIGHBOUR,
+    USERNAME,
+    Lobby,
+    account_id_of,
+)
 from tests.support.lobby_reads import listed_titles
 
 _MEMBER_ID: Final = account_id_of(NEIGHBOUR)
@@ -110,17 +116,39 @@ def test_a_corrected_owner_creates_an_ssh_source_on_the_same_check_and_key() -> 
     assert (stored.owner_id, stored.public_key) == (_MEMBER_ID, drafted["public_key"])
 
 
+def _page_and_list_row(viewer: Lobby) -> tuple[dict[str, object], dict[str, object]]:
+    """What the viewer's source page and sources list answer about the one source."""
+    headers = {"accept": "application/json"}
+    page = viewer.client.get(PAGE.format(name=A_SOURCE_NAME), headers=headers).json()
+    (row,) = viewer.client.get(LIST, headers=headers).json()["sources"]
+    return page, row
+
+
 def test_only_the_member_sees_the_decks_of_a_source_the_admin_made_for_them() -> None:
+    """SR-4, SR-14."""
     world = a_world_of_members()
     admin = an_admin_over(world.decks)
     member = admin.another_browser()
     member.sign_in(username=NEIGHBOUR)
     a_created_source(admin.client, {"owner": NEIGHBOUR})
 
-    source_page = admin.client.get(
-        PAGE.format(name=A_SOURCE_NAME), headers={"accept": "application/json"}
-    ).json()
+    source_page, listed = _page_and_list_row(admin)
 
     assert listed_titles(member.client) == [_THE_ONLY_DECK]
     assert listed_titles(admin.client) == []
     assert source_page["decks"] == []
+    assert source_page["owned_by_viewer"] is False
+    assert listed["owned_by_viewer"] is False
+
+
+def test_an_own_source_without_decks_is_not_marked_as_another_members() -> None:
+    """SR-14."""
+    world = a_world()
+    admin = an_admin_over(world.decks.with_ports(folders=FakeDeckFolders()))
+    a_created_source(admin.client)
+
+    source_page, listed = _page_and_list_row(admin)
+
+    assert source_page["decks"] == []
+    assert source_page["owned_by_viewer"] is True
+    assert listed["owned_by_viewer"] is True
