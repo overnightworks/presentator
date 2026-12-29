@@ -14,11 +14,11 @@ from contextlib import suppress
 from dataclasses import dataclass
 from datetime import timedelta
 from enum import StrEnum
-from typing import Final
+from typing import Final, Protocol
 
 from pydantic import SecretStr
-from redis import Redis
-from redis.asyncio import Redis as AsyncRedis
+from redis import from_url
+from redis.asyncio import from_url as async_from_url
 from redis.asyncio.retry import Retry as AsyncRetry
 from redis.backoff import ExponentialBackoff
 from redis.exceptions import RedisError
@@ -87,14 +87,23 @@ class _SlotAskLimiter:
         return _AskTicket(session_id, self._slots, token)
 
 
+class _Pingable(Protocol):
+    """The one command of the blocking client whose own signature is untyped."""
+
+    def ping(self) -> bool: ...
+
+
+def _answers_ping(client: _Pingable) -> bool:
+    return client.ping()
+
+
 class SharedRedis:
     """The clients of the one Redis the pods share, one blocking and one async."""
 
     def __init__(self, url: str, password: SecretStr | None = None) -> None:
         """Connect lazily: nothing is asked of Redis until a limit or a lease is."""
         secret = None if password is None else password.get_secret_value()
-        # redis-py's `from_url` leaves its keyword arguments untyped.
-        self._redis = Redis.from_url(  # pyright: ignore[reportUnknownMemberType]
+        self._redis = from_url(
             url,
             password=secret,
             socket_timeout=_TIMEOUT_SECONDS,
@@ -103,7 +112,7 @@ class SharedRedis:
         )
         # The async client's calls end only when its `Retry` gives up, so its
         # timeouts and retries are finite too.
-        self._async_redis = AsyncRedis.from_url(  # pyright: ignore[reportUnknownMemberType]
+        self._async_redis = async_from_url(
             url,
             password=secret,
             socket_timeout=_TIMEOUT_SECONDS,
@@ -138,7 +147,7 @@ class SharedRedis:
         It writes no line: the start line and the readiness answer carry the failure.
         """
         try:
-            return bool(self._redis.ping())  # pyright: ignore[reportUnknownMemberType] - redis-py leaves its keyword arguments untyped
+            return _answers_ping(self._redis)
         except RedisError:
             return False
 

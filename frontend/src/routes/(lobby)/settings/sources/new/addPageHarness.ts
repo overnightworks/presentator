@@ -46,7 +46,7 @@ export function open(
 	check: CheckAnswer = reachable,
 	create: CheckAnswer = () => Response.json(created, { status: 201 })
 ) {
-	vi.spyOn(navigation, 'goto').mockResolvedValue(undefined);
+	vi.spyOn(navigation, 'toSource').mockResolvedValue(undefined);
 	const fetched = vi.fn(async (path: string, init?: RequestInit) => {
 		if (path === '/api/sources/new/kind') {
 			return kind((JSON.parse(init?.body as string) as { url: string }).url);

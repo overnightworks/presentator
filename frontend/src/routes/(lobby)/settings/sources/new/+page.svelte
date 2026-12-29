@@ -54,8 +54,9 @@
 	// address; the source's own page is what that address shows. Checked once,
 	// here: a reactive check would fire right after a create and destroy the
 	// one-time display. This page makes no other shallow navigation.
-	if (page.shallow !== null) {
-		void navigation.goto(page.shallow.url.href, { replace: true });
+	const sourceInAddress = page.shallow?.params?.name;
+	if (sourceInAddress !== undefined) {
+		void navigation.toSource(sourceInAddress, { replace: true });
 	}
 
 	// Only a key or a web address names a part of its repository.
@@ -171,11 +172,7 @@
 			fingerprint = null;
 			// The bar takes the source's address with no new history entry and no
 			// state, so Back and a reload meet the source's page, never the secret.
-			await navigation.goto(resolve('/(lobby)/settings/sources/[name]', { name: created.name }), {
-				shallow: true,
-				replace: true,
-				state: {}
-			});
+			await navigation.toSource(created.name, { shallow: true, replace: true, state: {} });
 		});
 	}
 
@@ -372,7 +369,7 @@
 	<div class="actions">
 		<a
 			class="btn primary"
-			href={`/settings/sources/${encodeURIComponent(created.name)}`}
+			href={resolve('/(lobby)/settings/sources/[name]', { name: created.name })}
 			rel="external"
 			data-sveltekit-reload>{words['sourceNew.createdDone']}</a
 		>
