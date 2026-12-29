@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
+import runpy
+import sys
 from contextlib import suppress
 from typing import Any, Final, cast
 
@@ -550,3 +553,24 @@ def test_an_audio_frame_carries_the_sentence_and_its_sound() -> None:
         "ai_generated": True,
     }
     assert base64.b64decode(wav_b64).startswith(b"RIFF")
+
+
+def test_the_frames_document_offers_an_errors_extras_as_left_out_never_null(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.delitem(sys.modules, "presentator.api.copresenter_talk_frames")
+
+    # pydantic resolves the models' annotations through `sys.modules`, where
+    # only `alter_sys` puts the run module.
+    runpy.run_module(
+        "presentator.api.copresenter_talk_frames",
+        run_name="__main__",
+        alter_sys=True,
+    )
+
+    error = json.loads(capsys.readouterr().out)["components"]["schemas"]["ErrorFrame"]
+    for extra in ("reason", "retry_after_s"):
+        offered = error["properties"][extra]
+        assert extra not in error.get("required", [])
+        assert "default" not in offered
+        assert "anyOf" not in offered
