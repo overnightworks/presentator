@@ -41,6 +41,7 @@ from presentator.host.worker_scratch import (
     WORK_MOUNT,
     close_deck,
     make_open_directory,
+    open_step_error,
     prepare_step_paths,
 )
 from presentator.host.worker_self_check import (
@@ -327,6 +328,7 @@ def real_serving(settings: WorkerSettings) -> Serving:
             ),
             gate_admits=partial(child_gate_admits, identity=BUILD_IDENTITY),
             prepare=prepare_step_paths,
+            open_error=open_step_error,
             environment={
                 "PATH": os.environ["PATH"],
                 "HOME": f"/{WORK_MOUNT}/{HOME_DIRECTORY}",

@@ -1,6 +1,5 @@
 """The step's launcher and the writable paths the controller makes for it."""
 
-import errno
 import fcntl
 import os
 import runpy
@@ -16,10 +15,6 @@ from presentator.adapters.build_wire import StepHeader, write_record
 from presentator.contracts.decks import StepKind
 from presentator.host import worker_scratch, worker_step
 from presentator.host.worker import create_request_record
-from tests.support.worker_support import (
-    descriptors_left_open_since,
-    open_descriptor_targets,
-)
 
 pytestmark = pytest.mark.integration
 
@@ -188,19 +183,22 @@ def test_the_step_paths_are_open_directories_and_an_empty_append_only_step_err(
     assert close_on_exec
 
 
-def test_a_step_err_that_cannot_be_given_its_mode_is_closed_and_fails_the_paths(
-    work: Path, monkeypatch: pytest.MonkeyPatch
+def test_the_step_err_opened_for_its_reader_is_read_only_and_closed_on_exec(
+    work: Path,
 ) -> None:
-    def refuse(_descriptor: int, _mode: int) -> None:
-        raise OSError(errno.EPERM, "mode refused")
+    os.close(worker_scratch.prepare_step_paths(work))
 
-    monkeypatch.setattr(os, "fchmod", refuse)
-    before = open_descriptor_targets()
+    descriptor = worker_scratch.open_step_error(work)
+    try:
+        flags = fcntl.fcntl(descriptor, fcntl.F_GETFL)
+        close_on_exec = fcntl.fcntl(descriptor, fcntl.F_GETFD) & fcntl.FD_CLOEXEC
+        opened = os.fstat(descriptor)
+    finally:
+        os.close(descriptor)
 
-    with pytest.raises(OSError, match="mode refused"):
-        worker_scratch.prepare_step_paths(work)
-
-    assert descriptors_left_open_since(before) == {}
+    assert os.path.samestat(opened, (work / "step.err").stat())
+    assert flags & os.O_ACCMODE == os.O_RDONLY
+    assert close_on_exec
 
 
 def an_existing_node_modules(work: Path, _outside: Path) -> None:

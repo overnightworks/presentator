@@ -212,6 +212,7 @@ serving = Serving(
         spawn=refuse_step,
         gate_admits=lambda _status: False,
         prepare=refuse_step,
+        open_error=refuse_step,
         environment={},
         project=Path("/unused/project"),
     ),

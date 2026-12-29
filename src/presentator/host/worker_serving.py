@@ -166,11 +166,15 @@ WaitForExit = Callable[[WireChild, float], int | LifeEnd | None]
 
 @dataclass(frozen=True)
 class StepEffects:
-    """What the build step runs through: spawn, gate, paths, environment, place."""
+    """What the build step runs through: spawn, gate, paths, environment, place.
+
+    `open_error` opens the step's error output for whoever reads it afterwards.
+    """
 
     spawn: StepSpawn
     gate_admits: Callable[[str], bool]
     prepare: Callable[[Path], int]
+    open_error: Callable[[Path], int]
     environment: Mapping[str, str]
     project: Path
 
@@ -252,11 +256,12 @@ class _ChildRun:
 
 def _command(
     role: WireRole,
-    connection: int,
-    record: int,
+    descriptors: tuple[int, int],
     serving: Serving,
     plan: ReplyPlan | None = None,
+    step_error: int | None = None,
 ) -> list[str]:
+    connection, record = descriptors
     return [
         sys.executable,
         "-I",
@@ -272,6 +277,7 @@ def _command(
         str(serving.work),
         "--megabytes",
         str(serving.build_output_megabytes),
+        *(["--step-error-fd", str(step_error)] if step_error is not None else []),
         *(["--plan", plan] if plan is not None else []),
     ]
 
@@ -300,18 +306,41 @@ class _Phase:
     cancelled_by: int | None = None
 
 
-def _wire_launch(
+def _spawn_wire(
     serving: Serving,
     role: WireRole,
     descriptors: tuple[int, int],
     plan: ReplyPlan | None = None,
-) -> _Launch:
-    spawn = partial(
-        serving.spawn,
-        _command(role, *descriptors, serving, plan),
+    step_error: int | None = None,
+) -> WireChild:
+    handed = descriptors if step_error is None else (*descriptors, step_error)
+    return serving.spawn(
+        _command(role, descriptors, serving, plan, step_error),
         environment={"PATH": os.environ["PATH"]},
-        pass_fds=descriptors,
+        pass_fds=handed,
     )
+
+
+def _spawn_sender(
+    serving: Serving, descriptors: tuple[int, int], plan: ReplyPlan
+) -> WireChild:
+    """Start the sender; only the reply with a failed step's text reads step.err.
+
+    The controller's own descriptor of it is closed once the sender holds one.
+    """
+    if plan is not ReplyPlan.FAILED_TEXT:
+        return _spawn_wire(serving, WireRole.SEND, descriptors, plan)
+    step_error = serving.step.open_error(serving.work)
+    try:
+        return _spawn_wire(serving, WireRole.SEND, descriptors, plan, step_error)
+    finally:
+        os.close(step_error)
+
+
+def _wire_launch(
+    serving: Serving, role: WireRole, descriptors: tuple[int, int]
+) -> _Launch:
+    spawn = partial(_spawn_wire, serving, role, descriptors)
     return _Launch(role, spawn, serving.gate_admits)
 
 
@@ -568,7 +597,11 @@ def _hand_over_step(
     return _hand_over_reply(
         connection,
         serving,
-        _wire_launch(serving, WireRole.SEND, (connection, record), plan),
+        _Launch(
+            WireRole.SEND,
+            partial(_spawn_sender, serving, (connection, record), plan),
+            serving.gate_admits,
+        ),
         partial(_watched_exit, serving, listener),
         life_ends_at,
     )

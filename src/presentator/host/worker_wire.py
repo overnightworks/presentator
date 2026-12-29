@@ -68,9 +68,7 @@ class WireArguments:
     work: Path
     megabytes: int
     plan: ReplyPlan | None = None
-
-
-STEP_ERROR_FILE = "step.err"
+    step_error_fd: int | None = None
 
 
 def _idle(connection: socket.socket, arguments: WireArguments) -> WireExit:
@@ -92,19 +90,10 @@ def _upload(connection: socket.socket, arguments: WireArguments) -> WireExit:
     return WireExit.UPLOADED
 
 
-def _step_text(work: Path) -> str | None:
-    """The tail of the step's stderr file; None when it holds only blanks."""
-    descriptor = os.open(
-        work / STEP_ERROR_FILE,
-        os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
-    )
-    try:
-        size = os.fstat(descriptor).st_size
-        tail = os.pread(
-            descriptor, FAILURE_TAIL_BYTES, max(0, size - FAILURE_TAIL_BYTES)
-        )
-    finally:
-        os.close(descriptor)
+def _step_text(step_error: int) -> str | None:
+    """The tail of the step's stderr; None when it holds only blanks."""
+    size = os.fstat(step_error).st_size
+    tail = os.pread(step_error, FAILURE_TAIL_BYTES, max(0, size - FAILURE_TAIL_BYTES))
     return failure_text(tail) or None
 
 
@@ -126,10 +115,12 @@ def _send(connection: socket.socket, arguments: WireArguments) -> WireExit:
     if arguments.plan is ReplyPlan.WALK:
         _send_walked(connection, arguments)
         return WireExit.SENT
-    send_failed(
-        connection,
-        _step_text(arguments.work) if arguments.plan is ReplyPlan.FAILED_TEXT else None,
-    )
+    text = None
+    if arguments.plan is ReplyPlan.FAILED_TEXT:
+        if arguments.step_error_fd is None:
+            raise WireRefusedError
+        text = _step_text(arguments.step_error_fd)
+    send_failed(connection, text)
     send_end(connection, 0, 0)
     return WireExit.SENT
 
@@ -145,6 +136,7 @@ def main(argv: Sequence[str]) -> int:
     parser.add_argument("--record-fd", type=int, required=True)
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--megabytes", type=int, required=True)
+    parser.add_argument("--step-error-fd", type=int)
     parser.add_argument("--plan", type=ReplyPlan, choices=list(ReplyPlan))
     arguments = parser.parse_args(argv)
     logline.configure(SERVICE_NAME)
@@ -157,6 +149,7 @@ def main(argv: Sequence[str]) -> int:
                     arguments.work,
                     arguments.megabytes,
                     arguments.plan,
+                    arguments.step_error_fd,
                 ),
             )
         except (WireRefusedError, OSError) as error:
