@@ -2,21 +2,26 @@
 
 import errno
 import socket
+import subprocess
+import sys
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from logline.testing import captured
 
 from presentator.adapters.build_wire import MINIMUM_KEY_BYTES
-from presentator.host import worker
+from presentator.host import worker, worker_command
 from presentator.host.lifecycle import StopLine
 from presentator.host.worker import StartRefusal
 from presentator.host.worker_serving import Serving
 from tests.presentator.host.support.worker_boundary import LOADED_SETTINGS
 from tests.presentator.host.support.worker_lines import refusal_reasons
-from tests.support.two_processes import held_ports
+from tests.support.two_processes import (
+    HOST_PROCESS_SECONDS,
+    WORKER_CONSOLE_ENTRY_POINT,
+    held_ports,
+)
 from tests.support.worker_support import KEY, OWN_UID, ScriptedLife
 
 pytestmark = pytest.mark.integration
@@ -152,19 +157,19 @@ def test_listen_failure_is_a_named_refusal() -> None:
 @pytest.mark.parametrize(
     ("table", "ready"),
     [
-        (TABLE_HEADER + table_row(PORT, worker.LISTENING), True),
+        (TABLE_HEADER + table_row(PORT, worker_command.LISTENING), True),
         (TABLE_HEADER, False),
-        (TABLE_HEADER + table_row(PORT + 1, worker.LISTENING), False),
+        (TABLE_HEADER + table_row(PORT + 1, worker_command.LISTENING), False),
         (
             TABLE_HEADER
-            + table_row(PORT, worker.LISTENING)
-            + table_row(PORT, worker.ESTABLISHED),
+            + table_row(PORT, worker_command.LISTENING)
+            + table_row(PORT, worker_command.ESTABLISHED),
             False,
         ),
         (
             TABLE_HEADER
-            + table_row(PORT, worker.LISTENING)
-            + table_row(PORT + 1, worker.ESTABLISHED)
+            + table_row(PORT, worker_command.LISTENING)
+            + table_row(PORT + 1, worker_command.ESTABLISHED)
             + table_row(PORT, "06"),
             True,
         ),
@@ -174,7 +179,7 @@ def test_listen_failure_is_a_named_refusal() -> None:
 def test_the_worker_is_ready_when_it_listens_and_holds_no_connection(
     table: str, *, ready: bool
 ) -> None:
-    assert worker.is_ready(PORT, table) is ready
+    assert worker_command.is_ready(PORT, table) is ready
 
 
 def raising(error: Exception) -> Callable[[], str]:
@@ -187,19 +192,46 @@ def raising(error: Exception) -> Callable[[], str]:
 @pytest.mark.parametrize(
     ("read_table", "status"),
     [
-        (lambda: TABLE_HEADER + table_row(PORT, worker.LISTENING), 0),
-        (lambda: TABLE_HEADER, worker.NOT_READY_EXIT_STATUS),
-        (raising(OSError()), worker.NOT_READY_EXIT_STATUS),
-        (lambda: TABLE_HEADER + "garbled\n", worker.NOT_READY_EXIT_STATUS),
+        (lambda: TABLE_HEADER + table_row(PORT, worker_command.LISTENING), 0),
+        (lambda: TABLE_HEADER, worker_command.NOT_READY_EXIT_STATUS),
+        (raising(OSError()), worker_command.NOT_READY_EXIT_STATUS),
+        (lambda: TABLE_HEADER + "garbled\n", worker_command.NOT_READY_EXIT_STATUS),
     ],
     ids=["listening", "not listening", "table unreadable", "table garbled"],
 )
 def test_the_readiness_probe_exits_zero_only_for_a_worker_that_listens(
     read_table: Callable[[], str], status: int
 ) -> None:
-    boundary = replace(worker.REAL_BOUNDARY, read_socket_table=read_table)
+    assert worker_command.main(["--ready", "--port", str(PORT)], read_table) == status
 
-    assert worker.main(["--ready", "--port", str(PORT)], boundary) == status
+
+def test_the_readiness_probe_loads_nothing_that_only_serving_needs() -> None:
+    with socket.create_server(("", 0)) as listener:
+        port = str(listener.getsockname()[1])
+        probed = subprocess.run(
+            [
+                sys.executable,
+                "-I",
+                "-X",
+                "importtime",
+                str(WORKER_CONSOLE_ENTRY_POINT),
+                "--ready",
+                "--port",
+                port,
+            ],
+            capture_output=True,
+            text=True,
+            timeout=HOST_PROCESS_SECONDS,
+            check=False,
+        )
+
+    assert probed.returncode == 0, probed.stderr
+    loaded = {
+        line.rpartition("|")[2].strip().partition(".")[0]
+        for line in probed.stderr.splitlines()
+    }
+    assert "presentator" in loaded
+    assert not loaded & {"pydantic", "structlog", "asyncio"}
 
 
 @pytest.mark.parametrize(

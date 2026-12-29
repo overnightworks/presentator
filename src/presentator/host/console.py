@@ -33,6 +33,6 @@ def presentator() -> None:
 def presentator_worker() -> int:
     """Run the `presentator-worker` command; its exit status."""
     _interrupt_at_its_default_action()
-    from presentator.host.worker import main
+    from presentator.host.worker_command import main
 
     return main()

@@ -11,7 +11,7 @@ from types import ModuleType
 import pytest
 from logline.testing import parse_lines
 
-from presentator.host import console, main, worker
+from presentator.host import console, main, worker_command
 from presentator.host.lifecycle import ServerEvent
 from tests.presentator.host.support.held_start.sitecustomize import (
     AT_EXIT,
@@ -121,7 +121,9 @@ def interrupt_handlers_seen() -> Iterator[list[object]]:
     "script_and_program",
     [
         pytest.param((console.presentator, main), id="presentator"),
-        pytest.param((console.presentator_worker, worker), id="presentator-worker"),
+        pytest.param(
+            (console.presentator_worker, worker_command), id="presentator-worker"
+        ),
     ],
 )
 @pytest.mark.parametrize(

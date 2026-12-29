@@ -39,7 +39,6 @@ def boundary_over(
         lower_process_limit=lambda: None,
         fix_up_mounts=lambda: None,
         read_snapshot=read_snapshot,
-        read_socket_table=lambda: "",
         load_settings=settings,
         serve=serve,
     )
