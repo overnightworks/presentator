@@ -345,9 +345,9 @@ def _errors_in(frames: list[dict[str, object]]) -> list[dict[str, object]]:
     return [frame for frame in frames if frame["kind"] == "error"]
 
 
-def _assert_no_token_and_no_line_in(logged: LogStream) -> None:
+def _assert_no_token_and_no_line_in(logged: LogStream, *later_lines: str) -> None:
     text = logged.text()
-    for secret in (ACCESS, REFRESH, ROTATED, WORKLOAD, A_LINE):
+    for secret in (ACCESS, REFRESH, ROTATED, WORKLOAD, A_LINE, *later_lines):
         assert secret not in text
 
 
@@ -390,12 +390,13 @@ def test_a_person_whose_groups_cannot_be_read_mid_talk_is_stopped_before_the_gat
     logged_as: tuple[str, str],
     detail: str,
 ) -> None:
+    waking_line = "Noch eine Zeile."
     with captured("test") as logged, a_talk() as talk:
         talk.say(A_LINE)
         talk.play_through()
         talk.play_through()
         arrange(talk.instance.hosts)
-        talk.say("Noch eine Zeile.")
+        talk.say(waking_line)
 
         error = talk.until("error")[-1]
 
@@ -407,7 +408,7 @@ def test_a_person_whose_groups_cannot_be_read_mid_talk_is_stopped_before_the_gat
     (stop,) = logged.events("gateway_turn.stopped")
     assert (stopped["outcome"], stopped["reason"]) == logged_as
     assert stop["detail"] == detail
-    _assert_no_token_and_no_line_in(logged)
+    _assert_no_token_and_no_line_in(logged, waking_line)
 
 
 @pytest.mark.parametrize(
