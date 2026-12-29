@@ -12,7 +12,8 @@ import contextvars
 import logging
 from collections import deque
 from contextlib import suppress
-from dataclasses import dataclass, replace
+from copy import replace
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final, assert_never, cast
 
