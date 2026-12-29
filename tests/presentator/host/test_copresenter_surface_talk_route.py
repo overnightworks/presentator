@@ -16,7 +16,7 @@ from speech_client.testing import AudioAnswer, Close
 from starlette.websockets import WebSocketDisconnect
 
 from presentator.agent.backend import COPRESENTER_AGENT_FILE, SHOW_SLIDE
-from presentator.api.copresenter import GENERIC_ANSWER_FAILURE
+from presentator.api.copresenter import GENERIC_ANSWER_FAILURE, AnswerFailure
 from presentator.api.health import Stopping
 from presentator.contracts.models import Role
 from tests.support.copresenter_hosts import (
@@ -72,6 +72,11 @@ _SECOND_SENTENCE_READ: Final = 4
 _SIGN_IN_AGAIN: Final = {"reason": "sign-in-again"}
 _SESSION_ENDED: Final = {"reason": "session-ended"}
 _OUTAGE: Final[dict[str, str]] = {}
+# The `outcome` and `reason` of the `answer.ended` line of each of these.
+_LOGGED_SIGN_IN_AGAIN: Final = ("refused", "sign_in_again")
+_LOGGED_SESSION_ENDED: Final = ("refused", "session_ended")
+_LOGGED_GROUPS_OUTAGE: Final = ("failed", AnswerFailure.UNAVAILABLE)
+_LOGGED_SPEECH_OUTAGE: Final = ("failed", AnswerFailure.UNSPOKEN)
 
 
 def test_a_heard_final_wakes_one_decision_and_each_sentence_waits_for_the_last() -> (
@@ -336,20 +341,45 @@ def _errors_in(frames: list[dict[str, object]]) -> list[dict[str, object]]:
 
 
 @pytest.mark.parametrize(
-    ("arrange", "reason"),
+    ("arrange", "reason", "logged_as", "detail"),
     [
-        pytest.param(delete_the_sessions, _SESSION_ENDED, id="session-gone"),
-        pytest.param(the_token_thread_fails, _OUTAGE, id="store-fails"),
         pytest.param(
-            the_refresh_token_is_revoked, _SIGN_IN_AGAIN, id="refresh-refused"
+            delete_the_sessions,
+            _SESSION_ENDED,
+            _LOGGED_SESSION_ENDED,
+            "session_ended",
+            id="session-gone",
         ),
-        pytest.param(the_token_endpoint_goes_down, _OUTAGE, id="issuer-down"),
+        pytest.param(
+            the_token_thread_fails,
+            _OUTAGE,
+            _LOGGED_GROUPS_OUTAGE,
+            "person_access",
+            id="store-fails",
+        ),
+        pytest.param(
+            the_refresh_token_is_revoked,
+            _SIGN_IN_AGAIN,
+            _LOGGED_SIGN_IN_AGAIN,
+            "sign_in_again",
+            id="refresh-refused",
+        ),
+        pytest.param(
+            the_token_endpoint_goes_down,
+            _OUTAGE,
+            _LOGGED_GROUPS_OUTAGE,
+            "person_access",
+            id="issuer-down",
+        ),
     ],
 )
 def test_a_person_whose_groups_cannot_be_read_mid_talk_is_stopped_before_the_gateway(
-    arrange: Callable[[Hosts], None], reason: dict[str, str]
+    arrange: Callable[[Hosts], None],
+    reason: dict[str, str],
+    logged_as: tuple[str, str],
+    detail: str,
 ) -> None:
-    with a_talk() as talk:
+    with captured("test") as logged, a_talk() as talk:
         talk.say(A_LINE)
         talk.play_through()
         talk.play_through()
@@ -362,16 +392,36 @@ def test_a_person_whose_groups_cannot_be_read_mid_talk_is_stopped_before_the_gat
         assert _errors_in(_frames_until_the_hearing_ends(talk)) == []
         assert len(requests_of(talk)) == 1
 
+    _spoken, stopped = logged.events("answer.ended")
+    (stop,) = logged.events("gateway_turn.stopped")
+    assert (stopped["outcome"], stopped["reason"]) == logged_as
+    assert stop["detail"] == detail
+
 
 @pytest.mark.parametrize(
-    ("act", "reason"),
+    ("act", "reason", "logged_as"),
     [
         pytest.param(
-            the_refresh_token_is_revoked, _SIGN_IN_AGAIN, id="refresh-refused"
+            the_refresh_token_is_revoked,
+            _SIGN_IN_AGAIN,
+            _LOGGED_SIGN_IN_AGAIN,
+            id="refresh-refused",
         ),
-        pytest.param(delete_the_sessions, _SESSION_ENDED, id="session-gone"),
-        pytest.param(the_token_thread_fails, _OUTAGE, id="store-fails"),
-        pytest.param(the_token_endpoint_goes_down, _OUTAGE, id="issuer-down"),
+        pytest.param(
+            delete_the_sessions,
+            _SESSION_ENDED,
+            _LOGGED_SESSION_ENDED,
+            id="session-gone",
+        ),
+        pytest.param(
+            the_token_thread_fails, _OUTAGE, _LOGGED_SPEECH_OUTAGE, id="store-fails"
+        ),
+        pytest.param(
+            the_token_endpoint_goes_down,
+            _OUTAGE,
+            _LOGGED_SPEECH_OUTAGE,
+            id="issuer-down",
+        ),
     ],
 )
 @pytest.mark.parametrize(
@@ -382,10 +432,14 @@ def test_a_person_whose_groups_cannot_be_read_mid_talk_is_stopped_before_the_gat
     ],
 )
 def test_a_sentences_tokens_that_cannot_be_read_end_the_answer_with_one_error_frame(
-    heard: int, act: Callable[[Hosts], None], reason: dict[str, str]
+    heard: int,
+    act: Callable[[Hosts], None],
+    reason: dict[str, str],
+    logged_as: tuple[str, str],
 ) -> None:
     read = (_FIRST_SENTENCE_READ, _SECOND_SENTENCE_READ)[heard]
-    with a_talk(arrange=partial(at_the_refresh, number=read, act=act)) as talk:
+    arrange = partial(at_the_refresh, number=read, act=act)
+    with captured("test") as logged, a_talk(arrange=arrange) as talk:
         talk.say(A_LINE)
         for _ in range(heard):
             talk.play_through()
@@ -395,6 +449,9 @@ def test_a_sentences_tokens_that_cannot_be_read_end_the_answer_with_one_error_fr
 
         assert _errors_in(frames) == [_error(reason)]
         assert "audio" not in [frame["kind"] for frame in frames]
+
+    (answer,) = logged.events("answer.ended")
+    assert (answer["outcome"], answer["reason"]) == logged_as
 
 
 @pytest.mark.parametrize(
