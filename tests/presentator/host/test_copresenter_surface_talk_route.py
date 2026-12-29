@@ -20,6 +20,9 @@ from presentator.api.copresenter import GENERIC_ANSWER_FAILURE, AnswerFailure
 from presentator.api.health import Stopping
 from presentator.contracts.models import Role
 from tests.support.copresenter_hosts import (
+    ACCESS,
+    REFRESH,
+    ROTATED,
     a_gateway_error,
     at_the_refresh,
     delete_the_sessions,
@@ -31,7 +34,7 @@ from tests.support.copresenter_support import TALK_ORIGIN, a_copresenter_talk_ho
 from tests.support.deck_text_support import A_DECK_TEXT, FakeDeckTexts
 from tests.support.failing_hearing import HearingFaultError
 from tests.support.speech_answers import AN_UNAVAILABLE_REFUSAL
-from tests.support.speech_drive import wait_for
+from tests.support.speech_drive import WORKLOAD, wait_for
 from tests.support.talk_drive import (
     A_LINE,
     SENTENCES,
@@ -53,6 +56,8 @@ pytestmark = pytest.mark.integration
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+
+    from logline.testing import LogStream
 
     from tests.support.talk_drive import Talking
     from tests.support.talk_support import Hosts
@@ -340,6 +345,12 @@ def _errors_in(frames: list[dict[str, object]]) -> list[dict[str, object]]:
     return [frame for frame in frames if frame["kind"] == "error"]
 
 
+def _assert_no_token_and_no_line_in(logged: LogStream) -> None:
+    text = logged.text()
+    for secret in (ACCESS, REFRESH, ROTATED, WORKLOAD, A_LINE):
+        assert secret not in text
+
+
 @pytest.mark.parametrize(
     ("arrange", "reason", "logged_as", "detail"),
     [
@@ -396,6 +407,7 @@ def test_a_person_whose_groups_cannot_be_read_mid_talk_is_stopped_before_the_gat
     (stop,) = logged.events("gateway_turn.stopped")
     assert (stopped["outcome"], stopped["reason"]) == logged_as
     assert stop["detail"] == detail
+    _assert_no_token_and_no_line_in(logged)
 
 
 @pytest.mark.parametrize(
@@ -452,6 +464,7 @@ def test_a_sentences_tokens_that_cannot_be_read_end_the_answer_with_one_error_fr
 
     (answer,) = logged.events("answer.ended")
     assert (answer["outcome"], answer["reason"]) == logged_as
+    _assert_no_token_and_no_line_in(logged)
 
 
 @pytest.mark.parametrize(
