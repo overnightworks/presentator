@@ -43,6 +43,7 @@ from tests.support.speech_drive import (
     SpeechScenario,
     a_speech_instance,
     hear_and_record,
+    talk_and_leave_during_the_first_read,
     wait_for,
 )
 from tests.support.talk_drive import (
@@ -675,6 +676,17 @@ def test_a_slow_browser_gets_one_sign_in_again_before_the_close(
     )
 
     assert got == ([_error(_SIGN_IN_AGAIN)], HopClose.SERVICE_FAILED)
+
+
+def test_a_browser_that_leaves_during_a_refused_first_read_is_no_failed_hearing() -> (
+    None
+):
+    scenario = SpeechScenario(arrange=the_refresh_token_is_revoked)
+
+    with captured("test") as logged, a_speech_instance(scenario) as instance:
+        anyio.run(partial(talk_and_leave_during_the_first_read, instance, deck=A_DECK))
+
+    assert logged.events("hearing.failed") == []
 
 
 def test_a_sign_in_refused_at_a_reopening_frees_the_running_answers_lease() -> None:

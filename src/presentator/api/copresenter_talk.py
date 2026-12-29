@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Final, assert_never, cast
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from logline import StepTimer
 from starlette.concurrency import run_in_threadpool
+from starlette.websockets import WebSocketState
 
 from presentator.api.copresenter import (
     POLICY_VIOLATION,
@@ -125,6 +126,10 @@ class _TalkBrowser:
     async def close(self, code: int) -> None:
         if self._refused:
             await self._down.drained()
+            # A send that found the browser gone has closed the socket already, and
+            # a second close would raise as a fault rather than as a leave.
+            if self._socket.application_state is WebSocketState.DISCONNECTED:
+                return
         await self._socket.close(code)
 
 
