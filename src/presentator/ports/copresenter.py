@@ -14,7 +14,6 @@ if TYPE_CHECKING:
     from presentator.contracts.copresenter import (
         AccessRefusal,
         AskingPerson,
-        Audio,
         CoPresenterReadiness,
         CoPresenterUnavailableError,
         DeckText,
@@ -22,9 +21,13 @@ if TYPE_CHECKING:
         HearingTranscript,
         RetryAfter,
         ShowSlide,
+        SoundPause,
         SpeechTokens,
         SpeechTokenSource,
+        SpokenSentence,
+        SpokenSound,
         TalkEvent,
+        VoiceChanged,
     )
     from presentator.contracts.decks import Deck, Source
     from presentator.contracts.models import Role
@@ -67,6 +70,9 @@ class Hearing:
     ended: asyncio.Event
     heard: Callable[[HearingTranscript], Awaitable[None]]
     text: Callable[[str], None] | None = None
+    voice: Callable[[VoiceChanged], None] | None = None
+    """Told of each change of a voice that has lasted; without it the hearing
+    asks the service for none."""
 
 
 class SpeechHearing(Protocol):
@@ -88,6 +94,8 @@ class SpeechHearing(Protocol):
 
         Each text frame of the browser goes to `text` unread and synchronously,
         in order with the audio; without `text` a text frame ends the hearing.
+        Each change of a lasting voice goes to `voice`, a finished line's transcript
+        before the change that drops that line's voice.
         An `UnreadableTalkMessageError` that `text` raises ends the hearing
         refused and passes to the caller unchanged.
         """
@@ -122,8 +130,10 @@ SentenceBoundaries = Callable[[str], tuple[str, ...]]
 class Speaking(Protocol):
     """Speaks one sentence through the shared speech service."""
 
-    async def speak(self, text: str, language: str, tokens: SpeechTokens) -> bytes:
-        """The sentence as one whole WAV.
+    async def speak(
+        self, text: str, language: str, tokens: SpeechTokens
+    ) -> SpokenSound:
+        """The sentence as one whole WAV, its length and its word marks.
 
         Raises CoPresenterUnavailableError when speech cannot speak it.
         """
@@ -180,11 +190,29 @@ class AskLimiter(Protocol):
 class TalkBrowser(Protocol):
     """The route's side of a talk: the sound it plays and the deck it shows."""
 
-    async def play(self, audio: Audio) -> None:
+    async def play(self, sentence: SpokenSentence) -> None:
         """Play the sound and return when the browser says it ended.
 
-        Cancelling the call stops the sound. Raises SoundRefusedError when the
-        browser could not play it.
+        Cancelling the call stops the sound. While the sound is held it does not
+        return. Raises SoundRefusedError when the browser could not play it.
+        """
+        ...
+
+    async def pause(
+        self, *, stops_ms: tuple[int, ...], plays_out_from_ms: int | None
+    ) -> SoundPause:
+        """Hold the playing sound at its next stop and say where it holds.
+
+        From `plays_out_from_ms` on the sound plays to its end instead. A sound
+        that already ended says so. It waits for the browser no longer than the
+        latest of these stops is due, plus a bound.
+        """
+        ...
+
+    def resume(self, *, from_start: bool) -> None:
+        """Go on with the held sound, from its sentence's start when asked.
+
+        A sound that already ended stays ended.
         """
         ...
 
@@ -203,8 +231,8 @@ class Talk:
     groups: Callable[[], Awaitable[frozenset[str] | AccessRefusal]]
     """The person's groups now, read at each decision."""
     context: str
-    speak: Callable[[str, str], Awaitable[bytes]]
-    """One sentence in a language as a WAV, with tokens read at each call."""
+    speak: Callable[[str, str], Awaitable[SpokenSound]]
+    """One sentence in a language as sound, with tokens read at each call."""
     controls_language: Language
     limiter: AskLimiter
     browser: TalkBrowser

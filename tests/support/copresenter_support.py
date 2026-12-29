@@ -23,6 +23,7 @@ from presentator.contracts.copresenter import (
     HearingTranscript,
     SlideText,
     SpeechTokens,
+    SpokenSound,
 )
 from presentator.contracts.decks import Source
 from presentator.ports.copresenter import AskLimiter
@@ -262,10 +263,12 @@ class FakeSpeaking:
     spoken: list[tuple[str, str]] = field(default_factory=list[tuple[str, str]])
     spoken_with: list[SpeechTokens] = field(default_factory=list[SpeechTokens])
 
-    async def speak(self, text: str, language: str, tokens: SpeechTokens) -> bytes:
+    async def speak(
+        self, text: str, language: str, tokens: SpeechTokens
+    ) -> SpokenSound:
         self.spoken_with.append(tokens)
         self.spoken.append((text, language))
-        return b"RIFF"
+        return SpokenSound(wav=b"RIFF", seconds=1.0, words=None, words_proven=False)
 
 
 @dataclass

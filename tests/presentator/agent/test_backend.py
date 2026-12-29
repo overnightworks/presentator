@@ -76,7 +76,6 @@ if TYPE_CHECKING:
     from agents.backend import TurnEvent, TurnPerson
     from agents.tools import JsonObject
 
-    from presentator.contracts.copresenter import Audio
 
 LOGGER = "presentator.agent.backend"
 # The fixed vector of agents' docs/wire.md for this issuer and subject.
@@ -514,19 +513,13 @@ async def test_a_run_a_stop_ended_after_an_event_says_the_stops_outcome_and_reas
     assert run["assistant_text_events"] == 1
 
 
-class _SilentBrowser:
-    """A talk's browser that plays nothing and shows nothing."""
-
-    async def play(self, audio: Audio) -> None:
-        del audio
-
-    def show_slide(self, number: int) -> None:
-        del number
+def _shows_nothing(number: int) -> None:
+    del number
 
 
 async def _talked_through(backend: ScriptedBackend) -> None:
     lease = TalkLease(FakeAskLimiter(), "a-session")
-    leased = LeasedBackend(backend, lease, _SilentBrowser())
+    leased = LeasedBackend(backend, lease, _shows_nothing)
     request = load_agent(COPRESENTER_AGENT_FILE, [SHOW_SLIDE.declaration]).request(
         [TurnMessage(role=TurnRole.USER, text=THE_QUESTION)]
     )

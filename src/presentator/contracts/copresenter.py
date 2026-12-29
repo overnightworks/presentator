@@ -141,6 +141,68 @@ class Sentence:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class SpokenWord:
+    """Where a word of a spoken sentence ends.
+
+    `end_char` counts the sentence's code points, exclusive; `end_seconds` count
+    from the sound's first sample.
+    """
+
+    end_char: int
+    end_seconds: float
+
+    @property
+    def end_ms(self) -> int:
+        """Where the word ends, to the nearest millisecond."""
+        return round(self.end_seconds * 1000)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SpokenSound:
+    """One sentence as speech gave it: the whole WAV and how long it plays.
+
+    `words` are the voice's word marks as they came, or None where it gives
+    none; text no word covers has no proven time. `words_proven` says that
+    marks came and every voice sentence had its words, so a list that covers
+    only part of the sound never reads as a complete one.
+    """
+
+    wav: bytes
+    seconds: float
+    words: tuple[SpokenWord, ...] | None
+    words_proven: bool
+
+    @property
+    def length_ms(self) -> int:
+        """How long the sound plays, to the nearest millisecond."""
+        return round(self.seconds * 1000)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SpokenSentence:
+    """One answer sentence as the talk's voice plays it."""
+
+    text: str
+    sound: SpokenSound
+
+
+@dataclass(frozen=True, slots=True)
+class SoundHeld:
+    """The browser holds the sound this many milliseconds from its first sample."""
+
+    at_ms: int
+
+
+@dataclass(frozen=True, slots=True)
+class SoundPlayedOut:
+    """The sound to hold ran to its end instead."""
+
+
+type SoundPause = SoundHeld | SoundPlayedOut | None
+"""How a sound's pause came out; None where the browser cannot tell."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Audio:
     """The spoken WAV for one answer sentence."""
 
@@ -172,12 +234,15 @@ class HearingTranscript:
     A final one carries the language its utterance was heard in, and the W3C
     `traceparent` of its turn when the service sent one: the browser asks under
     that trace, so the hearing's and the answer's lines share one `trace_id`.
+    `voice_item` is the service's item id of the lasting voice a final one ends,
+    and None for a voice too short to last.
     """
 
     text: str
     final: bool
     language: Language | None = None
     traceparent: str | None = None
+    voice_item: str | None = None
 
     def __post_init__(self) -> None:
         """Refuse a final transcript that names no language."""
@@ -193,13 +258,33 @@ class ShownSlide:
     number: int
 
 
-type HeardInTalk = HearingTranscript | ShownSlide
-"""What a talk hears: a person's finished line, or the slide the deck shows now."""
+@dataclass(frozen=True, slots=True, kw_only=True)
+class HeardVoice:
+    """One voice that has lasted, by the service's item id, and its words so far."""
+
+    item_id: str
+    text: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class VoiceChanged:
+    """The voices heard now, those that have lasted, in the order they did.
+
+    A voice's `text` is empty while it has said no word yet; no voice once
+    nobody speaks.
+    """
+
+    voices: tuple[HeardVoice, ...]
+
+
+type HeardInTalk = HearingTranscript | ShownSlide | VoiceChanged
+"""What a talk hears: a person's finished line, the slide the deck shows now, or
+a change of the voice heard."""
 
 
 @dataclass(frozen=True, slots=True)
 class DecisionBegan:
-    """A heard line woke the model."""
+    """A heard line woke the model; the answer's span begins."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -236,7 +321,40 @@ class EchoDropped:
     """A heard line repeated the answer just played; it woke nothing and is not kept."""
 
 
-type TalkEvent = DecisionBegan | DecisionStopped | DecisionEnded | EchoDropped
+class HoldEnding(StrEnum):
+    """How a hold on the answer ended: the `ending` code of `hold.ended`."""
+
+    WENT_ON = "went_on"
+    CONTINUED = "continued"
+    FINISHED = "finished"
+    SAID_THEN_CONTINUED = "said_then_continued"
+    STOPPED = "stopped"
+    ANSWERED = "answered"
+    DROPPED = "dropped"
+    CUT = "cut"
+    """The talk or the model's loop ended while the hold stood."""
+
+
+@dataclass(frozen=True, slots=True)
+class HoldBegan:
+    """A person talked over the answer: its sound stops and waits."""
+
+
+@dataclass(frozen=True, slots=True)
+class HoldEnded:
+    """The hold is over; the answer goes on, stops or is replaced as `ending` says."""
+
+    ending: HoldEnding
+
+
+type TalkEvent = (
+    DecisionBegan
+    | DecisionStopped
+    | DecisionEnded
+    | EchoDropped
+    | HoldBegan
+    | HoldEnded
+)
 """What a talk tells its route about the model's decisions, for the log."""
 
 

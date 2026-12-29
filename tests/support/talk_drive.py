@@ -29,7 +29,13 @@ from tests.support.copresenter_hosts import (
 )
 from tests.support.deck_text_support import FakeDeckTexts
 from tests.support.lobby import A_TALK_SOCKET_ADDRESS
-from tests.support.speech_answers import a_completed, a_speech_service
+from tests.support.speech_answers import (
+    a_completed,
+    a_delta,
+    a_lasting,
+    a_speech_service,
+    a_started,
+)
 from tests.support.speech_drive import (
     FIRST_AUDIO,
     ORIGIN,
@@ -56,6 +62,7 @@ TALK: Final = f"{A_TALK_SOCKET_ADDRESS}/copresenter/talk"
 A_LINE: Final = "Hallo zusammen."
 SENTENCES: Final = ("Erster Satz.", "Zweiter Satz.")
 TWO_SENTENCES: Final = " ".join(SENTENCES)
+THE_TALK_OVER: Final = "talk-over"
 
 
 class UnavailableLimiter(RecordingLimiter):
@@ -155,6 +162,19 @@ class Talking:
         self.session.play(
             Say(a_completed(text, language=language, traceparent=traceparent))
         )
+
+    def talks_over(self, item: str = THE_TALK_OVER) -> None:
+        """A person's voice starts and lasts: the item `item`."""
+        self.session.play(Say(a_started(item), a_lasting(item)))
+
+    def says_over(self, text: str, item: str = THE_TALK_OVER) -> None:
+        """The voice of `item` says `text` and ends; with none, it said nothing."""
+        heard = (a_delta(text, item),) if text else ()
+        self.session.play(Say(*heard, a_completed(text, item)))
+
+    def paused(self, sound: object, at_ms: int) -> None:
+        """The browser holds this sound at this place."""
+        self.up({"kind": "paused", "id": sound, "at_ms": at_ms})
 
     def frame(self) -> dict[str, object]:
         """The next frame down."""

@@ -176,8 +176,10 @@ A delegated agent proves a person's flow at a surface; a leak fails the run.
   the refresh holds a session lock on a pinned connection and bumps an epoch in `refresh_owner`,
   which every refresh and removal reads `FOR SHARE`, so a dead-connection holder is refused. The ask
   lease is a tandem slot (one per session) lasting the agent's deadline plus a margin, freed only by
-  its holder's token; a Redis restart can briefly allow a second answer. While Redis cannot answer,
-  all requests but `/health` get a 503; webauth's limiter fails closed.
+  its holder's token; a Redis restart can briefly allow a second answer. A talk-over holds an
+  answer on the talk socket without a timer, so one that outlasts the slot lets a second answer
+  start. While Redis cannot answer, all requests but `/health` get a 503; webauth's limiter fails
+  closed.
 - The speech origin is plain `http` and the gateway's `http` or `https`, both at Service addresses
   inside the cluster; presentator sends the workload token and the person's token over that hop and
   relies on the deployment to keep it there.
