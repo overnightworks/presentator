@@ -270,7 +270,7 @@ def test_an_empty_list_names_no_address_while_two_sources_could_carry_a_deck() -
 
 
 def test_a_source_nobody_has_polled_lists_as_never_fetched() -> None:
-    (row,) = decks_over().catalog.listed_sources()
+    (row,) = decks_over().catalog.listed_sources(viewer=OWNER)
 
     assert (row.state, row.fetched_at) == (SourceState.NEVER_FETCHED, None)
 
@@ -289,7 +289,9 @@ def test_a_successful_newest_run_lists_as_reachable_with_that_runs_stored_instan
         ),
     )
 
-    listed = decks_over(fakes=DecksFakes(source_runs=runs)).catalog.listed_sources()
+    listed = decks_over(fakes=DecksFakes(source_runs=runs)).catalog.listed_sources(
+        viewer=OWNER
+    )
 
     assert listed[0].state is SourceState.REACHABLE
     assert listed[0].fetched_at == NOW - timedelta(minutes=3)
@@ -332,7 +334,9 @@ def test_a_failed_newest_run_lists_as_the_state_of_its_reason(
         ),
     )
 
-    listed = decks_over(fakes=DecksFakes(source_runs=runs)).catalog.listed_sources()
+    listed = decks_over(fakes=DecksFakes(source_runs=runs)).catalog.listed_sources(
+        viewer=OWNER
+    )
 
     assert listed[0].state is state
     assert listed[0].fetched_at == NOW - age
@@ -359,7 +363,9 @@ def test_the_list_reads_the_newest_run_only() -> None:
         ),
     )
 
-    listed = decks_over(fakes=DecksFakes(source_runs=runs)).catalog.listed_sources()
+    listed = decks_over(fakes=DecksFakes(source_runs=runs)).catalog.listed_sources(
+        viewer=OWNER
+    )
 
     assert listed[0].state is SourceState.ERROR
     assert listed[0].fetched_at == NOW - timedelta(minutes=2)

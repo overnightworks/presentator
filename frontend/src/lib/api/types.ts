@@ -690,6 +690,8 @@ export interface components {
             fetched_at: string | null;
             /** Name */
             name: string;
+            /** Owned By Viewer */
+            owned_by_viewer: boolean;
             reason: components["schemas"]["SourceRunFailure"] | null;
             state: components["schemas"]["SourceState"];
             /** Url */
@@ -711,6 +713,8 @@ export interface components {
             hook_url: string;
             /** Name */
             name: string;
+            /** Owned By Viewer */
+            owned_by_viewer: boolean;
             /** Public Key */
             public_key: string | null;
             reason: components["schemas"]["SourceRunFailure"] | null;

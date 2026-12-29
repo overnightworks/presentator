@@ -109,6 +109,7 @@
 							>{source.name}</a
 						>
 						<code class="as-typed">{source.url}</code>
+						{#if !source.owned_by_viewer}<span class="tag">{words['sources.foreign']}</span>{/if}
 						{#if source.reasoned !== null}<span class="reason">{source.reasoned}</span>{/if}
 					</td>
 					<td class="access">{#if source.access !== null}{source.access}{/if}</td>

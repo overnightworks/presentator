@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import type { SourceView, WebhookSecretView } from '../src/lib/api/sources.ts';
-import { expect, test } from './person.ts';
+import { expect, signIn, test } from './person.ts';
 import {
 	endsTheSession,
 	entriesOf,
@@ -15,6 +15,8 @@ import {
 } from './scenario.ts';
 import {
 	ACCESS_TOKEN,
+	aName,
+	anSshAddress,
 	answersWith,
 	givenADeployKey,
 	JSON_ACCEPT,
@@ -68,6 +70,52 @@ const notInThePage = (page: Page, secret: string) =>
 
 test.describe('as an admin', () => {
 	test.use({ person: { role: 'admin', source: OWN_SOURCE } });
+
+	for (const width of [390, 1280]) {
+		test(`SR-14: another member's source says so on its page and in the list at ${width} px`, async ({
+			page,
+			browser,
+			baseURL
+		}, testInfo) => {
+			const words = await wordsOf(page);
+			await page.setViewportSize({ width, height: 900 });
+			const address = anSshAddress(aName(testInfo, 'foreign'));
+			const member = await browser.newContext({ baseURL });
+			await signIn(member, { role: 'user', source: address });
+			await member.close();
+			const theirs = await ownSourceName(page, address);
+			const mine = await ownSourceName(page, OWN_SOURCE);
+			const rowOf = (name: string) =>
+				page.locator('table.sources tbody tr').filter({
+					has: page.getByRole('link', { name, exact: true })
+				});
+
+			await page.goto(SOURCES_LIST);
+
+			await expect(rowOf(theirs)).toContainText(words['sources.foreign']);
+			await expect(rowOf(mine)).not.toContainText(words['sources.foreign']);
+			await expectsNoHorizontalScroll(page);
+			await page.screenshot({
+				path: testInfo.outputPath(`sources-foreign-${width}.png`),
+				fullPage: true
+			});
+
+			await page.goto(sourceAddress(theirs));
+
+			await expect(page.getByText(words['source.foreign'])).toBeVisible();
+			await expect(page.getByRole('heading', { name: words['source.decks'] })).toHaveCount(0);
+			await expectsNoHorizontalScroll(page);
+			await page.screenshot({
+				path: testInfo.outputPath(`source-foreign-${width}.png`),
+				fullPage: true
+			});
+
+			await page.goto(sourceAddress(mine));
+
+			await expect(page.getByRole('heading', { level: 1 })).toHaveText(mine);
+			await expect(page.getByText(words['source.foreign'])).toHaveCount(0);
+		});
+	}
 
 	// Cells 1 and 2: the two kinds of source at both widths and both schemes.
 	const kinds = ['https', 'ssh'] as const;
@@ -246,13 +294,17 @@ test.describe('as an admin', () => {
 			}
 		});
 
-		test('chips link to the deck page by client navigation and Back returns', async ({ page }) => {
+		test('SR-14: an own source with decks carries no foreign sentence, and its chips link to the deck page by client navigation and Back returns', async ({
+			page
+		}) => {
+			const words = await wordsOf(page);
 			const name = await ownSourceName(page, OWN_SOURCE);
 			await page.goto(sourceAddress(name));
 			await page.evaluate(() => Object.assign(window, { stillTheSameDocument: true }));
 			const chips = page.locator('.chips .chip');
 			await expect(chips).toHaveCount(1);
 			await expect(chips).toContainText('A deck of this source');
+			await expect(page.getByText(words['source.foreign'])).toHaveCount(0);
 
 			await chips.click();
 

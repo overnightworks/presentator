@@ -216,6 +216,10 @@ class Source:
     # empty means the top of the repository.
     folder: str = ""
 
+    def is_owned_by(self, viewer: str) -> bool:
+        """Whether the account owns this source."""
+        return self.owner_id == viewer
+
     def deck_path(self, name: str) -> str:
         """Where the deck folder of that name stands in the repository."""
         return f"{self.folder}/{name}" if self.folder else name
@@ -656,6 +660,7 @@ class ListedSource:
     state: SourceState
     reason: SourceRunFailure | None
     fetched_at: datetime | None
+    owned_by_viewer: bool
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -703,6 +708,7 @@ class SourcePage:
     reason: SourceRunFailure | None
     fetched_at: datetime | None
     public_key: str | None
+    owned_by_viewer: bool
     runs: tuple[ShownSourceRun, ...]
     decks: tuple[SourceDeck, ...]
 

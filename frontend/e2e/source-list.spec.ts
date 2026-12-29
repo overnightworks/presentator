@@ -41,6 +41,7 @@ const aSummary = (name: string, overrides: Partial<SourceSummary> = {}): SourceS
 	state: 'reachable',
 	reason: null,
 	fetched_at: minutesAgo(3),
+	owned_by_viewer: true,
 	...overrides
 });
 

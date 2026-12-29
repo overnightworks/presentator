@@ -185,6 +185,9 @@
 		>{source.fetched_at === null ? '—' : ageInWords(source.fetched_at, Date.now(), tag)}</span
 	>
 </div>
+{#if !source.owned_by_viewer}
+	<p class="muted">{words['source.foreign']}</p>
+{/if}
 <div class="actions" data-testid="fetch-now">
 	<ActionButton
 		variant="secondary"

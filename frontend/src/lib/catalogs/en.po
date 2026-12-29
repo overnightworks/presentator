@@ -253,6 +253,10 @@ msgctxt "sources.requestFailed"
 msgid "Die Anfrage ist fehlgeschlagen. Versuch es noch einmal."
 msgstr "The request failed. Try again."
 
+msgctxt "sources.foreign"
+msgid "Nicht deine Quelle"
+msgstr "Not your source"
+
 msgctxt "sources.add"
 msgid "Quelle hinzufügen"
 msgstr "Add source"
@@ -276,6 +280,10 @@ msgstr "← Sources"
 msgctxt "source.folder"
 msgid "Ordner"
 msgstr "Folder"
+
+msgctxt "source.foreign"
+msgid "Gehört einem anderen Mitglied. Die Vorträge siehst du deshalb nicht."
+msgstr "Belongs to another member, so its decks are not shown to you."
 
 msgctxt "source.columnFetched"
 msgid "Abgerufen"

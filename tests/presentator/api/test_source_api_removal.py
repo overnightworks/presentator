@@ -134,7 +134,7 @@ def stocked() -> Stocked:
 
 def assert_rows_stand(shelf: Stocked) -> None:
     """Both sources, their decks and runs are all still there."""
-    assert {each.name for each in shelf.decks.catalog.listed_sources()} == {
+    assert {each.name for each in shelf.decks.catalog.listed_sources(viewer=ADMIN)} == {
         shelf.going.name,
         shelf.staying.name,
     }
@@ -153,7 +153,7 @@ def assert_nothing_removed(shelf: Stocked) -> None:
 
 def assert_removed_exactly(shelf: Stocked, runs_before: frozenset[str]) -> None:
     """The going source is gone from rows and disk; the staying one is whole."""
-    assert [each.name for each in shelf.decks.catalog.listed_sources()] == [
+    assert [each.name for each in shelf.decks.catalog.listed_sources(viewer=ADMIN)] == [
         shelf.staying.name
     ]
     assert shelf.store.for_source(shelf.going.id) == ()
