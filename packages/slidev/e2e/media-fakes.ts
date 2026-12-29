@@ -22,8 +22,9 @@ export type Fakes = {
   microphone: 'ready' | 'pending' | 'denied'
   worklet: 'ready' | 'failing'
   playback: 'resolve' | 'pending' | 'rejected' | 'on-cue'
-  // Whether the browser lets the page create an AudioContext from now on.
-  audioContext: 'ready' | 'refused'
+  // Whether the browser lets the page create an AudioContext from now on, and
+  // whether one created `blocked` may start.
+  audioContext: 'ready' | 'refused' | 'blocked'
   // The sources started and not stopped; one sounds while its context runs.
   played: { onended: (() => void) | null, context: { state: string } }[]
   // How many sources were ever started.
@@ -139,6 +140,7 @@ function installAudioContext() {
   class FakeContext {
     constructor() {
       if (fakes.audioContext === 'refused') throw new DOMException('no audio output', 'NotSupportedError')
+      if (fakes.audioContext === 'blocked') void this.suspend()
     }
     state = 'running'
     sampleRate = 48000
@@ -155,6 +157,7 @@ function installAudioContext() {
       return Promise.resolve()
     }
     resume() {
+      if (fakes.audioContext === 'blocked') return Promise.reject(new DOMException('may not start', 'NotAllowedError'))
       if (this.suspendedAt !== null) this.suspendedMilliseconds += performance.now() - this.suspendedAt
       this.suspendedAt = null
       this.state = 'running'

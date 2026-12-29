@@ -370,7 +370,7 @@ describe('the room notice', () => {
 
   it.each([
     ['cannot start', 'pending'],
-    ['is refused by the player', 'rejected'],
+    ['cannot be decoded', 'rejected'],
   ] as const)('CP-9: shows the band and then the listening pill, never the answering pill, while the first answer %s', async (_situation, playback) => {
     await inRoom(async ({ presenter, projector }) => {
       await setFakes(presenter, { playback })
@@ -386,9 +386,10 @@ describe('the room notice', () => {
   })
 
   it.each([
-    ['whose play is refused', { playback: 'rejected' }],
-    ['the browser gives no audio output for', { audioContext: 'refused' }],
-  ] as [string, Parameters<typeof setFakes>[1]][])('CP-7: shows No speech, never the answering pill, and reports the sound failed for a later answer %s, then answers the next line', async (_situation, fakes) => {
+    ['that cannot be decoded', { playback: 'rejected' }, 'failed'],
+    ['the browser gives no audio output for', { audioContext: 'refused' }, 'failed'],
+    ['the browser does not let play', { audioContext: 'blocked' }, 'refused'],
+  ] as [string, Parameters<typeof setFakes>[1], 'failed' | 'refused'][])('CP-7: shows No speech, never the answering pill, and reports how the sound ended for a later answer %s, then answers the next line', async (_situation, fakes, end) => {
     state.heardOnConnect = false
     await inRoom(async ({ presenter, projector }) => {
       await switchOn(presenter)
@@ -398,7 +399,7 @@ describe('the room notice', () => {
       const marks = [await markTimeline(presenter), await markTimeline(projector)]
       answer('Another question about the handoff')
       await presenter.getByText(wordsEn['controls.noSpeech'], { exact: true }).waitFor({ state: 'visible' })
-      await expect.poll(() => sentUp('played')).toEqual([{ kind: 'played', id: 1, end: 'failed' }])
+      await expect.poll(() => sentUp('played')).toEqual([{ kind: 'played', id: 1, end }])
       await advanceClock(projector.context(), 1_500)
       expect(new Set(await phasesSince(projector, marks[1]!))).toEqual(new Set())
       expect(new Set(await phasesSince(presenter, marks[0]!))).toEqual(new Set())
