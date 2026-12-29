@@ -13,14 +13,21 @@ from logline.testing import captured
 from speech_client import wire
 from speech_client.testing import Say
 
+from presentator.api.copresenter_talk_frames import (
+    DownFrame,
+    PausedFrame,
+    PauseFrame,
+    PlayedFrame,
+    ResumeFrame,
+    ShownFrame,
+    SlideFrame,
+    SoundEnd,
+    StopFrame,
+    read_up_frame,
+)
 from presentator.api.copresenter_talk_sounds import (
     PAUSE_REPORT_BOUND_SECONDS,
-    PausedFrame,
-    PlayedFrame,
-    ShownFrame,
-    SoundEnd,
     TalkSounds,
-    read_up_frame,
 )
 from presentator.contracts.copresenter import (
     SoundHeld,
@@ -305,7 +312,7 @@ _A_SENTENCE: Final = SpokenSentence(
 
 
 def _talk_sounds(
-    frames: list[dict[str, object]] | None = None,
+    frames: list[DownFrame] | None = None,
     *,
     deadline: ManualDeadline | None = None,
     moved: list[int] | None = None,
@@ -346,7 +353,7 @@ async def _cut(*tasks: asyncio.Task[None]) -> None:
 
 def test_a_pause_sends_the_stops_and_takes_the_browsers_place() -> None:
     async def hold() -> None:
-        frames: list[dict[str, object]] = []
+        frames: list[DownFrame] = []
         browser = _talk_sounds(frames)
         playing = await _playing(browser)
         pausing = await _pausing(browser)
@@ -356,12 +363,9 @@ def test_a_pause_sends_the_stops_and_takes_the_browsers_place() -> None:
         browser.paused(1, 1100)
 
         assert await pausing == SoundHeld(900)
-        assert frames[-1] == {
-            "kind": "pause",
-            "id": 1,
-            "stops_ms": [500, 1200, 2500],
-            "plays_out_from_ms": 1200,
-        }
+        assert frames[-1] == PauseFrame(
+            id=1, stops_ms=(500, 1200, 2500), plays_out_from_ms=1200
+        )
         await _cut(playing)
 
     asyncio.run(hold())
@@ -412,7 +416,7 @@ def test_a_sound_that_ends_while_its_pause_waits_says_how(
 
 def test_a_sound_that_already_ended_is_told_played_out_and_sends_no_pause() -> None:
     async def pause_late() -> None:
-        frames: list[dict[str, object]] = []
+        frames: list[DownFrame] = []
         browser = _talk_sounds(frames)
         playing = await _playing(browser)
         browser.played(1, SoundEnd.ENDED)
@@ -423,7 +427,7 @@ def test_a_sound_that_already_ended_is_told_played_out_and_sends_no_pause() -> N
         browser.resume(from_start=False)
 
         assert (before_it_resumed, after) == (SoundPlayedOut(), SoundPlayedOut())
-        assert [frame["kind"] for frame in frames] == ["audio"]
+        assert [frame.kind for frame in frames] == ["audio"]
 
     asyncio.run(pause_late())
 
@@ -458,7 +462,7 @@ def test_a_browser_that_never_reports_is_waited_for_no_longer_than_the_bound(
 
 def test_a_cut_sound_ends_the_pause_that_waits_for_it() -> None:
     async def cut_while_holding() -> None:
-        frames: list[dict[str, object]] = []
+        frames: list[DownFrame] = []
         browser = _talk_sounds(frames)
         playing = await _playing(browser)
         pausing = await _pausing(browser)
@@ -466,7 +470,7 @@ def test_a_cut_sound_ends_the_pause_that_waits_for_it() -> None:
         await _cut(playing)
 
         assert await pausing is None
-        assert frames[-1] == {"kind": "stop", "id": 1}
+        assert frames[-1] == StopFrame(id=1)
 
     asyncio.run(cut_while_holding())
 
@@ -476,25 +480,25 @@ def test_a_resume_names_the_held_sound_and_where_it_goes_on(
     *, from_start: bool
 ) -> None:
     async def resume() -> None:
-        frames: list[dict[str, object]] = []
+        frames: list[DownFrame] = []
         browser = _talk_sounds(frames)
         playing = await _playing(browser)
 
         browser.resume(from_start=from_start)
 
-        assert frames[-1] == {"kind": "resume", "id": 1, "from_start": from_start}
+        assert frames[-1] == ResumeFrame(id=1, from_start=from_start)
         await _cut(playing)
 
     asyncio.run(resume())
 
 
 def test_a_slide_the_model_moves_to_is_given_to_the_talk_as_it_goes_down() -> None:
-    frames: list[dict[str, object]] = []
+    frames: list[DownFrame] = []
     moved: list[int] = []
 
     _talk_sounds(frames, moved=moved).show_slide(4)
 
-    assert (frames, moved) == ([{"kind": "slide", "number": 4}], [4])
+    assert (frames, moved) == ([SlideFrame(number=4)], [4])
 
 
 @pytest.mark.parametrize(
@@ -538,5 +542,11 @@ def test_an_audio_frame_carries_the_sentence_and_its_sound() -> None:
 
         sound = talk.next_sound()
 
-    assert (sound["id"], sound["text"]) == (1, SENTENCES[0])
-    assert base64.b64decode(cast("str", sound["wav_b64"])).startswith(b"RIFF")
+    wav_b64 = cast("str", sound.pop("wav_b64"))
+    assert sound == {
+        "kind": "audio",
+        "id": 1,
+        "text": SENTENCES[0],
+        "ai_generated": True,
+    }
+    assert base64.b64decode(wav_b64).startswith(b"RIFF")

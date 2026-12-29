@@ -1,4 +1,4 @@
-"""The talk socket's sounds, and the frames about them.
+"""The talk socket's sounds, and what it does with them.
 
 A sound goes down with an id, and the browser reports how it ended; it also says
 which slide its deck shows. While a person talks over an answer the server holds
@@ -11,109 +11,34 @@ from __future__ import annotations
 import asyncio
 from base64 import b64encode
 from dataclasses import dataclass
-from enum import StrEnum
 from itertools import pairwise
-from typing import TYPE_CHECKING, Annotated, Final, Literal
-
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError
+from typing import TYPE_CHECKING, Final
 
 from presentator.api.copresenter import finish_tasks
+from presentator.api.copresenter_talk_frames import (
+    AudioFrame,
+    PauseFrame,
+    ResumeFrame,
+    SlideFrame,
+    SoundEnd,
+    StopFrame,
+)
 from presentator.contracts.copresenter import (
     SoundHeld,
     SoundPlayedOut,
     SoundRefusedError,
-    UnreadableTalkMessageError,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Callable
 
     from presentator.api.copresenter import Delay
+    from presentator.api.copresenter_talk_frames import DownFrame
     from presentator.contracts.copresenter import SoundPause, SpokenSentence
 
 # How long past the latest moment a held sound may still stop the server waits
 # for the browser's place.
 PAUSE_REPORT_BOUND_SECONDS: Final = 1.0
-
-
-class SoundEnd(StrEnum):
-    """How the browser reports a sound it was sent."""
-
-    ENDED = "ended"
-    REFUSED = "refused"
-    FAILED = "failed"
-
-
-class PlayedFrame(BaseModel, extra="forbid", strict=True):
-    """The browser says how a sound it was sent ended."""
-
-    kind: Literal["played"]
-    id: int
-    end: SoundEnd
-
-
-class PausedFrame(BaseModel, extra="forbid", strict=True):
-    """The browser holds the sound `id` at `at_ms`, the part of it that played."""
-
-    kind: Literal["paused"]
-    id: int
-    at_ms: int = Field(ge=0)
-
-
-class ShownFrame(BaseModel, extra="forbid", strict=True):
-    """The browser says which slide its deck shows."""
-
-    kind: Literal["shown"]
-    slide: int = Field(ge=1)
-
-
-class PauseFrame(BaseModel, extra="forbid", frozen=True):
-    """Down: hold the sound `id`, so that it can go on or be stopped.
-
-    The browser keeps these rules:
-
-    - A sound that has not started is held at once and reported at `at_ms` 0.
-      This wins over playing out.
-    - Else, if the place it plays when the pause arrives is `plays_out_from_ms`
-      or later, the sound plays to its end and is reported `played`; null means
-      it never does.
-    - Else it stops at the first of `stops_ms` after the place it plays, or at
-      once when there is none, and reports `paused` with the place it holds.
-    - While a sound is held it sends no `played`. After a `stop` of a held
-      sound, its player is resumed before the next sound plays.
-    """
-
-    kind: Literal["pause"] = "pause"
-    id: int
-    stops_ms: tuple[int, ...]
-    plays_out_from_ms: int | None
-
-
-class ResumeFrame(BaseModel, extra="forbid", frozen=True):
-    """Down: go on with the held sound `id`, faded back in.
-
-    It goes on from where it is held, or from the sound's start when
-    `from_start`, since no word of it was heard.
-    """
-
-    kind: Literal["resume"] = "resume"
-    id: int
-    from_start: bool
-
-
-type _UpFrames = PlayedFrame | PausedFrame | ShownFrame
-
-_UpFrame: Final[TypeAdapter[_UpFrames]] = TypeAdapter(
-    Annotated[_UpFrames, Field(discriminator="kind")], config={"strict": True}
-)
-
-
-def read_up_frame(text: str) -> _UpFrames:
-    """The browser's message as a frame; anything else is an unreadable message."""
-    try:
-        return _UpFrame.validate_json(text)
-    except ValidationError:
-        raise UnreadableTalkMessageError from None
 
 
 @dataclass(slots=True)
@@ -132,7 +57,7 @@ class TalkSounds:
 
     def __init__(
         self,
-        send: Callable[[dict[str, object]], None],
+        send: Callable[[DownFrame], None],
         first_output: Callable[[], None],
         *,
         delay: Delay,
@@ -157,18 +82,16 @@ class TalkSounds:
         self._playing = sound
         self._first_output()
         self._send(
-            {
-                "kind": "audio",
-                "id": sound.id,
-                "text": sentence.text,
-                "wav_b64": b64encode(sentence.sound.wav).decode("ascii"),
-                "ai_generated": True,
-            }
+            AudioFrame(
+                id=sound.id,
+                text=sentence.text,
+                wav_b64=b64encode(sentence.sound.wav).decode("ascii"),
+            )
         )
         try:
             end = await sound.ended
         except asyncio.CancelledError:
-            self._send({"kind": "stop", "id": sound.id})
+            self._send(StopFrame(id=sound.id))
             raise
         finally:
             self._playing = None
@@ -188,7 +111,7 @@ class TalkSounds:
         self._send(
             PauseFrame(
                 id=sound.id, stops_ms=stops_ms, plays_out_from_ms=plays_out_from_ms
-            ).model_dump(mode="json")
+            )
         )
         due_ms = _latest_due_ms(sound.length_ms, stops_ms, plays_out_from_ms)
         bound = asyncio.ensure_future(
@@ -209,8 +132,7 @@ class TalkSounds:
         """Send the resume of the held sound; one that ended stays ended."""
         sound = self._playing
         if sound is not None and not sound.ended.done():
-            frame = ResumeFrame(id=sound.id, from_start=from_start)
-            self._send(frame.model_dump(mode="json"))
+            self._send(ResumeFrame(id=sound.id, from_start=from_start))
 
     def show_slide(self, number: int) -> None:
         """Send the slide the model moved the deck to, and tell the talk of it.
@@ -218,7 +140,7 @@ class TalkSounds:
         The talk hears the move without waiting for the browser to show it, so
         the next decision does not move the deck again for the same wish.
         """
-        self._send({"kind": "slide", "number": number})
+        self._send(SlideFrame(number=number))
         self._moved(number)
 
     def played(self, sound: int, end: SoundEnd) -> None:

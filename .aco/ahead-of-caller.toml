@@ -11,4 +11,9 @@ reason = "Serves /copresenter/talk, which row 6 of #1392 makes the overlay call.
 [[code]]
 path = "src/presentator/api/copresenter_talk_sounds.py"
 item = "#1392"
-reason = "Holds the sounds and frames of /copresenter/talk, which row 6 of #1392 makes the overlay call."
+reason = "Holds the sounds of /copresenter/talk, which row 6 of #1392 makes the overlay call."
+
+[[code]]
+path = "src/presentator/api/copresenter_talk_frames.py"
+item = "#1392"
+reason = "Holds the frames of /copresenter/talk, which row 6 of #1392 makes the overlay call."
