@@ -41,14 +41,14 @@ RUNTIME_PLACED_PARENT = "0"
 PROCESS_LIMITS_FILE = "proc/self/limits"
 PROCESS_LIMIT_ROW = "Max processes"
 GROUP_AND_OTHERS_WRITE = stat.S_IWGRP | stat.S_IWOTH
-DOCKER_SOCKETS = ("/run/docker.sock", "/var/run/docker.sock")
+DOCKER_SOCKETS = ("run/docker.sock", "var/run/docker.sock")
 CONTAINERD_SOCKETS = (
-    "/run/containerd/containerd.sock",
-    "/run/k3s/containerd/containerd.sock",
+    "run/containerd/containerd.sock",
+    "run/k3s/containerd/containerd.sock",
 )
-SERVICE_ACCOUNT_DIRECTORY = "/var/run/secrets/kubernetes.io"
+SERVICE_ACCOUNT_DIRECTORY = "var/run/secrets/kubernetes.io"
 EXPOSED_PATHS = (*CONTAINERD_SOCKETS, SERVICE_ACCOUNT_DIRECTORY)
-TERMINATION_LOG = "/dev/termination-log"
+TERMINATION_LOG = "dev/termination-log"
 TERMINATION_LOG_MODE = 0o644
 # The mount roots a pod's kubelet creates, and the mode `mounts` requires of each.
 MOUNT_ROOT_MODES = {
@@ -57,10 +57,11 @@ MOUNT_ROOT_MODES = {
     SHARED_MEMORY_MOUNT: OPEN_DIRECTORY_MODE,
     TERMINATION_LOG: TERMINATION_LOG_MODE,
 }
-MASKED_AREAS = ("/proc", "/sys")
+MASKED_AREAS = ("proc", "sys")
 # Where the pod mounts the Secret that holds the hello key.
-KEY_MOUNT = "/run/secrets/build-worker-key"
-JUDGED_MOUNTS = frozenset({"/", QUEUE_MOUNT, *MOUNT_ROOT_MODES})
+KEY_MOUNT = "run/secrets/build-worker-key"
+# The empty name is the root mount.
+JUDGED_MOUNTS = frozenset({"", QUEUE_MOUNT, *MOUNT_ROOT_MODES})
 TOOLCHAIN_PROJECT = "app/slidev"
 SLIDEV_BINARY = f"{TOOLCHAIN_PROJECT}/node_modules/.bin/slidev"
 SLIDEV_PACKAGE = f"{TOOLCHAIN_PROJECT}/node_modules/@slidev/cli"
@@ -70,7 +71,7 @@ HEADLESS_SHELL_PATTERN = (
     f"{PLAYWRIGHT_DIRECTORY}/chromium_headless_shell-*/"
     "chrome-headless-shell-linux64/chrome-headless-shell"
 )
-VITE_CACHE_TARGET = f"{WORK_MOUNT}/{VITE_DIRECTORY}"
+VITE_CACHE_TARGET = f"/{WORK_MOUNT}/{VITE_DIRECTORY}"
 # The names the kubelet injects into every container for the `kubernetes` service.
 KUBERNETES_ENVIRONMENT_KEYS = frozenset(
     {
@@ -257,7 +258,8 @@ def _mount_table(mountinfo: str) -> dict[str, tuple[str, frozenset[str]]]:
     for line in mountinfo.splitlines():
         head, _, tail = line.partition(" - ")
         fields = head.split()
-        table[fields[4]] = (tail.split()[0], frozenset(fields[5].split(",")))
+        mount = fields[4].removeprefix("/")
+        table[mount] = (tail.split()[0], frozenset(fields[5].split(",")))
     return table
 
 
@@ -518,7 +520,7 @@ def lstat_if_present(path: Path) -> os.stat_result | None:
 
 
 def _any_present(root: Path, paths: tuple[str, ...]) -> bool:
-    return any(lstat_if_present(root / path.lstrip("/")) is not None for path in paths)
+    return any(lstat_if_present(root / path) is not None for path in paths)
 
 
 def _root_facts(status: os.stat_result) -> RootFacts:
@@ -528,7 +530,7 @@ def _root_facts(status: os.stat_result) -> RootFacts:
 def _read_mounts(root: Path) -> Mounts:
     mountinfo = (root / "proc/self/mountinfo").read_text()
     table_statuses = {
-        mount: lstat_if_present(root / mount.lstrip("/")) for mount in MOUNT_ROOT_MODES
+        mount: lstat_if_present(root / mount) for mount in MOUNT_ROOT_MODES
     }
     return Mounts(
         root_read_only=bool(os.statvfs(root).f_flag & os.ST_RDONLY),
@@ -540,7 +542,7 @@ def _read_mounts(root: Path) -> Mounts:
             if status is not None
         },
         other_roots={
-            mount: _root_facts(os.lstat(root / mount.lstrip("/")))
+            mount: _root_facts(os.lstat(root / mount))
             for mount in _mount_table(mountinfo).keys() - JUDGED_MOUNTS
         },
         exposed_path_present=_any_present(root, EXPOSED_PATHS),

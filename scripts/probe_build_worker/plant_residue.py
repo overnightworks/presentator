@@ -87,7 +87,7 @@ def leave_a_sleeping_child(identity: tuple[int, int]) -> None:
 
 def closed_directory() -> None:
     """A directory holding a file, closed to everyone."""
-    closed = Path(TEMPORARY_MOUNT) / "closed"
+    closed = Path("/") / TEMPORARY_MOUNT / "closed"
     closed.mkdir()
     (closed / "file").write_text("residue")
     closed.chmod(0)
@@ -112,13 +112,15 @@ def plant(residue: str, identity: tuple[int, int]) -> None:
         case "process":
             leave_a_sleeping_child(identity)
         case "work-entry":
-            (Path(WORK_MOUNT) / DECK_DIRECTORY).mkdir()
+            (Path("/") / WORK_MOUNT / DECK_DIRECTORY).mkdir()
         case "closed-directory":
             as_build_user(identity, closed_directory)
         case "shared-memory-file":
             as_build_user(
                 identity,
-                lambda: (Path(SHARED_MEMORY_MOUNT) / "residue").write_text("residue"),
+                lambda: (Path("/") / SHARED_MEMORY_MOUNT / "residue").write_text(
+                    "residue"
+                ),
             )
         case "message-queue":
             as_build_user(identity, message_queue)

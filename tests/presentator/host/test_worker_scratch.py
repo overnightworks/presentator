@@ -38,7 +38,7 @@ SYSV_OBJECT_ROWS = {
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     for mount in (WORK_MOUNT, TEMPORARY_MOUNT, SHARED_MEMORY_MOUNT, QUEUE_MOUNT):
-        (tmp_path / mount.lstrip("/")).mkdir(parents=True)
+        (tmp_path / mount).mkdir(parents=True)
     for table, header in SYSV_HEADERS.items():
         path = tmp_path / "proc/sysvipc" / table
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -58,7 +58,7 @@ def test_an_empty_tree_is_empty(root: Path) -> None:
     "mount", [WORK_MOUNT, TEMPORARY_MOUNT, SHARED_MEMORY_MOUNT, QUEUE_MOUNT]
 )
 def test_a_dotfile_in_any_root_is_not_empty(root: Path, mount: str) -> None:
-    (root / mount.lstrip("/") / ".residue").touch()
+    (root / mount / ".residue").touch()
 
     assert not scratch_empty(read_scratch(root))
 
@@ -66,7 +66,7 @@ def test_a_dotfile_in_any_root_is_not_empty(root: Path, mount: str) -> None:
 def test_a_closed_directory_is_refused_by_its_name_without_opening_it(
     root: Path,
 ) -> None:
-    closed = root / TEMPORARY_MOUNT.lstrip("/") / "closed"
+    closed = root / TEMPORARY_MOUNT / "closed"
     closed.mkdir()
     (closed / "file").write_text("residue")
     closed.chmod(0)
@@ -130,7 +130,7 @@ def test_a_missing_table_fails_the_read(root: Path) -> None:
 
 
 def test_a_missing_root_fails_the_read(root: Path) -> None:
-    (root / QUEUE_MOUNT.lstrip("/")).rmdir()
+    (root / QUEUE_MOUNT).rmdir()
 
     with pytest.raises(OSError, match="mqueue"):
         read_scratch(root)

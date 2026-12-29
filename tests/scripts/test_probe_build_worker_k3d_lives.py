@@ -198,7 +198,9 @@ def test_a_wrong_predicate_fails_the_cell_and_requests_the_events_and_the_twin_p
     assert "cell 7" in output.out
     assert world.issued("kubectl", "get", "events") != []
     twin = world.applied("Pod")[0]
-    assert "/proc/self/mountinfo" in twin["spec"]["containers"][0]["command"][-1]
+    script = twin["spec"]["containers"][0]["command"][-1]
+    assert "/proc/self/mountinfo" in script
+    assert " /run/secrets/build-worker-key\n" in script
     assert "initContainers" not in twin["spec"]
 
 

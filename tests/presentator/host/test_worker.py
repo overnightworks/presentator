@@ -130,7 +130,7 @@ FAILURES = {
         Predicate.MOUNTS,
     ),
     "dev shm missing": (
-        with_mountinfo(SHARED_MEMORY_MOUNT, "/dev/other"),
+        with_mountinfo(SHARED_MEMORY_MOUNT, "dev/other"),
         Predicate.MOUNTS,
     ),
     "docker socket present": (
@@ -176,7 +176,7 @@ FAILURES = {
         Predicate.SCRATCH,
     ),
     "message queue directory missing": (
-        with_mountinfo(QUEUE_MOUNT, "/dev/other"),
+        with_mountinfo(QUEUE_MOUNT, "dev/other"),
         Predicate.MOUNTS,
     ),
     "message queue directory not an mqueue": (
@@ -619,9 +619,9 @@ def test_a_process_with_no_parent_in_the_container_leaves_the_worker_alone(
     assert snapshot.descendants == 0
 
 
-@pytest.fixture(params=["/run/docker.sock", "/var/run/docker.sock"])
+@pytest.fixture(params=["run/docker.sock", "var/run/docker.sock"])
 def socket_path(request: pytest.FixtureRequest, sealed_root: Path) -> Path:
-    path = sealed_root / request.param.lstrip("/")
+    path = sealed_root / request.param
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 
