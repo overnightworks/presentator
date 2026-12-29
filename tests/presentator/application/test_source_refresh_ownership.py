@@ -57,7 +57,7 @@ def test_a_source_polled_within_the_interval_is_left_to_the_next_refresh() -> No
     decks.refresh.refresh()
 
     assert runs_inside_the_interval == 1
-    assert len(fakes.source_runs.recent(SOURCE.id)) == 2  # noqa: PLR2004 - two polls
+    assert len(fakes.source_runs.recent(SOURCE.id)) == 2
 
 
 def test_a_source_polled_within_the_interval_is_still_fetched_by_name() -> None:
@@ -69,7 +69,7 @@ def test_a_source_polled_within_the_interval_is_still_fetched_by_name() -> None:
 
     assert fetched is not None
     assert fetched.run is not None
-    assert len(fakes.source_runs.recent(SOURCE.id)) == 2  # noqa: PLR2004 - two polls
+    assert len(fakes.source_runs.recent(SOURCE.id)) == 2
 
 
 def test_a_removal_that_waits_past_its_bound_for_the_refresh_deletes_nothing() -> None:

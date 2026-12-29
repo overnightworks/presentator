@@ -34,7 +34,7 @@ from tests.support.sign_in_support import (
 
 ANSWER_PREFIX: Final = "issuer-answer "
 # Names the refresh token the issuer hands every sign-in, so a session can renew.
-REFRESH_TOKEN_VARIABLE: Final = "PRESENTATOR_TEST_REFRESH_TOKEN"  # noqa: S105 - a variable name
+REFRESH_TOKEN_VARIABLE: Final = "PRESENTATOR_TEST_REFRESH_TOKEN"
 
 
 def directory_name_of(port: str | int) -> str:
@@ -81,7 +81,7 @@ def _answer_the_parent(
 
 
 def _migrations_directory() -> Path:
-    return Path(sys.argv[2]) if len(sys.argv) > 2 else MIGRATIONS_DIRECTORY  # noqa: PLR2004 - the optional second argument
+    return Path(sys.argv[2]) if len(sys.argv) > 2 else MIGRATIONS_DIRECTORY
 
 
 def run() -> None:
