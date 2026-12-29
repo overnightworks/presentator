@@ -450,7 +450,7 @@ _NOBODY: Final = VoiceChanged(text=None)
                 a_completed("Eins.", item="one"),
                 a_completed("Zwei.", item="two"),
             ),
-            [_voice(""), _final("Eins."), _final("Zwei."), _NOBODY],
+            [_voice(""), _final("Eins."), _voice(""), _final("Zwei."), _NOBODY],
             id="short then lasting",
         ),
         pytest.param(

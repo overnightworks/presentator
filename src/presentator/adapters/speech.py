@@ -510,7 +510,10 @@ class _LastingVoice:
 
     Each unfinished item's text is kept, so a voice that has only just lasted
     says what was already heard of it. The voice stands until the last lasting
-    item ends, or until the service reconnects and forgets them.
+    item ends, or until the service reconnects and forgets them. A voice that
+    stands is told again after every item that ends, one that never lasted
+    included: the loop reads that item's line as the end of the one speaker's
+    voice, and would take its next words for a new one.
     """
 
     def __init__(self, tell: Callable[[VoiceChanged], None]) -> None:
@@ -530,8 +533,8 @@ class _LastingVoice:
 
     def ended(self, item_id: str) -> None:
         self._texts.pop(item_id, None)
-        if item_id in self._lasting:
-            del self._lasting[item_id]
+        if self._lasting:
+            self._lasting.pop(item_id, None)
             self._changed()
 
     def forget(self) -> None:

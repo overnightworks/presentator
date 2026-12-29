@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 
     import httpx2
     from agents.backend.fake_gateway import FakeGateway
+    from speech_client import realtime_wire
 
     from tests.support.talk_drive import Talking
 
@@ -460,12 +461,19 @@ def test_a_second_talk_over_is_a_second_hold_in_the_same_answer() -> None:
     assert len(logged.events("answer.ended")) == 1
 
 
-def test_a_voice_still_heard_when_its_line_woke_the_answer_holds_nothing() -> None:
+@pytest.mark.parametrize(
+    "the_waking_voice",
+    [(a_lasting("one"),), ()],
+    ids=["the waking voice lasted", "the waking voice was too short"],
+)
+def test_a_voice_still_heard_when_its_line_woke_the_answer_holds_nothing(
+    the_waking_voice: tuple[realtime_wire.ServerEvent, ...],
+) -> None:
     with captured("test") as logged, a_talk() as talk:
         talk.session.play(
             Say(
                 a_started("one"),
-                a_lasting("one"),
+                *the_waking_voice,
                 a_started("two"),
                 a_lasting("two"),
                 a_completed(A_LINE, "one"),
@@ -475,9 +483,14 @@ def test_a_voice_still_heard_when_its_line_woke_the_answer_holds_nothing() -> No
         talk.session.play(Say(a_delta("Und noch", "two")))
         talk.until("heard")
         talk.played(first["id"])
-        kinds = [frame["kind"] for frame in talk.until("audio")]
+        # A held answer sends no next sound, so the pause ends the wait too.
+        moved = next(
+            frame["kind"]
+            for frame in _frames_of(talk)
+            if frame["kind"] in {"pause", "audio"}
+        )
 
-    assert "pause" not in kinds
+    assert moved == "audio"
     assert _holds(logged) == []
 
 
@@ -583,7 +596,9 @@ def test_a_loop_that_fails_under_a_hold_writes_its_line_as_cut(
         _words_heard(talk)
         talk.paused(first["id"], 1)
         closed_with = talk.until_closed()
+        talk.until_freed()
 
+        assert talk.instance.limiter.freed == [talk.session_id]
     assert closed_with == _INTERNAL_ERROR
     assert _holds(logged) == [("cut", _A_TRACE)]
     (answer,) = logged.events("answer.ended")
