@@ -280,7 +280,6 @@ def a_talk(
     limiter: Callable[[], RecordingLimiter] = SignalledLimiter,
     arrange: Callable[[Hosts], None] = nothing_happens,
     hearing_fails_on_line: int | None = None,
-    hearing_seconds: tuple[float, float] | None = None,
 ) -> Generator[Talking]:
     """A signed-in person's open talk about a deck, the service connected.
 
@@ -293,7 +292,6 @@ def a_talk(
         limiter=limiter,
         arrange=arrange,
         hearing_fails_on_line=hearing_fails_on_line,
-        hearing_seconds=hearing_seconds,
     )
     with (
         a_speech_instance(scenario) as instance,

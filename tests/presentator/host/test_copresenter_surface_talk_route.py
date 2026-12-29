@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from functools import partial
 from operator import itemgetter
@@ -88,9 +89,6 @@ _SECOND_SENTENCE_READ: Final = 4
 _SIGN_IN_AGAIN: Final = {"reason": "sign-in-again"}
 _SESSION_ENDED: Final = {"reason": "session-ended"}
 _OUTAGE: Final[dict[str, str]] = {}
-# An opening bound that passes while a slow browser still takes one frame.
-_OPENING_SECONDS: Final = 1.0
-_SLOW_BROWSER_SECONDS: Final = 1.5
 # The `outcome` and `reason` of the `answer.ended` line of each of these.
 _LOGGED_SIGN_IN_AGAIN: Final = ("refused", "sign_in_again")
 _LOGGED_SESSION_ENDED: Final = ("refused", "session_ended")
@@ -588,11 +586,9 @@ def test_a_stopping_pod_closes_a_talk_with_1012_at_open() -> None:
 
 def _read_at_the_opening(
     act: Callable[[Hosts], None],
-    *,
-    hearing_seconds: tuple[float, float] | None = None,
 ) -> tuple[list[dict[str, object]], int]:
     """What a talk gets whose first token read comes after `act`."""
-    scenario = SpeechScenario(arrange=act, hearing_seconds=hearing_seconds)
+    scenario = SpeechScenario(arrange=act)
     with a_speech_instance(scenario) as instance:
         url = f"{TALK}?deck={A_DECK}&language=de"
         heard = hear_and_record(instance, url=url, audio=())
@@ -601,11 +597,9 @@ def _read_at_the_opening(
 
 def _read_at_a_reopening(
     act: Callable[[Hosts], None],
-    *,
-    hearing_seconds: tuple[float, float] | None = None,
 ) -> tuple[list[dict[str, object]], int]:
     """What an open talk gets whose drained hearing reads tokens again after `act`."""
-    with a_talk(hearing_seconds=hearing_seconds) as talk:
+    with a_talk() as talk:
         act(talk.instance.hosts)
         talk.session.play(Close(wire.DRAIN_CLOSE_CODE))
         return talk.frames_until_closed()
@@ -659,27 +653,32 @@ def test_a_talk_whose_hearing_tokens_cannot_be_read_names_only_a_refused_sign_in
     assert read(act) == (sent, closed_with)
 
 
-@pytest.fixture
-def a_slow_browser(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The browser takes each frame only after the shortened opening bound passed."""
-    send_json = WebSocket.send_json
-
-    async def late(socket: WebSocket, data: object) -> None:
-        await anyio.sleep(_SLOW_BROWSER_SECONDS)
-        await send_json(socket, data)
-
-    monkeypatch.setattr(WebSocket, "send_json", late)
-
-
-@pytest.mark.usefixtures("a_slow_browser")
-@_AT_EACH_READ
+@pytest.mark.parametrize(
+    ("read", "opening_lines"),
+    [
+        pytest.param(_read_at_the_opening, 0, id="first-read"),
+        # The first opening's line, then the refused one's, written before the close.
+        pytest.param(_read_at_a_reopening, 2, id="reopening"),
+    ],
+)
 def test_a_slow_browser_gets_one_sign_in_again_before_the_close(
     read: Callable[..., tuple[list[dict[str, object]], int]],
+    opening_lines: int,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    got = read(
-        the_refresh_token_is_revoked,
-        hearing_seconds=(THREAD_WAIT_SECONDS, _OPENING_SECONDS),
-    )
+    """The browser takes the frame only once the talk can do nothing without it."""
+    send_json = WebSocket.send_json
+
+    with captured("test") as logged:
+
+        async def late(socket: WebSocket, data: object) -> None:
+            async with asyncio.timeout(THREAD_WAIT_SECONDS):
+                await logged.await_for("hearing_opening.ended", count=opening_lines)
+            await anyio.wait_all_tasks_blocked()
+            await send_json(socket, data)
+
+        monkeypatch.setattr(WebSocket, "send_json", late)
+        got = read(the_refresh_token_is_revoked)
 
     assert got == ([_error(_SIGN_IN_AGAIN)], HopClose.SERVICE_FAILED)
 
