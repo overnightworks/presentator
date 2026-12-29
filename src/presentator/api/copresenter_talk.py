@@ -12,6 +12,7 @@ import contextvars
 import logging
 from collections import deque
 from contextlib import suppress
+from copy import replace
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final, assert_never, cast
@@ -19,6 +20,7 @@ from typing import TYPE_CHECKING, Final, assert_never, cast
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from logline import StepTimer
 from starlette.concurrency import run_in_threadpool
+from starlette.websockets import WebSocketState
 
 from presentator.api.copresenter import (
     POLICY_VIOLATION,
@@ -58,15 +60,20 @@ from presentator.contracts.copresenter import (
     TalkEvent,
     UnreadableTalkMessageError,
     VoiceChanged,
+    stop_reason_of,
 )
 from presentator.contracts.words import Language
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable, Callable, Mapping
 
     from presentator.api.copresenter import Admission, CoPresenterSurface, SignedIn
     from presentator.api.copresenter_talk_frames import DownFrame
-    from presentator.contracts.copresenter import AskedDeck, SpeechTokenSource
+    from presentator.contracts.copresenter import (
+        AskedDeck,
+        CoPresenterUnavailableError,
+        SpeechTokenSource,
+    )
 
 _log = logging.getLogger(__name__)
 _TALK_PATH: Final = "/copresenter/talk"
@@ -93,6 +100,38 @@ class _DownFrames:
             with suppress(WebSocketDisconnect, RuntimeError):
                 await self._socket.send_json(frame)
             self._queue.task_done()
+
+
+class _TalkBrowser:
+    """The browser's socket as the talk's hearing reads and closes it.
+
+    A refused sign-in's frame is on the wire before the close; an outage and an
+    ended session send none.
+    """
+
+    def __init__(self, socket: WebSocket, down: _DownFrames) -> None:
+        self._socket = socket
+        self._down = down
+        self._refused = False
+
+    async def receive(self) -> Mapping[str, object]:
+        return await self._socket.receive()
+
+    def token_read_failed(self, unavailable: CoPresenterUnavailableError) -> None:
+        """Queue a refused sign-in's frame; the close waits for it, not the read."""
+        reason = stop_reason_of(unavailable)
+        if reason is AnswerStopReason.SIGN_IN_AGAIN:
+            self._down.send(ErrorFrame(reason=reason))
+            self._refused = True
+
+    async def close(self, code: int) -> None:
+        if self._refused:
+            await self._down.drained()
+            # A send that found the browser gone has closed the socket already, and
+            # a second close would raise as a fault rather than as a leave.
+            if self._socket.application_state is WebSocketState.DISCONNECTED:
+                return
+        await self._socket.close(code)
 
 
 class _TalkHearing:
@@ -352,9 +391,12 @@ def _talk_route(
         if asked is None:
             await socket.close(code=POLICY_VIOLATION)
             return
+        down = _DownFrames(socket)
         await _talk_lease(
             _Talk(
                 socket=socket,
+                down=down,
+                browser=_TalkBrowser(socket, down),
                 asked=asked,
                 connection=connection,
                 language=language,
@@ -372,6 +414,8 @@ class _Talk:
     """A talk that passed admission: its socket, deck, person and languages."""
 
     socket: WebSocket
+    down: _DownFrames
+    browser: _TalkBrowser
     asked: AskedDeck
     connection: SignedIn
     language: str
@@ -395,13 +439,21 @@ async def _talk_lease(
             session_watch=session_watch,
         )
 
-    await serve_hearing(
-        talk.socket,
-        session_id=talk.connection.session_id,
-        use=surface.use,
-        guard=guard,
-        serve=talking,
-    )
+    sender = asyncio.create_task(talk.down.send_all())
+    try:
+        await serve_hearing(
+            talk.socket,
+            session_id=talk.connection.session_id,
+            use=replace(
+                surface.use,
+                token_read_failed=talk.browser.token_read_failed,
+                refused_on=talk.browser,
+            ),
+            guard=guard,
+            serve=talking,
+        )
+    finally:
+        await finish_tasks((sender,))
 
 
 def _heard_by(
@@ -461,18 +513,17 @@ async def _talking(
 ) -> None:
     """Hear and answer until the talk ends; a session end or pod stop, in order."""
     socket = talk.socket
-    down = _DownFrames(socket)
+    down = talk.down
     hearing = _TalkHearing()
     decisions = _Decisions(down)
     browser = TalkSounds(
         down.send, decisions.first_output, delay=surface.delay, moved=hearing.show
     )
     ended = asyncio.Event()
-    sender = asyncio.create_task(down.send_all())
     relay = _relay_task(
         surface,
         Hearing(
-            browser=socket,
+            browser=talk.browser,
             language=talk.language,
             tokens=tokens,
             ended=ended,
@@ -505,7 +556,7 @@ async def _talking(
             else:
                 await _drain_ended(socket, talking, relay, decisions, down=down)
         finally:
-            await finish_tasks((talking, relay, sender, drain))
+            await finish_tasks((talking, relay, drain))
             # Whatever ended the talk, end the decision still open, cancelled; a
             # path that already cut it leaves nothing open.
             decisions.cut(_Cut.CANCELLED)

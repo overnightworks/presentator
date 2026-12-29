@@ -23,6 +23,7 @@ from presentator.contracts.copresenter import (
     SpeechTokenSource,
     SpokenSound,
     TalkEvent,
+    TokenReadFailed,
     access_error,
 )
 from presentator.contracts.models import Role
@@ -86,6 +87,9 @@ class CoPresenterUse:
     speaking: Speaking
     person_access: PersonAccess
     talks: CoPresenterTalks
+    token_read_failed: TokenReadFailed | None = None
+    refused_on: HearingSocket | None = None
+    """What a refused first read closes, where that is not the route's own socket."""
 
     def asked_deck(self, slug: str, *, viewer: str) -> AskedDeck | None:
         """The viewer's own built deck and its source, or nothing for any other."""
@@ -152,10 +156,19 @@ class CoPresenterUse:
 
         The source gives these for the first opening of the service and tokens read
         afresh for each later one. Raises SessionEndedError when the session has
-        ended, and CoPresenterUnavailableError when they cannot be had otherwise.
+        ended, and CoPresenterUnavailableError when they cannot be had otherwise;
+        `token_read_failed` is told first, at this read and at each later one.
         """
-        first = await self._read_tokens(session_id)
-        return _OpeningTokens(first, lambda: self._read_tokens(session_id))
+
+        async def read() -> SpeechTokens:
+            try:
+                return await self._read_tokens(session_id)
+            except CoPresenterUnavailableError as unavailable:
+                if self.token_read_failed is not None:
+                    self.token_read_failed(unavailable)
+                raise
+
+        return _OpeningTokens(await read(), read)
 
     async def _read_tokens(self, session_id: str) -> SpeechTokens:
         tokens = await self.person_access.speech_tokens_of(session_id)
@@ -202,7 +215,7 @@ class CoPresenterUse:
         self, browser: HearingSocket, unavailable: CoPresenterUnavailableError
     ) -> None:
         """Close the browser on a hearing its tokens could not be read for."""
-        await self.speech.refuse(browser, unavailable)
+        await self.speech.refuse(self.refused_on or browser, unavailable)
 
 
 @dataclass(slots=True)
