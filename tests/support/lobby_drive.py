@@ -11,12 +11,11 @@ document the lobby's wire types are generated from, so the empty-regeneration
 check holds the committed one to the routes.
 """
 
-# ruff: noqa: T201 - this harness's one output is the line naming where it serves
-
 import argparse
 import itertools
 import json
 import signal
+import sys
 from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from datetime import datetime
@@ -364,7 +363,8 @@ def json_route_document() -> dict[str, JsonNode]:
 def _serve(build: Path, port: int) -> None:
     origin = f"http://{_DRIVE_HOST}:{port}"
     app = _driven_lobby(build, origin)
-    print(f"the driven lobby serves at {origin}", flush=True)
+    sys.stdout.write(f"the driven lobby serves at {origin}\n")
+    sys.stdout.flush()
     # The drive stops a stack with an interrupt to its whole process group,
     # and `uv run` can forward it once more after uvicorn has stopped. uvicorn
     # handles interrupts while it serves and restores this disposition when it
