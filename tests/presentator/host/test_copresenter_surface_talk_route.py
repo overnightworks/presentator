@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from functools import partial
+from operator import itemgetter
 from typing import TYPE_CHECKING, Any, Final
 
 import anyio
@@ -82,6 +83,7 @@ _LOGGED_SIGN_IN_AGAIN: Final = ("refused", "sign_in_again")
 _LOGGED_SESSION_ENDED: Final = ("refused", "session_ended")
 _LOGGED_GROUPS_OUTAGE: Final = ("failed", AnswerFailure.UNAVAILABLE)
 _LOGGED_SPEECH_OUTAGE: Final = ("failed", AnswerFailure.UNSPOKEN)
+_outcome_and_reason: Final = itemgetter("outcome", "reason")
 
 
 def test_a_heard_final_wakes_one_decision_and_each_sentence_waits_for_the_last() -> (
@@ -406,7 +408,7 @@ def test_a_person_whose_groups_cannot_be_read_mid_talk_is_stopped_before_the_gat
 
     _spoken, stopped = logged.events("answer.ended")
     (stop,) = logged.events("gateway_turn.stopped")
-    assert (stopped["outcome"], stopped["reason"]) == logged_as
+    assert _outcome_and_reason(stopped) == logged_as
     assert stop["detail"] == detail
     _assert_no_token_and_no_line_in(logged, waking_line)
 
