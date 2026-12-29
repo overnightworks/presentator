@@ -1,4 +1,4 @@
-"""The build worker: it refuses to start outside the sealed container, then serves."""
+"""The build worker's start-up: the sealed-container self-check, then serving."""
 
 import argparse
 import ctypes
