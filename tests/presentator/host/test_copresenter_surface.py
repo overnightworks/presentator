@@ -15,7 +15,7 @@ from presentator.host.copresenter_surface import (
     ask_limiter_of,
 )
 from tests.presentator.agent.support.driving import on_an_event_loop
-from tests.support.redis import opened, stored_keys
+from tests.support.redis import inspected, opened, stored_keys
 
 pytestmark = pytest.mark.integration
 
@@ -41,9 +41,9 @@ async def test_the_lease_lasts_the_agents_deadline_plus_the_margin(
         (key,) = stored_keys(server)
         holds = cast(
             "list[tuple[bytes, float]]",
-            server.zrange(key, 0, -1, withscores=True),  # pyright: ignore[reportUnknownMemberType] - redis-py leaves its keyword arguments untyped
+            inspected(server).zrange(key, 0, -1, withscores=True),
         )
-        seconds, microseconds = server.time()  # pyright: ignore[reportUnknownMemberType] - redis-py leaves its keyword arguments untyped
+        seconds, microseconds = inspected(server).time()
     finally:
         await redis.aclose()
         redis.close()
