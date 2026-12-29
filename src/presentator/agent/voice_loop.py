@@ -48,9 +48,7 @@ from presentator.contracts.copresenter import (
     HoldEnded,
     HoldEnding,
     RetryAfter,
-    SessionEndedError,
     ShownSlide,
-    SignInAgainError,
     SoundHeld,
     SoundPlayedOut,
     SoundRefusedError,
@@ -58,6 +56,7 @@ from presentator.contracts.copresenter import (
     SpokenSound,
     VoiceChanged,
     access_error,
+    stop_reason_of,
 )
 
 if TYPE_CHECKING:
@@ -303,7 +302,7 @@ class TalkVoice(agents_voice.VoiceOut[SpokenSentence]):
         try:
             sound = await self._speak(sentence, language or self._controls_language)
         except CoPresenterUnavailableError as unavailable:
-            self._refused_for = _reason_of(unavailable)
+            self._refused_for = stop_reason_of(unavailable)
             raise agents_voice.VoiceRefused from None
         return SpokenSentence(text=sentence, sound=sound)
 
@@ -345,17 +344,6 @@ class TalkVoice(agents_voice.VoiceOut[SpokenSentence]):
         self._browser.resume(from_start=self._heard_nothing)
 
 
-def _reason_of(unavailable: CoPresenterUnavailableError) -> AnswerStopReason | None:
-    """The reason an unreadable token or group names; none for an outage."""
-    match unavailable:
-        case SignInAgainError():
-            return AnswerStopReason.SIGN_IN_AGAIN
-        case SessionEndedError():
-            return AnswerStopReason.SESSION_ENDED
-        case _:
-            return None
-
-
 def _access_detail(reason: AnswerStopReason | None) -> str:
     """The closed log label of a stop of the person's groups."""
     return _ACCESS_DETAIL if reason is None else reason.name.lower()
@@ -364,7 +352,7 @@ def _access_detail(reason: AnswerStopReason | None) -> str:
 # The stops of the person's groups that name their reason, by their log label.
 _ACCESS_REASONS: Final[Mapping[str | None, AnswerStopReason]] = {
     _access_detail(reason): reason
-    for reason in (_reason_of(access_error(refusal)) for refusal in AccessRefusal)
+    for reason in (stop_reason_of(access_error(refusal)) for refusal in AccessRefusal)
     if reason is not None
 }
 
@@ -546,5 +534,5 @@ def _person_access_failed(unavailable: CoPresenterUnavailableError) -> TurnStopp
     return TurnStopped(
         TurnStopKind.FAILED,
         FailureCode.PROVIDER_UNAVAILABLE,
-        detail=_access_detail(_reason_of(unavailable)),
+        detail=_access_detail(stop_reason_of(unavailable)),
     )

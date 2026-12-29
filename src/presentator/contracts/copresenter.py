@@ -82,6 +82,17 @@ def access_error(refusal: AccessRefusal) -> CoPresenterUnavailableError:
             assert_never(refusal)
 
 
+def stop_reason_of(unavailable: CoPresenterUnavailableError) -> AnswerStopReason | None:
+    """The reason an unreadable token or group names; none for an outage."""
+    match unavailable:
+        case SignInAgainError():
+            return AnswerStopReason.SIGN_IN_AGAIN
+        case SessionEndedError():
+            return AnswerStopReason.SESSION_ENDED
+        case _:
+            return None
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AskingPerson:
     """The signed-in person who asks: their account, their role and their groups now."""
@@ -104,6 +115,10 @@ type SpeechTokenSource = Callable[[], Awaitable[SpeechTokens]]
 
 Raises CoPresenterUnavailableError when they cannot be had.
 """
+
+
+type TokenReadFailed = Callable[[CoPresenterUnavailableError], Awaitable[None]]
+"""Told why a hearing's tokens could not be read, before the hearing ends on it."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

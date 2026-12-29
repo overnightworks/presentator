@@ -12,8 +12,9 @@ import contextvars
 import logging
 from collections import deque
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
+from functools import partial
 from typing import TYPE_CHECKING, Final, assert_never, cast
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -58,6 +59,7 @@ from presentator.contracts.copresenter import (
     TalkEvent,
     UnreadableTalkMessageError,
     VoiceChanged,
+    stop_reason_of,
 )
 from presentator.contracts.words import Language
 
@@ -66,7 +68,11 @@ if TYPE_CHECKING:
 
     from presentator.api.copresenter import Admission, CoPresenterSurface, SignedIn
     from presentator.api.copresenter_talk_frames import DownFrame
-    from presentator.contracts.copresenter import AskedDeck, SpeechTokenSource
+    from presentator.contracts.copresenter import (
+        AskedDeck,
+        CoPresenterUnavailableError,
+        SpeechTokenSource,
+    )
 
 _log = logging.getLogger(__name__)
 _TALK_PATH: Final = "/copresenter/talk"
@@ -355,6 +361,7 @@ def _talk_route(
         await _talk_lease(
             _Talk(
                 socket=socket,
+                down=_DownFrames(socket),
                 asked=asked,
                 connection=connection,
                 language=language,
@@ -372,6 +379,7 @@ class _Talk:
     """A talk that passed admission: its socket, deck, person and languages."""
 
     socket: WebSocket
+    down: _DownFrames
     asked: AskedDeck
     connection: SignedIn
     language: str
@@ -395,13 +403,33 @@ async def _talk_lease(
             session_watch=session_watch,
         )
 
-    await serve_hearing(
-        talk.socket,
-        session_id=talk.connection.session_id,
-        use=surface.use,
-        guard=guard,
-        serve=talking,
-    )
+    sender = asyncio.create_task(talk.down.send_all())
+    try:
+        await serve_hearing(
+            talk.socket,
+            session_id=talk.connection.session_id,
+            use=replace(
+                surface.use,
+                token_read_failed=partial(_name_a_refused_sign_in, talk.down),
+            ),
+            guard=guard,
+            serve=talking,
+        )
+    finally:
+        await finish_tasks((sender,))
+
+
+async def _name_a_refused_sign_in(
+    down: _DownFrames, unavailable: CoPresenterUnavailableError
+) -> None:
+    """Have a refused sign-in's frame on the wire before the hearing closes on it.
+
+    An outage and an ended session send none.
+    """
+    reason = stop_reason_of(unavailable)
+    if reason is AnswerStopReason.SIGN_IN_AGAIN:
+        down.send(ErrorFrame(reason=reason))
+        await down.drained()
 
 
 def _heard_by(
@@ -461,14 +489,13 @@ async def _talking(
 ) -> None:
     """Hear and answer until the talk ends; a session end or pod stop, in order."""
     socket = talk.socket
-    down = _DownFrames(socket)
+    down = talk.down
     hearing = _TalkHearing()
     decisions = _Decisions(down)
     browser = TalkSounds(
         down.send, decisions.first_output, delay=surface.delay, moved=hearing.show
     )
     ended = asyncio.Event()
-    sender = asyncio.create_task(down.send_all())
     relay = _relay_task(
         surface,
         Hearing(
@@ -505,7 +532,7 @@ async def _talking(
             else:
                 await _drain_ended(socket, talking, relay, decisions, down=down)
         finally:
-            await finish_tasks((talking, relay, sender, drain))
+            await finish_tasks((talking, relay, drain))
             # Whatever ended the talk, end the decision still open, cancelled; a
             # path that already cut it leaves nothing open.
             decisions.cut(_Cut.CANCELLED)
