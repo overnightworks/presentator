@@ -1,8 +1,8 @@
 import { goto } from '$app/navigation';
+import { resolve } from '$app/paths';
 
-/** The Add page's `goto` calls, in one place a test can watch. */
+/** The Add page's way to a source's page, in one place a test can watch. */
 export const navigation = {
-	goto: (address: string, options: Parameters<typeof goto>[1]): Promise<void> =>
-		// eslint-disable-next-line svelte/no-navigation-without-resolve -- the callers pass an address `resolve` made or the router itself gave
-		goto(address, options)
+	toSource: (name: string, options: Parameters<typeof goto>[1]): Promise<void> =>
+		goto(resolve('/(lobby)/settings/sources/[name]', { name }), options)
 };

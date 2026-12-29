@@ -25,6 +25,7 @@ from presentator.contracts.copresenter import (
     RetryAfter,
     ShowSlide,
     SpeechTokens,
+    SpokenSound,
 )
 from presentator.contracts.decks import Source
 from presentator.host.config import Settings
@@ -213,7 +214,9 @@ class WitnessedSpeaking:
         self._speaking = speaking
         self._errors = errors
 
-    async def speak(self, text: str, language: str, tokens: SpeechTokens) -> bytes:
+    async def speak(
+        self, text: str, language: str, tokens: SpeechTokens
+    ) -> SpokenSound:
         try:
             return await self._speaking.speak(text, language, tokens)
         except BaseException as error:

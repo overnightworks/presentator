@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from contextlib import closing
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING, Final, assert_never
@@ -31,11 +32,19 @@ from speech_client.outcomes import (
     Unreachable,
 )
 from speech_client.relay import AppEnded, BrowserLeft, HopClose, RuleBroken
-from speech_client.speak import SpeakingBounds, SpeakOutcome, Spoken, speak
+from speech_client.speak import (
+    Finished,
+    SentenceMarks,
+    SpeakingBounds,
+    SpokenChunk,
+    speak_stream,
+)
 from speech_client.utterances import (
     HearingCallbacks,
     Partial,
     ServiceFailed,
+    SustainedVoice,
+    TurnEnd,
     Utterance,
     UtteranceOutcome,
     hear_utterances,
@@ -45,18 +54,23 @@ from speech_client.wire import CallerTokens, Speech, VoiceId
 from presentator.contracts.copresenter import (
     CoPresenterReadiness,
     CoPresenterUnavailableError,
+    HeardVoice,
     HearingTranscript,
     SessionEndedError,
     SpeechTokens,
+    SpokenSound,
+    SpokenWord,
     UnreadableTalkMessageError,
+    VoiceChanged,
 )
 from presentator.contracts.words import LANGUAGES, Language
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable, Mapping
+    from collections.abc import Awaitable, Callable, Generator, Mapping, Sequence
 
     from speech_client.health import HealthOutcome
     from speech_client.hearing import Reconnected
+    from speech_client.speak import MarkedStreamItem, StreamFailure
 
     from presentator.ports.copresenter import Hearing, HearingSocket
 
@@ -105,40 +119,90 @@ class SpeechSpeaking:
         origin: str,
         *,
         voices: Mapping[Language, VoiceId],
-        bounded_speak: Callable[..., SpeakOutcome] = speak,
+        bounded_speak: Callable[..., Generator[MarkedStreamItem]] = speak_stream,
     ) -> None:
         """Keep the service's origin and the voice of each language."""
         self._origin = origin
         self._voices = voices
         self._bounded_speak = bounded_speak
 
-    async def speak(self, text: str, language: str, tokens: SpeechTokens) -> bytes:
-        """The sentence as one whole WAV, exactly as the service sent it."""
+    async def speak(
+        self, text: str, language: str, tokens: SpeechTokens
+    ) -> SpokenSound:
+        """The sentence as one whole WAV, byte for byte, with the voice's marks."""
         spoken = _offered(language)
         with StepTimer(
             "speak.ended", _LOGGER, language=language, character_count=len(text)
         ) as step:
             try:
-                outcome: SpeakOutcome | None = await asyncio.to_thread(
-                    self._bounded_speak,
-                    SpeakingBounds(
-                        self._origin, _SPEAK_DEADLINE_SECONDS, _SPEAK_CAP_BYTES
-                    ),
+                outcome: SpokenSound | StreamFailure | None = await asyncio.to_thread(
+                    self._streamed,
                     Speech(text, self._voices[spoken], language=wire.Language(spoken)),
                     CallerTokens(
                         workload_token=tokens.workload, person_token=tokens.person
                     ),
-                    response_format=wire.ResponseFormat.WAV,
                 )
             # Start refuses a voice outside the catalogue, and the origin is
             # checked apart, so what the request can still refuse here is the
             # sentence.
             except ValidationError:
                 outcome = None
-            audio = _audio_of(outcome, step)
-        if audio is None:
+            sound = _sound_of(outcome, step)
+        if sound is None:
             raise CoPresenterUnavailableError
-        return audio
+        return sound
+
+    def _streamed(
+        self, speech: Speech, tokens: CallerTokens
+    ) -> SpokenSound | StreamFailure:
+        """Speak and read the event stream to its end; blocks, so off the loop."""
+        service = SpeakingBounds(
+            self._origin, _SPEAK_DEADLINE_SECONDS, _SPEAK_CAP_BYTES
+        )
+        return _read_whole(
+            self._bounded_speak(
+                service, speech, tokens, stream_format=wire.StreamFormat.SSE
+            )
+        )
+
+
+def _read_whole(
+    items: Generator[MarkedStreamItem],
+) -> SpokenSound | StreamFailure:
+    """The stream as one sound, or the failure that ended it."""
+    audio = bytearray()
+    marks: list[SentenceMarks] = []
+    seconds = 0.0
+    failure: StreamFailure | None = None
+    with closing(items):
+        for item in items:
+            match item:
+                case SpokenChunk():
+                    audio += item.wav
+                case SentenceMarks():
+                    marks.append(item)
+                case Finished():
+                    seconds = item.seconds
+                case _:
+                    failure = item
+    if failure is not None:
+        return failure
+    return SpokenSound(
+        wav=bytes(audio),
+        seconds=seconds,
+        words=_words_of(marks),
+        words_proven=bool(marks) and all(one.words is not None for one in marks),
+    )
+
+
+def _words_of(marks: Sequence[SentenceMarks]) -> tuple[SpokenWord, ...] | None:
+    """The words the voice sentences carried, in order, or None where none did."""
+    words = tuple(
+        SpokenWord(end_char=word.end_char, end_seconds=word.end)
+        for sentence in marks
+        for word in sentence.words or ()
+    )
+    return words or None
 
 
 class SpeakFailure(StrEnum):
@@ -154,14 +218,16 @@ class SpeakFailure(StrEnum):
     UNREACHABLE = "unreachable"
 
 
-def _audio_of(outcome: SpeakOutcome | None, step: StepTimer) -> bytes | None:
-    """The audio, or nothing after the step has recorded why there is none."""
+def _sound_of(
+    outcome: SpokenSound | StreamFailure | None, step: StepTimer
+) -> SpokenSound | None:
+    """The sound, or nothing after the step has recorded why there is none."""
     match outcome:
         case None:
             step.fail(SpeakFailure.SENTENCE_UNSENDABLE)
-        case Spoken():
-            step.add(audio_bytes=len(outcome.audio))
-            return outcome.audio
+        case SpokenSound():
+            step.add(audio_bytes=len(outcome.wav))
+            return outcome
         case Refused():
             step.add(status=outcome.status, code=outcome.code.value)
             step.fail(SpeakFailure.REFUSED)
@@ -282,7 +348,7 @@ class SpeechHearing:
                 opening_seconds=self._opening_seconds,
             ),
             HearingOpening(opening_tokens, _hearing_languages(hears)),
-            _hearing_callbacks(openings, hearing.heard, hearing.text, hearing.ended),
+            _hearing_callbacks(openings, hearing),
         )
 
     async def refuse(
@@ -440,12 +506,72 @@ class _Openings:
             pending.end_cancelled()
 
 
-def _hearing_callbacks(
-    openings: _Openings,
-    heard: Callable[[HearingTranscript], Awaitable[None]],
-    text: Callable[[str], None] | None,
-    ended: asyncio.Event,
-) -> HearingCallbacks:
+class _LastingVoice:
+    """The voices heard now: the items whose speech has lasted, by their id.
+
+    Each unfinished item's text is kept, so a voice that has only just lasted
+    says what was already heard of it. A voice stands until its item ends, or
+    until the service reconnects and forgets every one.
+    """
+
+    def __init__(self, tell: Callable[[VoiceChanged], None]) -> None:
+        self._tell = tell
+        self._texts: dict[str, str] = {}
+        # A dict keeps the order the items lasted in.
+        self._lasting: dict[str, None] = {}
+
+    def heard(self, item_id: str, text: str) -> None:
+        self._texts[item_id] = text
+        if item_id in self._lasting:
+            self._changed()
+
+    def lasted(self, item_id: str) -> None:
+        self._lasting[item_id] = None
+        self._changed()
+
+    def ended(self, item_id: str) -> None:
+        self._texts.pop(item_id, None)
+        if item_id in self._lasting:
+            del self._lasting[item_id]
+            self._changed()
+
+    def lasting(self, item_id: str) -> str | None:
+        """The item's id while its voice stands."""
+        return item_id if item_id in self._lasting else None
+
+    def forget(self) -> None:
+        self._texts.clear()
+        if self._lasting:
+            self._lasting.clear()
+            self._changed()
+
+    def _changed(self) -> None:
+        voices = tuple(
+            HeardVoice(item_id=item_id, text=self._texts.get(item_id, ""))
+            for item_id in self._lasting
+        )
+        self._tell(VoiceChanged(voices=voices))
+
+
+def _lasting_speech_callback(
+    openings: _Openings, voice: _LastingVoice | None
+) -> Callable[[SustainedVoice], Awaitable[None]] | None:
+    """The callback whose presence asks the service for lasting speech, or none."""
+    if voice is None:
+        return None
+
+    # The client awaits the callback; it only notes what it is told.
+    async def lasted(sustained: SustainedVoice) -> None:
+        openings.opened()
+        voice.lasted(sustained.item_id)
+
+    return lasted
+
+
+def _hearing_callbacks(openings: _Openings, hearing: Hearing) -> HearingCallbacks:
+    voice = None if hearing.voice is None else _LastingVoice(hearing.voice)
+    heard = hearing.heard
+
     async def heard_utterance(utterance: Utterance) -> None:
         openings.opened()
         openings.utterances += 1
@@ -455,32 +581,43 @@ def _hearing_callbacks(
                 final=True,
                 language=_offered(utterance.language.value),
                 traceparent=utterance.traceparent,
+                voice_item=None if voice is None else voice.lasting(utterance.item_id),
             )
         )
 
     async def heard_partial(partial: Partial) -> None:
         openings.opened()
         await heard(HearingTranscript(text=partial.text, final=False))
+        if voice is not None:
+            voice.heard(partial.item_id, partial.text)
 
-    # The client awaits each callback; these two only note the opening as open.
-    async def opened(event: object) -> None:  # NOSONAR(S7503)
+    # The client awaits each callback; these only note what they are told.
+    async def opened(event: object) -> None:
         del event
         openings.opened()
 
-    async def reconnected(reopened: Reconnected) -> None:  # NOSONAR(S7503)
+    async def turn_ended(turn: TurnEnd) -> None:
+        openings.opened()
+        if voice is not None:
+            voice.ended(turn.item_id)
+
+    async def reconnected(reopened: Reconnected) -> None:
         openings.opened(
             cause=reopened.cause.value,
             unheard_ms=reopened.unheard_end_ms - reopened.unheard_start_ms,
         )
+        if voice is not None:
+            voice.forget()
 
     return HearingCallbacks(
         on_utterance=heard_utterance,
-        ended=ended,
+        ended=hearing.ended,
         on_partial=heard_partial,
         on_speech_started=opened,
-        on_turn_ended=opened,
+        on_speech_sustained=_lasting_speech_callback(openings, voice),
+        on_turn_ended=turn_ended,
         on_reconnected=reconnected,
-        on_text=text,
+        on_text=hearing.text,
     )
 
 

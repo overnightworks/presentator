@@ -33,6 +33,7 @@ from presentator.api.copresenter import (
     serve_hearing,
 )
 from presentator.api.copresenter_talk_sounds import (
+    PausedFrame,
     PlayedFrame,
     ShownFrame,
     TalkSounds,
@@ -49,9 +50,13 @@ from presentator.contracts.copresenter import (
     EchoDropped,
     HeardInTalk,
     HearingTranscript,
+    HoldBegan,
+    HoldEnded,
+    HoldEnding,
     ShownSlide,
     TalkEvent,
     UnreadableTalkMessageError,
+    VoiceChanged,
 )
 from presentator.contracts.words import Language
 
@@ -100,23 +105,25 @@ def _error_frame(
 
 
 class _TalkHearing:
-    """What the talk hears: finished lines in order, and the slide the deck shows now.
+    """What the talk hears, and the slide the deck shows now.
 
-    A slide the browser shows overwrites the one not yet read, so a browser that
-    shows slides without pause never grows it.
+    Finished lines and changes of the voice keep their order, so a line comes
+    before the change that drops its voice. A slide the browser shows overwrites
+    the one not yet read, so a browser that shows slides without pause never
+    grows it.
     """
 
     def __init__(self) -> None:
-        self._finals = deque[HearingTranscript]()
+        self._heard = deque[HearingTranscript | VoiceChanged]()
         self._slide: int | None = None
         self._ended = False
         self._draining = False
         self._moved = asyncio.Event()
 
-    def hear(self, transcript: HearingTranscript) -> None:
+    def hear(self, heard: HearingTranscript | VoiceChanged) -> None:
         if self._draining:
             return
-        self._finals.append(transcript)
+        self._heard.append(heard)
         self._moved.set()
 
     def show(self, number: int) -> None:
@@ -124,9 +131,14 @@ class _TalkHearing:
         self._moved.set()
 
     def drain(self) -> None:
-        """Yield no line from now on: the unread ones are dropped, new ones ignored."""
+        """Yield no line and no voice from now on, but the end of the voice.
+
+        What is unread is dropped and what comes is ignored. The voice ends, so a
+        hold that waits for it goes on and its answer can finish.
+        """
+        self._heard.clear()
+        self.hear(VoiceChanged(voices=()))
         self._draining = True
-        self._finals.clear()
 
     def end(self) -> None:
         self._ended = True
@@ -140,8 +152,8 @@ class _TalkHearing:
             if self._slide is not None:
                 number, self._slide = self._slide, None
                 return ShownSlide(number=number)
-            if self._finals:
-                return self._finals.popleft()
+            if self._heard:
+                return self._heard.popleft()
             if self._ended:
                 raise StopAsyncIteration
             self._moved.clear()
@@ -162,11 +174,15 @@ class _OpenDecision:
 
 
 class _Decisions:
-    """The `answer.ended` line of each decision, in its waking line's trace."""
+    """The `answer.ended` line of each answer and the `hold.ended` line of each hold.
+
+    Both are written in the trace of the line that woke the answer.
+    """
 
     def __init__(self, down: _DownFrames) -> None:
         self._down = down
         self._open: _OpenDecision | None = None
+        self._hold: StepTimer | None = None
         self._idle = asyncio.Event()
         self._idle.set()
 
@@ -187,6 +203,10 @@ class _Decisions:
                 self._ended(event)
             case EchoDropped():
                 _log.info("echo.dropped")
+            case HoldBegan():
+                self._hold = self._decision().trace.run(StepTimer, "hold.ended", _log)
+            case HoldEnded():
+                self._end_hold(event.ending)
             case _:
                 assert_never(event)
 
@@ -198,6 +218,7 @@ class _Decisions:
         """End the decision the talk's end cut, in the trace it began in."""
         if self._open is None:
             return
+        self._end_hold(HoldEnding.CUT)
         decision, self._open = self._open, None
         self._idle.set()
         decision.trace.run(_end_cut, decision.step, how)
@@ -206,9 +227,16 @@ class _Decisions:
         """End the decision the loop's failure cut; the line carries its type."""
         if self._open is None:
             return
+        self._end_hold(HoldEnding.CUT)
         decision, self._open = self._open, None
         self._idle.set()
         decision.trace.run(_end_failed, decision.step, error)
+
+    def _end_hold(self, ending: HoldEnding) -> None:
+        """End the hold that stands, if one does, in the trace of its answer."""
+        step, self._hold = self._hold, None
+        if step is not None:
+            self._decision().trace.run(_end_held, step, ending)
 
     def _decision(self) -> _OpenDecision:
         # The loop reports a decision's start before anything else of it.
@@ -241,6 +269,11 @@ class _Decisions:
         self._down.send(_error_frame(event.reason, retry_after_s=event.retry_after_s))
 
 
+def _end_held(step: StepTimer, ending: HoldEnding) -> None:
+    step.add(ending=ending.value)
+    step.end()
+
+
 def _end_cut(step: StepTimer, how: _Cut) -> None:
     match how:
         case _Cut.CANCELLED:
@@ -264,6 +297,8 @@ def _handler_of(browser: TalkSounds, hearing: _TalkHearing) -> Callable[[str], N
         match frame:
             case PlayedFrame():
                 browser.played(frame.id, frame.end)
+            case PausedFrame():
+                browser.paused(frame.id, frame.at_ms)
             case ShownFrame():
                 hearing.show(frame.slide)
             case _:
@@ -365,7 +400,7 @@ async def _talk_lease(
 def _heard_by(
     down: _DownFrames, hearing: _TalkHearing
 ) -> Callable[[HearingTranscript], Awaitable[None]]:
-    async def heard(transcript: HearingTranscript) -> None:  # NOSONAR(S7503)
+    async def heard(transcript: HearingTranscript) -> None:
         down.send(
             {
                 "kind": "heard",
@@ -378,6 +413,11 @@ def _heard_by(
             hearing.hear(transcript)
 
     return heard
+
+
+def _relay_task(surface: CoPresenterSurface, hearing: Hearing) -> asyncio.Task[None]:
+    """Start the relay that hears the browser through the speech service."""
+    return asyncio.create_task(surface.use.relay_hearing(hearing))
 
 
 def _talk_task(
@@ -413,28 +453,27 @@ async def _talking(
     guard: SessionGuard,
     session_watch: asyncio.Task[None],
 ) -> None:
-    """Hear and answer until the talk ends; a session end ends it in order.
-
-    A stopping pod lets the running decision end, then closes the talk 1012.
-    """
+    """Hear and answer until the talk ends; a session end or pod stop, in order."""
     socket = talk.socket
     down = _DownFrames(socket)
     hearing = _TalkHearing()
     decisions = _Decisions(down)
-    browser = TalkSounds(down.send, decisions.first_output)
+    browser = TalkSounds(
+        down.send, decisions.first_output, delay=surface.delay, moved=hearing.show
+    )
     ended = asyncio.Event()
     sender = asyncio.create_task(down.send_all())
-    relay = asyncio.create_task(
-        surface.use.relay_hearing(
-            Hearing(
-                browser=socket,
-                language=talk.language,
-                tokens=tokens,
-                ended=ended,
-                heard=_heard_by(down, hearing),
-                text=_handler_of(browser, hearing),
-            )
-        )
+    relay = _relay_task(
+        surface,
+        Hearing(
+            browser=socket,
+            language=talk.language,
+            tokens=tokens,
+            ended=ended,
+            heard=_heard_by(down, hearing),
+            text=_handler_of(browser, hearing),
+            voice=hearing.hear,
+        ),
     )
     talking = _talk_task(talk, surface, browser, hearing, decisions)
     drain = asyncio.create_task(_drained(surface, guard, hearing, decisions))
