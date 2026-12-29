@@ -9,7 +9,7 @@ import type { Instrumenter } from 'istanbul-lib-instrument'
 // a `vite.config.ts`: Vite would write a bundled config next to the addon,
 // which the image's read-only root refuses.
 const addonRoot = fileURLToPath(new URL('..', import.meta.url))
-const overlaySources = /^(components\/.+\.vue|custom-nav-controls\.vue|global-top\.vue|room-notice\.js|controls-words\.js)$/
+const overlaySources = /^(components\/.+\.vue|copresenter\/.+\.ts|custom-nav-controls\.vue|global-top\.vue|room-notice\.ts|controls-words\.ts)$/
 // Slidev inserts its context into every component and returns no source map
 // for it, which leaves the build without one for the component.
 const contextInjection = 'slidev:context-injection'
