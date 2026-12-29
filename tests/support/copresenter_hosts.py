@@ -414,13 +414,9 @@ def the_token_thread_fails(hosts: Hosts) -> None:
     hosts.issuer.before_exchange = fail
 
 
-def the_sso_session_ends(hosts: Hosts) -> None:
-    """The issuer refuses every refresh token from now on as `invalid_grant`."""
-    hosts.issuer.end_sso_session()
-
-
 def the_refresh_token_is_revoked(hosts: Hosts) -> None:
-    del hosts.issuer.refresh_tokens[REFRESH]
+    """The issuer refuses every refresh token it has issued, rotated ones too."""
+    hosts.issuer.end_sso_session()
 
 
 def nothing_happens(_hosts: Hosts) -> None:

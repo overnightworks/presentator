@@ -23,7 +23,7 @@ from tests.support.copresenter_hosts import (
     a_gateway_error,
     at_the_refresh,
     delete_the_sessions,
-    the_sso_session_ends,
+    the_refresh_token_is_revoked,
     the_token_endpoint_goes_down,
     the_token_thread_fails,
 )
@@ -340,7 +340,9 @@ def _errors_in(frames: list[dict[str, object]]) -> list[dict[str, object]]:
     [
         pytest.param(delete_the_sessions, _SESSION_ENDED, id="session-gone"),
         pytest.param(the_token_thread_fails, _OUTAGE, id="store-fails"),
-        pytest.param(the_sso_session_ends, _SIGN_IN_AGAIN, id="refresh-refused"),
+        pytest.param(
+            the_refresh_token_is_revoked, _SIGN_IN_AGAIN, id="refresh-refused"
+        ),
         pytest.param(the_token_endpoint_goes_down, _OUTAGE, id="issuer-down"),
     ],
 )
@@ -364,7 +366,9 @@ def test_a_person_whose_groups_cannot_be_read_mid_talk_is_stopped_before_the_gat
 @pytest.mark.parametrize(
     ("act", "reason"),
     [
-        pytest.param(the_sso_session_ends, _SIGN_IN_AGAIN, id="refresh-refused"),
+        pytest.param(
+            the_refresh_token_is_revoked, _SIGN_IN_AGAIN, id="refresh-refused"
+        ),
         pytest.param(delete_the_sessions, _SESSION_ENDED, id="session-gone"),
         pytest.param(the_token_thread_fails, _OUTAGE, id="store-fails"),
     ],
@@ -424,7 +428,7 @@ def test_a_refresh_refused_on_a_talk_over_drops_the_answer_with_one_error_frame(
         first = talk.next_sound()
         # The sentence rendered ahead holds its tokens before the session ends.
         wait_for(lambda: len(talk.instance.service.speech_requests) == len(SENTENCES))
-        the_sso_session_ends(talk.instance.hosts)
+        the_refresh_token_is_revoked(talk.instance.hosts)
         talk.talks_over()
         talk.until("pause")
         talk.says_over("Halt mal.")
