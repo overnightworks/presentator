@@ -121,12 +121,12 @@ ignore = [
     # one file of each program that may start one, and reads none of these settings.
     "S603",
     "S606",
-    # quality's secret rule judges a password text at a name, so this rule only
-    # meets names of variables and scenario data.
+    # quality's secret rule judges a password text at a name; the hits of this
+    # rule here are names of variables and scenario data.
     "S105",
-    # The rule accepts a broad catch only where the traceback is logged, and no
-    # log line carries an exception's message, which may hold a token. A
-    # supervisor that catches broadly logs the error's type.
+    # A broad catch that neither re-raises nor logs the traceback fails the rule;
+    # a supervisor here logs only the error's type, because an exception's
+    # message may hold a token.
     "BLE001",
     # A console script gives SIGINT its default action before it imports its
     # program, and ruff exempts no single import. import-linter reads an import
