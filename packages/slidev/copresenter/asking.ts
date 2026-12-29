@@ -20,43 +20,36 @@ export type Asking = {
   showFault: (line: string) => void
 }
 
-export function useAsking({ deck, nav: { currentSlideNo, go, total }, sound, showFault }: Asking) {
+export function useAsking({ deck, nav, sound, showFault }: Asking) {
   // The language the question was asked in. The answer stream names no language
   // of its own, so the answer line takes the asked-in one.
   const answerLanguage = ref('')
-  const answer = ref('')
+  const stream = useAnswerStream({ nav, sound, showFault })
   let askAbort: AbortController | null = null
-  let spokenText = ''
-  let unvoicedSentence = ''
 
   function reset() {
     answerLanguage.value = ''
-    answer.value = ''
-    spokenText = ''
+    stream.clear()
   }
 
   function abort() {
-    if (askAbort) {
-      askAbort.abort()
-      askAbort = null
-    }
+    askAbort?.abort()
+    askAbort = null
   }
 
   function onFinal(text: string, askedLanguage: string, heardTraceparent: string | undefined) {
-    if (isEcho(text, spokenText)) return
+    if (isEcho(text, stream.spoken())) return
     void ask(text, askedLanguage, heardTraceparent)
   }
 
   async function ask(text: string, askedLanguage: string, heardTraceparent: string | undefined) {
     sound.silence()
-    if (askAbort) askAbort.abort()
+    askAbort?.abort()
     const controller = new AbortController()
     askAbort = controller
-    answer.value = ''
     answerLanguage.value = askedLanguage
     showFault('')
-    spokenText = ''
-    unvoicedSentence = ''
+    stream.clear()
     try {
       const response = await fetch(`${COPRESENTER}/ask`, {
         method: 'POST',
@@ -66,7 +59,7 @@ export function useAsking({ deck, nav: { currentSlideNo, go, total }, sound, sho
         },
         body: JSON.stringify({
           said: text,
-          slide: currentSlideNo.value,
+          slide: nav.currentSlideNo.value,
           language: askedLanguage,
           deck,
         }),
@@ -76,32 +69,30 @@ export function useAsking({ deck, nav: { currentSlideNo, go, total }, sound, sho
         showFault(await refusalLine(response))
         return
       }
-      await readSse(response.body!, controller.signal)
+      await readSse(response.body!, controller.signal, stream.apply)
     } catch (error_) {
       if ((error_ as Error).name === 'AbortError') return
       showFault(faultLine(NO_ANSWER))
     }
   }
 
-  async function readSse(body: ReadableStream<Uint8Array>, signal: AbortSignal) {
-    const reader = body.getReader()
-    const decoder = new TextDecoder()
-    let buffer = ''
-    let ended = false
-    while (!signal.aborted) {
-      const { done, value } = await reader.read()
-      if (done) {
-        if (!ended) throw new Error('the answer stream closed before its final event')
-        return
-      }
-      buffer += decoder.decode(value, { stream: true })
-      const parts = buffer.split('\n\n')
-      buffer = parts.pop() || ''
-      for (const block of parts) ended = FINAL_EVENTS.has(applySse(block)) || ended
-    }
+  return { answer: stream.answer, answerLanguage, reset, abort, onFinal }
+}
+
+// What one answer stream says: its events are shown, spoken and followed.
+function useAnswerStream({ nav: { go, total }, sound, showFault }: Omit<Asking, 'deck'>) {
+  const answer = ref('')
+  let spokenText = ''
+  let unvoicedSentence = ''
+
+  function clear() {
+    answer.value = ''
+    spokenText = ''
+    unvoicedSentence = ''
   }
 
-  function applySse(block: string) {
+  // Applies one event and returns its kind.
+  function apply(block: string) {
     const [, kind, dataLine] = SSE_EVENT.exec(block)!
     const data = JSON.parse(dataLine!) as EventData
     if (kind === 'text' && data.text) answer.value += data.text
@@ -129,7 +120,29 @@ export function useAsking({ deck, nav: { currentSlideNo, go, total }, sound, sho
     return Number.isInteger(number) && number! >= 1 && number! <= total.value
   }
 
-  return { answer, answerLanguage, reset, abort, onFinal }
+  return { answer, spoken: () => spokenText, clear, apply }
+}
+
+async function readSse(
+  body: ReadableStream<Uint8Array>,
+  signal: AbortSignal,
+  apply: (block: string) => string,
+) {
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+  let ended = false
+  while (!signal.aborted) {
+    const { done, value } = await reader.read()
+    if (done) {
+      if (!ended) throw new Error('the answer stream closed before its final event')
+      return
+    }
+    buffer += decoder.decode(value, { stream: true })
+    const parts = buffer.split('\n\n')
+    buffer = parts.pop() || ''
+    for (const block of parts) ended = FINAL_EVENTS.has(apply(block)) || ended
+  }
 }
 
 // An answer ends with a done or an error event; a stream that closes before
