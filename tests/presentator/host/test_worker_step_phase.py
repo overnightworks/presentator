@@ -406,6 +406,40 @@ def test_every_path_to_the_reply_quiesces_once_and_hands_the_sender_its_plan(
     assert quiesce_sweeps(life) == [sweep]
     assert life.events[life.events.index(sweep) + 1] == "spawn"
     assert planned(life) == plan
+    idle, upload, sender = life.spawned
+    assert len(life.error_descriptors) == (plan == "failed-text")
+    assert tuple(sender.pass_fds) == (*idle.pass_fds, *life.error_descriptors)
+    assert upload.pass_fds == idle.pass_fds
+
+
+SENDER_ENDS: dict[str, tuple[dict[str, object], LifeEnd]] = {
+    "with its reply sent": ({}, LifeEnd.CONSUMED),
+    "with its spawn failing": ({"send_spawn_error": OSError("no")}, LifeEnd.SPAWN),
+    "at its refusing gate": ({"send_gate_admits": False}, LifeEnd.GATE),
+    "with the client leaving at the last check": (
+        {"connection_ready_at_check": True},
+        LifeEnd.CANCELLED,
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    ("changes", "life_end"), SENDER_ENDS.values(), ids=SENDER_ENDS.keys()
+)
+def test_the_controller_keeps_no_step_err_open_however_the_sender_of_its_text_ends(
+    connection: socket.socket,
+    listener: socket.socket,
+    changes: dict[str, object],
+    life_end: LifeEnd,
+) -> None:
+    life = accepted_life(step=ScriptedStep(exit_status=1), **changes)
+    descriptors_before = open_descriptor_targets()
+
+    outcome = run(life, connection, listener)
+
+    assert outcome == life_end
+    assert len(life.error_descriptors) == 1
+    assert descriptors_left_open_since(descriptors_before) == {}
 
 
 def test_a_cancellation_during_the_step_runs_no_quiesce_and_no_sender(

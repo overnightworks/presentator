@@ -67,6 +67,11 @@ import sys
 sys.stderr.write("a" * {older} + "b" * {tail})
 sys.exit(1)
 """
+FAILING_PNPM_WITHOUT_ITS_STDERR_FILE = """
+import os, sys
+os.unlink({step_error!r})
+sys.exit(1)
+"""
 PLANTING_UPLOAD = f"""
 import os, sys
 os.write(int(sys.argv[1]), {support.STATUS!r})
@@ -492,6 +497,28 @@ def test_a_failing_step_is_answered_with_the_last_characters_of_its_stderr_only(
     assert spawn.roles == ["idle", "upload", "step", "send"]
     assert life.reply == support.STATUS + outcome + support.END
     assert "bbbbbbbbbb" not in captured.err
+
+
+def test_a_failed_step_whose_step_err_cannot_be_opened_ends_the_life_with_no_reply(
+    sandbox: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    work = sandbox / "work"
+    work.mkdir()
+    pnpm = step_support.fake_pnpm(
+        sandbox / "bin",
+        FAILING_PNPM_WITHOUT_ITS_STDERR_FILE.format(step_error=str(work / "step.err")),
+    )
+    monkeypatch.setenv("PATH", f"{pnpm}:{PATH}")
+    spawn = ChainSpawn(real_launcher=True)
+    descriptors_before = support.open_descriptor_targets()
+
+    life = run_life(SENT, spawn, LifeScenario(work=work, project=sandbox))
+
+    assert life.life_end == LifeEnd.SPAWN
+    assert spawn.roles == ["idle", "upload", "step"]
+    assert life.reply == support.STATUS
+    assert not [record for record in caplog.records if record.exc_info]
+    assert support.descriptors_left_open_since(descriptors_before) == {}
 
 
 @pytest.mark.parametrize("plant", PLANTS.values(), ids=PLANTS.keys())
