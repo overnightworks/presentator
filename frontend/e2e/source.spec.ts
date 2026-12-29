@@ -294,13 +294,17 @@ test.describe('as an admin', () => {
 			}
 		});
 
-		test('chips link to the deck page by client navigation and Back returns', async ({ page }) => {
+		test('SR-14: chips link to the deck page by client navigation and Back returns', async ({
+			page
+		}) => {
+			const words = await wordsOf(page);
 			const name = await ownSourceName(page, OWN_SOURCE);
 			await page.goto(sourceAddress(name));
 			await page.evaluate(() => Object.assign(window, { stillTheSameDocument: true }));
 			const chips = page.locator('.chips .chip');
 			await expect(chips).toHaveCount(1);
 			await expect(chips).toContainText('A deck of this source');
+			await expect(page.getByText(words['source.foreign'])).toHaveCount(0);
 
 			await chips.click();
 
