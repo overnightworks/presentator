@@ -10,7 +10,6 @@ from presentator.contracts.decks import (
     OUTPUT_DIRECTORY,
     TOOLCHAIN_SCRATCH_DIRECTORY,
 )
-from presentator.host.worker_wire import STEP_ERROR_FILE
 
 ROOT_MODE = 0o755
 # Paths the self-check judges are named below the injected root, without a leading
@@ -28,7 +27,7 @@ SYSV_ID_COLUMNS = {"shm": "shmid", "msg": "msqid", "sem": "semid"}
 # Longer than the headers (85 to 170 bytes), so a row is read whenever one exists.
 SYSV_READ_BYTES = 4096
 OPEN_DIRECTORY_MODE = 0o1777
-STEP_ERROR_MODE = 0o644
+STEP_ERROR_FILE = "step.err"
 STEP_ERROR_FLAGS = (
     os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_APPEND | os.O_CLOEXEC
 )
@@ -43,8 +42,8 @@ def make_open_directory(path: Path) -> None:
 def prepare_step_paths(work: Path) -> int:
     """Make the step's writable paths; return the descriptor of its new step.err.
 
-    An existing entry raises. The mode is set explicitly because the umask
-    would narrow it.
+    An existing entry raises. step.err opens to its owner alone: another uid
+    reads it only through a descriptor it is handed.
     """
     for directory in (
         work / DECK_DIRECTORY / TOOLCHAIN_SCRATCH_DIRECTORY,
@@ -53,14 +52,15 @@ def prepare_step_paths(work: Path) -> int:
         work / VITE_DIRECTORY,
     ):
         make_open_directory(directory)
-    descriptor = os.open(work / STEP_ERROR_FILE, STEP_ERROR_FLAGS, STEP_ERROR_MODE)
-    try:
-        # The wire user (another uid) reads stderr; a shared group breaks sealing
-        os.fchmod(descriptor, STEP_ERROR_MODE)  # NOSONAR(S2612) see #381
-    except BaseException:
-        os.close(descriptor)
-        raise
-    return descriptor
+    return os.open(work / STEP_ERROR_FILE, STEP_ERROR_FLAGS, 0o600)
+
+
+def open_step_error(work: Path) -> int:
+    """Open the step's error output for reading; the caller closes the descriptor."""
+    return os.open(
+        work / STEP_ERROR_FILE,
+        os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
+    )
 
 
 def close_deck(path: Path) -> None:

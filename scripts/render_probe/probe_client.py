@@ -26,8 +26,7 @@ from presentator.contracts.decks import (
     TALK_DIRECTORY,
     StepKind,
 )
-from presentator.host.worker_scratch import prepare_step_paths
-from presentator.host.worker_wire import STEP_ERROR_FILE
+from presentator.host.worker_scratch import STEP_ERROR_FILE, prepare_step_paths
 
 PROBE = Path("/probe")
 WORK = Path("/work")

@@ -1,14 +1,15 @@
 """The wire child's gate judgement and its idle entry."""
 
 import errno
+import fcntl
 import json
 import os
 import runpy
 import socket
 import sys
 import threading
-from collections.abc import Callable, Iterator, Sequence
-from contextlib import closing
+from collections.abc import Callable, Generator, Iterator, Sequence
+from contextlib import closing, contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -313,22 +314,37 @@ def run_entry(
 
 
 def run_sender(
-    client: socket.socket,
-    descriptor: int,
+    ends: tuple[socket.socket, int],
     record: int,
     work: Path = UNUSED_WORK,
     plan: ReplyPlan | None = None,
+    step_error: int | None = None,
 ) -> object:
+    step_error_arguments = (
+        ["--step-error-fd", str(step_error)] if step_error is not None else []
+    )
     plan_arguments = ["--plan", plan] if plan is not None else []
+    client, descriptor = ends
     return run_bounded(
         client,
         lambda: worker_wire.main(
             [
                 *entry_arguments(descriptor, record, WireRole.SEND, work),
+                *step_error_arguments,
                 *plan_arguments,
             ]
         ),
     )
+
+
+@contextmanager
+def opened_step_error(work: Path) -> Generator[int]:
+    """The descriptor the controller hands the sender of a failed step's text."""
+    descriptor = worker_scratch.open_step_error(work)
+    try:
+        yield descriptor
+    finally:
+        os.close(descriptor)
 
 
 def read_to_end_or_reset(client: socket.socket) -> bytes:
@@ -545,29 +561,49 @@ def sent_text(received: bytes) -> str | None:
 @pytest.mark.parametrize(
     "case",
     [
-        (ReplyPlan.FAILED_NULL, b"ignored", None),
-        (ReplyPlan.FAILED_TEXT, b"x" * 3000, "x" * 2000),
+        (ReplyPlan.FAILED_NULL, b"ignored", False, None),
+        (ReplyPlan.FAILED_TEXT, b"x" * 3000, False, "x" * 2000),
         (
             ReplyPlan.FAILED_TEXT,
             b"a" * 1_048_576 + b"b" * 1999 + b"c",
+            False,
             "b" * 1999 + "c",
         ),
-        (ReplyPlan.FAILED_TEXT, b" \n ", None),
-        (ReplyPlan.FAILED_TEXT, b"bad \xff\xfe bytes", "bad \ufffd\ufffd bytes"),
+        (ReplyPlan.FAILED_TEXT, b" \n ", False, None),
+        (
+            ReplyPlan.FAILED_TEXT,
+            b"bad \xff\xfe bytes",
+            False,
+            "bad \ufffd\ufffd bytes",
+        ),
+        (ReplyPlan.FAILED_TEXT, b"x" * 3000, True, None),
     ],
-    ids=["null", "ascii flood", "megabyte flood", "blank", "invalid utf-8"],
+    ids=[
+        "null",
+        "ascii flood",
+        "megabyte flood",
+        "blank",
+        "invalid utf-8",
+        "truncated to nothing after the opening",
+    ],
 )
 def test_the_send_entry_answers_failed_with_the_planned_text_exiting_sent(
     client_and_descriptor: tuple[socket.socket, int],
     record: int,
     work: Path,
-    case: tuple[ReplyPlan, bytes, str | None],
+    case: tuple[ReplyPlan, bytes, bool, str | None],
 ) -> None:
-    plan, step_error, expected_text = case
-    client, descriptor = client_and_descriptor
-    (work / worker_wire.STEP_ERROR_FILE).write_bytes(step_error)
+    plan, written, truncated, expected_text = case
+    client, _ = client_and_descriptor
+    step_error_file = work / worker_scratch.STEP_ERROR_FILE
+    step_error_file.write_bytes(written)
 
-    assert run_sender(client, descriptor, record, work, plan) == WireExit.SENT
+    with opened_step_error(work) as step_error:
+        if truncated:
+            os.truncate(step_error_file, 0)
+        exit_status = run_sender(client_and_descriptor, record, work, plan, step_error)
+
+    assert exit_status == WireExit.SENT
     assert sent_text(read_to_end_or_reset(client)) == expected_text
 
 
@@ -575,11 +611,11 @@ def test_the_send_entry_under_walk_refuses_an_empty_output_as_shape_exiting_sent
     client_and_descriptor: tuple[socket.socket, int], record: int, work: Path
 ) -> None:
     """Cell W2 (30)."""
-    client, descriptor = client_and_descriptor
+    client, _ = client_and_descriptor
     write_record(record, StepHeader(step=StepKind.BUILD, slug="my-deck"))
     (work / "out").mkdir()
 
-    assert run_sender(client, descriptor, record, work, ReplyPlan.WALK) == (
+    assert run_sender(client_and_descriptor, record, work, ReplyPlan.WALK) == (
         WireExit.SENT
     )
     assert read_to_end_or_reset(client) == support.OUTCOME_REFUSED_SHAPE + support.END
@@ -589,10 +625,10 @@ def test_the_send_entry_under_walk_exits_closed_without_a_reply_when_out_is_abse
     client_and_descriptor: tuple[socket.socket, int], record: int, work: Path
 ) -> None:
     """Decision 1: any other OSError passes through; the life ends without a reply."""
-    client, descriptor = client_and_descriptor
+    client, _ = client_and_descriptor
     write_record(record, StepHeader(step=StepKind.BUILD, slug="my-deck"))
 
-    assert run_sender(client, descriptor, record, work, ReplyPlan.WALK) == (
+    assert run_sender(client_and_descriptor, record, work, ReplyPlan.WALK) == (
         WireExit.CLOSED
     )
     assert read_to_end_or_reset(client) == b""
@@ -601,18 +637,42 @@ def test_the_send_entry_under_walk_exits_closed_without_a_reply_when_out_is_abse
 def test_the_send_entry_sends_nothing_without_a_plan(
     client_and_descriptor: tuple[socket.socket, int], record: int
 ) -> None:
-    client, descriptor = client_and_descriptor
+    client, _ = client_and_descriptor
 
-    assert run_sender(client, descriptor, record) == WireExit.CLOSED
+    assert run_sender(client_and_descriptor, record) == WireExit.CLOSED
     assert read_to_end_or_reset(client) == b""
 
 
-def test_the_send_entry_exits_closed_when_the_text_file_cannot_be_read(
-    client_and_descriptor: tuple[socket.socket, int], record: int, work: Path
-) -> None:
-    client, descriptor = client_and_descriptor
+def a_closed_descriptor(work: Path) -> int:
+    """A number that was open on step.err and is closed now."""
+    (work / worker_scratch.STEP_ERROR_FILE).write_bytes(b"unread")
+    with opened_step_error(work) as opened:
+        # Far above the lowest free number, so nothing opened later takes it.
+        closed = fcntl.fcntl(opened, fcntl.F_DUPFD, 500)
+        os.close(closed)
+    return closed
 
-    exit_status = run_sender(client, descriptor, record, work, ReplyPlan.FAILED_TEXT)
+
+NO_STEP_ERROR_TO_READ: dict[str, Callable[[Path], int | None]] = {
+    "none named": lambda _work: None,
+    "a closed one": a_closed_descriptor,
+}
+
+
+@pytest.mark.parametrize(
+    "handed", NO_STEP_ERROR_TO_READ.values(), ids=NO_STEP_ERROR_TO_READ.keys()
+)
+def test_the_send_entry_refuses_failed_text_without_an_open_step_err_descriptor(
+    client_and_descriptor: tuple[socket.socket, int],
+    record: int,
+    work: Path,
+    handed: Callable[[Path], int | None],
+) -> None:
+    client, _ = client_and_descriptor
+
+    exit_status = run_sender(
+        client_and_descriptor, record, work, ReplyPlan.FAILED_TEXT, handed(work)
+    )
 
     assert exit_status == WireExit.CLOSED
     assert read_to_end_or_reset(client) == b""
@@ -621,10 +681,10 @@ def test_the_send_entry_exits_closed_when_the_text_file_cannot_be_read(
 def test_the_send_entry_exits_closed_when_the_peer_has_hung_up(
     client_and_descriptor: tuple[socket.socket, int], record: int
 ) -> None:
-    client, descriptor = client_and_descriptor
+    client, _ = client_and_descriptor
     client.close()
 
-    exit_status = run_sender(client, descriptor, record, plan=ReplyPlan.FAILED_NULL)
+    exit_status = run_sender(client_and_descriptor, record, plan=ReplyPlan.FAILED_NULL)
 
     assert exit_status == WireExit.CLOSED
 

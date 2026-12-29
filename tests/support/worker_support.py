@@ -299,6 +299,7 @@ class ScriptedLife:
     work: Path = UNUSED_WORK
     connection_ready_at_check: bool = False
     prepared_descriptors: list[int] = field(default_factory=list[int])
+    error_descriptors: list[int] = field(default_factory=list[int])
     connection_checks: list[tuple[tuple[int, ...], float]] = field(
         default_factory=list[tuple[tuple[int, ...], float]]
     )
@@ -508,6 +509,12 @@ class ScriptedLife:
         self.prepared_descriptors.append(descriptor)
         return descriptor
 
+    def open_error(self, _work: Path) -> int:
+        self.events.append("open-error")
+        descriptor = os.open(os.devnull, os.O_RDONLY)
+        self.error_descriptors.append(descriptor)
+        return descriptor
+
     def serving(self) -> Serving:
         return Serving(
             spawn=self.spawn,
@@ -522,6 +529,7 @@ class ScriptedLife:
                 spawn=self.step.spawn,
                 gate_admits=self.step.admits,
                 prepare=self.prepare,
+                open_error=self.open_error,
                 environment=STEP_ENVIRONMENT,
                 project=STEP_PROJECT,
             ),

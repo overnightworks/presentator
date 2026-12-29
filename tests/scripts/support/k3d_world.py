@@ -31,6 +31,7 @@ from tests.scripts.support.k3d_witness import witness_end
 from tests.scripts.support.web_client_output import (
     client_output,
     delivered_outcome,
+    failed_deck_outcome,
     outage_outcome,
 )
 
@@ -117,6 +118,11 @@ class World:
     # its end, the hello program and the egress probe.
     outage_stdout: str = ""
     client_stdout: str = ""
+    # The failing deck's name and what its client prints, set up with the driver.
+    failing_deck: str = ""
+    failing_stdout: str = ""
+    # The slides of each copied directory that holds some, as they were copied.
+    copied_slides: dict[str, str] = field(default_factory=dict[str, str])
     client_exit: int = 0
     client_stderr: str = ""
     hello_stdout: str = ""
@@ -206,7 +212,9 @@ class World:
                 )
             case ("docker", "exec", _, "crictl", "inspecti", image):
                 return self.node_image_answer(image)
-            case ("timeout", _, "kubectl", "cp", *_):
+            case ("timeout", _, "kubectl", "cp", source, *_):
+                if (slides := Path(source) / "slides.md").is_file():
+                    self.copied_slides[source] = slides.read_text(encoding="utf-8")
                 return self.copy_exit, "", self.copy_stderr
             case ("timeout", _, "kubectl", "exec", *_):
                 return self.exec_answer(command)
@@ -286,6 +294,8 @@ class World:
             )
         if command[-2:] != ("build", "export"):
             return 0, self.hello_stdout, ""
+        if Path(arguments[0]).name == self.failing_deck:
+            return 0, self.failing_stdout, ""
         workers_up = self.workers_up()
         if workers_up and self.build_over_workers_breaks:
             message = "the fake runner broke"
@@ -544,7 +554,7 @@ class World:
             for number, name in enumerate(names)
         ]
 
-    def worker_pods(self) -> list[Document]:
+    def worker_pods(self, issued: list[Issued] | None = None) -> list[Document]:
         """The worker Pods: none before they are applied, new ones after each life.
 
         A pod that replaced one while the node is cordoned stays unscheduled and
@@ -552,7 +562,7 @@ class World:
         """
         if not self.workers_up():
             return []
-        generation = 0 if self.workers_keep_uids else self.spent_lives()
+        generation = 0 if self.workers_keep_uids else self.spent_lives(issued)
         held_above = self.lives_at_cordon()
         held = held_above is not None and generation > held_above
         last = len(WORKER_POD_NAMES) - 1
@@ -753,6 +763,10 @@ def fixture_maker(
         )
         world.outage_stdout = world.outage_stdout or client_output(
             outage_outcome(web_module)
+        )
+        world.failing_deck = web_module.FAILING_DECK
+        world.failing_stdout = world.failing_stdout or client_output(
+            failed_deck_outcome(web_module)
         )
         world.hello_stdout = world.hello_stdout or json.dumps(web_phase.HELLOS)
         world.streams = world.streams or [

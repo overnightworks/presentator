@@ -80,7 +80,7 @@ def _refuse_unused_spawn(
     raise AssertionError(message, pass_fds, surroundings)
 
 
-def _refuse_unused_prepare(work: Path) -> int:
+def _refuse_unused_path(work: Path) -> int:
     message = f"the step is not part of this test: {work}"
     raise AssertionError(message)
 
@@ -88,7 +88,8 @@ def _refuse_unused_prepare(work: Path) -> int:
 UNUSED_STEP = StepEffects(
     spawn=_refuse_unused_spawn,
     gate_admits=lambda _status: False,
-    prepare=_refuse_unused_prepare,
+    prepare=_refuse_unused_path,
+    open_error=_refuse_unused_path,
     environment={},
     project=STEP_PROJECT,
 )

@@ -68,6 +68,7 @@ serving = Serving(
         spawn=step_spawn,
         gate_admits=lambda _status: True,
         prepare=worker_scratch.prepare_step_paths,
+        open_error=worker_scratch.open_step_error,
         environment={"PATH": os.environ["PATH"], "HOME": str(work / "home")},
         project=work,
     ),

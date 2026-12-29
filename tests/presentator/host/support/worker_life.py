@@ -133,6 +133,7 @@ def _run_life_at(
             spawn=spawn.step,
             gate_admits=lambda _status: True,
             prepare=worker_scratch.prepare_step_paths,
+            open_error=worker_scratch.open_step_error,
             environment=chain_environment(work),
             project=project,
         ),
