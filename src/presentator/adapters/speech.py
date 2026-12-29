@@ -561,7 +561,7 @@ def _lasting_speech_callback(
         return None
 
     # The client awaits the callback; it only notes what it is told.
-    async def lasted(sustained: SustainedVoice) -> None:  # NOSONAR(S7503)
+    async def lasted(sustained: SustainedVoice) -> None:
         openings.opened()
         voice.lasted(sustained.item_id)
 
@@ -592,16 +592,16 @@ def _hearing_callbacks(openings: _Openings, hearing: Hearing) -> HearingCallback
             voice.heard(partial.item_id, partial.text)
 
     # The client awaits each callback; these only note what they are told.
-    async def opened(event: object) -> None:  # NOSONAR(S7503)
+    async def opened(event: object) -> None:
         del event
         openings.opened()
 
-    async def turn_ended(turn: TurnEnd) -> None:  # NOSONAR(S7503)
+    async def turn_ended(turn: TurnEnd) -> None:
         openings.opened()
         if voice is not None:
             voice.ended(turn.item_id)
 
-    async def reconnected(reopened: Reconnected) -> None:  # NOSONAR(S7503)
+    async def reconnected(reopened: Reconnected) -> None:
         openings.opened(
             cause=reopened.cause.value,
             unheard_ms=reopened.unheard_end_ms - reopened.unheard_start_ms,

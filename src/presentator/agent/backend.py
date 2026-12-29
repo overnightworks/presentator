@@ -251,7 +251,7 @@ class GatewayAnswerer:
                 summary.log()
 
     def _turn_person(self, person: AskingPerson) -> TurnPerson:
-        async def groups() -> frozenset[str]:  # NOSONAR(S7503) the client awaits it
+        async def groups() -> frozenset[str]:
             return person.groups
 
         return turn_person(
