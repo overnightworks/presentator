@@ -8,11 +8,13 @@ import { words as wordsDe } from '../words/de'
 import { words as wordsEn } from '../words/en'
 import type { Fakes } from './media-fakes'
 import {
+  advanceClock,
   buildAddonDeck,
   closeBrowser,
   createOverlayDeckServer,
   endHearings,
   freezePage,
+  openClockedRoomBrowser,
   openPageIn,
   overlayFlag,
   openRoomBrowser,
@@ -80,11 +82,37 @@ async function phasesSince(page: Page, mark: number) {
 
 type Room = { context: BrowserContext, presenter: Page, projector: Page }
 
-async function inRoom(run: (room: Room) => Promise<void>, { colorScheme = 'light' as 'light' | 'dark', presenterWidth = 1024 } = {}) {
-  const { browser, context } = await openRoomBrowser(colorScheme)
+// Keeps what a window receives from the other windows of the room.
+async function recordRoomMessages(page: Page) {
+  await page.addInitScript(() => {
+    const log: { phase: string, at: number }[] = []
+    ;(window as unknown as Probed).__roomMessages = log
+    const RealChannel = window.BroadcastChannel
+    window.BroadcastChannel = class extends RealChannel {
+      constructor(name: string) {
+        super(name)
+        this.addEventListener('message', (event: MessageEvent<{ phase?: string }>) => {
+          if (event.data?.phase) log.push({ phase: event.data.phase, at: Date.now() })
+        })
+      }
+    }
+  })
+}
+const roomMessagesOf = (page: Page) => page.evaluate(() => (window as unknown as Probed).__roomMessages)
+
+type RoomOptions = {
+  colorScheme?: 'light' | 'dark'
+  presenterWidth?: number
+  // False for a case that halts a window, which the page's clock cannot pass.
+  clocked?: boolean
+  prepareProjector?: (page: Page) => Promise<void>
+}
+
+async function inRoom(run: (room: Room) => Promise<void>, { colorScheme = 'light', presenterWidth = 1024, clocked = true, prepareProjector }: RoomOptions = {}) {
+  const { browser, context } = await (clocked ? openClockedRoomBrowser : openRoomBrowser)(colorScheme)
   try {
     const presenter = await openPageIn(context, `${state.origin}/presenter/1`, presenterWidth)
-    const projector = await openPageIn(context, `${state.origin}/1`, 1024)
+    const projector = await openPageIn(context, `${state.origin}/1`, 1024, prepareProjector)
     await recordNotice(presenter)
     await recordNotice(projector)
     await run({ context, presenter, projector })
@@ -108,12 +136,19 @@ const waitForCapture = (presenter: Page) =>
   expect.poll(() => overlayFlag(presenter, 'capturing'), { timeout: 5_000 }).toBe(true)
 // The band lasts ten seconds on a window, then the pill takes over.
 const BAND_SECONDS = 10
+const advancePastBand = (context: BrowserContext) => advanceClock(context, (BAND_SECONDS + 1) * 1000)
+const clockOf = (page: Page) => page.evaluate(() => Date.now())
 const showsPhase = (page: Page, phase: string, text: string, timeout = 15_000) =>
   expect.poll(() => readNotice(page), { timeout, interval: 50 }).toEqual({ phase, text })
 const showsBand = (page: Page, language: 'de' | 'en' = 'de', timeout = 5_000) =>
   showsPhase(page, 'band', BANNER[language], timeout)
 const isEmpty = (page: Page, timeout: number) =>
   expect.poll(() => readNotice(page), { timeout, interval: 50 }).toBeNull()
+// Sees the band first, so the clock runs past a band that has begun.
+async function passBand(projector: Page) {
+  await showsBand(projector)
+  await advancePastBand(projector.context())
+}
 
 // What a window showed from its first notice on, a gap shown as null.
 async function shownSinceFirstNotice(page: Page, from = 0) {
@@ -124,7 +159,7 @@ const bandStartedAt = async (page: Page) => (await timelineOf(page)).find((entry
 const phaseStartedAt = async (page: Page, phase: string) => (await timelineOf(page)).find((entry) => entry.phase === phase)!.at
 
 async function expectNothingFor(pages: Page[], milliseconds: number) {
-  await pages[0]!.waitForTimeout(milliseconds)
+  await advanceClock(pages[0]!.context(), milliseconds)
   for (const page of pages) expect(await phasesSince(page, 0)).toEqual([])
 }
 
@@ -142,13 +177,14 @@ describe('the room notice', () => {
     async (language) => {
       state.whoLanguage = language
       state.heardOnConnect = false
-      await inRoom(async ({ presenter, projector }) => {
+      await inRoom(async ({ context, presenter, projector }) => {
         await switchOn(presenter)
         await waitForCapture(presenter)
         await showsBand(projector, language)
         await showsPhase(presenter, 'listening', PILL[language].listening)
         await saveEvidence(projector, `room-band-${language}-1024.png`)
         await saveEvidence(presenter, `room-presenter-listening-${language}.png`)
+        await advancePastBand(context)
         await showsPhase(projector, 'listening', PILL[language].listening)
         const lasted = (await phaseStartedAt(projector, 'listening')) - (await bandStartedAt(projector))
         console.info(`band on the projector lasted ${lasted} ms in ${language}`)
@@ -204,11 +240,12 @@ describe('the room notice', () => {
   })
 
   it('CP-9: holds the band to its end when an answer plays during it', async () => {
-    await inRoom(async ({ presenter, projector }) => {
+    await inRoom(async ({ context, presenter, projector }) => {
       await switchOn(presenter)
       await showsPhase(presenter, 'answering', PILL.de.answering)
       await showsBand(projector)
-      const answeringSince = Date.now()
+      const answeringSince = await clockOf(projector)
+      await advancePastBand(context)
       await showsPhase(projector, 'answering', PILL.de.answering)
       const bandEnd = await phaseStartedAt(projector, 'answering')
       expect(bandEnd - (await bandStartedAt(projector))).toBeGreaterThanOrEqual(BAND_SECONDS * 1000 - 200)
@@ -237,8 +274,11 @@ describe('the room notice', () => {
       await expect.poll(() => presenter.evaluate(
         () => (window as unknown as { __microphonesRequested: number }).__microphonesRequested,
       ), { timeout: 5_000 }).toBeGreaterThanOrEqual(1)
+      const fault = presenter.getByText(wordsEn['controls.noHearing'])
+      // The failure has happened before the clock moves, so the four seconds come after it.
+      if (failsLoudly) await fault.waitFor({ state: 'visible' })
       await expectNothingFor([presenter, projector], 4_000)
-      if (failsLoudly) await presenter.getByText(wordsEn['controls.noHearing']).waitFor({ state: 'visible' })
+      if (failsLoudly) expect(await fault.isVisible()).toBe(true)
     })
   })
 
@@ -260,7 +300,9 @@ describe('the room notice', () => {
         await ai.click({ timeout: 2_000 })
         expect(await ai.getAttribute('aria-checked')).toBe('false')
         if (pending === '/who') {
+          const answered = presenter.waitForResponse((response) => new URL(response.url()).pathname === '/copresenter/who')
           answerWho()
+          await (await answered).finished()
           await expect.poll(() => state.whoRequests).toBe(2)
         } else {
           await callFake(presenter, 'releaseMicrophone')
@@ -278,15 +320,16 @@ describe('the room notice', () => {
 
   it('CP-9: starts the band when the pending microphone is allowed and lasts ten seconds from then', async () => {
     state.heardOnConnect = false
-    await inRoom(async ({ presenter, projector }) => {
+    await inRoom(async ({ context, presenter, projector }) => {
       await setFakes(presenter, { microphone: 'pending' })
       await switchOn(presenter)
-      await presenter.waitForTimeout(1_000)
+      await advanceClock(context, 1_000)
       expect(await readNotice(projector)).toBeNull()
       await callFake(presenter, 'releaseMicrophone')
-      const allowedAt = Date.now()
+      const allowedAt = await clockOf(projector)
       await showsBand(projector)
       await showsPhase(presenter, 'listening', PILL.de.listening)
+      await advancePastBand(context)
       await showsPhase(projector, 'listening', PILL.de.listening)
       const sinceAllowed = (await phaseStartedAt(projector, 'listening')) - allowedAt
       console.info(`band lasted ${sinceAllowed} ms from the allowed microphone`)
@@ -319,9 +362,9 @@ describe('the room notice', () => {
       await switchOn(presenter)
       if (playback === 'pending') await expect.poll(() => overlayFlag(presenter, 'speaking'), { timeout: 5_000 }).toBe(true)
       else await presenter.getByText(wordsEn['controls.noSpeech'], { exact: true }).waitFor({ state: 'visible' })
-      await showsBand(projector)
+      await passBand(projector)
       await showsPhase(projector, 'listening', PILL.de.listening)
-      await presenter.waitForTimeout(1_500)
+      await advanceClock(projector.context(), 1_500)
       expect(await shownSinceFirstNotice(projector)).toEqual(['band', 'listening'])
       expect(await shownSinceFirstNotice(presenter)).toEqual(['listening'])
     })
@@ -334,12 +377,13 @@ describe('the room notice', () => {
     state.heardOnConnect = false
     await inRoom(async ({ presenter, projector }) => {
       await switchOn(presenter)
+      await passBand(projector)
       await showsPhase(projector, 'listening', PILL.de.listening)
       await setFakes(presenter, fakes)
       const marks = [await markTimeline(presenter), await markTimeline(projector)]
       sendHeard('Another question about the handoff')
       await presenter.getByText(wordsEn['controls.noSpeech'], { exact: true }).waitFor({ state: 'visible' })
-      await presenter.waitForTimeout(1_500)
+      await advanceClock(projector.context(), 1_500)
       expect(new Set(await phasesSince(projector, marks[1]!))).toEqual(new Set())
       expect(new Set(await phasesSince(presenter, marks[0]!))).toEqual(new Set())
       await showsPhase(projector, 'listening', PILL.de.listening)
@@ -352,13 +396,14 @@ describe('the room notice', () => {
       state.answerMode = 'two-sounds'
       await setFakes(presenter, { playback: 'second-fails-on-cue' })
       await switchOn(presenter)
+      await passBand(projector)
       await showsPhase(projector, 'listening', PILL.de.listening)
       sendHeard('Answer both sounds')
       await showsPhase(projector, 'answering', PILL.de.answering)
       await expect.poll(() => presenter.evaluate(() => (window as unknown as Probed).__fakes.failSecond !== null)).toBe(true)
       await presenter.evaluate(() => (window as unknown as Probed).__fakes.failSecond?.())
       await presenter.getByText(wordsEn['controls.noSpeech'], { exact: true }).waitFor({ state: 'visible' })
-      await presenter.waitForTimeout(1_500)
+      await advanceClock(projector.context(), 1_500)
       await showsPhase(projector, 'answering', PILL.de.answering)
       await callFake(presenter, 'endPlayback')
       await showsPhase(projector, 'listening', PILL.de.listening)
@@ -374,9 +419,10 @@ describe('the room notice', () => {
       state.answerMode = mode
       await switchOn(presenter)
       await presenter.getByText(line, { exact: true }).waitFor({ state: 'visible' })
-      await presenter.waitForTimeout(1_500)
+      await advanceClock(projector.context(), 1_500)
       await showsBand(projector)
       await showsPhase(presenter, 'listening', PILL.de.listening)
+      await advancePastBand(projector.context())
       await showsPhase(projector, 'listening', PILL.de.listening)
       expect(await shownSinceFirstNotice(projector)).toEqual(['band', 'listening'])
 
@@ -389,7 +435,7 @@ describe('the room notice', () => {
       const marks = [await markTimeline(presenter), await markTimeline(projector)]
       sendHeard('And this one')
       await presenter.getByText(line, { exact: true }).waitFor({ state: 'visible' })
-      await presenter.waitForTimeout(1_500)
+      await advanceClock(projector.context(), 1_500)
       await showsPhase(projector, 'listening', PILL.de.listening)
       await showsPhase(presenter, 'listening', PILL.de.listening)
       expect(await phasesSince(projector, marks[1]!)).toEqual([])
@@ -423,6 +469,7 @@ describe('the room notice', () => {
     state.heardOnConnect = false
     await inRoom(async ({ presenter, projector }) => {
       await switchOn(presenter)
+      await passBand(projector)
       await showsPhase(projector, 'listening', PILL.de.listening)
       await presenter.getByRole('switch', { name: wordsEn['controls.switch'] }).click()
       await clearanceOf([presenter, projector], 'the AI is switched off')
@@ -430,9 +477,10 @@ describe('the room notice', () => {
       await switchOn(presenter)
       await showsBand(projector)
       await showsPhase(presenter, 'listening', PILL.de.listening)
-      await presenter.waitForTimeout(1_500)
+      await advanceClock(projector.context(), 1_500)
       expect(new Set(await phasesSince(projector, marks[1]!))).toEqual(new Set(['band']))
       expect(new Set(await phasesSince(presenter, marks[0]!))).toEqual(new Set(['listening']))
+      await advancePastBand(projector.context())
       await showsPhase(projector, 'listening', PILL.de.listening)
     })
   })
@@ -447,16 +495,17 @@ describe('the room notice', () => {
 
   it('CP-9: shows the band on a projector opened later for its first ten seconds, then the pill', async () => {
     state.heardOnConnect = false
-    const { browser, context } = await openRoomBrowser()
+    const { browser, context } = await openClockedRoomBrowser()
     try {
       const presenter = await openPageIn(context, `${state.origin}/presenter/1`, 1024)
       await switchOn(presenter)
       await showsPhase(presenter, 'listening', PILL.de.listening)
-      await presenter.waitForTimeout((BAND_SECONDS + 1) * 1000)
+      await advancePastBand(context)
       let opened = Date.now()
       const lateProjector = await recordedProjector(context)
       await showsBand(lateProjector, 'de', 2_500)
       console.info(`band on a late projector after ${Date.now() - opened} ms`)
+      await advancePastBand(context)
       await showsPhase(lateProjector, 'listening', PILL.de.listening)
       expect(await shownSinceFirstNotice(lateProjector)).toEqual(['band', 'listening'])
 
@@ -477,28 +526,14 @@ describe('the room notice', () => {
     const { browser, context } = await openRoomBrowser()
     try {
       const presenter = await openPageIn(context, `${state.origin}/presenter/1`, 1024)
-      const projector = await openPageIn(context, `${state.origin}/1`, 1024, async (page) => {
-        await page.addInitScript(() => {
-          const log: { phase: string, at: number }[] = []
-          ;(window as unknown as Probed).__roomMessages = log
-          const RealChannel = window.BroadcastChannel
-          window.BroadcastChannel = class extends RealChannel {
-            constructor(name: string) {
-              super(name)
-              this.addEventListener('message', (event: MessageEvent<{ phase?: string }>) => {
-                if (event.data?.phase) log.push({ phase: event.data.phase, at: Date.now() })
-              })
-            }
-          }
-        })
-      })
+      const projector = await openPageIn(context, `${state.origin}/1`, 1024, recordRoomMessages)
       await switchOn(presenter)
       await showsBand(projector)
       const closed = Date.now()
       await presenter.close()
       await isEmpty(projector, 2_500)
       console.info(`projector empty ${Date.now() - closed} ms after the presenter page closed`)
-      const messages = await projector.evaluate(() => (window as unknown as Probed).__roomMessages)
+      const messages = await roomMessagesOf(projector)
       expect(messages.map((message) => message.phase)).toContain('off')
     } finally {
       await closeBrowser(browser)
@@ -521,11 +556,13 @@ describe('the room notice', () => {
       await presenter.evaluate(() => true)
       await showsBand(projector, 'de', 2_500)
       await showsPhase(projector, 'listening', PILL.de.listening)
-      await presenter.waitForTimeout(2_000)
+      // Two heartbeats from here on: the resumed presenter's timers have run again.
+      const received = (await roomMessagesOf(projector)).length
+      await expect.poll(async () => (await roomMessagesOf(projector)).length, { timeout: 5_000 }).toBeGreaterThanOrEqual(received + 2)
       const entries = await timelineOf(presenter)
       const firstShown = entries.findIndex((entry) => entry.phase !== null)
       expect(entries.slice(firstShown).map((entry) => entry.phase)).not.toContain(null)
-    })
+    }, { clocked: false, prepareProjector: recordRoomMessages })
   })
 
   it('CP-8: clears the projector by the teardown OFF when the presenter switches to Play Mode', async () => {
@@ -536,7 +573,7 @@ describe('the room notice', () => {
       await presenter.getByTitle('Play Mode', { exact: true }).click()
       await presenter.waitForURL(`${state.origin}/1`)
       await isEmpty(projector, 1_000)
-      await projector.waitForTimeout(4_000)
+      await advanceClock(projector.context(), 4_000)
       expect(await readNotice(projector)).toBeNull()
     })
   })
@@ -552,7 +589,7 @@ describe('the room notice', () => {
       await showsBand(projector)
       const printed = await openPageIn(context, `${state.origin}${path}`, 1024)
       await printed.getByText(marker).first().waitFor({ state: 'attached' })
-      await printed.waitForTimeout(2_500)
+      await advanceClock(context, 2_500)
       expect(await printed.locator('[data-room-notice]').count()).toBe(0)
     })
   })
@@ -564,6 +601,7 @@ describe('the room notice', () => {
       const boxBefore = await container.boundingBox()
       await switchOn(presenter)
       for (const [phase, text] of [['band', BANNER.de], ['listening', PILL.de.listening]] as const) {
+        if (phase === 'listening') await advancePastBand(projector.context())
         await showsPhase(projector, phase, text)
         const notice = projector.locator('[data-room-notice]')
         expect(await notice.locator('button, a, input, [role]').count()).toBe(0)
@@ -656,11 +694,12 @@ describe('the room notice', () => {
       await switchOn(presenter)
       await showsBand(projector)
       const second = await openPageIn(context, `${state.origin}/presenter/1`, 1024)
-      await second.waitForTimeout(1_000)
+      await second.getByRole('switch', { name: wordsEn['controls.switch'] }).waitFor({ state: 'visible' })
+      await advanceClock(context, 1_000)
       await second.getByTitle('Play Mode', { exact: true }).click()
       await second.waitForURL(`${state.origin}/1`)
       await second.close()
-      await projector.waitForTimeout(2_000)
+      await advanceClock(context, 2_000)
       const entries = await timelineOf(projector)
       const firstShown = entries.findIndex((entry) => entry.phase !== null)
       expect(entries.slice(firstShown).map((entry) => entry.phase)).not.toContain(null)
@@ -674,7 +713,7 @@ describe('the room notice', () => {
       basePath: '/deck/a',
       alsoServing: [{ directory: directories[1]!, basePath: '/deck/50%25off' }],
     })
-    const { browser, context } = await openRoomBrowser()
+    const { browser, context } = await openClockedRoomBrowser()
     try {
       const presenterA = await openPageIn(context, `${origin}/deck/a/presenter/1`, 1024)
       const projectorA = await openPageIn(context, `${origin}/deck/a/1`, 1024)
@@ -683,7 +722,7 @@ describe('the room notice', () => {
       await switchOn(presenterA)
       await showsBand(projectorA)
       await showsPhase(presenterA, 'listening', PILL.de.listening)
-      await projectorB.waitForTimeout(4_000)
+      await advanceClock(context, 4_000)
       expect(await phasesSince(projectorB, 0)).toEqual([])
     } finally {
       await closeBrowser(browser)
