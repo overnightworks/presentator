@@ -21,18 +21,24 @@ export function createMediaObservation(): MediaObservation {
 export type Fakes = {
   microphone: 'ready' | 'pending' | 'denied'
   worklet: 'ready' | 'failing'
-  playback: 'resolve' | 'pending' | 'rejected' | 'second-fails-on-cue'
-  // Whether the browser lets the page create an AudioContext from now on.
-  audioContext: 'ready' | 'refused'
-  played: { onended: (() => void) | null }[]
-  // Set once the second sound's decode waits; the test rejects that decode with it.
-  failSecond: (() => void) | null
+  playback: 'resolve' | 'pending' | 'rejected' | 'on-cue'
+  // Whether the browser lets the page create an AudioContext from now on, and
+  // whether one created `blocked` may start.
+  audioContext: 'ready' | 'refused' | 'blocked'
+  // The sources started and not stopped; one sounds while its context runs.
+  played: { onended: (() => void) | null, context: { state: string } }[]
+  // How many sources were ever started.
+  started: number
+  // Lets the decode that waits on cue finish, or fail.
+  releaseDecode: () => void
+  failDecode: () => void
   releaseMicrophone: () => void
   endPlayback: () => void
   report: (event: string) => void
 }
 
 type PlaybackMethods = Pick<AudioContext, 'decodeAudioData' | 'createBufferSource'>
+type GraphMethods = Pick<AudioContext, 'createMediaStreamSource' | 'createGain' | 'createConstantSource'>
 
 // The fakes are installed as separate init scripts, which run in order and share
 // the page's `__fakes`, so each browser-side function stays small.
@@ -40,6 +46,7 @@ export async function installMediaFakes(page: Page) {
   await page.addInitScript(installControls)
   await page.addInitScript(installMicrophone)
   await page.addInitScript(installPlayback)
+  await page.addInitScript(installAudioGraph)
   await page.addInitScript(installAudioContext)
   await page.addInitScript(installSpeechRecognition)
 }
@@ -51,7 +58,9 @@ function installControls() {
     playback: 'resolve',
     audioContext: 'ready',
     played: [],
-    failSecond: null,
+    started: 0,
+    releaseDecode: () => {},
+    failDecode: () => {},
     releaseMicrophone: () => {},
     endPlayback: () => fakes.played.splice(0).forEach((source) => source.onended?.()),
     report: (event) => {
@@ -94,24 +103,26 @@ function installMicrophone() {
 // The decode and playback methods of the fake AudioContext, published as `__fakePlayback`.
 function installPlayback() {
   const fakes = (window as unknown as { __fakes: Fakes }).__fakes
-  let decodeCalls = 0
+  const undecodable = () => new DOMException('undecodable', 'EncodingError')
   const methods = {
     decodeAudioData() {
       if (fakes.playback === 'pending') return new Promise<object>(() => undefined)
-      if (fakes.playback === 'rejected') return Promise.reject(new DOMException('undecodable', 'EncodingError'))
-      decodeCalls += 1
-      if (fakes.playback === 'second-fails-on-cue' && decodeCalls === 2) {
-        return new Promise<object>((_resolve, reject) => {
-          fakes.failSecond = () => reject(new DOMException('undecodable', 'EncodingError'))
+      if (fakes.playback === 'rejected') return Promise.reject(undecodable())
+      if (fakes.playback === 'on-cue') {
+        return new Promise<object>((resolve, reject) => {
+          fakes.releaseDecode = () => resolve({ duration: 1 })
+          fakes.failDecode = () => reject(undecodable())
         })
       }
       return Promise.resolve({ duration: 1 })
     },
-    createBufferSource() {
+    createBufferSource(this: { state: string }) {
       const source = {
+        context: this,
         onended: null as (() => void) | null,
         connect: () => undefined,
         start() {
+          fakes.started += 1
           fakes.played.push(source)
           fakes.report('playback-started')
         },
@@ -129,19 +140,62 @@ function installPlayback() {
   Object.assign(window, { __fakePlayback: methods })
 }
 
+// The nodes of the capture's media graph: the context's methods, published as
+// `__fakeGraph`, and the stream and worklet node the capture builds itself.
+function installAudioGraph() {
+  const methods = {
+    createMediaStreamSource() { return { connect: () => undefined, disconnect: () => undefined } },
+    createGain() {
+      const gain = {
+        value: 1,
+        cancelScheduledValues: () => gain,
+        setValueAtTime: () => gain,
+        linearRampToValueAtTime: () => gain,
+      }
+      return { gain, connect: () => undefined }
+    },
+    createConstantSource() { return { offset: { value: 0 }, connect: () => undefined, start: () => undefined } },
+  }
+  Object.assign(window, { __fakeGraph: methods })
+  window.MediaStream = class {} as unknown as typeof MediaStream
+  window.AudioWorkletNode = class {
+    port = { onmessage: null }
+    disconnect() {}
+  } as unknown as typeof AudioWorkletNode
+}
+
 function installAudioContext() {
   const fakes = (window as unknown as { __fakes: Fakes }).__fakes
   const playback = (window as unknown as { __fakePlayback: PlaybackMethods }).__fakePlayback
+  const graph = (window as unknown as { __fakeGraph: GraphMethods }).__fakeGraph
   const RealAudioContext = window.AudioContext
   const contextOrigin = performance.now()
   class FakeContext {
     constructor() {
       if (fakes.audioContext === 'refused') throw new DOMException('no audio output', 'NotSupportedError')
+      if (fakes.audioContext === 'blocked') void this.suspend()
     }
     state = 'running'
     sampleRate = 48000
     baseLatency = 0
-    get currentTime() { return (performance.now() - contextOrigin) / 1000 }
+    suspendedAt: number | null = null
+    suspendedMilliseconds = 0
+    // The clock stands while the context is suspended, as a real one does.
+    get currentTime() {
+      return ((this.suspendedAt ?? performance.now()) - contextOrigin - this.suspendedMilliseconds) / 1000
+    }
+    suspend() {
+      this.suspendedAt ??= performance.now()
+      this.state = 'suspended'
+      return Promise.resolve()
+    }
+    resume() {
+      if (fakes.audioContext === 'blocked') return Promise.reject(new DOMException('may not start', 'NotAllowedError'))
+      if (this.suspendedAt !== null) this.suspendedMilliseconds += performance.now() - this.suspendedAt
+      this.suspendedAt = null
+      this.state = 'running'
+      return Promise.resolve()
+    }
     audioWorklet = {
       // Real, not faked: this is the one call the page's own CSP governs
       // (`script-src 'self'`), so delegating to a real, unconnected
@@ -154,17 +208,9 @@ function installAudioContext() {
         : new RealAudioContext().audioWorklet.addModule(moduleUrl)),
     }
     destination = {}
-    createMediaStreamSource() { return { connect: () => undefined, disconnect: () => undefined } }
-    createGain() {
-      const gain = {
-        value: 1,
-        cancelScheduledValues: () => gain,
-        setValueAtTime: () => gain,
-        linearRampToValueAtTime: () => gain,
-      }
-      return { gain, connect: () => undefined }
-    }
-    createConstantSource() { return { offset: { value: 0 }, connect: () => undefined, start: () => undefined } }
+    createMediaStreamSource = graph.createMediaStreamSource
+    createGain = graph.createGain
+    createConstantSource = graph.createConstantSource
     decodeAudioData = playback.decodeAudioData
     createBufferSource = playback.createBufferSource
     addEventListener() {}
@@ -172,11 +218,6 @@ function installAudioContext() {
     close() { return Promise.resolve() }
   }
   window.AudioContext = FakeContext as unknown as typeof AudioContext
-  window.MediaStream = class {} as unknown as typeof MediaStream
-  window.AudioWorkletNode = class {
-    port = { onmessage: null }
-    disconnect() {}
-  } as unknown as typeof AudioWorkletNode
 }
 
 function installSpeechRecognition() {

@@ -9,10 +9,13 @@ import { words as wordsEn } from '../words/en'
 import type { Fakes } from './media-fakes'
 import {
   advanceClock,
+  audioFrame,
   buildAddonDeck,
   closeBrowser,
   createOverlayDeckServer,
   endHearings,
+  endPlayback,
+  errorFrame,
   freezePage,
   openClockedRoomBrowser,
   openPageIn,
@@ -20,7 +23,10 @@ import {
   openRoomBrowser,
   registerOverlayHarness,
   saveEvidence,
+  sendDown,
   sendHeard,
+  sentUp,
+  setFakes,
   state,
   wordsOf,
 } from './presenter-overlay-harness'
@@ -42,7 +48,6 @@ type TimelineEntry = { at: number, phase: string | null }
 type Probed = Window & { __fakes: Fakes, __timeline: TimelineEntry[], __roomMessages: { phase: string, at: number }[] }
 
 const scenarioDefaults = {
-  answerMode: state.answerMode,
   whoLanguage: state.whoLanguage,
   hearingMode: state.hearingMode,
   heardOnConnect: state.heardOnConnect,
@@ -50,9 +55,7 @@ const scenarioDefaults = {
 }
 afterEach(() => { Object.assign(state, scenarioDefaults) })
 
-const setFakes = (page: Page, fakes: Partial<Pick<Fakes, 'microphone' | 'worklet' | 'playback' | 'audioContext'>>) =>
-  page.evaluate((patch) => Object.assign((window as unknown as Probed).__fakes, patch), fakes)
-const callFake = (page: Page, name: 'releaseMicrophone' | 'endPlayback') =>
+const callFake = (page: Page, name: 'releaseMicrophone') =>
   page.evaluate((fake) => (window as unknown as Probed).__fakes[fake](), name)
 
 const readNotice = (page: Page): Promise<Notice> => page.evaluate(() => {
@@ -139,6 +142,11 @@ async function switchOn(presenter: Page) {
   await ai.waitFor({ state: 'visible', timeout: 2_000 })
   await ai.click({ timeout: 2_000 })
 }
+// A finished line and the first sentence of its answer, as the sound `id`.
+function answer(line: string, id = 1) {
+  sendHeard(line)
+  sendDown(audioFrame(id))
+}
 const waitForCapture = (presenter: Page) =>
   expect.poll(() => overlayFlag(presenter, 'capturing'), { timeout: 5_000 }).toBe(true)
 // The overlay asks for the microphone only after its account answer has arrived.
@@ -205,11 +213,11 @@ describe('the room notice', () => {
         expect(await shownSinceFirstNotice(projector)).toEqual(['band', 'listening'])
         expect(await shownSinceFirstNotice(presenter)).toEqual(['listening'])
         await saveEvidence(projector, `room-listening-${language}-1024.png`)
-        sendHeard('Where does the handoff slow down?')
+        answer('Where does the handoff slow down?')
         await showsPhase(projector, 'answering', PILL[language].answering)
         await showsPhase(presenter, 'answering', PILL[language].answering)
         await saveEvidence(projector, `room-answering-${language}-1024.png`)
-        await callFake(presenter, 'endPlayback')
+        await endPlayback(presenter)
         await showsPhase(projector, 'listening', PILL[language].listening)
         await showsPhase(presenter, 'listening', PILL[language].listening)
         expect(await switchOf(presenter).textContent()).toBe(wordsEn['controls.switch'])
@@ -245,7 +253,7 @@ describe('the room notice', () => {
       await ai.click({ timeout: 2_000 })
       await showsBand(projector, deck)
       await showsPhase(presenter, 'listening', PILL[deck].listening)
-      sendHeard('Where does the handoff slow down?')
+      answer('Where does the handoff slow down?')
       await showsPhase(presenter, 'answering', PILL[deck].answering)
       expect(await presenter.getByRole('complementary', { name: wordsOf[account]['controls.presenterOn'] }).count()).toBe(1)
     })
@@ -268,7 +276,7 @@ describe('the room notice', () => {
       const presenterShown = await shownSinceFirstNotice(presenter)
       expect(presenterShown.at(-1)).toBe('answering')
       expect(presenterShown.slice(0, -1).every((phase) => phase === 'listening')).toBe(true)
-      await callFake(presenter, 'endPlayback')
+      await endPlayback(presenter)
       await showsPhase(projector, 'listening', PILL.de.listening)
       await showsPhase(presenter, 'listening', PILL.de.listening)
     })
@@ -362,7 +370,7 @@ describe('the room notice', () => {
 
   it.each([
     ['cannot start', 'pending'],
-    ['is refused by the player', 'rejected'],
+    ['cannot be decoded', 'rejected'],
   ] as const)('CP-9: shows the band and then the listening pill, never the answering pill, while the first answer %s', async (_situation, playback) => {
     await inRoom(async ({ presenter, projector }) => {
       await setFakes(presenter, { playback })
@@ -378,9 +386,10 @@ describe('the room notice', () => {
   })
 
   it.each([
-    ['whose play is refused', { playback: 'rejected' }],
-    ['the browser gives no audio output for', { audioContext: 'refused' }],
-  ] as [string, Parameters<typeof setFakes>[1]][])('CP-7: shows No speech and never the answering pill for a later answer %s', async (_situation, fakes) => {
+    ['that cannot be decoded', { playback: 'rejected' }, 'failed'],
+    ['the browser gives no audio output for', { audioContext: 'refused' }, 'failed'],
+    ['the browser does not let play', { audioContext: 'blocked' }, 'refused'],
+  ] as [string, Parameters<typeof setFakes>[1], 'failed' | 'refused'][])('CP-7: shows No speech, never the answering pill, and reports how the sound ended for a later answer %s, then answers the next line', async (_situation, fakes, end) => {
     state.heardOnConnect = false
     await inRoom(async ({ presenter, projector }) => {
       await switchOn(presenter)
@@ -388,43 +397,46 @@ describe('the room notice', () => {
       await showsPhase(projector, 'listening', PILL.de.listening)
       await setFakes(presenter, fakes)
       const marks = [await markTimeline(presenter), await markTimeline(projector)]
-      sendHeard('Another question about the handoff')
+      answer('Another question about the handoff')
       await presenter.getByText(wordsEn['controls.noSpeech'], { exact: true }).waitFor({ state: 'visible' })
+      await expect.poll(() => sentUp('played')).toEqual([{ kind: 'played', id: 1, end }])
       await advanceClock(projector.context(), 1_500)
       expect(new Set(await phasesSince(projector, marks[1]!))).toEqual(new Set())
       expect(new Set(await phasesSince(presenter, marks[0]!))).toEqual(new Set())
       await showsPhase(projector, 'listening', PILL.de.listening)
+      await setFakes(presenter, { playback: 'resolve', audioContext: 'ready' })
+      answer('And the next one', 2)
+      await showsPhase(projector, 'answering', PILL.de.answering)
     })
   })
 
-  it('CP-9: keeps the answering pill while the playing sound goes on, when a queued sound fails', async () => {
+  it('CP-9: says it listens while the answer is held and that it answers once it goes on', async () => {
     state.heardOnConnect = false
     await inRoom(async ({ presenter, projector }) => {
-      state.answerMode = 'two-sounds'
-      await setFakes(presenter, { playback: 'second-fails-on-cue' })
       await switchOn(presenter)
       await passBand(projector)
-      await showsPhase(projector, 'listening', PILL.de.listening)
-      sendHeard('Answer both sounds')
+      answer('Where does the handoff slow down?')
       await showsPhase(projector, 'answering', PILL.de.answering)
-      await expect.poll(() => presenter.evaluate(() => (window as unknown as Probed).__fakes.failSecond !== null)).toBe(true)
-      await presenter.evaluate(() => (window as unknown as Probed).__fakes.failSecond?.())
-      await presenter.getByText(wordsEn['controls.noSpeech'], { exact: true }).waitFor({ state: 'visible' })
-      await advanceClock(projector.context(), 1_500)
-      await showsPhase(projector, 'answering', PILL.de.answering)
-      await callFake(presenter, 'endPlayback')
+      sendDown({ kind: 'pause', id: 1, stops_ms: [], plays_out_from_ms: null })
       await showsPhase(projector, 'listening', PILL.de.listening)
+      await showsPhase(presenter, 'listening', PILL.de.listening)
+      sendDown({ kind: 'resume', id: 1, from_start: false })
+      await showsPhase(projector, 'answering', PILL.de.answering)
+      await showsPhase(presenter, 'answering', PILL.de.answering)
     })
   })
 
   it.each([
     ['not-enabled', wordsEn['controls.notEnabled']],
-    ['signed-out-refresh', wordsEn['controls.signInAgain']],
-    ['no-session', wordsEn['controls.signInAgain']],
-  ] as const)('CP-8: keeps the notice when the ask is refused (%s)', async (mode, line) => {
+    ['sign-in-again', wordsEn['controls.signInAgain']],
+    ['budget-spent', wordsEn['controls.budgetUsedUp']],
+  ] as const)('CP-8: keeps the notice when the answer is refused (%s)', async (reason, line) => {
+    state.heardOnConnect = false
     await inRoom(async ({ presenter, projector }) => {
-      state.answerMode = mode
       await switchOn(presenter)
+      await waitForCapture(presenter)
+      sendHeard('Where does the handoff slow down?')
+      sendDown(errorFrame(reason))
       await presenter.getByText(line, { exact: true }).waitFor({ state: 'visible' })
       await advanceClock(projector.context(), 1_500)
       await showsBand(projector)
@@ -433,14 +445,13 @@ describe('the room notice', () => {
       await showsPhase(projector, 'listening', PILL.de.listening)
       expect(await shownSinceFirstNotice(projector)).toEqual(['band', 'listening'])
 
-      state.answerMode = 'audio'
-      sendHeard('Answer this one')
+      answer('Answer this one')
       await showsPhase(projector, 'answering', PILL.de.answering)
-      await callFake(presenter, 'endPlayback')
+      await endPlayback(presenter)
       await showsPhase(projector, 'listening', PILL.de.listening)
-      state.answerMode = mode
       const marks = [await markTimeline(presenter), await markTimeline(projector)]
       sendHeard('And this one')
+      sendDown(errorFrame(reason))
       await presenter.getByText(line, { exact: true }).waitFor({ state: 'visible' })
       await advanceClock(projector.context(), 1_500)
       await showsPhase(projector, 'listening', PILL.de.listening)
@@ -516,7 +527,7 @@ describe('the room notice', () => {
       await showsPhase(lateProjector, 'listening', PILL.de.listening)
       expect(await shownSinceFirstNotice(lateProjector)).toEqual(['band', 'listening'])
 
-      sendHeard('First question')
+      answer('First question')
       await showsPhase(presenter, 'answering', PILL.de.answering)
       opened = Date.now()
       const afterAnswerProjector = await recordedProjector(context)
@@ -687,9 +698,9 @@ describe('the room notice', () => {
         await saveEvidence(presenter, `room-presenter-${phase}-${width}.png`)
       }
       await expectWholeInPreview('listening')
-      sendHeard('Question')
+      answer('Question')
       await expectWholeInPreview('answering')
-      await callFake(presenter, 'endPlayback')
+      await endPlayback(presenter)
       await expectWholeInPreview('listening')
       expect(await phasesSince(presenter, 0)).not.toContain('band')
     }, { presenterWidth: width })

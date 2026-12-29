@@ -44,7 +44,7 @@ class Talk:
         talk_origin = f"{talk.scheme}://{talk.netloc}"
         self.session = f"{talk_origin}{SignInPaths.session_path}"
         self.who = f"{talk_origin}/copresenter/who?deck={slug}"
-        self.hearing = "/copresenter/hear"
+        self.hearing = f"/copresenter/talk?deck={slug}"
 
 
 def _succeeded(
@@ -109,8 +109,13 @@ class Hearing:
         return self.open(name)
 
 
-def open_hearing(context: BrowserContext, talk: Talk, name: str) -> Hearing:
-    """Open the talk page and its hearing; fail the run naming what did not open."""
+def open_hearing(
+    context: BrowserContext, tally: RequestTally, talk: Talk, name: str
+) -> Hearing:
+    """Open the talk page and its hearing; fail the run naming what did not open.
+
+    The socket takes the deck's language, which only the talk host's `who` names.
+    """
     page = context.new_page()
     unanswered: Counter[str] = Counter()
     try:
@@ -121,7 +126,8 @@ def open_hearing(context: BrowserContext, talk: Talk, name: str) -> Hearing:
     # address into the JUnit report.
     if unanswered:
         fail_run(0, unanswered)
-    hearing = Hearing(page, talk.hearing)
+    language = _succeeded(context, tally, "who", talk.who).json()["language"]
+    hearing = Hearing(page, f"{talk.hearing}&language={language}")
     opened = hearing.open(name)
     if opened:
         fail_run(0, opened)

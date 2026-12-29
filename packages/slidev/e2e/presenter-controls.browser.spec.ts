@@ -18,9 +18,12 @@ import {
   addonRootDirectory,
   buildAddonDeck,
   closeBrowser,
+  audioFrame,
   createOverlayDeckServer,
-  endAnswerSessions,
+  delivered,
   endHearings,
+  endPlayback,
+  errorFrame,
   installCoverageReport,
   installCspGuard,
   launchBrowser,
@@ -31,11 +34,12 @@ import {
   openRoomBrowser,
   registerOverlayHarness,
   saveEvidence,
+  sendDown,
   sendHeard,
+  sentUp,
   state,
   wordsOf,
 } from './presenter-overlay-harness'
-import { frame } from './websocket-frames'
 
 registerOverlayHarness()
 
@@ -52,89 +56,28 @@ async function expectNothingOfTheOverlayInTheBottomBar(page: Page, halfway: numb
 }
 
 describe('presenter controls', () => {
-  it.each([1024, 390])('keeps the admitted sentence visible when speech is refused during a switch at %ipx', async (width) => {
-    state.answerMode = 'speech-refused'
+  it.each([1024, 390])('keeps the answer\'s sentence visible when the answer then fails at %ipx', async (width) => {
+    state.heardOnConnect = false
     const { browser, page } = await openPresenter(width)
     try {
       const ai = page.getByRole('switch', { name: en['controls.switch'] })
       await ai.waitFor({ state: 'visible', timeout: 2_000 })
       await ai.click({ timeout: 2_000 })
+      await expect.poll(() => sentUp('shown')).toHaveLength(1)
+      sendHeard('Where does the handoff slow down?')
+      sendDown(audioFrame(1, 'The handoff keeps this sentence.'))
+      await expect.poll(() => state.media.playbackStarted).toBe(true)
+      await endPlayback(page)
+      sendDown(errorFrame())
       const sentence = page.getByText('The handoff keeps this sentence.')
       const refusal = page.getByText(en['controls.noAnswer'])
       await sentence.waitFor({ state: 'visible', timeout: 5_000 })
       await refusal.waitFor({ state: 'visible', timeout: 5_000 })
-      expect(state.askHeaderNames).toContain('content-type')
-      expect(state.askHeaderNames).not.toContain('x-csrf-token')
       expect(await page.getByText(en['controls.notEnabled']).count()).toBe(0)
       expect(await sentence.isVisible()).toBe(true)
-      expect(await refusal.isVisible()).toBe(true)
-      await saveEvidence(page, `presenter-speech-refused-${width}.png`)
+      await saveEvidence(page, `presenter-answer-failed-${width}.png`)
       await ai.click({ timeout: 2_000 })
       await expect.poll(() => state.hearingClosed).toBeGreaterThanOrEqual(state.hearingOpened)
-    } finally {
-      await closeBrowser(browser)
-    }
-  })
-
-  it('Counts only a voiced sentence as spoken when an answer fails midway', async () => {
-    state.answerMode = 'mid-answer-error'
-    const { browser, page } = await openPresenter(1024)
-    try {
-      const ai = page.getByRole('switch', { name: en['controls.switch'] })
-      await ai.waitFor({ state: 'visible', timeout: 2_000 })
-      await ai.click({ timeout: 2_000 })
-      await page.getByText(en['controls.noAnswer'], { exact: true }).waitFor({ state: 'visible', timeout: 5_000 })
-      expect(await page.getByText('Then the second one fails.').count()).toBeGreaterThan(0)
-      sendHeard('The first sentence is voiced.')
-      sendHeard('Then the second one fails.')
-      await expect.poll(() => state.askBodies.length).toBe(2)
-      expect(state.askBodies.map((body) => body.said)).toEqual([
-        'Where does the handoff slow down?',
-        'Then the second one fails.',
-      ])
-    } finally {
-      await closeBrowser(browser)
-    }
-  })
-
-  it('CP-6: shows No answer for a stream that ends without done, keeps its words and sound, and answers the next question', async () => {
-    state.answerMode = 'ends-without-done'
-    const { browser, page } = await openPresenter(1024)
-    try {
-      const ai = page.getByRole('switch', { name: en['controls.switch'] })
-      await ai.waitFor({ state: 'visible', timeout: 2_000 })
-      await ai.click({ timeout: 2_000 })
-      const noAnswer = page.getByText(en['controls.noAnswer'], { exact: true })
-      await noAnswer.waitFor({ state: 'visible', timeout: 5_000 })
-      expect(await page.getByText('The answer stops here.').isVisible(), 'what it showed stays').toBe(true)
-      // The fake player never ends on its own, so the queued sound is still playing here.
-      expect(await overlayFlag(page, 'speaking'), 'the queued sound keeps playing').toBe(true)
-      sendHeard('And the next question?')
-      await page.getByText('The second ask is answered.').waitFor({ state: 'visible', timeout: 5_000 })
-      expect(state.askBodies.map((body) => body.said)).toEqual([
-        'Where does the handoff slow down?',
-        'And the next question?',
-      ])
-      expect(await noAnswer.count(), 'a stream that ends with done shows no word').toBe(0)
-    } finally {
-      await closeBrowser(browser)
-    }
-  })
-
-  it('CP-14: stops the playing and the queued sound within one second of an answer the session ends, with no fault word', async () => {
-    state.answerMode = 'session-ends'
-    const { browser, page } = await openPresenter(1024)
-    const playedSounds = () => page.evaluate(() => (window as unknown as { __fakes: { played: unknown[] } }).__fakes.played.length)
-    try {
-      const ai = page.getByRole('switch', { name: en['controls.switch'] })
-      await ai.waitFor({ state: 'visible', timeout: 2_000 })
-      await ai.click({ timeout: 2_000 })
-      await expect.poll(playedSounds).toBe(1)
-      endAnswerSessions()
-      await expect.poll(() => overlayFlag(page, 'speaking'), { timeout: 1_000 }).toBe(false)
-      // The fake stops the playing sound with an `ended`, which would start a queued one.
-      expect(await playedSounds(), 'neither the playing nor the queued sound plays').toBe(0)
-      expect(await page.locator('.copresenter .fault').count(), 'no fault word shows').toBe(0)
     } finally {
       await closeBrowser(browser)
     }
@@ -264,7 +207,6 @@ describe('presenter controls', () => {
   })
 
   it.each(['light', 'dark'] as const)('CP-15: sets the heard panel on the bar in upright text at the bar\'s size, readable in the %s scheme', async (scheme) => {
-    state.answerMode = 'mid-answer-error'
     const { browser, page } = await openPresenter(1024, scheme)
     try {
       const ai = page.getByRole('switch', { name: en['controls.switch'] })
@@ -292,26 +234,6 @@ describe('presenter controls', () => {
       expect(surface.shadow, 'no shadow').toBe('none')
       expect(surface.background, 'the bar\'s own surface').toMatch(/^rgba\(.*, 0\)$|^transparent$/)
       await saveEvidence(page, `presenter-heard-panel-${scheme}-1024.png`)
-    } finally {
-      await closeBrowser(browser)
-    }
-  })
-
-  it('CP-17: stops the playing answer at once and asks a final heard during playback as the next question', async () => {
-    const { browser, page } = await openPresenter(1024)
-    try {
-      const ai = page.getByRole('switch', { name: en['controls.switch'] })
-      await ai.waitFor({ state: 'visible', timeout: 2_000 })
-      await ai.click({ timeout: 2_000 })
-      await expect.poll(() => overlayFlag(page, 'speaking'), { timeout: 5_000 }).toBe(true)
-      await expect.poll(() => state.media.playbackStarted).toBe(true)
-      expect(state.media.playbackPaused).toBe(false)
-      sendHeard('Why does the handoff slow down?')
-      await expect.poll(() => state.media.playbackPaused, { timeout: 2_000 }).toBe(true)
-      await expect.poll(() => state.askBodies.map((body) => body.said)).toEqual([
-        'Where does the handoff slow down?',
-        'Why does the handoff slow down?',
-      ])
     } finally {
       await closeBrowser(browser)
     }
@@ -350,7 +272,6 @@ describe('presenter controls', () => {
       await page.getByRole('link', { name: en['controls.home'] }).click({ timeout: 2_000 })
       await page.waitForURL(`${state.origin}/`)
       await expect.poll(() => state.hearingClosed).toBeGreaterThanOrEqual(state.hearingOpened)
-      await expect.poll(() => state.pendingAnswerClosed).toBeGreaterThan(0)
       await expect.poll(() => state.media.trackStopped).toBe(true)
       await expect.poll(() => state.media.playbackPaused).toBe(true)
 
@@ -412,7 +333,7 @@ describe('presenter controls', () => {
     }
   })
 
-  it('shows a transcript that is not final as heard without asking, and passes over an empty one', async () => {
+  it('shows a line that is not finished as heard, and passes over an empty one', async () => {
     state.heardOnConnect = false
     const { browser, page } = await openPresenter(1024)
     try {
@@ -424,8 +345,7 @@ describe('presenter controls', () => {
       sendHeard('', true)
       sendHeard('', false)
       sendHeard('Where does the handoff slow down?')
-      await expect.poll(() => state.askBodies.map((body) => body.said)).toEqual(['Where does the handoff slow down?'])
-      expect((await heard.textContent())?.trim()).toBe('Where does the handoff slow down?')
+      await expect.poll(async () => (await heard.textContent())?.trim()).toBe('Where does the handoff slow down?')
     } finally {
       await closeBrowser(browser)
     }
@@ -442,6 +362,7 @@ describe('presenter controls', () => {
       endHearings(HopClose.NORMAL)
       await expect.poll(capturing, { timeout: 1_000 }).toBe(false)
       await expect.poll(() => state.media.trackStopped, { timeout: 1_000 }).toBe(true)
+      await expect.poll(() => ai.getAttribute('aria-checked'), { timeout: 1_000 }).toBe('false')
       for (const word of [en['controls.noHearing'], en['controls.unreachable'], en['controls.voiceOffline'], en['controls.hearingNotReady']]) {
         expect(await page.getByText(word, { exact: true }).count()).toBe(0)
       }
@@ -469,6 +390,7 @@ describe('presenter controls', () => {
       } else {
         await expect.poll(() => state.hearingOpened, { timeout: 5_000 }).toBe(openedBefore + 1)
         await expect.poll(() => overlayFlag(page, 'capturing')).toBe(true)
+        await expect.poll(() => sentUp('shown', openedBefore + 1)).toEqual([{ kind: 'shown', slide: 1 }])
         expect(await page.getByText(en['controls.noHearing'], { exact: true }).count()).toBe(0)
         expect(state.media.trackStopped).toBe(false)
       }
@@ -477,13 +399,13 @@ describe('presenter controls', () => {
     }
   })
 
-  // The deck's language reaches /hear; the heard question's language is the ask's; the controls' words are the account's.
+  // The deck's language reaches the talk socket; the answer's is the heard one's; the controls' words are the account's.
   it.each([
     { deck: 'de', account: 'de', heard: 'de' },
     { deck: 'en', account: 'de', heard: 'en' },
     { deck: 'de', account: 'en', heard: 'en' },
     { deck: 'en', account: 'en', heard: 'de' },
-  ] as const)('CP-10: a $deck deck presented by a $account account reaches /hear in $deck, asks in the heard $heard and shows the controls in $account', async ({ deck, account, heard }) => {
+  ] as const)('CP-10: a $deck deck presented by a $account account opens the talk in $deck, marks the lines in the heard $heard and shows the controls in $account', async ({ deck, account, heard }) => {
     state.whoLanguage = deck
     state.interfaceLanguage = account
     state.heardLanguage = heard
@@ -493,9 +415,10 @@ describe('presenter controls', () => {
       const ai = page.getByRole('switch', { name: controls['controls.switch'] })
       await ai.waitFor({ state: 'visible', timeout: 2_000 })
       await ai.click({ timeout: 2_000 })
-      await expect.poll(() => state.askBodies.length).toBeGreaterThan(0)
-      expect(state.hearLanguages).toEqual([deck])
-      expect(state.askBodies[0]?.language).toBe(heard)
+      const lines = page.locator('.copresenter .panel .line')
+      await page.locator('.copresenter .panel .answer').waitFor({ state: 'visible', timeout: 5_000 })
+      expect(state.talkAddresses.map((address) => address.language)).toEqual([deck])
+      expect(await lines.evaluateAll((elements) => elements.map((element) => element.getAttribute('lang')))).toEqual([heard, heard])
       expect(await ai.textContent()).toBe(controls['controls.switch'])
       expect(await page.getByRole('link', { name: controls['controls.home'] }).getAttribute('title')).toBe(controls['controls.home'])
       expect(await page.getByRole('complementary', { name: controls['controls.presenterOn'] }).count()).toBe(1)
@@ -592,44 +515,43 @@ describe('presenter controls', () => {
   })
 
   it.each([
-    { width: 1024, shown: 3, followed: ['/presenter/3', '/3'] },
-    { width: 390, shown: 3, followed: ['/presenter/3', '/3'] },
-    { width: 1024, shown: 9, followed: ['/presenter/1', '/1'] },
-    { width: 390, shown: 0, followed: ['/presenter/1', '/1'] },
-    { width: 390, shown: 1.5, followed: ['/presenter/1', '/1'] },
-  ])('lets a slide event move the presenter and projector only inside the deck: $shown at $width px', async ({ width, shown, followed }) => {
-    state.answerMode = 'moves-slide'
-    state.slideToShow = shown
+    { width: 1024, shown: 3, followed: ['/presenter/3', '/3'], reported: 3 },
+    { width: 390, shown: 3, followed: ['/presenter/3', '/3'], reported: 3 },
+    { width: 1024, shown: 9, followed: ['/presenter/1', '/1'], reported: 1 },
+    { width: 390, shown: 0, followed: ['/presenter/1', '/1'], reported: 1 },
+  ])('CP-6: moves the presenter and projector only inside the deck and reports the slide then shown, once: $shown at $width px', async ({ width, shown, followed, reported }) => {
+    state.heardOnConnect = false
     const { browser, context } = await openRoomBrowser()
     try {
       const presenter = await openPageIn(context, `${state.origin}/presenter/1`, width)
       const projector = await openPageIn(context, `${state.origin}/1`, width)
       await presenter.getByRole('switch', { name: en['controls.switch'] }).click({ timeout: 2_000 })
-      await presenter.getByText('Answered.', { exact: true }).waitFor({ state: 'visible', timeout: 5_000 })
+      await expect.poll(() => sentUp('shown')).toHaveLength(1)
+      sendHeard('Where does the handoff slow down?')
+      sendDown({ kind: 'slide', number: shown })
+      await expect.poll(() => sentUp('shown')).toHaveLength(2)
       await expect.poll(() => new URL(presenter.url()).pathname).toBe(followed[0])
       await expect.poll(() => new URL(projector.url()).pathname).toBe(followed[1])
-      // The event adds no line of its own: only the heard question and the answer show.
-      expect(await presenter.locator('.copresenter .line').allTextContents()).toEqual([
-        'Where does the handoff slow down?',
-        'Answered.',
-      ])
+      await delivered(presenter)
+      expect(sentUp('shown').map((sent) => sent.slide)).toEqual([1, reported])
+      // The frame adds no line and no word of its own.
+      expect(await presenter.locator('.copresenter .answer, .copresenter .fault').count()).toBe(0)
       await saveEvidence(presenter, `presenter-slide-${shown}-${width}.png`)
     } finally {
       await closeBrowser(browser)
     }
   })
 
-  it('asks the next question with the slide the model moved to', async () => {
-    state.answerMode = 'moves-slide'
-    state.slideToShow = 2
+  it('reports each slide the deck shows, also one the presenter moves to', async () => {
+    state.heardOnConnect = false
     const { browser, page } = await openPresenter(1024)
     try {
       await page.getByRole('switch', { name: en['controls.switch'] }).click({ timeout: 2_000 })
+      await expect.poll(() => sentUp('shown')).toHaveLength(1)
+      await page.getByTitle('Go to next slide', { exact: true }).click()
       await expect.poll(() => new URL(page.url()).pathname).toBe('/presenter/2')
-      await page.getByText('Answered.', { exact: true }).waitFor({ state: 'visible', timeout: 5_000 })
-      sendHeard('And now?')
-      await expect.poll(() => state.askBodies.length).toBe(2)
-      expect(state.askBodies.map((body) => body.slide)).toEqual([1, 2])
+      await page.getByTitle('Go to previous slide', { exact: true }).click()
+      await expect.poll(() => sentUp('shown').map((sent) => sent.slide)).toEqual([1, 2, 1])
     } finally {
       await closeBrowser(browser)
     }
@@ -652,8 +574,8 @@ describe('presenter controls', () => {
     }
   })
 
-  // The overlay sends no token; the browser's own Origin vouches for the ask.
-  it('reads no cookie: the browser vouches for the ask with its own Origin', async () => {
+  // The overlay sends no token; the browser's own Origin vouches for the talk.
+  it('reads no cookie: the browser vouches for the talk with its own Origin', async () => {
     const overlay = await readFile(join(addonRootDirectory, 'components/CoPresenter.vue'), 'utf8')
     expect(overlay).not.toContain('document.cookie')
   })
@@ -665,12 +587,12 @@ describe('presenter controls', () => {
   ])('mounts one overlay and loads the capture worklet from <base>assets/ at %s', async (base, slug) => {
     const nested = slug !== null
     const overlayBuildDirectory = await buildAddonDeck(base)
-    const asked: { said: string, deck: string }[] = []
+    const talks: { deck: string | null, language: string | null }[] = []
     const whoDecks: (string | null)[] = []
-    const { origin: overlayOrigin, sockets: overlaySockets, close: closeOverlayServer }
+    const { origin: overlayOrigin, close: closeOverlayServer }
       = await createOverlayDeckServer(overlayBuildDirectory, {
         basePath: nested ? base.slice(0, -1) : '',
-        onAsk: (said, deck) => asked.push({ said, deck }),
+        onTalk: (address) => talks.push(address),
         onWho: (deck) => whoDecks.push(deck),
       })
     try {
@@ -709,10 +631,7 @@ describe('presenter controls', () => {
         const [workletPath = ''] = await workletLoads()
         expect(workletPath.startsWith(`${base}assets/`), workletPath).toBe(true)
         if (nested) {
-          for (const socket of overlaySockets) {
-            socket.write(frame(JSON.stringify({ text: 'Which deck is this?', final: true, language: 'en' })))
-          }
-          await expect.poll(() => asked).toEqual([{ said: 'Which deck is this?', deck: slug }])
+          expect(talks).toEqual([{ deck: slug, language: 'de' }])
           // One /who at start for the controls' language, one on turning the AI on.
           expect(whoDecks).toEqual([slug, slug])
         }

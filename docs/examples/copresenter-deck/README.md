@@ -18,11 +18,11 @@ every root, so a kept copy mounts the overlay twice: two AI switches, two
 microphones and two speakers.
 
 The presenter toolbar uses the signed-in Presentator origin's relative
-`/copresenter` routes. Each question names the deck it is asked from in its
-`deck` field (the slug in the deck's address); Presentator answers only for a
-built deck its asker owns. Presentator checks the existing session before
-readiness, answers, or microphone capture and keeps the hearing lease open only
-while local hearing is active. The instance speaks and hears through the shared
+`/copresenter` routes. It names the deck it is shown from (the slug in the
+deck's address) when it asks whether hearing is ready and when it opens the
+talk; Presentator answers only for a built deck the person owns. Presentator
+checks the existing session before readiness or the talk, and the talk stays open
+only while the AI is on. The instance speaks and hears through the shared
 speech service, a service inside the cluster the instance runs in.
 
 The folder contract is [decks](../../decks.md).

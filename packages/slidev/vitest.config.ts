@@ -13,7 +13,7 @@ export default defineConfig({
     // repository folder, and Slidev writes generated files into it.
     fileParallelism: false,
     sequence: { shuffle: true },
-    include: ['packages/slidev/*.test.ts', 'packages/slidev/scripts/*.test.ts', 'packages/slidev/e2e/**/*.spec.ts'],
+    include: ['packages/slidev/*.test.ts', 'packages/slidev/copresenter/*.test.ts', 'packages/slidev/scripts/*.test.ts', 'packages/slidev/e2e/**/*.spec.ts'],
     coverage: {
       // Istanbul counts the same branches in the instrumented deck the browser
       // tests run, so `pnpm coverage:merge` can add the two reports up.

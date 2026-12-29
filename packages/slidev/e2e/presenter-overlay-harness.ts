@@ -12,10 +12,11 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { HopClose } from 'overnightworks-speech-browser'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest'
 
+import type { components } from '../copresenter/talk-frames'
 import { words as germanWords } from '../words/de'
 import { words as englishWords } from '../words/en'
-import { closeFrame, frame, hasCloseFrame } from './websocket-frames'
-import { createMediaObservation, installMediaFakes, type MediaObservation } from './media-fakes'
+import { closeFrame, frame, Opcode, takeClientFrames } from './websocket-frames'
+import { createMediaObservation, installMediaFakes, type Fakes, type MediaObservation } from './media-fakes'
 
 const run = promisify(execFile)
 const repositoryRoot = fileURLToPath(new URL('../../..', import.meta.url))
@@ -30,16 +31,10 @@ const evidenceDirectory = process.env.PRESENTER_RETURN_EVIDENCE_DIR
 // Where the instrumented deck's counters go for `pnpm coverage:merge`.
 const browserCoverageDirectory = join(repositoryRoot, 'reports/slidev-browser-coverage')
 const wav = 'UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA='
-// What the server answers before any stream starts: F1's refusals, plus the
-// two shapes it never sends, a 403 and a 401 that is not JSON.
-const REFUSED_REQUESTS = {
-  'signed-out-refresh': { status: 401, contentType: 'application/json', body: '{"detail":"Sign in again"}' },
-  'no-session': { status: 401, contentType: 'application/json', body: '{"detail":"Not authenticated"}' },
-  'forbidden': { status: 403, contentType: 'application/json', body: '{"detail":"Missing Origin header"}' },
-  'unavailable': { status: 503, contentType: 'application/json', body: '{"detail":"Co-presenter unavailable"}' },
-  'unreadable-401': { status: 401, contentType: 'text/plain', body: 'Sign in again' },
-  'other-401': { status: 401, contentType: 'application/json', body: '{"detail":"Token expired"}' },
-} as const
+type DownFrame = components['schemas']['DownFrame']
+type UpFrame = components['schemas']['UpFrame']
+type AudioFrame = components['schemas']['AudioFrame']
+type ErrorFrame = components['schemas']['ErrorFrame']
 
 let buildDirectory = providedBuild ?? ''
 let server: Server
@@ -47,38 +42,14 @@ let productionSecurityHeaders: Record<string, string> = {}
 type CspViolation = { directive: string; blockedUri: string }
 let cspViolations: CspViolation[] = []
 const hearingSockets = new Set<Duplex>()
-// The answers that stay open until the test ends their session.
-const heldAnswers = new Set<ServerResponse>()
-
-type StreamAnswerMode =
-  | 'audio'
-  | 'speech-refused'
-  | 'not-enabled'
-  | 'error-event'
-  | 'mid-answer-error'
-  | 'moves-slide'
-  | 'refused-then-answered'
-  | 'two-sounds'
-  | 'broken-stream'
-  | 'ends-without-done'
-  | 'session-ends'
-
-export type AnswerMode = StreamAnswerMode | keyof typeof REFUSED_REQUESTS
 
 // What a test sets for its scenario; every test starts from these values.
 function createScenario() {
   return {
-    askHeaderNames: [] as string[],
-    // The `traceparent` header of each ask, in order.
-    askTraceparents: [] as (string | undefined)[],
-    // The turn trace the fake hearing hands over with each final transcript.
-    heardTraceparent: null as string | null,
-    answerMode: 'audio' as AnswerMode,
-    // The payload the fake answer stream sends as its `error` event in 'error-event' mode.
-    errorEvent: {} as Record<string, unknown>,
-    // The slide the fake model shows in 'moves-slide' mode.
-    slideToShow: 1,
-    askBodies: [] as { said: string, deck: string, language: string, slide: number }[],
+    // The address of each talk socket opened, in order.
+    talkAddresses: [] as TalkAddress[],
+    // What the overlay sent up, in order, and the talk it sent it on.
+    upFrames: [] as { talk: number, frame: UpFrame }[],
     // The deck's language, and apart from it the presenter's account language.
     whoLanguage: 'de' as 'de' | 'en',
     interfaceLanguage: 'en' as 'de' | 'en',
@@ -87,9 +58,8 @@ function createScenario() {
     // How `/who` answers its nth request (from 0 since the test began): it fails, or names another account language.
     whoRequests: 0,
     whoScript: [] as { fails?: boolean, interfaceLanguage?: 'de' | 'en' }[],
-    hearLanguages: [] as (string | null)[],
     hearingMode: 'ready' as 'ready' | 'not-ready' | 'refused-on-open' | 'fails-after-capture' | 'unreachable' | 'who-fails' | 'who-not-found',
-    // Whether the fake hearing sends a final question as soon as the hearing opens, and the language it reports for each.
+    // Whether the fake talk sends a finished line and a sound as soon as it opens, and the language it reports for each line.
     heardOnConnect: true,
     heardLanguage: 'de' as 'de' | 'en',
     media: createMediaObservation(),
@@ -102,7 +72,6 @@ export const state = {
   origin: '',
   hearingOpened: 0,
   hearingClosed: 0,
-  pendingAnswerClosed: 0,
   ...createScenario(),
 }
 
@@ -220,9 +189,12 @@ async function listenLoopback(httpServer: Server, name: string): Promise<string>
   return `http://127.0.0.1:${address.port}`
 }
 
-function acceptHearingUpgrade(request: IncomingMessage, socket: Duplex): URL | null {
+type TalkAddress = { deck: string | null, language: string | null }
+
+function acceptTalkUpgrade(request: IncomingMessage, socket: Duplex): TalkAddress | null {
   const key = request.headers['sec-websocket-key']
-  if (!request.url?.startsWith('/copresenter/hear') || typeof key !== 'string') {
+  const url = new URL(request.url ?? '/', 'http://presenter.test')
+  if (url.pathname !== '/copresenter/talk' || typeof key !== 'string') {
     socket.destroy()
     return null
   }
@@ -231,7 +203,7 @@ function acceptHearingUpgrade(request: IncomingMessage, socket: Duplex): URL | n
     + `Sec-WebSocket-Accept: ${websocketAcceptKey(key)}\r\n\r\n`,
   )
   recordUnexpectedSocketErrors(socket)
-  return new URL(request.url, 'http://presenter.test')
+  return { deck: url.searchParams.get('deck'), language: url.searchParams.get('language') }
 }
 
 type MountedDeck = { directory: string, basePath: string }
@@ -239,14 +211,13 @@ type MountedDeck = { directory: string, basePath: string }
 type OverlayDeckOptions = {
   basePath?: string
   alsoServing?: MountedDeck[]
-  onAsk?: (said: string, deck: string) => void
+  onTalk?: (address: TalkAddress) => void
   onWho?: (deck: string | null) => void
 }
 
 type OverlayDeckRouteConfig = {
   directory: string
   decks: MountedDeck[]
-  onAsk: (said: string, deck: string) => void
   onWho: (deck: string | null) => void
 }
 
@@ -275,14 +246,6 @@ async function handleOverlayDeckRequest(
     })
     return
   }
-  if (url.pathname === '/copresenter/ask') {
-    const { said, deck } = await readAskBody(request)
-    config.onAsk(said, deck)
-    response.writeHead(200, { 'content-type': 'text/event-stream' })
-    sendEvent(response, 'done', { text: 'Answered.' })
-    response.end()
-    return
-  }
   const matched = matchMountedDeck(config.decks, url.pathname)
   await serveFile(matched?.directory ?? config.directory, matched?.pathname ?? url.pathname, response)
 }
@@ -297,102 +260,27 @@ async function closeWithSockets(closing: Server, sockets: Iterable<Duplex>) {
 }
 
 // The minimal server the addon-deck proof needs: the static build plus
-// the two routes `startLocalHear`'s own path calls before it ever reaches the
-// capture (`/who`, then the hearing socket the capture opens). `/ask` only
-// reports what it was asked, a question arrives only when a test writes it to
-// the returned hearing sockets, and there are no observation beacons.
+// the two routes the switch calls before it ever reaches the capture (`/who`,
+// then the talk socket the capture opens). It only reports the address a talk
+// was opened at, and there are no observation beacons.
 // `basePath` serves the build below the folder a deck lives in.
 export async function createOverlayDeckServer(
   directory: string,
-  { basePath = '', alsoServing = [], onAsk = () => undefined, onWho = () => undefined }: OverlayDeckOptions = {},
+  { basePath = '', alsoServing = [], onTalk = () => undefined, onWho = () => undefined }: OverlayDeckOptions = {},
 ) {
   const sockets = new Set<Duplex>()
   const decks: MountedDeck[] = [{ directory, basePath }, ...alsoServing]
   const deckServer = createServer((request, response) =>
-    handleOverlayDeckRequest(request, response, { directory, decks, onAsk, onWho }))
+    handleOverlayDeckRequest(request, response, { directory, decks, onWho }))
   deckServer.on('upgrade', (request, socket) => {
-    if (!acceptHearingUpgrade(request, socket)) return
+    const address = acceptTalkUpgrade(request, socket)
+    if (!address) return
+    onTalk(address)
     sockets.add(socket)
     socket.on('close', () => sockets.delete(socket))
   })
   const origin = await listenLoopback(deckServer, 'overlay deck server')
-  return { origin, sockets, close: () => closeWithSockets(deckServer, sockets) }
-}
-
-function isRefusedMode(mode: AnswerMode): mode is keyof typeof REFUSED_REQUESTS {
-  return Object.hasOwn(REFUSED_REQUESTS, mode)
-}
-
-function sendPendingAudio(response: ServerResponse, sounds: number) {
-  const audio = `event: audio\ndata: {"wav_b64":"${wav}"}\n\n`
-  for (let index = 0; index < sounds; index += 1) response.write(audio)
-  response.on('close', () => { state.pendingAnswerClosed += 1 })
-}
-
-const STREAM_ANSWERS: Record<StreamAnswerMode, (response: ServerResponse) => void> = {
-  'refused-then-answered': (response) => {
-    if (state.askBodies.length === 1) {
-      response.end('event: error\ndata: {}\n\n')
-      return
-    }
-    sendEvent(response, 'done', { text: 'The second ask is answered.' })
-    response.end()
-  },
-  'not-enabled': (response) => {
-    sendEvent(response, 'error', { message: 'the answer could not be spoken', reason: 'not-enabled' })
-    response.end()
-  },
-  'error-event': (response) => {
-    sendEvent(response, 'error', { message: 'the answer could not be spoken', ...state.errorEvent })
-    response.end()
-  },
-  'mid-answer-error': (response) => {
-    sendEvent(response, 'text', { text: 'The first sentence is voiced. Then the second one fails.' })
-    sendEvent(response, 'sentence', { text: 'The first sentence is voiced.' })
-    sendEvent(response, 'audio', { wav_b64: wav })
-    sendEvent(response, 'sentence', { text: 'Then the second one fails.' })
-    sendEvent(response, 'error', {})
-    response.end()
-  },
-  // The first answer closes cleanly after its text and its sound, but without a done event; every later one is done.
-  'ends-without-done': (response) => {
-    if (state.askBodies.length === 1) {
-      sendEvent(response, 'text', { text: 'The answer stops here.' })
-      sendEvent(response, 'sentence', { text: 'The answer stops here.' })
-      sendEvent(response, 'audio', { wav_b64: wav })
-      response.end()
-      return
-    }
-    sendEvent(response, 'done', { text: 'The second ask is answered.' })
-    response.end()
-  },
-  // The answer plays one sound and queues a second, and stays open until endAnswerSessions.
-  'session-ends': (response) => {
-    sendEvent(response, 'text', { text: 'The answer is cut here.' })
-    sendEvent(response, 'sentence', { text: 'The answer is cut here.' })
-    sendEvent(response, 'audio', { wav_b64: wav })
-    sendEvent(response, 'audio', { wav_b64: wav })
-    heldAnswers.add(response)
-  },
-  'broken-stream': (response) => {
-    // The socket breaks only once the headers and the first event left it, so the answer begins and its read fails.
-    response.flushHeaders()
-    sendEvent(response, 'text', { text: 'The answer breaks off' }, () => response.destroy())
-  },
-  'moves-slide': (response) => {
-    sendEvent(response, 'slide', { number: state.slideToShow })
-    sendEvent(response, 'done', { text: 'Answered.' })
-    response.end()
-  },
-  'speech-refused': (response) => {
-    const sentence = 'The handoff keeps this sentence.'
-    sendEvent(response, 'text', { text: sentence })
-    sendEvent(response, 'sentence', { text: sentence })
-    response.end('event: error\ndata: {}\n\n')
-  },
-  'audio': (response) => sendPendingAudio(response, 1),
-  // The second sound queues behind the first one, which plays.
-  'two-sounds': (response) => sendPendingAudio(response, 2),
+  return { origin, close: () => closeWithSockets(deckServer, sockets) }
 }
 
 async function handleWhoRequest(response: ServerResponse) {
@@ -417,22 +305,6 @@ async function handleWhoRequest(response: ServerResponse) {
   })
 }
 
-async function handleAskRequest(request: IncomingMessage, response: ServerResponse) {
-  state.askHeaderNames = Object.keys(request.headers)
-  const traceparent = request.headers.traceparent
-  state.askTraceparents.push(typeof traceparent === 'string' ? traceparent : undefined)
-  state.askBodies.push(await readAskBody(request))
-  const mode = state.answerMode
-  if (isRefusedMode(mode)) {
-    const refusal = REFUSED_REQUESTS[mode]
-    response.writeHead(refusal.status, { 'content-type': refusal.contentType })
-    response.end(refusal.body)
-    return
-  }
-  response.writeHead(200, { 'content-type': 'text/event-stream' })
-  STREAM_ANSWERS[mode](response)
-}
-
 const OBSERVATION_FLAGS: Record<string, keyof MediaObservation> = {
   '/observations/microphone-opened': 'microphoneOpened',
   '/observations/track-stopped': 'trackStopped',
@@ -453,10 +325,6 @@ async function handleTestServerRequest(request: IncomingMessage, response: Serve
     await handleWhoRequest(response)
     return
   }
-  if (url.pathname === '/copresenter/ask') {
-    await handleAskRequest(request, response)
-    return
-  }
   if (request.method === 'POST' && url.pathname.startsWith('/observations/')) {
     handleObservationRequest(url.pathname, response)
     return
@@ -464,14 +332,21 @@ async function handleTestServerRequest(request: IncomingMessage, response: Serve
   await serveFile(buildDirectory, url.pathname, response)
 }
 
-function trackHearingSocket(socket: Duplex) {
+// Records what the overlay sends up the socket and answers its close frame.
+function trackTalkSocket(socket: Duplex, talk: number) {
   hearingSockets.add(socket)
   let closed = false
-  socket.on('data', (data) => {
-    if (!hasCloseFrame(data)) return
-    // The side that closes first sends the only close frame; the other answers it.
-    if (endedByServer.has(socket)) socket.end()
-    else socket.end(closeFrame(HopClose.NORMAL))
+  let pending: Buffer = Buffer.alloc(0)
+  socket.on('data', (data: Buffer) => {
+    const { frames, rest } = takeClientFrames(Buffer.concat([pending, data]))
+    pending = rest
+    for (const { opcode, payload } of frames) {
+      if (opcode === Opcode.TEXT) state.upFrames.push({ talk, frame: JSON.parse(payload.toString('utf8')) as UpFrame })
+      // The side that closes first sends the only close frame; the other answers it.
+      if (opcode !== Opcode.CLOSE) continue
+      if (endedByServer.has(socket)) socket.end()
+      else socket.end(closeFrame(HopClose.NORMAL))
+    }
   })
   socket.on('close', () => {
     if (closed) return
@@ -481,37 +356,38 @@ function trackHearingSocket(socket: Duplex) {
   })
 }
 
-function handleHearingUpgrade(request: IncomingMessage, socket: Duplex) {
-  const url = acceptHearingUpgrade(request, socket)
-  if (!url) return
-  state.hearingOpened += 1
-  state.hearLanguages.push(url.searchParams.get('language'))
+function writeFrame(socket: Duplex, down: DownFrame) {
+  socket.write(frame(JSON.stringify(down)))
+}
+
+export function heardFrame(text: string, final = true): DownFrame {
+  return { kind: 'heard', text, final, language: final ? state.heardLanguage : null }
+}
+
+export function audioFrame(id: number, text = 'The handoff slows down at review.'): AudioFrame {
+  return { kind: 'audio', id, text, wav_b64: wav, ai_generated: true }
+}
+
+export function errorFrame(reason?: NonNullable<ErrorFrame['reason']>, retry_after_s?: number): ErrorFrame {
+  return { kind: 'error', message: 'the answer could not be spoken', reason, retry_after_s }
+}
+
+function handleTalkUpgrade(request: IncomingMessage, socket: Duplex) {
+  const address = acceptTalkUpgrade(request, socket)
+  if (!address) return
+  state.talkAddresses.push(address)
+  trackTalkSocket(socket, ++state.hearingOpened)
   if (state.hearingMode === 'ready' && state.heardOnConnect) {
-    socket.write(frame(JSON.stringify({
-      text: 'Where does the handoff slow down?',
-      final: true,
-      language: state.heardLanguage,
-      traceparent: state.heardTraceparent,
-    })))
+    writeFrame(socket, heardFrame('Where does the handoff slow down?'))
+    writeFrame(socket, audioFrame(1))
   }
   if (state.hearingMode === 'refused-on-open') socket.write(closeFrame(HopClose.BUSY))
-  trackHearingSocket(socket)
 }
 
 async function startServer() {
   server = createServer(handleTestServerRequest)
-  server.on('upgrade', handleHearingUpgrade)
+  server.on('upgrade', handleTalkUpgrade)
   state.origin = await listenLoopback(server, 'test server')
-}
-
-function sendEvent(response: ServerResponse, event: string, data: object, written?: () => void) {
-  response.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`, written)
-}
-
-async function readAskBody(request: IncomingMessage) {
-  const chunks: Buffer[] = []
-  for await (const chunk of request) chunks.push(chunk as Buffer)
-  return JSON.parse(Buffer.concat(chunks).toString('utf8')) as { said: string, deck: string, language: string, slide: number }
 }
 
 // What the overlay shows of its own state on its root: whether it is on, captures or speaks.
@@ -519,21 +395,44 @@ export async function overlayFlag(page: Page, name: 'on' | 'capturing' | 'speaki
   return await page.locator('.copresenter').getAttribute(`data-${name}`) === 'true'
 }
 
-// A final transcript asks; one that is not final only shows as heard and, as on
-// the real wire, names no language.
-export function sendHeard(text: string, final = true) {
-  const language = final ? state.heardLanguage : null
-  for (const socket of hearingSockets) socket.write(frame(JSON.stringify({ text, final, language, traceparent: state.heardTraceparent })))
+// The server sends a frame to every open talk.
+export function sendDown(down: DownFrame) {
+  for (const socket of hearingSockets) writeFrame(socket, down)
 }
 
-// The server ends every held answer in order, as it does when the session ends.
-export function endAnswerSessions() {
-  for (const response of heldAnswers) {
-    sendEvent(response, 'error', { message: 'the answer could not be spoken', reason: 'session-ended' })
-    response.end()
-  }
-  heldAnswers.clear()
+// A finished line; one that is not final only shows as heard and, as on the
+// real wire, names no language.
+export function sendHeard(text: string, final = true) {
+  sendDown(heardFrame(text, final))
 }
+
+// What the overlay sent up of one kind, in order; `talk` narrows it to one socket's.
+export function sentUp<Kind extends UpFrame['kind']>(kind: Kind, talk?: number) {
+  return state.upFrames
+    .filter((sent) => talk === undefined || sent.talk === talk)
+    .map((sent) => sent.frame)
+    .filter((sent): sent is Extract<UpFrame, { kind: Kind }> => sent.kind === kind)
+}
+
+let markers = 0
+// The overlay reads its frames in order, so once it shows this line it has
+// handled every frame sent before.
+export async function delivered(page: Page) {
+  const marker = `delivered ${++markers}`
+  sendHeard(marker, false)
+  await page.locator('.copresenter .heard').filter({ hasText: marker }).waitFor({ state: 'visible' })
+}
+
+// How many sounds were ever started, and how many sound now: a held one is
+// started and silent, a stopped one is gone.
+export const soundsStarted = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __fakes: Fakes }).__fakes.started)
+export const soundsAudible = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __fakes: Fakes }).__fakes.played.filter((source) => source.context.state === 'running').length)
+export const endPlayback = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __fakes: Fakes }).__fakes.endPlayback())
+export const setFakes = (page: Page, fakes: Partial<Pick<Fakes, 'microphone' | 'worklet' | 'playback' | 'audioContext'>>) =>
+  page.evaluate((patch) => Object.assign((window as unknown as { __fakes: Fakes }).__fakes, patch), fakes)
 
 // The server ends every open hearing with a close code, as it does when a
 // session ends (orderly) or a hearing fails (any other code).

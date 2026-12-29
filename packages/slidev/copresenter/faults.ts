@@ -5,7 +5,8 @@ import type { Words } from '../words/de'
 import type { components } from './talk-frames'
 import { WhoRefused } from './who'
 
-type ErrorFrame = components['schemas']['ErrorFrame']
+// A session that ends turns the AI off without a word, so it has none here.
+type WordedReason = Exclude<components['schemas']['AnswerStopReason'], 'session-ended'>
 type PlainWord = { [Key in keyof Words]: Words[Key] extends string ? Key : never }[keyof Words]
 
 export const NO_ANSWER = 'controls.noAnswer'
@@ -18,8 +19,6 @@ const SIGN_IN_AGAIN = 'controls.signInAgain'
 const BUSY_SOON = 'controls.busySoon'
 const BUDGET_USED_UP = 'controls.budgetUsedUp'
 const UNREACHABLE = 'controls.unreachable'
-// The server's `detail` values are compared as data, never shown.
-const SIGN_IN_AGAIN_DETAILS = new Set(['Sign in again', 'Not authenticated'])
 
 export function faultLine(key: PlainWord): string {
   return currentWords()[key]
@@ -29,31 +28,21 @@ export function whoFaultLine(fault: unknown): string {
   return faultLine(fault instanceof WhoRefused && fault.status === 503 ? VOICE_OFFLINE : UNREACHABLE)
 }
 
-export async function refusalLine(response: Response): Promise<string> {
-  if (response.status !== 401) return faultLine(NO_ANSWER)
-  try {
-    const body = await response.json()
-    return faultLine(SIGN_IN_AGAIN_DETAILS.has(body?.detail) ? SIGN_IN_AGAIN : NO_ANSWER)
-  } catch {
-    return faultLine(NO_ANSWER)
-  }
-}
-
 function busyLine(waitSeconds: number | undefined): string {
-  const named = typeof waitSeconds === 'number' && Number.isFinite(waitSeconds) && waitSeconds > 0
-  return named ? currentWords()['controls.busyIn']({ seconds: String(Math.ceil(waitSeconds)) }) : faultLine(BUSY_SOON)
+  const named = waitSeconds !== undefined && waitSeconds > 0
+  return named ? currentWords()['controls.busyIn']({ seconds: String(waitSeconds) }) : faultLine(BUSY_SOON)
 }
 
-export function errorEventLine(data: Pick<ErrorFrame, 'reason' | 'retry_after_s'> | null): string {
-  switch (data?.reason) {
+export function errorFrameLine(reason: WordedReason | undefined, retryAfterSeconds: number | undefined): string {
+  switch (reason) {
     case 'not-enabled':
       return faultLine(NOT_ENABLED)
+    case 'sign-in-again':
+      return faultLine(SIGN_IN_AGAIN)
     case 'busy':
-      return busyLine(data.retry_after_s)
+      return busyLine(retryAfterSeconds)
     case 'budget-spent':
       return faultLine(BUDGET_USED_UP)
-    case 'session-ended':
-      return ''
     default:
       return faultLine(NO_ANSWER)
   }

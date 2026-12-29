@@ -46,8 +46,8 @@ what is wrong with it, never a secret's value
 7. Re-run the Check.
 
 A checkout has no route to the cluster's speech service or model gateway, so
-its speaking and hearing report the service as unreachable and every
-co-presenter ask ends in an `error` event.
+its speaking and hearing report the service as unreachable, and switching the
+AI on shows "Voice offline".
 
 ## Escalate
 
