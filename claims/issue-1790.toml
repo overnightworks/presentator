@@ -1,0 +1,7 @@
+claim_id = "95615b2c1ae94e6d818674a17423db96"
+agent = "Claude 32098952-eed5-4a0d-a4de-6cf5544f3b4d"
+role = "builder"
+base = "438cc5f470fc87130ef0d6bf220396a1159d41b6"
+branch = "claude/issue-1790-no-comment-silences-s7503"
+scope = ["src/presentator/adapters/speech.py", "src/presentator/agent/backend.py", "src/presentator/api/copresenter_talk.py"]
+opened_commit = "ef8ff8126259deccd0f719ecbc354e25dcb63683"
