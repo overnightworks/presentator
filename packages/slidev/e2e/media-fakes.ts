@@ -24,7 +24,10 @@ export type Fakes = {
   playback: 'resolve' | 'pending' | 'rejected' | 'second-fails-on-cue'
   // Whether the browser lets the page create an AudioContext from now on.
   audioContext: 'ready' | 'refused'
-  played: { onended: (() => void) | null }[]
+  // The sources started and not stopped; one sounds while its context runs.
+  played: { onended: (() => void) | null, context: { state: string } }[]
+  // How many sources were ever started.
+  started: number
   // Set once the second sound's decode waits; the test rejects that decode with it.
   failSecond: (() => void) | null
   releaseMicrophone: () => void
@@ -51,6 +54,7 @@ function installControls() {
     playback: 'resolve',
     audioContext: 'ready',
     played: [],
+    started: 0,
     failSecond: null,
     releaseMicrophone: () => {},
     endPlayback: () => fakes.played.splice(0).forEach((source) => source.onended?.()),
@@ -107,11 +111,13 @@ function installPlayback() {
       }
       return Promise.resolve({ duration: 1 })
     },
-    createBufferSource() {
+    createBufferSource(this: { state: string }) {
       const source = {
+        context: this,
         onended: null as (() => void) | null,
         connect: () => undefined,
         start() {
+          fakes.started += 1
           fakes.played.push(source)
           fakes.report('playback-started')
         },
@@ -141,7 +147,23 @@ function installAudioContext() {
     state = 'running'
     sampleRate = 48000
     baseLatency = 0
-    get currentTime() { return (performance.now() - contextOrigin) / 1000 }
+    suspendedAt: number | null = null
+    suspendedMilliseconds = 0
+    // The clock stands while the context is suspended, as a real one does.
+    get currentTime() {
+      return ((this.suspendedAt ?? performance.now()) - contextOrigin - this.suspendedMilliseconds) / 1000
+    }
+    suspend() {
+      this.suspendedAt ??= performance.now()
+      this.state = 'suspended'
+      return Promise.resolve()
+    }
+    resume() {
+      if (this.suspendedAt !== null) this.suspendedMilliseconds += performance.now() - this.suspendedAt
+      this.suspendedAt = null
+      this.state = 'running'
+      return Promise.resolve()
+    }
     audioWorklet = {
       // Real, not faked: this is the one call the page's own CSP governs
       // (`script-src 'self'`), so delegating to a real, unconnected
