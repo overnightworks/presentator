@@ -400,7 +400,7 @@ async def _talk_lease(
 def _heard_by(
     down: _DownFrames, hearing: _TalkHearing
 ) -> Callable[[HearingTranscript], Awaitable[None]]:
-    async def heard(transcript: HearingTranscript) -> None:  # NOSONAR(S7503)
+    async def heard(transcript: HearingTranscript) -> None:
         down.send(
             {
                 "kind": "heard",
