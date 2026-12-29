@@ -1,8 +1,0 @@
-claim_id = "e5248a2c10964761ac9bbffd658c7da5"
-agent = "Claude 32098952-eed5-4a0d-a4de-6cf5544f3b4d"
-role = "builder"
-base = "3371fe5b4f1227c8cdac6ce8306cef7d28404d8a"
-branch = "claude/issue-1778-the-co-presenter-speaks-through-the-answ"
-scope = [".aco/ahead-of-caller.toml", "docs/ARCHITECTURE.md", "docs/co-presenter.md", "packages/slidev/package.json", "packages/slidev/pnpm-lock.yaml", "pyproject.toml", "src/presentator/adapters/speech.py", "src/presentator/agent/voice_loop.py", "src/presentator/api/copresenter_talk.py", "src/presentator/api/copresenter_talk_sounds.py", "src/presentator/application/copresenter.py", "src/presentator/application/spoken_answer.py", "src/presentator/contracts/copresenter.py", "src/presentator/ports/copresenter.py", "tests", "uv.lock"]
-opened_commit = "e7bdb5c84b1d7522bf480a5a5253108231d1fb39"
-whole_reason = "Partial speech without the pause, or the pause without the lease and the hold's log line, leaves a route whose first talk-over drops the answer, so the hold lands whole."
