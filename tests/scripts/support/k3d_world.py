@@ -4,14 +4,13 @@ import copy
 import itertools
 import json
 import signal
-from collections.abc import Callable, Generator, Iterable, Mapping
+from collections.abc import Callable, Generator, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Protocol
+from typing import Any
 
 from logline import Outcome
-from ruamel.yaml import YAML
 
 from presentator.host.worker_self_check import Predicate
 from presentator.host.worker_serving import CONNECTION_EVENT
@@ -45,21 +44,6 @@ WORKER_POD_NAMES = ("build-worker-0", "build-worker-1")
 INBOUND_PORT = 40123
 # How long after its creation a fake pod turns Ready.
 READY_AFTER_SECONDS = 5
-
-
-class _YamlReader(Protocol):
-    """The reading of a YAML stream, whose own signature is partly untyped."""
-
-    def load_all(self, stream: str) -> Iterable[Document]: ...
-
-
-def _yaml_reader() -> _YamlReader:
-    return YAML(typ="safe")
-
-
-def read_yaml_stream(text: str) -> list[Document]:
-    """The documents of a YAML stream."""
-    return list(_yaml_reader().load_all(text))
 
 
 def kubelet_config(**changes: object) -> Document:
@@ -185,6 +169,10 @@ class World:
     stray_container: str = ""
     # How many commands had been issued each time the signals were held.
     holds: list[int] = field(default_factory=list[int])
+    # The probe's own reading of a YAML stream, set up with the driver.
+    documents_of: Callable[[str], list[Document]] = field(
+        init=False, repr=False, compare=False
+    )
 
     def __post_init__(self) -> None:
         """Refuse a second knob for a lost import."""
@@ -611,7 +599,7 @@ class World:
         for command, _, stdin in self.commands:
             if command[:2] == ("kubectl", "apply"):
                 assert stdin is not None
-                applies.append(read_yaml_stream(stdin))
+                applies.append(self.documents_of(stdin))
         return applies
 
     def applied(self, kind: str) -> list[Document]:
@@ -757,6 +745,7 @@ def fixture_maker(
         world.node_name, world.probe_image = run.node, run.tag
         world.store_images = (run.redis_image, run.postgres_image, run.garage_image)
         world.cluster_name = run.name
+        world.documents_of = cluster_module.documents_of
         world.production_image, world.twin_pod = production_image, driver.TWIN_POD
         world.residue_pods = residue_pods(load_script, driver, world.outcomes)
         world.client_stdout = world.client_stdout or client_output(

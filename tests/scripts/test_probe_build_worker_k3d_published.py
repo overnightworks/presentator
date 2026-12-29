@@ -13,7 +13,6 @@ from tests.scripts.support.k3d_world import (
     World,
     command_positions,
     issued_commands,
-    read_yaml_stream,
 )
 
 pytestmark = pytest.mark.integration
@@ -168,10 +167,10 @@ def test_a_probe_store_is_pulled_by_the_runner_and_imported_before_the_pod_exist
 
 @STORES
 def test_a_probe_store_runs_the_image_of_ci_s_service_container_of_that_store(
-    manifests_module: ModuleType, store: int
+    manifests_module: ModuleType, cluster_module: ModuleType, store: int
 ) -> None:
     pinned = pinned_store(manifests_module, store).rsplit("/", 1)[-1]
-    (workflow,) = read_yaml_stream(CI_WORKFLOW.read_text())
+    (workflow,) = cluster_module.documents_of(CI_WORKFLOW.read_text())
     services = [
         service["image"]
         for job in workflow["jobs"].values()
