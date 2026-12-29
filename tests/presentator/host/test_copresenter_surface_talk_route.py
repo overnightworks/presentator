@@ -637,6 +637,12 @@ _AT_EACH_READ: Final = pytest.mark.parametrize(
             id="issuer-down",
         ),
         pytest.param(
+            the_token_thread_fails,
+            [],
+            HopClose.SERVICE_FAILED,
+            id="store-fails",
+        ),
+        pytest.param(
             the_session_ends_during_the_grant,
             [],
             _NORMAL_CLOSURE,
