@@ -665,10 +665,7 @@ def a_slow_browser(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.usefixtures("a_slow_browser")
-@pytest.mark.parametrize(
-    "read",
-    [pytest.param(_read_at_a_reopening, id="reopening")],
-)
+@_AT_EACH_READ
 def test_a_slow_browser_gets_one_sign_in_again_before_the_close(
     read: Callable[..., tuple[list[dict[str, object]], int]],
 ) -> None:
