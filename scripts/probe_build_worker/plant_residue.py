@@ -16,7 +16,12 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from presentator.host.worker_scratch import SHARED_MEMORY_MOUNT, TEMPORARY_MOUNT
+from presentator.contracts.decks import DECK_DIRECTORY
+from presentator.host.worker_scratch import (
+    SHARED_MEMORY_MOUNT,
+    TEMPORARY_MOUNT,
+    WORK_MOUNT,
+)
 
 LOG = logging.getLogger(__name__)
 IPC_CREAT = 0o1000
@@ -107,7 +112,7 @@ def plant(residue: str, identity: tuple[int, int]) -> None:
         case "process":
             leave_a_sleeping_child(identity)
         case "work-entry":
-            Path("/work/deck").mkdir()
+            (Path(WORK_MOUNT) / DECK_DIRECTORY).mkdir()
         case "closed-directory":
             as_build_user(identity, closed_directory)
         case "shared-memory-file":
