@@ -630,6 +630,26 @@ export async function openRoomBrowser(colorScheme: 'light' | 'dark' = 'light', a
   return { browser, context }
 }
 
+// A room whose windows run on the page's clock: it flows like real time and a
+// test moves it on with `advanceClock`.
+export async function openClockedRoomBrowser(colorScheme: 'light' | 'dark' = 'light') {
+  const room = await openRoomBrowser(colorScheme)
+  await room.context.clock.install()
+  return room
+}
+
+// Short enough that the other windows receive a heartbeat before their own
+// clock runs past the expiry.
+const CLOCK_STEP_MILLISECONDS = 500
+
+// Runs the timers of every window of the context on by this long. A halted
+// page never answers, so this cannot move a room while one is halted.
+export async function advanceClock(context: BrowserContext, milliseconds: number) {
+  for (let left = milliseconds; left > 0; left -= CLOCK_STEP_MILLISECONDS) {
+    await context.clock.runFor(Math.min(left, CLOCK_STEP_MILLISECONDS))
+  }
+}
+
 export async function openPageIn(
   context: BrowserContext,
   url: string,
