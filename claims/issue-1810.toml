@@ -1,0 +1,8 @@
+claim_id = "0e0b27ab0bf24a6787142dc6f0188345"
+agent = "Claude 32098952-eed5-4a0d-a4de-6cf5544f3b4d"
+role = "builder"
+base = "5558b03df46f9172c067abc9a6546e5130e12255"
+branch = "claude/issue-1810-foreign-source-says-so"
+scope = ["docs/sources.md", "frontend/src/lib/api", "frontend/src/lib/catalogs", "frontend/src/lib/words", "frontend/src/routes/(lobby)/settings/sources", "src/presentator/api/source_api.py", "src/presentator/application/deck_catalog.py", "src/presentator/contracts/words.py", "tests/presentator"]
+opened_commit = "8ff0002f769227d30ce2999f685bdcf3f7105acf"
+whole_reason = "One boolean travels from the catalog over the lobby API to the two pages that show a source, with its generated types and words."
