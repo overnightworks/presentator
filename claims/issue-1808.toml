@@ -1,0 +1,8 @@
+claim_id = "98be8ae721d64dbd9e138d32445ea600"
+agent = "Claude 32098952-eed5-4a0d-a4de-6cf5544f3b4d"
+role = "builder"
+base = "5558b03df46f9172c067abc9a6546e5130e12255"
+branch = "claude/issue-1808-refused-opening-names-its-reason"
+scope = ["docs/co-presenter.md", "src/presentator/adapters/speech.py", "src/presentator/api/copresenter.py", "src/presentator/api/copresenter_talk.py", "src/presentator/application/copresenter.py", "tests/presentator/host/test_copresenter_surface_talk_end.py", "tests/presentator/host/test_copresenter_surface_talk_route.py", "tests/support/copresenter_hosts.py", "tests/support/copresenter_support.py"]
+opened_commit = "6074dba72db1863875c0e3c6a9bb21f8f4ec44e5"
+whole_reason = "One rule, a refused sign-in at the opening names its reason; the paths are the places the read can be refused and their tests."
