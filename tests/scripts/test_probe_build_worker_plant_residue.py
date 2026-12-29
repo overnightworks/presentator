@@ -24,4 +24,5 @@ def test_a_plant_that_cannot_change_identity_exits_1_without_running_the_command
         check=False,
     )
     assert planted.returncode == 1
+    assert "plant.failed" in planted.stderr
     assert not ran.exists()

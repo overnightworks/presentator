@@ -183,7 +183,7 @@ def test_production_hands_the_deck_effects_the_deck_it_carries() -> None:
 
     assert serving.open_deck is worker_scratch.make_open_directory
     assert serving.close_deck is worker_scratch.close_deck
-    assert serving.work == Path(worker_scratch.WORK_MOUNT)
+    assert serving.work == Path("/work")
 
 
 def test_the_exit_status_is_outside_what_a_shell_returns_by_itself() -> None:

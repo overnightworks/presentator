@@ -209,7 +209,7 @@ ENDED_PHASES = frozenset({"Succeeded", "Failed"})
 TWIN_SCRIPT = rf"""cat /proc/self/mountinfo /proc/self/status /proc/self/limits
 cat /sys/fs/cgroup/memory.max
 id
-stat --format '%n %U:%G %a' /etc/hosts /dev/pts /sys/fs/cgroup {KEY_MOUNT}
+stat --format '%n %U:%G %a' /etc/hosts /dev/pts /sys/fs/cgroup /{KEY_MOUNT}
 python -c 'import os; print("\n".join(sorted(os.environ)))'"""
 
 

@@ -63,9 +63,9 @@ SECRET_VOLUME_ROOT_MODE = 0o1777
 READ_WRITE = "rw,relatime"
 READ_ONLY = "ro,relatime"
 GUARDED = "rw,nosuid,nodev,noexec,relatime"
-POD_MASKED_DIRECTORY = "/proc/acpi"
-POD_NULL_BIND = "/proc/masked/null"
-POD_HOSTNAME = "/etc/hostname"
+POD_MASKED_DIRECTORY = "proc/acpi"
+POD_NULL_BIND = "proc/masked/null"
+POD_HOSTNAME = "etc/hostname"
 
 
 @dataclass(frozen=True)
@@ -78,8 +78,8 @@ class PodMount:
 
 
 POD_MOUNTS = (
-    PodMount("/", READ_ONLY, "overlay"),
-    PodMount("/proc", GUARDED, "proc"),
+    PodMount("", READ_ONLY, "overlay"),
+    PodMount("proc", GUARDED, "proc"),
     *(
         PodMount(mount, READ_WRITE, "tmpfs")
         for mount in (WORK_MOUNT, TEMPORARY_MOUNT, SHARED_MEMORY_MOUNT)
@@ -96,7 +96,7 @@ POD_MOUNTS = (
 def mountinfo_rows(mounts: Iterable[PodMount]) -> str:
     """The `mountinfo` text of `mounts`, one row each."""
     return "".join(
-        f"{20 + index} 1 0:{20 + index} / {row.mount} {row.options}"
+        f"{20 + index} 1 0:{20 + index} / /{row.mount} {row.options}"
         f" - {row.filesystem} {row.filesystem} rw\n"
         for index, row in enumerate(mounts)
     )
@@ -171,7 +171,7 @@ def _fixed_up_roots() -> dict[str, RootFacts]:
 def _admitted_other_roots() -> dict[str, RootFacts]:
     """The roots of the pod mounts that no rule names, as the kubelet makes them."""
     return {
-        "/proc": RootFacts(mode=stat.S_IFDIR | 0o555, owner_uid=0),
+        "proc": RootFacts(mode=stat.S_IFDIR | 0o555, owner_uid=0),
         POD_HOSTNAME: RootFacts(mode=stat.S_IFREG | 0o644, owner_uid=0),
         POD_MASKED_DIRECTORY: RootFacts(mode=stat.S_IFDIR | 0o755, owner_uid=0),
         POD_NULL_BIND: RootFacts(mode=stat.S_IFCHR | 0o666, owner_uid=0),
@@ -257,19 +257,19 @@ def stand_in_users(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def _stage_pod_roots(root: Path) -> None:
     """Give the staged mounts the roots a kubelet makes, and a masked path."""
-    (root / TERMINATION_LOG.lstrip("/")).touch()
+    (root / TERMINATION_LOG).touch()
     for path, mode in MOUNT_ROOT_MODES.items():
-        (root / path.lstrip("/")).chmod(mode)
-    (root / QUEUE_MOUNT.lstrip("/")).chmod(OPEN_DIRECTORY_MODE)
-    key_mount = root / KEY_MOUNT.lstrip("/")
+        (root / path).chmod(mode)
+    (root / QUEUE_MOUNT).chmod(OPEN_DIRECTORY_MODE)
+    key_mount = root / KEY_MOUNT
     key_mount.mkdir(parents=True)
     key_mount.chmod(SECRET_VOLUME_ROOT_MODE)
     (root / "proc").chmod(WORLD_READABLE_EXECUTABLE)
-    hostname = root / POD_HOSTNAME.lstrip("/")
+    hostname = root / POD_HOSTNAME
     hostname.parent.mkdir()
     hostname.touch()
     hostname.chmod(0o644)
-    masked = root / POD_MASKED_DIRECTORY.lstrip("/")
+    masked = root / POD_MASKED_DIRECTORY
     masked.mkdir()
     masked.chmod(OPEN_DIRECTORY_MODE)
     (root / "proc/masked").symlink_to("/dev")
