@@ -134,6 +134,11 @@ async function switchOn(presenter: Page) {
 }
 const waitForCapture = (presenter: Page) =>
   expect.poll(() => overlayFlag(presenter, 'capturing'), { timeout: 5_000 }).toBe(true)
+// The overlay asks for the microphone only after its account answer has arrived.
+const waitForMicrophoneRequest = (presenter: Page) =>
+  expect.poll(() => presenter.evaluate(
+    () => (window as unknown as { __microphonesRequested: number }).__microphonesRequested,
+  ), { timeout: 5_000 }).toBeGreaterThanOrEqual(1)
 // The band lasts ten seconds on a window, then the pill takes over.
 const BAND_SECONDS = 10
 const advancePastBand = (context: BrowserContext) => advanceClock(context, (BAND_SECONDS + 1) * 1000)
@@ -271,9 +276,7 @@ describe('the room notice', () => {
     await inRoom(async ({ presenter, projector }) => {
       await setFakes(presenter, fakes)
       await switchOn(presenter)
-      await expect.poll(() => presenter.evaluate(
-        () => (window as unknown as { __microphonesRequested: number }).__microphonesRequested,
-      ), { timeout: 5_000 }).toBeGreaterThanOrEqual(1)
+      await waitForMicrophoneRequest(presenter)
       const fault = presenter.getByText(wordsEn['controls.noHearing'])
       // The failure has happened before the clock moves, so the four seconds come after it.
       if (failsLoudly) await fault.waitFor({ state: 'visible' })
@@ -291,11 +294,7 @@ describe('the room notice', () => {
       await inRoom(async ({ presenter, projector }) => {
         if (pending === 'the microphone') await setFakes(presenter, { microphone: 'pending' })
         await switchOn(presenter)
-        if (pending === 'the microphone') {
-          await expect.poll(() => presenter.evaluate(
-            () => (window as unknown as { __microphonesRequested: number }).__microphonesRequested,
-          )).toBe(1)
-        }
+        if (pending === 'the microphone') await waitForMicrophoneRequest(presenter)
         const ai = presenter.getByRole('switch', { name: wordsEn['controls.switch'] })
         await ai.click({ timeout: 2_000 })
         expect(await ai.getAttribute('aria-checked')).toBe('false')
@@ -323,6 +322,7 @@ describe('the room notice', () => {
     await inRoom(async ({ context, presenter, projector }) => {
       await setFakes(presenter, { microphone: 'pending' })
       await switchOn(presenter)
+      await waitForMicrophoneRequest(presenter)
       await advanceClock(context, 1_000)
       expect(await readNotice(projector)).toBeNull()
       await callFake(presenter, 'releaseMicrophone')
