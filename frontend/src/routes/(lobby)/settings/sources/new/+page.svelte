@@ -369,7 +369,7 @@
 	<div class="actions">
 		<a
 			class="btn primary"
-			href={`/settings/sources/${encodeURIComponent(created.name)}`}
+			href={resolve('/(lobby)/settings/sources/[name]', { name: created.name })}
 			rel="external"
 			data-sveltekit-reload>{words['sourceNew.createdDone']}</a
 		>
