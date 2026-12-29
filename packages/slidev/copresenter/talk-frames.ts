@@ -9,10 +9,10 @@ export interface components {
     schemas: {
         /**
          * AnswerStopReason
-         * @description The reason an answer stream's `error` event names, as the overlay reads it.
+         * @description The reason an `error` event or frame names, as the overlay reads it.
          * @enum {string}
          */
-        AnswerStopReason: "not-enabled" | "busy" | "budget-spent" | "session-ended";
+        AnswerStopReason: "not-enabled" | "busy" | "budget-spent" | "session-ended" | "sign-in-again";
         /**
          * AudioFrame
          * @description Down: the sound `id` of one sentence of the answer.
