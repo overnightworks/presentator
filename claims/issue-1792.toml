@@ -3,6 +3,6 @@ agent = "Claude 32098952-eed5-4a0d-a4de-6cf5544f3b4d"
 role = "builder"
 base = "438cc5f470fc87130ef0d6bf220396a1159d41b6"
 branch = "claude/issue-1792-the-overlay-is-typed"
-scope = [".aco/ahead-of-caller.toml", ".github/workflows/ci.yml", "AGENTS.md", "frontend/package.json", "packages/slidev", "scripts/talk_frames_document.py", "sonar-project.properties", "src/presentator/api/copresenter_talk.py", "src/presentator/api/copresenter_talk_frames.py", "src/presentator/api/copresenter_talk_sounds.py", "tests/presentator"]
+scope = [".aco/ahead-of-caller.toml", ".github/workflows/ci.yml", "AGENTS.md", "frontend/package.json", "packages/slidev", "pyproject.toml", "scripts/__init__.py", "scripts/talk_frames_document.py", "sonar-project.properties", "src/presentator/api/copresenter_talk.py", "src/presentator/api/copresenter_talk_frames.py", "src/presentator/api/copresenter_talk_sounds.py", "tests/presentator"]
 opened_commit = "51d3640cb0712d5b5be7770532ee01c1db10ee4c"
 whole_reason = "The view, its modules and the frames they read make one claim, typed and behaving as before, with one proof: the unchanged browser specs."
