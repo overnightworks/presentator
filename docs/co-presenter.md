@@ -133,10 +133,9 @@ closes 1012 as soon as no decision runs on it, or at the drain's limit
 stop also ends the voice heard over an answer, so a hold without a word goes on
 and its answer can finish.
 
-- CP-17: A voice that lasts over an answer holds it at the end of the word, and
-  the model decides from what was said whether the co-presenter goes on,
-  finishes its sentence, says something else or stops; a short "Mhm." does not
-  stop it.
+- CP-17: A voice lasting over an answer holds it at a word end; the model
+  decides from the words whether the co-presenter goes on, finishes its
+  sentence, says something else or stops; a short "Mhm." does not stop it.
 
 More on CP-17: A voice that lasts is one of about 0.4 s; a shorter one reaches
 the model only as its line. Each voice counts for itself: one heard since before
