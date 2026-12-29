@@ -31,6 +31,7 @@ from tests.support.copresenter_support import TALK_ORIGIN, a_copresenter_talk_ho
 from tests.support.deck_text_support import A_DECK_TEXT, FakeDeckTexts
 from tests.support.failing_hearing import HearingFaultError
 from tests.support.speech_answers import AN_UNAVAILABLE_REFUSAL
+from tests.support.speech_drive import wait_for
 from tests.support.talk_drive import (
     A_LINE,
     SENTENCES,
@@ -421,6 +422,8 @@ def test_a_refresh_refused_on_a_talk_over_drops_the_answer_with_one_error_frame(
     with a_talk() as talk:
         talk.say(A_LINE)
         first = talk.next_sound()
+        # The sentence rendered ahead holds its tokens before the session ends.
+        wait_for(lambda: len(talk.instance.service.speech_requests) == len(SENTENCES))
         the_sso_session_ends(talk.instance.hosts)
         talk.talks_over()
         talk.until("pause")

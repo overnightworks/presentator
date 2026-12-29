@@ -39,6 +39,10 @@ class SessionEndedError(CoPresenterUnavailableError):
     """The person's session ended while the co-presenter read its tokens; no outage."""
 
 
+class SignInAgainError(CoPresenterUnavailableError):
+    """The issuer refused the person's refresh: they sign in again; no outage."""
+
+
 class SoundRefusedError(Exception):
     """The browser could not play a sound; the answer ends and the talk goes on."""
 
@@ -48,12 +52,13 @@ class UnreadableTalkMessageError(ValueError):
 
 
 class AnswerStopReason(StrEnum):
-    """The reason an answer stream's `error` event names, as the overlay reads it."""
+    """The reason an `error` event or frame names, as the overlay reads it."""
 
     NOT_ENABLED = "not-enabled"
     BUSY = "busy"
     BUDGET_SPENT = "budget-spent"
     SESSION_ENDED = "session-ended"
+    SIGN_IN_AGAIN = "sign-in-again"
 
 
 class AccessRefusal(Enum):
@@ -310,10 +315,12 @@ class DecisionEnded:
 
     `SILENT` is a decision the model kept silent; `UNSPOKEN` one whose answer
     the speech service or the browser refused; `NOTHING` neither of these and
-    no sound either.
+    no sound either. `reason` names why an unspoken answer's speech tokens were
+    refused; it is none for every other end.
     """
 
     how: DecisionEnd
+    reason: AnswerStopReason | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -48,7 +48,9 @@ from presentator.contracts.copresenter import (
     HoldEnded,
     HoldEnding,
     RetryAfter,
+    SessionEndedError,
     ShownSlide,
+    SignInAgainError,
     SoundHeld,
     SoundPlayedOut,
     SoundRefusedError,
@@ -89,6 +91,13 @@ _SPEAKER: Final = "speaker"
 _DECK: Final = "deck"
 _LEASE_DETAIL: Final = "ask_lease"
 _ACCESS_DETAIL: Final = "person_access"
+_SIGN_IN_DETAIL: Final = "sign_in_again"
+_SESSION_DETAIL: Final = "session_ended"
+# The stops of the person's groups that name their reason, by their log label.
+_ACCESS_REASONS: Final[Mapping[str | None, AnswerStopReason]] = {
+    _SIGN_IN_DETAIL: AnswerStopReason.SIGN_IN_AGAIN,
+    _SESSION_DETAIL: AnswerStopReason.SESSION_ENDED,
+}
 # A held sentence with less than this left plays to its end.
 _PLAY_OUT_BOUND_MS: Final = 1000
 _REASONS: Final = {
@@ -291,6 +300,7 @@ class TalkVoice(agents_voice.VoiceOut[SpokenSentence]):
         # The loop pauses only while a play runs, which names its sentence here.
         self._playing: SpokenSentence
         self._heard_nothing = False
+        self._refused_for: AnswerStopReason | None = None
 
     async def render(
         self, sentence: str, *, language: SpokenLanguage | None
@@ -298,9 +308,15 @@ class TalkVoice(agents_voice.VoiceOut[SpokenSentence]):
         """The sentence as sound; a speech outage ends the answer."""
         try:
             sound = await self._speak(sentence, language or self._controls_language)
-        except CoPresenterUnavailableError:
+        except CoPresenterUnavailableError as unavailable:
+            self._refused_for = _reason_of(unavailable)
             raise agents_voice.VoiceRefused from None
         return SpokenSentence(text=sentence, sound=sound)
+
+    def take_refusal(self) -> AnswerStopReason | None:
+        """Why the person's tokens refused a sentence since the last take, if named."""
+        reason, self._refused_for = self._refused_for, None
+        return reason
 
     async def play(self, audio: SpokenSentence) -> None:
         """Play the sound and return when the browser says it ended."""
@@ -333,6 +349,17 @@ class TalkVoice(agents_voice.VoiceOut[SpokenSentence]):
     async def resume(self) -> None:
         """Go on with the held sound; from its start when no word was heard."""
         self._browser.resume(from_start=self._heard_nothing)
+
+
+def _reason_of(unavailable: CoPresenterUnavailableError) -> AnswerStopReason | None:
+    """The reason a sentence that could not be spoken names; none for an outage."""
+    match unavailable:
+        case SignInAgainError():
+            return AnswerStopReason.SIGN_IN_AGAIN
+        case SessionEndedError():
+            return AnswerStopReason.SESSION_ENDED
+        case _:
+            return None
 
 
 def _timing_of(sentence: SpokenSentence) -> SentenceTiming:
@@ -377,7 +404,7 @@ class _Tally:
             case _:
                 return
 
-    def end(self) -> DecisionEnd:
+    def end(self, refusal: AnswerStopReason | None) -> DecisionEnded:
         """How the decision ended, and the tally cleared for the next one."""
         # A decision that spoke and then answered `[silent]` is no silent one.
         if self.refused:
@@ -389,7 +416,7 @@ class _Tally:
         else:
             how = DecisionEnd.NOTHING
         self.silent = self.spoke = self.refused = self.failed = False
-        return how
+        return DecisionEnded(how, refusal if how is DecisionEnd.UNSPOKEN else None)
 
 
 @dataclass(slots=True)
@@ -423,6 +450,7 @@ class _Spans:
 
 def told(
     report: Callable[[TalkEvent], None],
+    take_refusal: Callable[[], AnswerStopReason | None],
 ) -> Callable[[agents_voice.VoiceEvent], None]:
     """The loop's events as the route's records; the others tell it nothing."""
     tally = _Tally()
@@ -440,12 +468,14 @@ def told(
             case agents_voice.DecisionFailed():
                 report(
                     DecisionStopped(
-                        reason=_REASONS[event.outcome],
+                        reason=_ACCESS_REASONS.get(
+                            event.detail, _REASONS[event.outcome]
+                        ),
                         retry_after_s=event.retry_after_s,
                     )
                 )
             case agents_voice.DecisionEnded():
-                spans.ended(DecisionEnded(tally.end()))
+                spans.ended(tally.end(take_refusal()))
             case agents_voice.EchoDropped():
                 report(EchoDropped())
             case _:
@@ -466,7 +496,8 @@ class VoiceLoopTalks:
     async def run(self, talk: Talk) -> None:
         """Hear and answer until the hearing ends; the lease is free when it returns."""
         lease = TalkLease(talk.limiter, talk.session_id)
-        report = told(talk.report)
+        voice = TalkVoice(talk.speak, talk.browser, talk.controls_language)
+        report = told(talk.report, voice.take_refusal)
 
         def reported(event: agents_voice.VoiceEvent) -> None:
             if isinstance(event, agents_voice.DecisionEnded):
@@ -484,7 +515,7 @@ class VoiceLoopTalks:
                     groups=partial(_groups_of, talk),
                 ),
                 lines_of(talk.hearing),
-                TalkVoice(talk.speak, talk.browser, talk.controls_language),
+                voice,
                 wakes=_every_line,
                 context=talk.context,
                 report=reported,
@@ -498,13 +529,21 @@ async def _groups_of(talk: Talk) -> frozenset[str]:
     try:
         groups = await talk.groups()
     except CoPresenterUnavailableError:
-        raise _person_access_failed() from None
-    if isinstance(groups, AccessRefusal):
-        raise _person_access_failed()
-    return groups
+        raise _person_access_failed(_ACCESS_DETAIL) from None
+    match groups:
+        case frozenset():
+            return groups
+        case AccessRefusal.SIGN_IN_AGAIN:
+            raise _person_access_failed(_SIGN_IN_DETAIL)
+        case AccessRefusal.SESSION_ENDED:
+            raise _person_access_failed(_SESSION_DETAIL)
+        case AccessRefusal.ISSUER_UNAVAILABLE:
+            raise _person_access_failed(_ACCESS_DETAIL)
+        case _:
+            assert_never(groups)
 
 
-def _person_access_failed() -> TurnStopped:
+def _person_access_failed(detail: str) -> TurnStopped:
     return TurnStopped(
-        TurnStopKind.FAILED, FailureCode.PROVIDER_UNAVAILABLE, detail=_ACCESS_DETAIL
+        TurnStopKind.FAILED, FailureCode.PROVIDER_UNAVAILABLE, detail=detail
     )
