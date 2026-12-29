@@ -160,9 +160,7 @@ def fix_up_mounts(root: Path) -> None:
     below it; any failure propagates.
     """
     for mount, mode in MOUNT_ROOT_MODES.items():
-        descriptor = os.open(
-            root / mount.lstrip("/"), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-        )
+        descriptor = os.open(root / mount, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
         try:
             os.fchmod(descriptor, mode)
         finally:
@@ -322,7 +320,7 @@ def real_serving(settings: WorkerSettings) -> Serving:
         seal=seal_record,
         open_deck=make_open_directory,
         close_deck=close_deck,
-        work=Path(WORK_MOUNT),
+        work=Path("/") / WORK_MOUNT,
         step=StepEffects(
             spawn=partial(
                 spawn_gated, identity=ChildIdentity(*BUILD_IDENTITY, extra_groups=())
@@ -331,8 +329,8 @@ def real_serving(settings: WorkerSettings) -> Serving:
             prepare=prepare_step_paths,
             environment={
                 "PATH": os.environ["PATH"],
-                "HOME": f"{WORK_MOUNT}/{HOME_DIRECTORY}",
-                "TMPDIR": TEMPORARY_MOUNT,
+                "HOME": f"/{WORK_MOUNT}/{HOME_DIRECTORY}",
+                "TMPDIR": f"/{TEMPORARY_MOUNT}",
                 "PLAYWRIGHT_BROWSERS_PATH": f"/{PLAYWRIGHT_DIRECTORY}",
                 "COREPACK_HOME": f"/{COREPACK_DIRECTORY}",
                 "COREPACK_ENABLE_NETWORK": "0",

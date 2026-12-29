@@ -97,10 +97,6 @@ def judged(root: Path) -> Predicate | None:
     return first_failing_predicate(read_staged_root_as_sealed_process(root))
 
 
-def path_in(root: Path, absolute: str) -> Path:
-    return root / absolute.lstrip("/")
-
-
 def remount(root: Path, mount: str, **changes: str) -> None:
     write_pod_mountinfo(
         root,
@@ -116,8 +112,8 @@ def mount_extra(root: Path, row: PodMount) -> None:
     write_pod_mountinfo(root, [*POD_MOUNTS, row])
 
 
-def stage_directory(root: Path, absolute: str, mode: int) -> None:
-    directory = path_in(root, absolute)
+def stage_directory(root: Path, name: str, mode: int) -> None:
+    directory = root / name
     directory.mkdir(parents=True)
     directory.chmod(mode)
 
@@ -125,7 +121,7 @@ def stage_directory(root: Path, absolute: str, mode: int) -> None:
 def link_to_host_devices(root: Path, area: str) -> str:
     (root / area).mkdir(exist_ok=True)
     (root / area / "devices").symlink_to("/dev")
-    return f"/{area}/devices/null"
+    return f"{area}/devices/null"
 
 
 def with_owner(snapshot: Snapshot, mount: str, uid: int) -> Snapshot:
@@ -198,7 +194,7 @@ WRONG_MODES = {
 def test_a_table_root_in_the_wrong_mode_refuses(
     pod: Path, mount: str, mode: int
 ) -> None:
-    path_in(pod, mount).chmod(mode)
+    (pod / mount).chmod(mode)
 
     assert judged(pod) == MOUNTS
 
@@ -211,14 +207,14 @@ def test_a_table_root_not_owned_by_root_refuses(pod: Path, mount: str) -> None:
 
 
 def test_an_absent_termination_log_refuses(pod: Path) -> None:
-    path_in(pod, TERMINATION_LOG).unlink()
+    (pod / TERMINATION_LOG).unlink()
 
     assert judged(pod) == MOUNTS
 
 
 def test_an_extra_read_write_directory_open_to_others_refuses(pod: Path) -> None:
-    stage_directory(pod, "/data", 0o777)
-    mount_extra(pod, PodMount("/data", READ_WRITE, "ext4"))
+    stage_directory(pod, "data", 0o777)
+    mount_extra(pod, PodMount("data", READ_WRITE, "ext4"))
 
     assert judged(pod) == MOUNTS
 
@@ -231,17 +227,17 @@ def test_an_extra_read_write_directory_open_to_others_refuses(pod: Path) -> None
 def test_an_extra_directory_owned_by_a_child_or_the_runtime_refuses(
     pod: Path, uid: int
 ) -> None:
-    stage_directory(pod, "/data", 0o755)
-    mount_extra(pod, PodMount("/data", READ_WRITE, "ext4"))
+    stage_directory(pod, "data", 0o755)
+    mount_extra(pod, PodMount("data", READ_WRITE, "ext4"))
     snapshot = read_staged_root_as_sealed_process(pod)
 
     assert first_failing_predicate(snapshot) is None
-    assert first_failing_predicate(with_owner(snapshot, "/data", uid)) == MOUNTS
+    assert first_failing_predicate(with_owner(snapshot, "data", uid)) == MOUNTS
 
 
-@pytest.mark.parametrize("mount", ["/etc/presentator", "/data/secret"])
+@pytest.mark.parametrize("mount", ["etc/presentator", "data/secret"])
 def test_a_regular_file_open_to_others_refuses(pod: Path, mount: str) -> None:
-    path = path_in(pod, mount)
+    path = pod / mount
     path.parent.mkdir(parents=True, exist_ok=True)
     path.touch()
     path.chmod(0o666)
@@ -251,15 +247,15 @@ def test_a_regular_file_open_to_others_refuses(pod: Path, mount: str) -> None:
 
 
 def test_the_staged_extra_file_without_others_write_passes(pod: Path) -> None:
-    path = path_in(pod, "/etc/extra")
+    path = pod / "etc/extra"
     path.touch()
     path.chmod(0o644)
-    mount_extra(pod, PodMount("/etc/extra", READ_ONLY, "ext4"))
+    mount_extra(pod, PodMount("etc/extra", READ_ONLY, "ext4"))
 
     assert judged(pod) is None
 
 
-@pytest.mark.parametrize("area", ["/proc/masked-directory", "/sys/masked-directory"])
+@pytest.mark.parametrize("area", ["proc/masked-directory", "sys/masked-directory"])
 def test_a_read_only_tmpfs_under_proc_or_sys_passes(pod: Path, area: str) -> None:
     stage_directory(pod, area, OPEN_DIRECTORY_MODE)
     mount_extra(pod, PodMount(area, READ_ONLY, "tmpfs"))
@@ -267,9 +263,16 @@ def test_a_read_only_tmpfs_under_proc_or_sys_passes(pod: Path, area: str) -> Non
     assert judged(pod) is None
 
 
-def test_a_read_only_tmpfs_elsewhere_refuses(pod: Path) -> None:
-    stage_directory(pod, "/etc/presentator", OPEN_DIRECTORY_MODE)
-    mount_extra(pod, PodMount("/etc/presentator", READ_ONLY, "tmpfs"))
+@pytest.mark.parametrize(
+    "mount",
+    ["etc/presentator", "processes"],
+    ids=["elsewhere", "named like a masked area"],
+)
+def test_a_read_only_tmpfs_outside_the_masked_areas_refuses(
+    pod: Path, mount: str
+) -> None:
+    stage_directory(pod, mount, OPEN_DIRECTORY_MODE)
+    mount_extra(pod, PodMount(mount, READ_ONLY, "tmpfs"))
 
     assert judged(pod) == MOUNTS
 
@@ -282,8 +285,8 @@ def test_a_read_only_tmpfs_elsewhere_refuses(pod: Path) -> None:
 def test_only_a_read_only_tmpfs_is_masked_under_proc(
     pod: Path, options: str, filesystem: str
 ) -> None:
-    stage_directory(pod, "/proc/unmasked", OPEN_DIRECTORY_MODE)
-    mount_extra(pod, PodMount("/proc/unmasked", options, filesystem))
+    stage_directory(pod, "proc/unmasked", OPEN_DIRECTORY_MODE)
+    mount_extra(pod, PodMount("proc/unmasked", options, filesystem))
 
     assert judged(pod) == MOUNTS
 
@@ -334,8 +337,8 @@ def test_each_fact_of_the_unread_placeholder_fails_the_mounts_on_its_own(
 
 
 def test_a_mount_whose_root_was_not_read_refuses(pod: Path) -> None:
-    stage_directory(pod, "/data", 0o755)
-    mount_extra(pod, PodMount("/data", READ_WRITE, "ext4"))
+    stage_directory(pod, "data", 0o755)
+    mount_extra(pod, PodMount("data", READ_WRITE, "ext4"))
     snapshot = read_staged_root_as_sealed_process(pod)
     unread = replace(snapshot, mounts=replace(snapshot.mounts, other_roots={}))
 
@@ -373,21 +376,21 @@ def test_a_socket_or_fifo_root_at_an_unexpected_path_refuses(
 ) -> None:
     (pod / "srv").mkdir()
     make(pod / "srv/endpoint")
-    mount_extra(pod, PodMount("/srv/endpoint", READ_WRITE, "tmpfs"))
+    mount_extra(pod, PodMount("srv/endpoint", READ_WRITE, "tmpfs"))
 
     assert judged(pod) == MOUNTS
 
 
 def test_a_socket_root_under_proc_refuses(pod: Path) -> None:
     make_socket(pod / "proc/endpoint")
-    mount_extra(pod, PodMount("/proc/endpoint", READ_WRITE, "tmpfs"))
+    mount_extra(pod, PodMount("proc/endpoint", READ_WRITE, "tmpfs"))
 
     assert judged(pod) == MOUNTS
 
 
 def test_a_character_device_root_outside_proc_and_sys_refuses(pod: Path) -> None:
     (pod / "srv").symlink_to("/dev")
-    mount_extra(pod, PodMount("/srv/null", READ_WRITE, "tmpfs"))
+    mount_extra(pod, PodMount("srv/null", READ_WRITE, "tmpfs"))
 
     assert judged(pod) == MOUNTS
 
@@ -395,7 +398,7 @@ def test_a_character_device_root_outside_proc_and_sys_refuses(pod: Path) -> None
 def test_a_mount_point_that_cannot_be_looked_up_refuses_as_unreadable(
     pod: Path,
 ) -> None:
-    mount_extra(pod, PodMount("/vanished", READ_WRITE, "ext4"))
+    mount_extra(pod, PodMount("vanished", READ_WRITE, "ext4"))
 
     snapshot = read_staged_root_as_sealed_process(pod)
 
@@ -416,14 +419,14 @@ def make_dangling(path: Path) -> None:
 def test_a_container_runtime_socket_refuses(
     pod: Path, socket_path: str, make: Callable[[Path], None]
 ) -> None:
-    path_in(pod, socket_path).parent.mkdir(parents=True, exist_ok=True)
-    make(path_in(pod, socket_path))
+    (pod / socket_path).parent.mkdir(parents=True, exist_ok=True)
+    make(pod / socket_path)
 
     assert judged(pod) == MOUNTS
 
 
 def test_a_service_account_directory_refuses(pod: Path) -> None:
-    path_in(pod, SERVICE_ACCOUNT_DIRECTORY).mkdir(parents=True)
+    (pod / SERVICE_ACCOUNT_DIRECTORY).mkdir(parents=True)
 
     assert judged(pod) == MOUNTS
 
@@ -453,8 +456,8 @@ def pod_boundary(
 
 
 def born_pod(root: Path) -> None:
-    path_in(root, WORK_MOUNT).chmod(OPEN_DIRECTORY_MODE)
-    path_in(root, TERMINATION_LOG).chmod(BORN_TERMINATION_LOG_MODE)
+    (root / WORK_MOUNT).chmod(OPEN_DIRECTORY_MODE)
+    (root / TERMINATION_LOG).chmod(BORN_TERMINATION_LOG_MODE)
 
 
 @pytest.mark.parametrize("arguments", CHECK_OR_START)
@@ -472,17 +475,17 @@ def test_a_start_fixes_up_the_born_pod_between_the_lowering_and_the_read(
     logged = LogStream(capsys.readouterr().out)
     assert refusal_reasons(logged) == []
     assert (
-        stat.S_IMODE(path_in(pod, WORK_MOUNT).stat().st_mode)
+        stat.S_IMODE((pod / WORK_MOUNT).stat().st_mode)
         == (MOUNT_ROOT_MODES[WORK_MOUNT])
     )
     assert (
-        stat.S_IMODE(path_in(pod, TERMINATION_LOG).stat().st_mode)
+        stat.S_IMODE((pod / TERMINATION_LOG).stat().st_mode)
         == (MOUNT_ROOT_MODES[TERMINATION_LOG])
     )
 
 
 def remove_termination_log(root: Path) -> None:
-    path_in(root, TERMINATION_LOG).unlink()
+    (root / TERMINATION_LOG).unlink()
 
 
 def deny(_root: Path) -> Callable[[], None]:
@@ -520,11 +523,11 @@ def test_a_failed_fix_up_refuses_the_start_as_mounts_before_the_read(
 
 
 def break_mountinfo_line(root: Path) -> None:
-    path_in(root, "/proc/self/mountinfo").write_text("a line of too few fields\n")
+    (root / "proc/self/mountinfo").write_text("a line of too few fields\n")
 
 
 def break_mountinfo_encoding(root: Path) -> None:
-    path_in(root, "/proc/self/mountinfo").write_bytes(b"\xff\xfe\n")
+    (root / "proc/self/mountinfo").write_bytes(b"\xff\xfe\n")
 
 
 @pytest.mark.parametrize("arguments", CHECK_OR_START)
@@ -553,7 +556,7 @@ def test_a_symlinked_table_root_refuses_and_its_target_keeps_its_mode(
     outside = tmp_path / "outside"
     outside.mkdir()
     outside.chmod(OUTSIDE_MODE)
-    temporary = path_in(pod, TEMPORARY_MOUNT)
+    temporary = pod / TEMPORARY_MOUNT
     temporary.rmdir()
     temporary.symlink_to(outside)
     events: list[str] = []
@@ -577,20 +580,18 @@ def test_the_fix_up_opens_the_table_paths_then_the_read_starts(
     finally:
         audit_recording.stop()
     events = audit_recording.events
-    reads = [
-        (event, Path(str(path)).relative_to(pod))
-        for event, path in events
-        if event in READ_EVENTS and Path(str(path)).is_relative_to(pod)
-    ]
+    opened = [(name, Path(str(path))) for name, path in events if name in READ_EVENTS]
+    assert [path for _, path in opened if not path.is_relative_to(pod)] == []
+    reads = [(name, path.relative_to(pod)) for name, path in opened]
 
-    table_paths = [Path(path.lstrip("/")) for path in MOUNT_ROOT_MODES]
+    table_paths = [Path(path) for path in MOUNT_ROOT_MODES]
     fix_up_reads = len(table_paths)
     scratch_reads = len(SYSV_HEADERS) + len(SCRATCH_ROOTS)
     assert not [event for event, _ in events if event in LAUNCH_EVENTS]
     assert sorted(reads[:fix_up_reads]) == sorted(("open", p) for p in table_paths)
     assert reads[fix_up_reads] == ("os.scandir", Path("proc"))
     assert sorted(reads[fix_up_reads + 1 : fix_up_reads + 1 + scratch_reads]) == sorted(
-        [("os.scandir", Path(root.lstrip("/"))) for root in SCRATCH_ROOTS]
+        [("os.scandir", Path(root)) for root in SCRATCH_ROOTS]
         + [("open", Path("proc/sysvipc") / table) for table in SYSV_HEADERS]
     )
     later_scans = [
@@ -602,7 +603,7 @@ def test_the_fix_up_opens_the_table_paths_then_the_read_starts(
 
 
 def test_without_no_new_privileges_the_pod_refuses_as_capabilities(pod: Path) -> None:
-    path_in(pod, "/proc/self/status").write_text(
+    (pod / "proc/self/status").write_text(
         SEALED_STATUS.replace("NoNewPrivs:\t1", "NoNewPrivs:\t0")
     )
 
@@ -611,7 +612,7 @@ def test_without_no_new_privileges_the_pod_refuses_as_capabilities(pod: Path) ->
 
 def test_a_bounding_set_holding_the_node_creation_capability_refuses(pod: Path) -> None:
     widened = f"{WORKER_CAPABILITIES | 1 << CAP_MKNOD:016x}"
-    path_in(pod, "/proc/self/status").write_text(
+    (pod / "proc/self/status").write_text(
         SEALED_STATUS.replace("CapBnd:\t00000000000000e0", f"CapBnd:\t{widened}")
     )
 

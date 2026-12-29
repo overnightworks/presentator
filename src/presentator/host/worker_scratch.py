@@ -13,11 +13,13 @@ from presentator.contracts.decks import (
 from presentator.host.worker_wire import STEP_ERROR_FILE
 
 ROOT_MODE = 0o755
-WORK_MOUNT = "/work"
+# Paths the self-check judges are named below the injected root, without a leading
+# slash: joining an absolute name would silently drop the root.
+WORK_MOUNT = "work"
 # Mount points inside the build life; each is private to the build container.
-TEMPORARY_MOUNT = "/tmp"  # NOSONAR(S5443) # noqa: S108 - a private tmpfs of the build container and not a shared host directory
-SHARED_MEMORY_MOUNT = "/dev/shm"  # NOSONAR(S5443) # noqa: S108 - a private tmpfs of the build container and not a shared host directory
-QUEUE_MOUNT = "/dev/mqueue"  # NOSONAR(S5443) only listed, never written
+TEMPORARY_MOUNT = "tmp"
+SHARED_MEMORY_MOUNT = "dev/shm"
+QUEUE_MOUNT = "dev/mqueue"
 HOME_DIRECTORY = "home"
 VITE_DIRECTORY = "vite"
 SCRATCH_ROOTS = (WORK_MOUNT, TEMPORARY_MOUNT, SHARED_MEMORY_MOUNT, QUEUE_MOUNT)
@@ -92,9 +94,7 @@ def read_scratch(root: Path) -> Scratch:
     """
     return Scratch(
         occupied_roots=frozenset(
-            mount
-            for mount in SCRATCH_ROOTS
-            if _holds_an_entry(root / mount.lstrip("/"))
+            mount for mount in SCRATCH_ROOTS if _holds_an_entry(root / mount)
         ),
         sysv_tables={table: _read_sysv_table(root, table) for table in SYSV_ID_COLUMNS},
     )
