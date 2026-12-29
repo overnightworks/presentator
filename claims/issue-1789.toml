@@ -1,8 +1,0 @@
-claim_id = "52ceeeb6fb3647a39842b94a5f7cac39"
-agent = "Claude 32098952-eed5-4a0d-a4de-6cf5544f3b4d"
-role = "builder"
-base = "80589291173060df00622f9c6636b809c0cd9177"
-branch = "claude/issue-1789-the-way-to-a-source-resolves-its-address"
-scope = ["frontend/src/lib/navigation.test.ts", "frontend/src/lib/navigation.ts", "frontend/src/routes/(lobby)/settings/sources/new"]
-opened_commit = "f1568f97628b460ff1cd9c992f3e3d3430c7e053"
-whole_reason = "The wrapper and its two callers change together."
