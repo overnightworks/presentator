@@ -1,0 +1,8 @@
+claim_id = "8bc9e9d8ca094c75803293824ded9e6b"
+agent = "Claude 21358abe-0477-44b4-878b-5c2adb78ef57"
+role = "builder"
+base = "2996227fc6adb1f3c474a9f5f8b73c4e8f783c15"
+branch = "claude/issue-1816-the-start-page-is-a-shelf-of-talks-a-per"
+scope = ["docs/decks.md", "docs/mockups/lobby.html", "frontend/e2e", "frontend/src/app.css", "frontend/src/lib", "frontend/src/routes/(lobby)/+page.svelte", "src/presentator/api/deck_api.py", "src/presentator/api/deck_list_api.py", "src/presentator/application/deck_catalog.py", "src/presentator/contracts/decks.py", "src/presentator/contracts/words.py", "tests"]
+opened_commit = "b836c85d9eb365ec07dfb4d9be177e43ecc2fa0d"
+whole_reason = "The page, the one field set it reads and their proofs change together; the later surfaces are their own slices."
