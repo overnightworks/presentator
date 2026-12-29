@@ -137,7 +137,7 @@ class _TalkHearing:
         hold that waits for it goes on and its answer can finish.
         """
         self._heard.clear()
-        self.hear(VoiceChanged(text=None))
+        self.hear(VoiceChanged(voices=()))
         self._draining = True
 
     def end(self) -> None:

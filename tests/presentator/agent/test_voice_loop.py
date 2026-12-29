@@ -36,12 +36,12 @@ from presentator.contracts.copresenter import (
     SpokenSentence,
     SpokenSound,
     SpokenWord,
-    VoiceChanged,
 )
 from presentator.contracts.copresenter import DecisionEnded as ContractDecisionEnded
 from presentator.contracts.copresenter import HoldEnded as ContractHoldEnded
 from presentator.contracts.copresenter import HoldEnding as ContractHoldEnding
 from tests.presentator.agent.support.driving import on_an_event_loop
+from tests.support.speech_answers import voices_heard
 
 pytestmark = pytest.mark.integration
 
@@ -58,9 +58,13 @@ _FAILED = DecisionFailed(
 )
 
 
-def _final(text: str) -> HearingTranscript:
+def _final(text: str, *, voice_item: str | None = None) -> HearingTranscript:
     return HearingTranscript(
-        text=text, final=True, language="de", traceparent=f"00-{'1' * 32}-{'2' * 16}-01"
+        text=text,
+        final=True,
+        language="de",
+        traceparent=f"00-{'1' * 32}-{'2' * 16}-01",
+        voice_item=voice_item,
     )
 
 
@@ -123,13 +127,47 @@ async def test_the_names_of_a_line_are_the_loops_own_and_a_persons_never() -> No
 @on_an_event_loop
 async def test_a_voice_that_changes_is_the_speakers_partial_and_takes_no_line() -> None:
     changed, gone, line = await _events(
-        VoiceChanged(text="Warte"), VoiceChanged(text=None), _final("Eins.")
+        voices_heard({"one": "Warte"}), voices_heard({}), _final("Eins.")
     )
 
     assert changed == PartialsChanged((PartialSpeech(name="speaker", text="Warte"),))
     assert gone == PartialsChanged(())
     assert isinstance(line, PlaceEntry)
     assert line.seq == 1
+
+
+def _names_in(event: HearingEvent) -> str | list[str]:
+    """A line's name, or the names of the voices a change lists."""
+    if isinstance(event, PartialsChanged):
+        return [partial.name for partial in event.speech]
+    return event.name
+
+
+@on_an_event_loop
+async def test_voices_heard_at_once_and_their_lines_never_share_a_name() -> None:
+    events = await _events(
+        voices_heard({"older": ""}),
+        _final("Mhm."),
+        voices_heard({"older": "", "fresh": "Halt"}),
+        _final("Ja.", voice_item="older"),
+        voices_heard({"fresh": "Halt"}),
+        _final("Nein."),
+        _final("Halt.", voice_item="fresh"),
+        voices_heard({}),
+        _final("Weiter."),
+    )
+
+    assert [_names_in(event) for event in events] == [
+        ["speaker"],
+        "speaker 2",
+        ["speaker", "speaker 2"],
+        "speaker",
+        ["speaker 2"],
+        "speaker",
+        "speaker 2",
+        [],
+        "speaker",
+    ]
 
 
 @on_an_event_loop

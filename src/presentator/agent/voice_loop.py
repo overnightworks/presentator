@@ -8,6 +8,7 @@ import time
 from contextlib import aclosing
 from dataclasses import dataclass
 from functools import partial
+from itertools import count
 from typing import TYPE_CHECKING, Final, assert_never
 
 import agents.voice as agents_voice
@@ -57,7 +58,14 @@ from presentator.contracts.copresenter import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
+    from collections.abc import (
+        AsyncGenerator,
+        AsyncIterator,
+        Awaitable,
+        Callable,
+        Collection,
+        Mapping,
+    )
 
     from agents.agent_file import TurnRequest
     from agents.backend import AgentBackend, TurnEvent, TurnPerson
@@ -200,14 +208,28 @@ class LeasedBackend:
             summary.log()
 
 
+def _name_of(item_id: str | None, names: Mapping[str, str]) -> str:
+    """The name of the voice of `item_id`: its own, else the first no voice holds."""
+    if item_id is not None and item_id in names:
+        return names[item_id]
+    return _free_name(names.values())
+
+
+def _free_name(taken: Collection[str]) -> str:
+    labels = (_SPEAKER if n == 1 else f"{_SPEAKER} {n}" for n in count(1))
+    return next(label for label in labels if label not in taken)
+
+
 async def lines_of(heard: AsyncIterator[HeardInTalk]) -> AsyncGenerator[HearingEvent]:
     """The talk as the loop reads it.
 
-    Each finished line, an act line for each new slide and the speaker's partial
-    speech whenever the lasting voice changes.
+    Each finished line, an act line for each new slide and the partial speech
+    whenever the lasting voices change. The loop keys a voice on its name, and a
+    line ends the voice of its name, so voices heard at once never share one.
     """
     shown: int | None = None
     seq = 0
+    names: dict[str, str] = {}
     async for item in heard:
         match item:
             case HearingTranscript():
@@ -215,7 +237,7 @@ async def lines_of(heard: AsyncIterator[HeardInTalk]) -> AsyncGenerator[HearingE
                 yield PlaceEntry(
                     seq=seq,
                     kind=_PLACE_KIND,
-                    name=_SPEAKER,
+                    name=_name_of(item.voice_item, names),
                     text=item.text,
                     own=False,
                     spoken=True,
@@ -237,12 +259,18 @@ async def lines_of(heard: AsyncIterator[HeardInTalk]) -> AsyncGenerator[HearingE
             case ShownSlide():
                 continue
             case VoiceChanged():
-                speaking = (
-                    ()
-                    if item.text is None
-                    else (PartialSpeech(name=_SPEAKER, text=item.text),)
+                # A new voice takes no name one held until now: the loop has not
+                # heard that one end.
+                held = dict(names)
+                for voice in item.voices:
+                    held[voice.item_id] = _name_of(voice.item_id, held)
+                names = {voice.item_id: held[voice.item_id] for voice in item.voices}
+                yield agents_voice.PartialsChanged(
+                    tuple(
+                        PartialSpeech(name=names[voice.item_id], text=voice.text)
+                        for voice in item.voices
+                    )
                 )
-                yield agents_voice.PartialsChanged(speaking)
             case _:
                 assert_never(item)
 

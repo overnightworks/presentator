@@ -461,37 +461,106 @@ def test_a_second_talk_over_is_a_second_hold_in_the_same_answer() -> None:
     assert len(logged.events("answer.ended")) == 1
 
 
+def _an_answer_woken_beside_an_older_voice(
+    talk: Talking, *the_waking_voice: realtime_wire.ServerEvent
+) -> dict[str, object]:
+    """The voice `two` lasts, then the line of `one` wakes the answer."""
+    talk.session.play(
+        Say(
+            a_started("one"),
+            *the_waking_voice,
+            a_started("two"),
+            a_lasting("two"),
+            a_completed(A_LINE, "one"),
+        )
+    )
+    return talk.next_sound()
+
+
+def _the_move_once_heard(talk: Talking, sound: object, heard: str) -> object:
+    """The first pause or next sound, once `heard` came down.
+
+    A held answer sends no next sound, so `sound` is played out only while no
+    pause has come.
+    """
+    frames: list[dict[str, object]] = []
+    while not frames or frames[-1].get("text") != heard:
+        frames.append(talk.frame())
+    moves = ("pause", "audio")
+    if not any(frame["kind"] in moves for frame in frames):
+        talk.played(sound)
+    while not any(frame["kind"] in moves for frame in frames):
+        frames.append(talk.frame())
+    return next(frame["kind"] for frame in frames if frame["kind"] in moves)
+
+
 @pytest.mark.parametrize(
     "the_waking_voice",
     [(a_lasting("one"),), ()],
     ids=["the waking voice lasted", "the waking voice was too short"],
 )
+@pytest.mark.parametrize(
+    ("events", "heard"),
+    [
+        pytest.param(
+            (a_delta("Und noch", "two"),), "Und noch", id="the older voice speaks on"
+        ),
+        pytest.param(
+            (a_started("short"), a_completed("Mhm.", "short")),
+            "Mhm.",
+            id="a short line beside it",
+        ),
+        pytest.param(
+            (
+                a_delta("Holunder", "two"),
+                a_started("short"),
+                a_completed("Ja.", "short"),
+            ),
+            "Ja.",
+            id="a short line after it spoke",
+        ),
+    ],
+)
 def test_a_voice_still_heard_when_its_line_woke_the_answer_holds_nothing(
     the_waking_voice: tuple[realtime_wire.ServerEvent, ...],
+    events: tuple[realtime_wire.ServerEvent, ...],
+    heard: str,
 ) -> None:
     with captured("test") as logged, a_talk() as talk:
-        talk.session.play(
-            Say(
-                a_started("one"),
-                *the_waking_voice,
-                a_started("two"),
-                a_lasting("two"),
-                a_completed(A_LINE, "one"),
-            )
-        )
-        first = talk.next_sound()
-        talk.session.play(Say(a_delta("Und noch", "two")))
-        talk.until("heard")
-        talk.played(first["id"])
-        # A held answer sends no next sound, so the pause ends the wait too.
-        moved = next(
-            frame["kind"]
-            for frame in _frames_of(talk)
-            if frame["kind"] in {"pause", "audio"}
-        )
+        first = _an_answer_woken_beside_an_older_voice(talk, *the_waking_voice)
+        talk.session.play(Say(*events))
+        moved = _the_move_once_heard(talk, first["id"], heard)
 
     assert moved == "audio"
     assert _holds(logged) == []
+
+
+@pytest.mark.parametrize(
+    "the_older_voice_ends",
+    [(), (a_completed("", "two"),)],
+    ids=["while the older one stands", "and the older one ends without a word"],
+)
+def test_a_fresh_lasting_voice_holds_beside_an_older_one_and_is_the_talk_over(
+    the_older_voice_ends: tuple[realtime_wire.ServerEvent, ...],
+) -> None:
+    with a_talk(completion(" ".join(SENTENCES)), completion("[silent]")) as talk:
+        first = _an_answer_woken_beside_an_older_voice(talk)
+        talk.session.play(
+            Say(
+                a_delta("Holunder", "two"),
+                a_started("three"),
+                a_lasting("three"),
+                *the_older_voice_ends,
+                a_delta("Stopp", "three"),
+            )
+        )
+        assert _the_move_once_heard(talk, first["id"], "Stopp") == "pause"
+        talk.paused(first["id"], 1)
+        talk.until("stop")
+
+        told = _the_held_line(requests_of(talk)[1])
+
+    assert [speech["text"] for speech in told["talked_over"]] == ["Stopp"]
 
 
 @pytest.mark.parametrize(

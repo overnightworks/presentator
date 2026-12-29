@@ -40,6 +40,7 @@ from tests.support.speech_answers import (
     an_error_event,
     busy_at_the_upgrade,
     sending,
+    voices_heard,
 )
 
 pytestmark = pytest.mark.integration
@@ -121,8 +122,12 @@ def _interim(text: str) -> HearingTranscript:
     return HearingTranscript(text=text, final=False)
 
 
-def _final(text: str, language: Language = "de") -> HearingTranscript:
-    return HearingTranscript(text=text, final=True, language=language)
+def _final(
+    text: str, language: Language = "de", *, voice_item: str | None = None
+) -> HearingTranscript:
+    return HearingTranscript(
+        text=text, final=True, language=language, voice_item=voice_item
+    )
 
 
 def test_deltas_grow_per_item_and_the_completed_text_replaces_them() -> None:
@@ -401,11 +406,7 @@ async def _voices_through(
     return given
 
 
-def _voice(text: str) -> VoiceChanged:
-    return VoiceChanged(text=text)
-
-
-_NOBODY: Final = VoiceChanged(text=None)
+_NOBODY: Final = voices_heard({})
 
 
 @pytest.mark.parametrize(
@@ -418,17 +419,26 @@ _NOBODY: Final = VoiceChanged(text=None)
         ),
         pytest.param(
             (a_started(), a_lasting(), a_delta("Gu"), a_completed("Gut.")),
-            [_voice(""), _voice("Gu"), _final("Gut."), _NOBODY],
+            [
+                voices_heard({AN_ITEM: ""}),
+                voices_heard({AN_ITEM: "Gu"}),
+                _final("Gut.", voice_item=AN_ITEM),
+                _NOBODY,
+            ],
             id="a lasting voice says what it has said",
         ),
         pytest.param(
             (a_started(), a_delta("Halt"), a_lasting(), a_completed("Halt.")),
-            [_voice("Halt"), _final("Halt."), _NOBODY],
+            [
+                voices_heard({AN_ITEM: "Halt"}),
+                _final("Halt.", voice_item=AN_ITEM),
+                _NOBODY,
+            ],
             id="words heard before the voice lasted",
         ),
         pytest.param(
             (a_started(), a_lasting(), a_completed("")),
-            [_voice(""), _NOBODY],
+            [voices_heard({AN_ITEM: ""}), _NOBODY],
             id="a voice that said nothing",
         ),
         pytest.param(
@@ -439,7 +449,12 @@ _NOBODY: Final = VoiceChanged(text=None)
                 a_completed("Eins.", item="one"),
                 a_completed("Zwei.", item="two"),
             ),
-            [_voice(""), _final("Eins."), _NOBODY, _final("Zwei.")],
+            [
+                voices_heard({"one": ""}),
+                _final("Eins.", voice_item="one"),
+                _NOBODY,
+                _final("Zwei."),
+            ],
             id="lasting then short",
         ),
         pytest.param(
@@ -450,7 +465,12 @@ _NOBODY: Final = VoiceChanged(text=None)
                 a_completed("Eins.", item="one"),
                 a_completed("Zwei.", item="two"),
             ),
-            [_voice(""), _final("Eins."), _voice(""), _final("Zwei."), _NOBODY],
+            [
+                voices_heard({"two": ""}),
+                _final("Eins."),
+                _final("Zwei.", voice_item="two"),
+                _NOBODY,
+            ],
             id="short then lasting",
         ),
         pytest.param(
@@ -465,13 +485,13 @@ _NOBODY: Final = VoiceChanged(text=None)
                 a_completed("Dann.", item="two"),
             ),
             [
-                _voice(""),
-                _voice("Erst"),
-                _voice("Erst"),
-                _voice("Erst dann"),
-                _final("Erst."),
-                _voice("dann"),
-                _final("Dann."),
+                voices_heard({"one": ""}),
+                voices_heard({"one": "Erst"}),
+                voices_heard({"one": "Erst", "two": ""}),
+                voices_heard({"one": "Erst", "two": "dann"}),
+                _final("Erst.", voice_item="one"),
+                voices_heard({"two": "dann"}),
+                _final("Dann.", voice_item="two"),
                 _NOBODY,
             ],
             id="both lasting",
@@ -489,7 +509,9 @@ def test_the_voice_stands_until_the_last_lasting_item_ends(
     ("before", "after"),
     [
         pytest.param(
-            (a_started(), a_lasting()), [_voice(""), _NOBODY], id="a lasting voice"
+            (a_started(), a_lasting()),
+            [voices_heard({AN_ITEM: ""}), _NOBODY],
+            id="a lasting voice",
         ),
         pytest.param((a_started(),), [], id="a voice too short"),
     ],

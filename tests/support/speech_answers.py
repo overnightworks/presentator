@@ -26,12 +26,13 @@ from speech_client.testing import (
     transcript_completed,
 )
 
+from presentator.contracts.copresenter import HeardVoice, VoiceChanged
 from tests.presentator.adapters.support.serving import RawPeer, a_served_origin
 from tests.support.instance_settings import the_speech_voices
 from tests.support.leak_support import PLANTED
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
+    from collections.abc import Generator, Mapping
 
 type UpgradeAnswer = SessionAnswer | RefusalAnswer | BareAnswer
 type SpeakAnswer = AudioAnswer | RefusalAnswer | RawPeer
@@ -311,6 +312,14 @@ def a_started(item: str = AN_ITEM) -> realtime_wire.SpeechStarted:
 def a_lasting(item: str = AN_ITEM) -> realtime_wire.SpeechSustained:
     """The voice of `item` has lasted the bound."""
     return realtime_wire.SpeechSustained(audio_end_ms=400, item_id=item)
+
+
+def voices_heard(words_by_item: Mapping[str, str]) -> VoiceChanged:
+    """What the talk hears of these lasting voices: each item's words, in order."""
+    voices = [
+        HeardVoice(item_id=item, text=words) for item, words in words_by_item.items()
+    ]
+    return VoiceChanged(voices=tuple(voices))
 
 
 def a_completed(

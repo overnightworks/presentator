@@ -140,23 +140,23 @@ such as "Mhm." stops the answer too.
 
 **When someone talks over an answer on the loop route.** A voice that lasts
 (about 0.4 s) holds the answer; a shorter one reaches the model only as its
-line. The route sends `pause` with the places the sound may stop at, the end of
-each word, and from where it plays to its end instead: once less than a second
-of it remains or only its last word is left. The browser holds there, or at once
-without word marks, and
-reports the place, so the model is told how far the sentence was heard, or that
-this cannot be told. A sound that has not started is held before its first word.
-The server waits for that report no longer than the latest stop is due plus a
-second. A talk-over without a word goes on by itself once nobody speaks, and no
-model is asked. One with words is put to the model, which goes on, finishes its
-sentence, says a short line and goes on, says something else or stops; after a
-decision that fails or cannot be read the rest of the answer is dropped and
-nothing more is said by itself, but a line still being spoken then is heard as
-a new one and may be answered. The hold has no timer: it stands as long as
-someone speaks, also past the life of the session's answer lease, after which
-another question can start a second answer. No text is filtered from what is
-heard: the co-presenter's own voice is kept out by the browser's echo
-cancellation.
+line. Each voice counts for itself: one heard since before the answer never
+holds it, and keeps no later one from holding it. The route sends `pause` with
+the places the sound may stop at, the end of each word, and from where it plays
+to its end instead: once less than a second of it remains or only its last word
+is left. The browser holds there, or at once without word marks, and reports the
+place, so the model is told how far the sentence was heard, or that this cannot
+be told. A sound that has not started is held before its first word. The server
+waits for that report no longer than the latest stop is due plus a second. A
+talk-over without a word goes on by itself once nobody speaks, and no model is
+asked. One with words is put to the model, which goes on, finishes its sentence,
+says a short line and goes on, says something else or stops; after a decision
+that fails or cannot be read the rest of the answer is dropped and nothing more
+is said by itself, but a line still being spoken then is heard as a new one and
+may be answered. The hold has no timer: it stands as long as someone speaks,
+also past the life of the session's answer lease, after which another question
+can start a second answer. No text is filtered from what is heard: the
+co-presenter's own voice is kept out by the browser's echo cancellation.
 
 **What the log keeps of a hearing.** Each hearing is a trace of its own and
 writes one `hearing_session.ended`, with its language, how many openings and

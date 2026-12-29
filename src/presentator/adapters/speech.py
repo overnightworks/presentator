@@ -54,6 +54,7 @@ from speech_client.wire import CallerTokens, Speech, VoiceId
 from presentator.contracts.copresenter import (
     CoPresenterReadiness,
     CoPresenterUnavailableError,
+    HeardVoice,
     HearingTranscript,
     SessionEndedError,
     SpeechTokens,
@@ -506,14 +507,11 @@ class _Openings:
 
 
 class _LastingVoice:
-    """The voice heard now: the items whose speech has lasted, by their id.
+    """The voices heard now: the items whose speech has lasted, by their id.
 
     Each unfinished item's text is kept, so a voice that has only just lasted
-    says what was already heard of it. The voice stands until the last lasting
-    item ends, or until the service reconnects and forgets them. A voice that
-    stands is told again after every item that ends, one that never lasted
-    included: the loop reads that item's line as the end of the one speaker's
-    voice, and would take its next words for a new one.
+    says what was already heard of it. A voice stands until its item ends, or
+    until the service reconnects and forgets every one.
     """
 
     def __init__(self, tell: Callable[[VoiceChanged], None]) -> None:
@@ -533,9 +531,13 @@ class _LastingVoice:
 
     def ended(self, item_id: str) -> None:
         self._texts.pop(item_id, None)
-        if self._lasting:
-            self._lasting.pop(item_id, None)
+        if item_id in self._lasting:
+            del self._lasting[item_id]
             self._changed()
+
+    def lasting(self, item_id: str) -> str | None:
+        """The item's id while its voice stands."""
+        return item_id if item_id in self._lasting else None
 
     def forget(self) -> None:
         self._texts.clear()
@@ -544,11 +546,11 @@ class _LastingVoice:
             self._changed()
 
     def _changed(self) -> None:
-        if not self._lasting:
-            self._tell(VoiceChanged(text=None))
-            return
-        texts = (self._texts.get(item_id, "") for item_id in self._lasting)
-        self._tell(VoiceChanged(text=" ".join(filter(None, texts))))
+        voices = tuple(
+            HeardVoice(item_id=item_id, text=self._texts.get(item_id, ""))
+            for item_id in self._lasting
+        )
+        self._tell(VoiceChanged(voices=voices))
 
 
 def _lasting_speech_callback(
@@ -579,6 +581,7 @@ def _hearing_callbacks(openings: _Openings, hearing: Hearing) -> HearingCallback
                 final=True,
                 language=_offered(utterance.language.value),
                 traceparent=utterance.traceparent,
+                voice_item=None if voice is None else voice.lasting(utterance.item_id),
             )
         )
 

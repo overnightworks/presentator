@@ -234,12 +234,15 @@ class HearingTranscript:
     A final one carries the language its utterance was heard in, and the W3C
     `traceparent` of its turn when the service sent one: the browser asks under
     that trace, so the hearing's and the answer's lines share one `trace_id`.
+    `voice_item` is the service's item id of the lasting voice a final one ends,
+    and None for a voice too short to last.
     """
 
     text: str
     final: bool
     language: Language | None = None
     traceparent: str | None = None
+    voice_item: str | None = None
 
     def __post_init__(self) -> None:
         """Refuse a final transcript that names no language."""
@@ -256,13 +259,22 @@ class ShownSlide:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class VoiceChanged:
-    """The voice heard now, one that has lasted, and what it has said so far.
+class HeardVoice:
+    """One voice that has lasted, by the service's item id, and its words so far."""
 
-    `text` is empty while it has said no word yet, and None once nobody speaks.
+    item_id: str
+    text: str
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class VoiceChanged:
+    """The voices heard now, those that have lasted, in the order they did.
+
+    A voice's `text` is empty while it has said no word yet; no voice once
+    nobody speaks.
     """
 
-    text: str | None
+    voices: tuple[HeardVoice, ...]
 
 
 type HeardInTalk = HearingTranscript | ShownSlide | VoiceChanged
