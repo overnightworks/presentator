@@ -1,0 +1,8 @@
+claim_id = "8ba7c7005809451da9a70bff650d1659"
+agent = "Claude 32098952-eed5-4a0d-a4de-6cf5544f3b4d"
+role = "builder"
+base = "d0787128b126329de3a5dc8578bb08782b8ff097"
+branch = "claude/issue-1800-worker-names-paths-below-its-root"
+scope = ["scripts/probe_build_worker/plant_residue.py", "scripts/probe_build_worker_k3d.py", "src/presentator/host/worker.py", "src/presentator/host/worker_scratch.py", "src/presentator/host/worker_self_check.py", "tests/presentator/host/support/sealed_snapshot.py", "tests/presentator/host/test_worker.py", "tests/presentator/host/test_worker_mounts.py", "tests/presentator/host/test_worker_scratch.py", "tests/presentator/host/test_worker_wire.py", "tests/scripts/test_probe_build_worker_k3d_lives.py", "tests/scripts/test_probe_build_worker_plant_residue.py"]
+opened_commit = "951dfa6b614b70debf7c8813ec2972c35160c00c"
+whole_reason = "One vocabulary of path names changes at once; half of it would leave both spellings side by side at the pod's seal."
