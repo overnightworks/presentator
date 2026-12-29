@@ -171,10 +171,19 @@ class Run:
         return self.effects.watch((*words.split(), *arguments), self.environment)
 
 
+class _YamlReader(Protocol):
+    """The reading of a YAML stream, whose own signature is partly untyped."""
+
+    def load_all(self, stream: str) -> Iterable[Document | None]: ...
+
+
+def _yaml_reader() -> _YamlReader:
+    return YAML(typ="safe")
+
+
 def documents_of(text: str) -> list[Document]:
     """The YAML documents of a stream, empty ones left out."""
-    loaded: Iterable[Document | None] = YAML(typ="safe").load_all(text)  # pyright: ignore[reportUnknownMemberType]
-    return [document for document in loaded if document]
+    return [document for document in _yaml_reader().load_all(text) if document]
 
 
 def as_stream(documents: list[Document]) -> str:

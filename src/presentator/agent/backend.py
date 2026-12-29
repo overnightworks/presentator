@@ -87,7 +87,7 @@ def _show_slide(principal: Principal, arguments: JsonObject) -> Awaitable[ToolOu
         )
     else:
         outcome = ToolOutcome("shown", is_error=False)
-    # The HandToolHandler port wants an awaitable; Sonar S7503 bans a bare async def.
+    # The HandToolHandler port wants an awaitable.
     return asyncio.sleep(0, outcome)
 
 
@@ -251,7 +251,7 @@ class GatewayAnswerer:
                 summary.log()
 
     def _turn_person(self, person: AskingPerson) -> TurnPerson:
-        async def groups() -> frozenset[str]:  # NOSONAR(S7503) the client awaits it
+        async def groups() -> frozenset[str]:
             return person.groups
 
         return turn_person(
