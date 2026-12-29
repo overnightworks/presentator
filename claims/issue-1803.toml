@@ -1,0 +1,8 @@
+claim_id = "75df34c3b2194222adc0e412dec539ea"
+agent = "Claude 32098952-eed5-4a0d-a4de-6cf5544f3b4d"
+role = "builder"
+base = "e8b385f68d775711de8c3496cc4404005fb5fee6"
+branch = "claude/issue-1803-the-loop-tells-every-stop"
+scope = ["docs/co-presenter.md", "packages/slidev/copresenter/talk-frames.ts", "src/presentator/agent/backend.py", "src/presentator/agent/voice_loop.py", "src/presentator/agents/copresenter-ask.md", "src/presentator/agents/copresenter.md", "src/presentator/api/copresenter_talk.py", "src/presentator/application/copresenter.py", "src/presentator/contracts/copresenter.py", "tests/presentator/agent/test_backend.py", "tests/presentator/agent/test_voice_loop.py", "tests/presentator/host/test_copresenter_surface.py", "tests/presentator/host/test_copresenter_surface_talk_end.py", "tests/presentator/host/test_copresenter_surface_talk_route.py", "tests/support/copresenter_support.py"]
+opened_commit = "4e5a8f286843331d61439cb491395fe0eabdfb9d"
+whole_reason = "The reasons, the frames and the loop's own text are one change of what the route says when it stops or stays silent; the overlay's move needs all of them."
