@@ -72,10 +72,7 @@ export function useSession() {
 
   return {
     on,
-    heard: transcript.heard,
-    heardLanguage: transcript.heardLanguage,
-    answer: transcript.answer,
-    answerLanguage: transcript.answerLanguage,
+    ...transcript.lines,
     error,
     speaking: sound.speaking,
     capturing: hearing.capturing,
@@ -182,10 +179,7 @@ function useTranscript() {
   }
 
   return {
-    heard,
-    heardLanguage,
-    answer,
-    answerLanguage,
+    lines: { heard, heardLanguage, answer, answerLanguage },
     clear,
     hear,
     say,
