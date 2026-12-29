@@ -2,8 +2,7 @@
 
 A sound goes down with an id, and the browser reports how it ended; it also says
 which slide its deck shows. While a person talks over an answer the server holds
-the sound, and the browser reports the place it holds. Times on these frames are
-whole milliseconds from the sound's first sample.
+the sound, and the browser reports the place it holds.
 """
 
 from __future__ import annotations
