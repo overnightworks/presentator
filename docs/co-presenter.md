@@ -36,8 +36,8 @@ More on CP-6: The words are "Not enabled", "Sign in again", "Busy, try again in
 N s" for a busy gateway that names its wait (N its seconds rounded up), "Busy,
 try again soon" for one that names none, "Budget used up" for a spent budget,
 and "No answer" for every other stop. A fault word stands until the next
-finished line clears it, and what follows it before that line, a second stop or
-a close, leaves it as it is.
+finished line or turning the AI off clears it; a second stop or a close that is
+not in order, which comes before that, leaves it as it is.
 
 - CP-7: The overlay's speech words are "Voice offline" (the service does not
   answer, or a configured voice cannot speak), "Local hearing not ready"
