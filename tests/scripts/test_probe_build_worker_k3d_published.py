@@ -6,7 +6,6 @@ from types import ModuleType
 
 import pytest
 
-from tests.scripts.support.k3d_render import read_yaml_stream
 from tests.scripts.support.k3d_world import (
     BROKEN_FORMS,
     OTHER_DIGEST,
@@ -14,6 +13,7 @@ from tests.scripts.support.k3d_world import (
     World,
     command_positions,
     issued_commands,
+    read_yaml_stream,
 )
 
 pytestmark = pytest.mark.integration

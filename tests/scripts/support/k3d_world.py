@@ -4,13 +4,14 @@ import copy
 import itertools
 import json
 import signal
-from collections.abc import Callable, Generator, Mapping
+from collections.abc import Callable, Generator, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
-from typing import Any
+from typing import Any, Protocol
 
 from logline import Outcome
+from ruamel.yaml import YAML
 
 from presentator.host.worker_self_check import Predicate
 from presentator.host.worker_serving import CONNECTION_EVENT
@@ -26,11 +27,7 @@ from tests.scripts.support.k3d_pods import (
     stamp,
     twin_answer,
 )
-from tests.scripts.support.k3d_render import (
-    as_yaml_stream,
-    read_yaml_stream,
-    workload_documents,
-)
+from tests.scripts.support.k3d_render import as_yaml_stream, workload_documents
 from tests.scripts.support.k3d_witness import witness_end
 from tests.scripts.support.web_client_output import (
     client_output,
@@ -48,6 +45,21 @@ WORKER_POD_NAMES = ("build-worker-0", "build-worker-1")
 INBOUND_PORT = 40123
 # How long after its creation a fake pod turns Ready.
 READY_AFTER_SECONDS = 5
+
+
+class _YamlReader(Protocol):
+    """The reading of a YAML stream, whose own signature is partly untyped."""
+
+    def load_all(self, stream: str) -> Iterable[Document]: ...
+
+
+def _yaml_reader() -> _YamlReader:
+    return YAML(typ="safe")
+
+
+def read_yaml_stream(text: str) -> list[Document]:
+    """The documents of a YAML stream."""
+    return list(_yaml_reader().load_all(text))
 
 
 def kubelet_config(**changes: object) -> Document:
