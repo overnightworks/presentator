@@ -162,6 +162,7 @@ class _Cut(StrEnum):
 class _OpenDecision:
     step: StepTimer
     trace: contextvars.Context
+    error_sent: bool = False
 
 
 class _Decisions:
@@ -240,8 +241,8 @@ class _Decisions:
                 step.reason(SILENT_ANSWER)
                 step.end()
             case DecisionEnd.UNSPOKEN:
-                step.fail(AnswerFailure.UNSPOKEN)
-                step.handled()
+                _mark_stopped(step, event.reason, AnswerFailure.UNSPOKEN)
+                self._send_error(ErrorFrame(reason=event.reason))
                 step.end()
             case DecisionEnd.SPOKE | DecisionEnd.NOTHING:
                 step.end()
@@ -251,15 +252,28 @@ class _Decisions:
         self._idle.set()
 
     def _stopped(self, event: DecisionStopped) -> None:
-        step = self._decision().step
-        if event.reason is None:
-            step.fail(AnswerFailure.UNAVAILABLE)
-            step.handled()
-        else:
-            step.refuse(event.reason.name.lower())
-        self._down.send(
+        _mark_stopped(self._decision().step, event.reason, AnswerFailure.UNAVAILABLE)
+        self._send_error(
             ErrorFrame(reason=event.reason, retry_after_s=event.retry_after_s)
         )
+
+    def _send_error(self, frame: ErrorFrame) -> None:
+        """Send the open decision's one error frame; a later one of it is dropped."""
+        decision = self._decision()
+        if not decision.error_sent:
+            decision.error_sent = True
+            self._down.send(frame)
+
+
+def _mark_stopped(
+    step: StepTimer, reason: AnswerStopReason | None, failure: AnswerFailure
+) -> None:
+    """Mark a line refused for the named reason, or failed where none is named."""
+    if reason is None:
+        step.fail(failure)
+        step.handled()
+    else:
+        step.refuse(reason.name.lower())
 
 
 def _end_held(step: StepTimer, ending: HoldEnding) -> None:

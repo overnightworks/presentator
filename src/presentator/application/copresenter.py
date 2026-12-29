@@ -19,11 +19,11 @@ from presentator.contracts.copresenter import (
     CoPresenterUnavailableError,
     HeardInTalk,
     Question,
-    SessionEndedError,
     SpeechTokens,
     SpeechTokenSource,
     SpokenSound,
     TalkEvent,
+    access_error,
 )
 from presentator.contracts.models import Role
 from presentator.contracts.words import Language
@@ -159,10 +159,8 @@ class CoPresenterUse:
 
     async def _read_tokens(self, session_id: str) -> SpeechTokens:
         tokens = await self.person_access.speech_tokens_of(session_id)
-        if tokens is AccessRefusal.SESSION_ENDED:
-            raise SessionEndedError
         if isinstance(tokens, AccessRefusal):
-            raise CoPresenterUnavailableError
+            raise access_error(tokens)
         return tokens
 
     async def relay_hearing(self, hearing: Hearing) -> None:

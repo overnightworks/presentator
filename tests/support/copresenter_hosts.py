@@ -380,18 +380,23 @@ def the_session_ends_during_the_grant(hosts: Hosts) -> None:
     hosts.issuer.before_exchange = lambda _request: delete_the_sessions(hosts)
 
 
-def at_the_second_refresh(hosts: Hosts, act: Callable[[Hosts], None]) -> None:
-    """Run `act` inside the second refresh grant, as a reopening's token read."""
+def at_the_refresh(hosts: Hosts, number: int, act: Callable[[Hosts], None]) -> None:
+    """Run `act` inside the refresh grant of this 1-based number, counted from now."""
     refreshes = 0
 
     def hook(request: TokenRequest) -> None:
         nonlocal refreshes
         if request.form["grant_type"] == "refresh_token":
             refreshes += 1
-            if refreshes == _SECOND_REFRESH:
+            if refreshes == number:
                 act(hosts)
 
     hosts.issuer.before_exchange = hook
+
+
+def at_the_second_refresh(hosts: Hosts, act: Callable[[Hosts], None]) -> None:
+    """Run `act` inside the second refresh grant, as a reopening's token read."""
+    at_the_refresh(hosts, _SECOND_REFRESH, act)
 
 
 def the_session_ends_at_the_reopening(hosts: Hosts) -> None:
@@ -410,7 +415,8 @@ def the_token_thread_fails(hosts: Hosts) -> None:
 
 
 def the_refresh_token_is_revoked(hosts: Hosts) -> None:
-    del hosts.issuer.refresh_tokens[REFRESH]
+    """The issuer refuses every refresh token it has issued, rotated ones too."""
+    hosts.issuer.end_sso_session()
 
 
 def nothing_happens(_hosts: Hosts) -> None:

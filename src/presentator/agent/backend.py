@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import time
 from contextlib import aclosing, asynccontextmanager
@@ -55,7 +54,7 @@ from presentator.contracts.copresenter import (
 from presentator.contracts.models import Role
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
+    from collections.abc import AsyncGenerator, AsyncIterator, Callable
 
     import httpx2
     from agents.config import AgentConfig
@@ -64,9 +63,11 @@ if TYPE_CHECKING:
 type GatewayTransport = httpx2.AsyncBaseTransport
 
 _LOGGER = logging.getLogger(__name__)
-COPRESENTER_AGENT_FILE: Final = (
-    Path(__file__).parent.parent / "agents" / "copresenter.md"
-)
+_AGENT_FILES: Final = Path(__file__).parent.parent / "agents"
+# The loop hears the whole talk and decides for itself when to speak; a question
+# asked of `/copresenter/ask` is always answered.
+COPRESENTER_AGENT_FILE: Final = _AGENT_FILES / "copresenter.md"
+COPRESENTER_ASK_AGENT_FILE: Final = _AGENT_FILES / "copresenter-ask.md"
 _MILLISECONDS: Final = 1000
 _SLIDE_NUMBER: Final = "number"
 
@@ -79,16 +80,11 @@ def _slide_number(arguments: JsonObject) -> int | None:
     return None
 
 
-def _show_slide(principal: Principal, arguments: JsonObject) -> Awaitable[ToolOutcome]:
+async def _show_slide(principal: Principal, arguments: JsonObject) -> ToolOutcome:
     del principal  # the move rides the asking person's own stream
     if _slide_number(arguments) is None:
-        outcome = ToolOutcome(
-            "number must be a whole number of at least 1", is_error=True
-        )
-    else:
-        outcome = ToolOutcome("shown", is_error=False)
-    # The HandToolHandler port wants an awaitable.
-    return asyncio.sleep(0, outcome)
+        return ToolOutcome("number must be a whole number of at least 1", is_error=True)
+    return ToolOutcome("shown", is_error=False)
 
 
 SHOW_SLIDE: Final = HandTool(
@@ -216,7 +212,7 @@ class GatewayAnswerer:
         self._backend = backend
         self._relying_party = relying_party
         self._monotonic = monotonic
-        self._agent = load_agent(COPRESENTER_AGENT_FILE, [SHOW_SLIDE.declaration])
+        self._agent = load_agent(COPRESENTER_ASK_AGENT_FILE, [SHOW_SLIDE.declaration])
 
     @property
     def deadline_seconds(self) -> int:
