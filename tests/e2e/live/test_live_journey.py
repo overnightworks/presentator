@@ -74,7 +74,7 @@ def test_lobby_and_talk_hold_round_after_round(
 ) -> None:
     tally = RequestTally()
     talk = found_talk(context, tally, origin)
-    hearing = open_hearing(context, talk, _STEP_HEARING)
+    hearing = open_hearing(context, tally, talk, _STEP_HEARING)
 
     def run_round() -> Counter[str]:
         failures = _lobby_steps(context, tally, origin)

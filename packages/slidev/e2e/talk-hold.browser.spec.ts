@@ -84,7 +84,7 @@ const answerText = async (page: Page) => (await answerLine(page).allTextContents
 const ended = (id: number): components['schemas']['PlayedFrame'] => ({ kind: 'played', id, end: 'ended' })
 
 describe('talking over an answer', () => {
-  it('keeps the sound and the written answer while a finished "Mhm." brings no pause', () => inTalk(async (page) => {
+  it('CP-17: keeps the sound and the written answer while a finished "Mhm." brings no pause', () => inTalk(async (page) => {
     sendHeard(QUESTION)
     await play(page, 1, 'At review.')
     await advance(page, 200)
@@ -96,7 +96,7 @@ describe('talking over an answer', () => {
     expect(state.upFrames.filter((sent) => sent.frame.kind !== 'shown')).toEqual([])
   }))
 
-  it('stops at the end of the word and reports that place', () => inTalk(async (page) => {
+  it('CP-17: stops at the end of the word and reports that place', () => inTalk(async (page) => {
     await play(page, 1)
     await advance(page, 200)
     await pause(page, [400, 800])
@@ -112,7 +112,7 @@ describe('talking over an answer', () => {
   it.each([
     ['without word marks', []],
     ['when no stop is left', [100]],
-  ])('stops at once %s and reports the place', (_situation, stops) => inTalk(async (page) => {
+  ])('CP-17: stops at once %s and reports the place', (_situation, stops) => inTalk(async (page) => {
     await play(page, 1)
     await advance(page, 200)
     await pause(page, stops)
@@ -123,7 +123,7 @@ describe('talking over an answer', () => {
     expect(await soundsAudible(page)).toBe(0)
   }))
 
-  it('plays a sound to its end when the pause arrives past its play-out place', () => inTalk(async (page) => {
+  it('CP-17: plays a sound to its end when the pause arrives past its play-out place', () => inTalk(async (page) => {
     await play(page, 1)
     await advance(page, 200)
     await pause(page, [400], 100)
@@ -135,7 +135,7 @@ describe('talking over an answer', () => {
     expect(sentUp('paused')).toEqual([])
   }))
 
-  it('holds a sound that has not started at once at place 0, also with a play-out place of 0', () => inTalk(async (page) => {
+  it('CP-17: holds a sound that has not started at once at place 0, also with a play-out place of 0', () => inTalk(async (page) => {
     await setFakes(page, { playback: 'on-cue' })
     sendDown(audioFrame(1))
     await pause(page, [400], 0)
@@ -150,7 +150,7 @@ describe('talking over an answer', () => {
     await expect.poll(() => sentUp('played')).toEqual([ended(1)])
   }))
 
-  it('goes on at the place it holds', () => inTalk(async (page) => {
+  it('CP-17: goes on at the place it holds', () => inTalk(async (page) => {
     await holdTheFirstSound(page)
     await resume(page)
     await expect.poll(() => soundsAudible(page)).toBe(1)
@@ -161,7 +161,7 @@ describe('talking over an answer', () => {
     expect(await soundsStarted(page)).toBe(1)
   }))
 
-  it('plays the same sound again from its start when told, and reports it played once', () => inTalk(async (page) => {
+  it('CP-17: plays the same sound again from its start when told, and reports it played once', () => inTalk(async (page) => {
     await holdTheFirstSound(page)
     await resume(page, true)
     await expect.poll(() => soundsStarted(page)).toBe(2)
@@ -175,7 +175,7 @@ describe('talking over an answer', () => {
     await expect.poll(() => sentUp('played')).toEqual([ended(1)])
   }))
 
-  it('plays the next sound after a stop of a held one, which it reports nothing of', () => inTalk(async (page) => {
+  it('CP-17: plays the next sound after a stop of a held one, which it reports nothing of', () => inTalk(async (page) => {
     await holdTheFirstSound(page)
     sendDown({ kind: 'stop', id: 1 })
     await play(page, 2)

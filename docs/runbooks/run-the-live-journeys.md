@@ -18,9 +18,10 @@ lobby and then the talk, in one browser context:
   proves.
 
 A round holds when every answer is a success and the session survives. One
-hearing opens on `/copresenter/hear` before the first round and stays open for
-the whole span, sending no audio; the journey reopens it when a rollout closes
-it with 1012 ([CP-16](../co-presenter.md)). It never asks or talks. Without a
+hearing opens on `/copresenter/talk`, for the deck and the language `who` names,
+before the first round and stays open for the whole span, sending no audio and no
+slide; the journey reopens it when a rollout closes it with 1012
+([CP-16](../co-presenter.md)). It never asks or talks. Without a
 ready deck of the test person it ends with exit 3, its message naming the
 person's decks by state, such as `decks=1 building=1`.
 

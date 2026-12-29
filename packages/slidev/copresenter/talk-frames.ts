@@ -90,7 +90,8 @@ export interface components {
          *       it never does.
          *     - Else it stops at the first of `stops_ms` after the place it plays, or at
          *       once when there is none, and reports `paused` with the place it holds.
-         *     - While a sound is held it sends no `played`. After a `stop` of a held
+         *     - While a sound is held it sends no `played`, unless decoding it fails then:
+         *       that is the held sound's one `played`, `failed`. After a `stop` of a held
          *       sound, its player is resumed before the next sound plays.
          */
         PauseFrame: {

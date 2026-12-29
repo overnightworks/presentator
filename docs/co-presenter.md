@@ -35,8 +35,9 @@ Ruled by the operator.
 More on CP-6: The words are "Not enabled", "Sign in again", "Busy, try again in
 N s" for a busy gateway that names its wait (N its seconds rounded up), "Busy,
 try again soon" for one that names none, "Budget used up" for a spent budget,
-and "No answer" for every other stop. A refusal line clears at the next
-question.
+and "No answer" for every other stop. A fault word stands until the next
+finished line clears it, and what follows it before that line, a second stop or
+a close, leaves it as it is.
 
 - CP-7: The overlay's speech words are "Voice offline" (the service does not
   answer, or a configured voice cannot speak), "Local hearing not ready"
@@ -68,7 +69,8 @@ Ruled by the operator.
   band along the slide's bottom edge for ten seconds, and after that a small
   corner pill for as long as the AI listens or answers.
 
-More on CP-9: The pill says whether it listens or answers. The band shows again
+More on CP-9: The pill says whether it listens or answers, and while an answer
+is held it says it listens. The band shows again
 each time the AI is switched on, and on any window that starts showing the AI as
 on, for that window's first ten seconds. An answer that plays during the band
 does not shorten it. The presenter's own preview shows only the pill. The notice
@@ -81,8 +83,8 @@ slide's bottom strip only for its ten seconds.
   [decks](decks.md) DK-3 order it.
 
 More on CP-10: The room notice and pills keep following the deck's language, as
-[decks](decks.md) DK-3 rules, and so does the hearing request; a question
-carries the language its utterance was heard in. `/who` names the language of
+[decks](decks.md) DK-3 rules, and so does the talk the overlay opens; an answer
+follows the language its line was heard in (CP-12). `/who` names the language of
 the controls beside the deck's. Until it has answered the overlay shows only the
 switch. The overlay loads the words of the language the first `/who` answer
 names, at start or at switch-on if the start's `/who` failed, and keeps them; a
@@ -104,10 +106,10 @@ AI service. The Datenschutzerklärung (privacy notice) says which one."
   `"ai_generated": true`; `error` and `slide`, the control events, do not; and
   nothing switches it off.
 
-More on CP-12: The answer is written and spoken in the heard question's
-language, which the hearing reports for each finished utterance; a question
-heard in none is answered in the asking person's language of the controls
-(CP-10), never the deck's.
+More on CP-12: The answer is written and spoken in the language of the line it
+answers, which the hearing reports for each finished line; a line heard in none
+is spoken in the asking person's language of the controls (CP-10), never the
+deck's.
 
 ## Where it runs and when it stops
 
@@ -122,41 +124,40 @@ Ruled by the operator.
   the half-heard sentence is lost and the speaker repeats it.
 
 More on CP-16: The overlay opens the hearing again at the same address, which
-any ready pod answers, with no fault word; any other close shows "No hearing".
+any ready pod answers, with no fault word, after it has cut and forgotten the
+sound it still held; a close in order turns the AI off (CP-7), and any other
+close shows "No hearing" unless a fault word already stands.
 On the loop route a running decision ends, no new one starts, and the talk
 closes 1012 as soon as no decision runs on it, or at the drain's limit
 (`PRESENTATOR_TALK_DRAIN_SECONDS`), which cuts a decision still running. The
 stop also ends the voice heard over an answer, so a hold without a word goes on
 and its answer can finish.
 
-- CP-17: A final transcript heard while an answer is spoken or streamed stops
-  that answer at once, its queued and playing audio included, and is asked as
-  the next question.
+- CP-17: A voice that lasts over an answer holds it at the end of the word, and
+  the model decides from what was said whether the co-presenter goes on,
+  finishes its sentence, says something else or stops; a short "Mhm." does not
+  stop it.
 
-More on CP-17: This holds until the talk-over rule decides what an interjection
-does; from then that rule says whether the answer stops, finishes its sentence
-or goes on, and what becomes of the heard words. Until then a backchannel final
-such as "Mhm." stops the answer too.
-
-**When someone talks over an answer on the loop route.** A voice that lasts
-(about 0.4 s) holds the answer; a shorter one reaches the model only as its
-line. Each voice counts for itself: one heard since before the answer never
-holds it, and keeps no later one from holding it. The route sends `pause` with
-the places the sound may stop at, the end of each word, and from where it plays
-to its end instead: once less than a second of it remains or only its last word
-is left. The browser holds there, or at once without word marks, and reports the
-place, so the model is told how far the sentence was heard, or that this cannot
-be told. A sound that has not started is held before its first word. The server
-waits for that report no longer than the latest stop is due plus a second. A
-talk-over without a word goes on by itself once nobody speaks, and no model is
-asked. One with words is put to the model, which goes on, finishes its sentence,
-says a short line and goes on, says something else or stops; after a decision
-that fails or cannot be read the rest of the answer is dropped and nothing more
-is said by itself, but a line still being spoken then is heard as a new one and
-may be answered. The hold has no timer: it stands as long as someone speaks,
-also past the life of the session's answer lease, after which another question
-can start a second answer. No text is filtered from what is heard: the
-co-presenter's own voice is kept out by the browser's echo cancellation.
+More on CP-17: A voice that lasts is one of about 0.4 s; a shorter one reaches
+the model only as its line. Each voice counts for itself: one heard since before
+the answer never holds it, and keeps no later one from holding it. The server
+sends `pause` with the places the sound may stop at, the end of each word, and
+from where it plays to its end instead: once less than a second of it remains or
+only its last word is left. The browser holds there, or at once without word
+marks, and reports the place, so the model is told how far the sentence was
+heard, or that this cannot be told. A sound that has not started is held before
+its first word. The server waits for that report no longer than the latest stop
+is due plus a second. A talk-over without a word goes on by itself once nobody
+speaks, and no model is asked. One with words is put to the model, which goes
+on, finishes its sentence, says a short line and goes on, says something else or
+stops; after a decision that fails or cannot be read the rest of the answer is
+dropped and nothing more is said by itself, but a line still being spoken then
+is heard as a new one and may be answered. The hold has no timer: it stands as
+long as someone speaks, also past the life of the session's answer lease, after
+which another question can start a second answer. No text is filtered from what
+is heard: the co-presenter's own voice is kept out by the browser's echo
+cancellation. The overlay keeps the written answer while a finished line meets
+it, and begins it afresh with the sentence that follows a stop.
 
 **What the log keeps of a hearing.** Each hearing is a trace of its own and
 writes one `hearing_session.ended`, with its language, how many openings and
@@ -180,14 +181,9 @@ error and of every error it holds or came from (each one's type, then its
 module, function and line, never a message or a file path), and a decision it
 cuts ends `failed` with the same `error_type`. No line holds a transcript,
 token, address or path.
-On `/copresenter/hear`, each final transcript hands the overlay the service's
-trace of its turn; the overlay asks under that trace with a span of its own and
-its flags, or under a new trace with flags `00` when no valid one came (W3C
-Trace Context, a higher version included), so the turn's hearing, ask and answer
-lines share one `trace_id`, and the next turn never reuses a failed one's. On the
-loop route `/copresenter/talk`, the hearing's lines and `echo.dropped` sit in the
-talk socket's own trace, while each decision sits in the trace of the line that
-woke it.
+On the loop route `/copresenter/talk`, the hearing's lines and `echo.dropped`
+sit in the talk socket's own trace, while each decision sits in the trace of the
+line that woke it.
 
 **What the log keeps of an answer.** A gateway run that streamed an event
 writes one `gateway_run.ended` with a count per event type, its `duration_ms`,
