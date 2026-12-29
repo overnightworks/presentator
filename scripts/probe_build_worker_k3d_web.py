@@ -1,4 +1,4 @@
-"""The k3d probe's web phase: cells 10 to 13.
+"""The k3d probe's web phase: cells 10 to 14.
 
 Cell 10 starts the web with no worker anywhere and expects it Ready, and a
 build in it to end as an outage. Cell 11 applies the workers' Service and two
@@ -14,7 +14,8 @@ a worker pod, that the build and wire users send nothing off the loopback and op
 TCP only there, and, from a web pod, that a port of the worker pod other than the
 worker's own drops what reaches it although a process listens there and a policy
 of the probe's own admits the web's pods to every port, once the cluster enforces
-that policy on the worker pods.
+that policy on the worker pods. Cell 14 builds a deck whose theme is installed
+nowhere and expects the toolchain's words, naming it, in the web's failure.
 """
 
 import contextlib
@@ -53,10 +54,13 @@ from probe_build_worker_k3d_manifests import (
 from probe_build_worker_web import (
     EGRESS_PROGRAM,
     EGRESS_USERS,
+    FAILING_DECK,
+    FAILING_SLIDES,
     HELLO_PROGRAM,
     INBOUND_PROGRAM,
     Outcome,
     delivers_the_deck,
+    fails_naming_the_theme,
     is_an_outage,
 )
 
@@ -344,12 +348,23 @@ def built_over_two_workers(
     return None
 
 
-def hellos_refused_unspent(run: Run, selector: str) -> str | None:
-    """Cell 12: a wrong-key and a reflected hello are refused and spend no life."""
+def both_kinds_ready(
+    run: Run, selector: str
+) -> tuple[list[Document], list[Document]] | str:
+    """The two web pods and the two worker pods once all are Ready, else why not."""
     webs, ready = await_ready(run, selector, WEB_PODS)
     workers, settled = await_ready(run, WORKER_SELECTOR, WORKER_PODS)
-    if not (ready and settled):
-        return f"the pods were not Ready within {TERMINATION_WINDOW_SECONDS} s"
+    if ready and settled:
+        return webs, workers
+    return f"the pods were not Ready within {TERMINATION_WINDOW_SECONDS} s"
+
+
+def hellos_refused_unspent(run: Run, selector: str) -> str | None:
+    """Cell 12: a wrong-key and a reflected hello are refused and spend no life."""
+    pods = both_kinds_ready(run, selector)
+    if isinstance(pods, str):
+        return pods
+    webs, workers = pods
     web = webs[0]
     done = run_program(run, web["metadata"]["name"], WEB_CONTAINER, HELLO_PROGRAM)
     said = printed_line(done)
@@ -522,10 +537,10 @@ def reaches_only_the_loopback(
     run: Run, deployment: Document, web_port: int, worker_port: int
 ) -> str | None:
     """Cell 13: the build and wire users stay on the loopback, no other port is open."""
-    webs, ready = await_ready(run, web_selector(deployment), WEB_PODS)
-    workers, settled = await_ready(run, WORKER_SELECTOR, WORKER_PODS)
-    if not (ready and settled):
-        return f"the pods were not Ready within {TERMINATION_WINDOW_SECONDS} s"
+    pods = both_kinds_ready(run, web_selector(deployment))
+    if isinstance(pods, str):
+        return pods
+    webs, workers = pods
     web, (worker, other) = webs[0], workers
     targets = (
         f"{web['status']['podIP']}:{web_port}",
@@ -553,6 +568,33 @@ def reaches_only_the_loopback(
     return None
 
 
+def failing_deck_reaches_the_web(
+    run: Run, deployment: Document, selector: str
+) -> str | None:
+    """Cell 14: the words of a failed build reach the web that asked for it.
+
+    The step, the controller and the sender run as three users in the pod, so the
+    words arrive only if the sender reads them through what it is handed.
+    """
+    pods = both_kinds_ready(run, selector)
+    if isinstance(pods, str):
+        return pods
+    webs, _ = pods
+    name = webs[0]["metadata"]["name"]
+    deck = run.directory / FAILING_DECK
+    deck.mkdir(parents=True)
+    (deck / "slides.md").write_text(FAILING_SLIDES, encoding="utf-8")
+    if problem := copy_deck(run, deployment, name, deck):
+        return problem
+    outcome = build_outcome(run, deployment, name, FAILING_DECK)
+    if isinstance(outcome, str):
+        return outcome
+    if not fails_naming_the_theme(outcome):
+        return f"{name}'s build of the failing deck did not name its theme: {outcome}"
+    say("cell 14: a failed build reached the web with words naming its missing theme")
+    return None
+
+
 def web_cells(
     run: Run, deployment: Document, workers: Document, worker_documents: str
 ) -> list[tuple[int, Callable[[], str | None]]]:
@@ -568,4 +610,5 @@ def web_cells(
         ),
         (12, lambda: hellos_refused_unspent(run, selector)),
         (13, lambda: reaches_only_the_loopback(run, deployment, web_port, worker_port)),
+        (14, lambda: failing_deck_reaches_the_web(run, deployment, selector)),
     ]

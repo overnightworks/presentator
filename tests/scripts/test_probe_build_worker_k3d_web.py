@@ -1,4 +1,4 @@
-"""Cells 10 to 13 of the k3d driver: the web without workers, then over two."""
+"""Cells 10 to 14 of the k3d driver: the web without workers, then over two."""
 
 from __future__ import annotations
 
@@ -59,17 +59,24 @@ def execs(world: World) -> list[tuple[tuple[str, ...], str]]:
     ]
 
 
+def deck_builds(world: World, *, failing: bool = False) -> list[int]:
+    """The positions of the client runs on hello-deck, else on the failing deck."""
+    return [
+        at
+        for at in bounded(world, "exec")
+        if issued_commands(world)[at][0][-2:] == ("build", "export")
+        and issued_commands(world)[at][0][-3].endswith(f"/{world.failing_deck}")
+        is failing
+    ]
+
+
 def delivered(web_module: ModuleType) -> Outcome:
     return delivered_outcome(web_module)
 
 
 def first_build_in_cell_11(world: World) -> int:
     """The position of the build the first web pod runs once the workers are up."""
-    return [
-        at
-        for at in bounded(world, "exec")
-        if issued_commands(world)[at][0][-2:] == ("build", "export")
-    ][1]
+    return deck_builds(world)[1]
 
 
 def test_the_shared_parse_reads_the_outcome_the_fake_client_prints(
@@ -102,7 +109,8 @@ def test_cell_10_has_the_web_ready_with_no_worker_and_a_build_end_as_an_outage(
     first_client, *_ = execs(world)
     program = web_module.CLIENT_PROGRAM.read_text(encoding="utf-8")
     assert first_client[1] == program
-    assert first_client[0][-3:] == (SCRATCH_MOUNT, *web_module.HELLO_STEPS)
+    deck = f"{SCRATCH_MOUNT}/hello-deck"
+    assert first_client[0][-3:] == (deck, *web_module.HELLO_STEPS)
     worker_after_web = [
         at
         for at in apply_positions(world, "StatefulSet")
@@ -167,14 +175,14 @@ def test_cell_11_scales_the_web_to_two_and_builds_in_each_after_applying_the_wor
     world = fixture.world
     (scaled,) = command_positions(world, "kubectl", "scale", "deployment", "web")
     last_worker_apply = apply_positions(world, "StatefulSet")[-1]
-    builds = [
-        at
-        for at in bounded(world, "exec")
-        if issued_commands(world)[at][0][-2:] == ("build", "export")
-    ]
+    builds = deck_builds(world)
     assert len(builds) == len(WEB_POD_NAMES) + 1
     assert last_worker_apply < scaled < builds[1]
-    copies = bounded(world, "cp")
+    copies = [
+        at
+        for at in bounded(world, "cp")
+        if issued_commands(world)[at][0][4].endswith("/hello-deck")
+    ]
     assert len(copies) == len(WEB_POD_NAMES)
     (line,) = cell_lines(capsys.readouterr().out, 11)
     assert all(name in line for name in WEB_POD_NAMES)
@@ -265,11 +273,7 @@ def test_each_build_follows_the_worker_lines_from_before_it_starts(
         for index, command in enumerate(commands)
         if command[2:5] == ("kubectl", "logs", "--selector") and "--follow" in command
     ]
-    builds = [
-        index
-        for index, command in enumerate(commands)
-        if command[2:4] == ("kubectl", "exec") and command[-2:] == ("build", "export")
-    ]
+    builds = deck_builds(fixture.world)
     assert len(follows) > 1
     assert all(
         follow < build
@@ -332,7 +336,15 @@ def test_cell_13_connects_from_a_web_pod_to_a_port_a_worker_pod_listens_on(
     assert reaching[5] in WEB_POD_NAMES
     assert reaching[-2] == "reach"
     host, _, port = reaching[-1].rpartition(":")
-    assert host in {pod["status"]["podIP"] for pod in fixture.world.worker_pods()}
+    before_the_listener = fixture.world.commands[
+        : next(
+            at
+            for at, (command, stdin) in enumerate(issued_commands(fixture.world))
+            if stdin == inbound and command[-1] == "listen"
+        )
+    ]
+    listening_pods = fixture.world.worker_pods(before_the_listener)
+    assert host in {pod["status"]["podIP"] for pod in listening_pods}
     assert port == str(INBOUND_PORT)
     (line,) = cell_lines(capsys.readouterr().out, 13)
     assert "ended in a timeout" in line
@@ -588,3 +600,62 @@ def test_a_failing_secret_apply_refuses_without_the_value_its_stderr_echoes(
     err = capsys.readouterr().err
     assert "Secret" in err
     assert GENERATED_VALUE not in err
+
+
+def test_cell_14_builds_a_deck_with_a_missing_theme_copied_into_a_web_pod(
+    make_fixture: Callable[..., Fixture],
+    web_module: ModuleType,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    fixture = make_fixture()
+    fixture.drive()
+    world = fixture.world
+    (failing,) = deck_builds(world, failing=True)
+    deck = fixture.run.directory / web_module.FAILING_DECK
+    (copied,) = [
+        at
+        for at in bounded(world, "cp")
+        if issued_commands(world)[at][0][4] == str(deck)
+    ]
+    assert deck_builds(world)[-1] < copied < failing
+    assert issued_commands(world)[failing][0][5] in WEB_POD_NAMES
+    slides = world.copied_slides[str(deck)].splitlines()
+    assert f"theme: {web_module.MISSING_THEME}" in slides
+    (line,) = cell_lines(capsys.readouterr().out, 14)
+    assert "naming its missing theme" in line
+
+
+def failing_step(web_module: ModuleType, failure: dict[str, str] | None) -> Outcome:
+    """A client whose build of the failing deck ended with this failure."""
+    step = web_module.StepOutcome("build", failed=True, failure=failure)
+    return web_module.Outcome(steps=(step,), out=(), talk_page=False, pdf=False)
+
+
+UNPROVEN_FAILURES: dict[str, Callable[[ModuleType], Outcome]] = {
+    "the deck was built": delivered,
+    "no worker answered": lambda web_module: failing_step(web_module, None),
+    "the failure carries no words": lambda web_module: failing_step(
+        web_module, {"reason": "no-words"}
+    ),
+    "the words name no theme": lambda web_module: failing_step(
+        web_module, {"reason": "toolchain", "text": "exit status 1"}
+    ),
+}
+
+
+@pytest.mark.parametrize(
+    "outcome", UNPROVEN_FAILURES.values(), ids=UNPROVEN_FAILURES.keys()
+)
+def test_a_failing_deck_whose_words_do_not_reach_the_web_fails_cell_14(
+    make_fixture: Callable[..., Fixture],
+    web_module: ModuleType,
+    capsys: pytest.CaptureFixture[str],
+    outcome: Callable[[ModuleType], Outcome],
+) -> None:
+    said = client_output(outcome(web_module))
+    fixture = make_fixture(World(failing_stdout=said))
+    with pytest.raises(SystemExit):
+        fixture.drive()
+    output = capsys.readouterr()
+    assert "did not name its theme" in output.err
+    assert "cell 14: FAILED" in output.out

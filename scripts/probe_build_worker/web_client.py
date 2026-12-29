@@ -1,7 +1,7 @@
-"""Build hello-deck through the web's own composition.
+"""Build a deck through the web's own composition.
 
-Usage: `python -I - DECKS [STEP...]`, the program on stdin; DECKS is the
-directory that holds `hello-deck`.
+Usage: `python -I - DECK [STEP...]`, the program on stdin; DECK is the deck's
+directory.
 
 Run inside the web's container as its own user. It reads the settings
 with `load_settings()`, takes the worker from `the_build_worker` and runs the
@@ -34,15 +34,14 @@ from presentator.host.config import load_settings
 from presentator.host.deck_toolchain import build_bound_of, the_build_worker
 from presentator.host.main import SERVICE_NAME
 
-HELLO_DECK = "hello-deck"
 SLUG = "hello"
 
 
-def prepared_run(decks: Path, builds: Path) -> BuildPlace:
-    """A fresh run directory holding the hello deck and an empty out/."""
+def prepared_run(deck: Path, builds: Path) -> BuildPlace:
+    """A fresh run directory holding the deck and an empty out/."""
     run = Path(mkdtemp(dir=builds))
     (run / OUTPUT_DIRECTORY).mkdir()
-    copytree(decks / HELLO_DECK, run / DECK_DIRECTORY)
+    copytree(deck, run / DECK_DIRECTORY)
     return BuildPlace(root=builds, run=Path(run.name))
 
 
@@ -56,7 +55,7 @@ def delivered(place: BuildPlace) -> dict[str, bool]:
     }
 
 
-def main(decks: Path, kinds: list[StepKind]) -> None:
+def main(deck: Path, kinds: list[StepKind]) -> None:
     """Run the steps and print the outcome."""
     logline.configure(SERVICE_NAME)
     logging.getLogger("presentator.adapters.build_worker").setLevel(logging.DEBUG)
@@ -65,7 +64,7 @@ def main(decks: Path, kinds: list[StepKind]) -> None:
     os.environ.setdefault("PRESENTATOR_REDIS_URL", "redis://127.0.0.1:6379/0")
     settings = load_settings()
     toolchain = the_build_worker(settings, bound=build_bound_of(settings))
-    place = prepared_run(decks, settings.builds)
+    place = prepared_run(deck, settings.builds)
     steps: list[dict[str, object]] = []
     for kind in kinds:
         failure = toolchain.ran(

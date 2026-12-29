@@ -43,7 +43,7 @@ judged from its terminated state. A twin that does not end within the
 termination window fails the cell and no later twin starts. Every twin is
 deleted before the cell returns.
 
-Cells 10 to 13 run after cell 9 on the web as platform renders it, at the pin:
+Cells 10 to 14 run after cell 9 on the web as platform renders it, at the pin:
 the render's ConfigMaps and Deployment, whose web container's Redis URL names a
 throwaway Redis the probe runs in its namespace, a throwaway Postgres there in
 place of the render's, named, reached and logged into as the web's database URL
@@ -88,6 +88,10 @@ worker pods, which a web pod the cell relabels shows: its connection to the
 worker's build port, which the workers' own policy rejects, is refused and then
 connects within the window once the probe's policy admits it. The policy and the
 relabelled pod are deleted when the connection ended.
+Cell 14 copies a deck whose theme is installed nowhere into a web pod and builds
+it there: the step ends at once, and the web's failure must be the toolchain's
+with words that name the theme, which the sender read as the wire user from a
+file only root may open.
 
 With `--image REF` the drive runs on the image `release.yml` published instead
 of one it builds, and only on a CI runner. REF is exactly
@@ -379,7 +383,7 @@ def drive_residues(run: Run, overlay: list[Document]) -> list[str]:
 
 
 def drive_web(run: Run, overlay: list[Document]) -> str:
-    """Cells 10 to 13: the web without a worker, then two webs over two workers.
+    """Cells 10 to 14: the web without a worker, then two webs over two workers.
 
     The cells run in order and stop at the first that fails; give its problem.
     """

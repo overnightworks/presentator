@@ -28,6 +28,16 @@ def delivered_outcome(web_module: ModuleType) -> Outcome:
     )
 
 
+def failed_deck_outcome(web_module: ModuleType) -> Outcome:
+    """The outcome of a client whose build of the failing deck named its theme."""
+    failure = {
+        "reason": "toolchain",
+        "text": f'The theme "{web_module.MISSING_THEME}" was not found',
+    }
+    step = web_module.StepOutcome("build", failed=True, failure=failure)
+    return web_module.Outcome(steps=(step,), out=(), talk_page=False, pdf=False)
+
+
 def client_output(outcome: Outcome) -> str:
     """What the web's client prints: its outcome."""
     steps = [
