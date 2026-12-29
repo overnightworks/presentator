@@ -497,7 +497,7 @@ def test_a_refresh_refused_on_a_talk_over_drops_the_answer_with_one_error_frame(
     with a_talk() as talk:
         talk.say(A_LINE)
         first = talk.next_sound()
-        # The sentence rendered ahead holds its tokens before the session ends.
+        # The sentence rendered ahead holds its tokens before the refresh is refused.
         wait_for(lambda: len(talk.instance.service.speech_requests) == len(SENTENCES))
         the_refresh_token_is_revoked(talk.instance.hosts)
         talk.talks_over()
