@@ -37,6 +37,9 @@ N s" for a busy gateway that names its wait (N its seconds rounded up), "Busy,
 try again soon" for one that names none, "Budget used up" for a spent budget,
 and "No answer" for every other stop. A refusal line clears at the next
 question.
+On the loop route a refresh the issuer refuses as the talk opens its hearing,
+or reopens it, sends one `error` frame with `sign-in-again` and then closes
+4502; an issuer or store outage closes 4502 without a frame.
 
 - CP-7: The overlay's speech words are "Voice offline" (the service does not
   answer, or a configured voice cannot speak), "Local hearing not ready"
