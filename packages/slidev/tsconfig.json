@@ -13,6 +13,8 @@
     "noUnusedParameters": true,
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    // Slidev's own sources do not pass these flags; see slidev-client.d.ts.
+    "paths": { "@slidev/client": ["./slidev-client.d.ts"] }
   }
 }

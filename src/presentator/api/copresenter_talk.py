@@ -21,7 +21,6 @@ from logline import StepTimer
 from starlette.concurrency import run_in_threadpool
 
 from presentator.api.copresenter import (
-    GENERIC_ANSWER_FAILURE,
     POLICY_VIOLATION,
     SERVICE_RESTART,
     SILENT_ANSWER,
@@ -32,13 +31,15 @@ from presentator.api.copresenter import (
     observe_session_end,
     serve_hearing,
 )
-from presentator.api.copresenter_talk_sounds import (
+from presentator.api.copresenter_talk_frames import (
+    ErrorFrame,
+    HeardFrame,
     PausedFrame,
     PlayedFrame,
     ShownFrame,
-    TalkSounds,
     read_up_frame,
 )
+from presentator.api.copresenter_talk_sounds import TalkSounds
 from presentator.api.session_api import language_of
 from presentator.application.copresenter import Hearing, TalkStart
 from presentator.contracts.copresenter import (
@@ -64,6 +65,7 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
     from presentator.api.copresenter import Admission, CoPresenterSurface, SignedIn
+    from presentator.api.copresenter_talk_frames import DownFrame
     from presentator.contracts.copresenter import AskedDeck, SpeechTokenSource
 
 _log = logging.getLogger(__name__)
@@ -78,8 +80,8 @@ class _DownFrames:
         self._socket = socket
         self._queue = asyncio.Queue[dict[str, object]]()
 
-    def send(self, frame: dict[str, object]) -> None:
-        self._queue.put_nowait(frame)
+    def send(self, frame: DownFrame) -> None:
+        self._queue.put_nowait(frame.model_dump(mode="json"))
 
     async def drained(self) -> None:
         await self._queue.join()
@@ -91,17 +93,6 @@ class _DownFrames:
             with suppress(WebSocketDisconnect, RuntimeError):
                 await self._socket.send_json(frame)
             self._queue.task_done()
-
-
-def _error_frame(
-    reason: AnswerStopReason | None = None, *, retry_after_s: int | None = None
-) -> dict[str, object]:
-    frame: dict[str, object] = {"kind": "error", "message": GENERIC_ANSWER_FAILURE}
-    if reason is not None:
-        frame["reason"] = reason.value
-    if retry_after_s is not None:
-        frame["retry_after_s"] = retry_after_s
-    return frame
 
 
 class _TalkHearing:
@@ -266,7 +257,9 @@ class _Decisions:
             step.handled()
         else:
             step.refuse(event.reason.name.lower())
-        self._down.send(_error_frame(event.reason, retry_after_s=event.retry_after_s))
+        self._down.send(
+            ErrorFrame(reason=event.reason, retry_after_s=event.retry_after_s)
+        )
 
 
 def _end_held(step: StepTimer, ending: HoldEnding) -> None:
@@ -402,12 +395,11 @@ def _heard_by(
 ) -> Callable[[HearingTranscript], Awaitable[None]]:
     async def heard(transcript: HearingTranscript) -> None:
         down.send(
-            {
-                "kind": "heard",
-                "text": transcript.text,
-                "final": transcript.final,
-                "language": transcript.language,
-            }
+            HeardFrame(
+                text=transcript.text,
+                final=transcript.final,
+                language=transcript.language,
+            )
         )
         if transcript.final:
             hearing.hear(transcript)
@@ -542,7 +534,7 @@ async def _session_ended(
     """The session ended: stop the model, tell the browser, let the hop close."""
     observe_session_end(tasks.session_watch)
     await _cut_talk(tasks.talking, decisions, _Cut.SESSION_ENDED)
-    down.send(_error_frame(AnswerStopReason.SESSION_ENDED))
+    down.send(ErrorFrame(reason=AnswerStopReason.SESSION_ENDED))
     await down.drained()
     ended.set()
     await tasks.relay

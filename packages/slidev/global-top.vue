@@ -1,7 +1,7 @@
-<script setup>
+<script setup lang="ts">
 import { useDarkMode } from '@slidev/client'
 
-import { BAND, Phase, useRoomNotice } from './room-notice.js'
+import { BAND, Phase, useRoomNotice } from './room-notice'
 
 const { isDark } = useDarkMode()
 const notice = useRoomNotice()
