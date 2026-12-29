@@ -11,10 +11,15 @@ if TYPE_CHECKING:
     from scripts.probe_build_worker_web import Outcome
 
 
+def failed_outcome(web_module: ModuleType, failure: dict[str, str] | None) -> Outcome:
+    """The outcome of a client whose build ended with this failure."""
+    step = web_module.StepOutcome("build", failed=True, failure=failure)
+    return web_module.Outcome(steps=(step,), out=(), talk_page=False, pdf=False)
+
+
 def outage_outcome(web_module: ModuleType) -> Outcome:
     """The outcome of a client whose first step found no worker."""
-    step = web_module.StepOutcome("build", failed=True, failure=None)
-    return web_module.Outcome(steps=(step,), out=(), talk_page=False, pdf=False)
+    return failed_outcome(web_module, None)
 
 
 def delivered_outcome(web_module: ModuleType) -> Outcome:
@@ -34,8 +39,7 @@ def failed_deck_outcome(web_module: ModuleType) -> Outcome:
         "reason": "toolchain",
         "text": f'The theme "{web_module.MISSING_THEME}" was not found',
     }
-    step = web_module.StepOutcome("build", failed=True, failure=failure)
-    return web_module.Outcome(steps=(step,), out=(), talk_page=False, pdf=False)
+    return failed_outcome(web_module, failure)
 
 
 def client_output(outcome: Outcome) -> str:

@@ -24,7 +24,12 @@ from tests.scripts.support.k3d_world import (
     command_positions,
     issued_commands,
 )
-from tests.scripts.support.web_client_output import client_output, delivered_outcome
+from tests.scripts.support.web_client_output import (
+    client_output,
+    delivered_outcome,
+    failed_outcome,
+    outage_outcome,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -625,19 +630,13 @@ def test_cell_14_builds_a_deck_with_a_missing_theme_copied_into_a_web_pod(
     assert "naming its missing theme" in line
 
 
-def failing_step(web_module: ModuleType, failure: dict[str, str] | None) -> Outcome:
-    """A client whose build of the failing deck ended with this failure."""
-    step = web_module.StepOutcome("build", failed=True, failure=failure)
-    return web_module.Outcome(steps=(step,), out=(), talk_page=False, pdf=False)
-
-
 UNPROVEN_FAILURES: dict[str, Callable[[ModuleType], Outcome]] = {
     "the deck was built": delivered,
-    "no worker answered": lambda web_module: failing_step(web_module, None),
-    "the failure carries no words": lambda web_module: failing_step(
+    "no worker answered": outage_outcome,
+    "the failure carries no words": lambda web_module: failed_outcome(
         web_module, {"reason": "no-words"}
     ),
-    "the words name no theme": lambda web_module: failing_step(
+    "the words name no theme": lambda web_module: failed_outcome(
         web_module, {"reason": "toolchain", "text": "exit status 1"}
     ),
 }
