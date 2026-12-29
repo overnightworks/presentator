@@ -245,6 +245,10 @@ describe('talking over an answer', () => {
     sendDown(errorFrame('session-ended'))
     await expect.poll(() => aiSwitch(page).getAttribute('aria-checked'), { timeout: 1_000 }).toBe('false')
     await expect.poll(() => state.media.trackStopped, { timeout: 1_000 }).toBe(true)
+    // The page's clock stands, so a silence left to a timer has not happened.
+    // A held sound is inaudible either way: `speaking` shows it left the hand.
+    await expect.poll(() => overlayFlag(page, 'speaking'), { timeout: 1_000 }).toBe(false)
+    expect(await soundsAudible(page)).toBe(0)
     await advance(page, PAST_THE_SOUND)
     expect(await soundsAudible(page)).toBe(0)
     expect(await soundsStarted(page)).toBe(1)
