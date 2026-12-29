@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { holdPlaceMs } from './copresenter/hold-place'
+import { holdPlaceMs } from './hold-place'
 
 describe('where a pause holds the sound that plays', () => {
   it.each([
