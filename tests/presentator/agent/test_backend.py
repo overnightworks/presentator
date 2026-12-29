@@ -39,6 +39,7 @@ from logline.testing import LogLine, LogStream, captured
 
 from presentator.agent.backend import (
     COPRESENTER_AGENT_FILE,
+    COPRESENTER_ASK_AGENT_FILE,
     SHOW_SLIDE,
     GatewayAnswerer,
     GatewayBackend,
@@ -145,9 +146,10 @@ async def test_the_request_names_the_agent_files_model_the_words_and_the_key() -
     (request,) = gateway.requests
     body = body_of(gateway)
     tools = json.loads(request.content)["tools"]
-    agent = load_agent(COPRESENTER_AGENT_FILE, [SHOW_SLIDE.declaration])
+    agent = load_agent(COPRESENTER_ASK_AGENT_FILE, [SHOW_SLIDE.declaration])
     assert answered == "Eine Antwort."
     assert body["model"] == agent.model
+    assert body["messages"][0] == {"role": "system", "content": agent.prompt}
     assert [tool["function"]["name"] for tool in tools] == ["show_slide"]
     assert THE_QUESTION in json.dumps(body["messages"], ensure_ascii=False)
     assert request.headers["authorization"] == (
@@ -159,7 +161,7 @@ async def test_the_request_names_the_agent_files_model_the_words_and_the_key() -
 
 
 def test_the_answers_deadline_is_the_agent_files_duration() -> None:
-    agent = load_agent(COPRESENTER_AGENT_FILE, [SHOW_SLIDE.declaration])
+    agent = load_agent(COPRESENTER_ASK_AGENT_FILE, [SHOW_SLIDE.declaration])
 
     assert answerer_over(FakeGateway(completion("Ja."))).deadline_seconds == (
         agent.max_duration_seconds

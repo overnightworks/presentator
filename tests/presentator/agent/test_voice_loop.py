@@ -20,6 +20,7 @@ from agents.voice import (
     SentenceRefused,
     SentenceStarted,
     StayedSilent,
+    VoiceRefused,
     Woke,
 )
 
@@ -31,6 +32,7 @@ from presentator.contracts.copresenter import (
     HearingTranscript,
     HoldBegan,
     ShownSlide,
+    SignInAgainError,
     SoundHeld,
     SoundPlayedOut,
     SpokenSentence,
@@ -266,7 +268,7 @@ def test_a_decision_ends_as_what_it_told_of_its_sound(
     events: tuple[VoiceEvent, ...], how: DecisionEnd
 ) -> None:
     reported: list[TalkEvent] = []
-    tell = told(reported.append)
+    tell = told(reported.append, lambda: None)
 
     for event in (*events, DecisionEnded()):
         tell(event)
@@ -276,7 +278,7 @@ def test_a_decision_ends_as_what_it_told_of_its_sound(
 
 def test_each_decision_is_told_apart_from_the_one_before() -> None:
     reported: list[TalkEvent] = []
-    tell = told(reported.append)
+    tell = told(reported.append, lambda: None)
 
     for event in (SentenceStarted("Eins."), DecisionEnded(), StayedSilent()):
         tell(event)
@@ -292,7 +294,7 @@ def test_each_decision_is_told_apart_from_the_one_before() -> None:
 
 def _told_of(*events: VoiceEvent) -> list[TalkEvent]:
     reported: list[TalkEvent] = []
-    tell = told(reported.append)
+    tell = told(reported.append, lambda: None)
     for event in events:
         tell(event)
     return reported
@@ -467,3 +469,32 @@ async def test_a_resume_starts_the_sentence_again_only_when_nothing_was_heard(
     await voice.resume()
 
     assert browser.resumed_from_start == [from_start]
+
+
+@on_an_event_loop
+async def test_a_refusal_nobody_heard_of_names_no_later_decisions_stop() -> None:
+    async def speak(text: str, language: str) -> SpokenSound:
+        del text, language
+        raise SignInAgainError
+
+    voice = TalkVoice(speak, _HoldingBrowser(None), "de")
+    reported: list[TalkEvent] = []
+    tell = told(reported.append, voice.take_refusal)
+    # A sentence rendered ahead is refused, and its decision ends before its turn.
+    with pytest.raises(VoiceRefused):
+        await voice.render("Zwei.", language=None)
+
+    for event in (
+        SentenceStarted("Eins."),
+        DecisionEnded(),
+        SentenceRefused("Drei."),
+        DecisionEnded(),
+    ):
+        tell(event)
+
+    assert [
+        event for event in reported if isinstance(event, ContractDecisionEnded)
+    ] == [
+        ContractDecisionEnded(DecisionEnd.SPOKE),
+        ContractDecisionEnded(DecisionEnd.UNSPOKEN),
+    ]

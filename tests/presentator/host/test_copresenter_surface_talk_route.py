@@ -3,22 +3,28 @@
 from __future__ import annotations
 
 import json
+from functools import partial
 from typing import TYPE_CHECKING, Any, Final
 
 import anyio
 import pytest
-from agents.backend.fake_gateway import Reply, completion
+from agents.agent_file import load_agent
+from agents.backend.fake_gateway import Reply, completion, tool_call, tool_round
 from logline.testing import captured
 from speech_client import wire
 from speech_client.testing import AudioAnswer, Close
 from starlette.websockets import WebSocketDisconnect
 
+from presentator.agent.backend import COPRESENTER_AGENT_FILE, SHOW_SLIDE
 from presentator.api.copresenter import GENERIC_ANSWER_FAILURE
 from presentator.api.health import Stopping
 from presentator.contracts.models import Role
 from tests.support.copresenter_hosts import (
     a_gateway_error,
+    at_the_refresh,
     delete_the_sessions,
+    the_sso_session_ends,
+    the_token_endpoint_goes_down,
     the_token_thread_fails,
 )
 from tests.support.copresenter_support import TALK_ORIGIN, a_copresenter_talk_host
@@ -47,6 +53,7 @@ pytestmark = pytest.mark.integration
 if TYPE_CHECKING:
     from collections.abc import Callable
 
+    from tests.support.talk_drive import Talking
     from tests.support.talk_support import Hosts
 
 _POLICY_VIOLATION: Final = 1008
@@ -56,6 +63,14 @@ _INTERNAL_ERROR: Final = 1011
 _API_LESS_GROUPS: Final = ["/apps/presentator"]
 _A_TRACE: Final = "1" * 32
 _A_TURN: Final = f"00-{_A_TRACE}-{'2' * 16}-01"
+# The refresh grants a talk spends, counted from its socket's opening: the
+# hearing's tokens, then the decision's groups, then each sentence's tokens.
+_GROUPS_READ: Final = 2
+_FIRST_SENTENCE_READ: Final = 3
+_SECOND_SENTENCE_READ: Final = 4
+_SIGN_IN_AGAIN: Final = {"reason": "sign-in-again"}
+_SESSION_ENDED: Final = {"reason": "session-ended"}
+_OUTAGE: Final[dict[str, str]] = {}
 
 
 def test_a_heard_final_wakes_one_decision_and_each_sentence_waits_for_the_last() -> (
@@ -98,6 +113,8 @@ def test_the_model_gets_only_the_opened_decks_words_and_one_tool() -> None:
         talk.next_sound()
         (request,) = requests_of(talk)
 
+        loops = load_agent(COPRESENTER_AGENT_FILE, [SHOW_SLIDE.declaration])
+        assert system_text_of(request).startswith(loops.prompt)
         assert A_DECK_TEXT.title in system_text_of(request)
         assert [tool["function"]["name"] for tool in request["tools"]] == ["show_slide"]
 
@@ -302,13 +319,32 @@ def test_a_talk_whose_hearing_ends_with_nothing_heard_closes_in_order() -> None:
     assert requests_of(talk) == []
 
 
+def _error(reason: dict[str, str]) -> dict[str, object]:
+    return {"kind": "error", "message": GENERIC_ANSWER_FAILURE, **reason}
+
+
+def _frames_until_the_hearing_ends(talk: Talking) -> list[dict[str, object]]:
+    """End the hearing and take every frame still to come."""
+    talk.session.play(Close())
+    frames, _code = talk.frames_until_closed()
+    return frames
+
+
+def _errors_in(frames: list[dict[str, object]]) -> list[dict[str, object]]:
+    return [frame for frame in frames if frame["kind"] == "error"]
+
+
 @pytest.mark.parametrize(
-    "arrange",
-    [delete_the_sessions, the_token_thread_fails],
-    ids=["session-gone", "store-fails"],
+    ("arrange", "reason"),
+    [
+        pytest.param(delete_the_sessions, _SESSION_ENDED, id="session-gone"),
+        pytest.param(the_token_thread_fails, _OUTAGE, id="store-fails"),
+        pytest.param(the_sso_session_ends, _SIGN_IN_AGAIN, id="refresh-refused"),
+        pytest.param(the_token_endpoint_goes_down, _OUTAGE, id="issuer-down"),
+    ],
 )
 def test_a_person_whose_groups_cannot_be_read_mid_talk_is_stopped_before_the_gateway(
-    arrange: Callable[[Hosts], None],
+    arrange: Callable[[Hosts], None], reason: dict[str, str]
 ) -> None:
     with a_talk() as talk:
         talk.say(A_LINE)
@@ -319,8 +355,104 @@ def test_a_person_whose_groups_cannot_be_read_mid_talk_is_stopped_before_the_gat
 
         error = talk.until("error")[-1]
 
-        assert error == {"kind": "error", "message": GENERIC_ANSWER_FAILURE}
+        assert error == _error(reason)
+        assert _errors_in(_frames_until_the_hearing_ends(talk)) == []
         assert len(requests_of(talk)) == 1
+
+
+@pytest.mark.parametrize(
+    ("act", "reason"),
+    [
+        pytest.param(the_sso_session_ends, _SIGN_IN_AGAIN, id="refresh-refused"),
+        pytest.param(delete_the_sessions, _SESSION_ENDED, id="session-gone"),
+        pytest.param(the_token_thread_fails, _OUTAGE, id="store-fails"),
+    ],
+)
+@pytest.mark.parametrize(
+    "heard",
+    [
+        pytest.param(0, id="first-sentence"),
+        pytest.param(1, id="second-sentence"),
+    ],
+)
+def test_a_sentences_tokens_that_cannot_be_read_end_the_answer_with_one_error_frame(
+    heard: int, act: Callable[[Hosts], None], reason: dict[str, str]
+) -> None:
+    read = (_FIRST_SENTENCE_READ, _SECOND_SENTENCE_READ)[heard]
+    with a_talk(arrange=partial(at_the_refresh, number=read, act=act)) as talk:
+        talk.say(A_LINE)
+        for _ in range(heard):
+            talk.play_through()
+        talk.until_freed()
+
+        frames = _frames_until_the_hearing_ends(talk)
+
+        assert _errors_in(frames) == [_error(reason)]
+        assert "audio" not in [frame["kind"] for frame in frames]
+
+
+@pytest.mark.parametrize(
+    "read",
+    [
+        pytest.param(_GROUPS_READ, id="at-the-groups"),
+        pytest.param(_FIRST_SENTENCE_READ, id="at-a-sentences-tokens"),
+    ],
+)
+def test_a_session_gone_at_a_read_says_only_that_it_ended_and_closes_in_order(
+    read: int,
+) -> None:
+    arrange = partial(at_the_refresh, number=read, act=delete_the_sessions)
+    with a_talk(arrange=arrange) as talk:
+        talk.say(A_LINE)
+        talk.until_freed()
+        talk.instance.deadline.release_check()
+
+        frames, closed_with = talk.frames_until_closed()
+
+    errors = _errors_in(frames)
+    assert errors == [_error(_SESSION_ENDED)] * len(errors)
+    assert errors
+    assert closed_with == _NORMAL_CLOSURE
+
+
+def test_a_refresh_refused_on_a_talk_over_drops_the_answer_with_one_error_frame() -> (
+    None
+):
+    with a_talk() as talk:
+        talk.say(A_LINE)
+        first = talk.next_sound()
+        the_sso_session_ends(talk.instance.hosts)
+        talk.talks_over()
+        talk.until("pause")
+        talk.says_over("Halt mal.")
+        talk.paused(first["id"], 0)
+
+        frames = talk.until("stop")
+
+        assert _errors_in(frames) == [_error(_SIGN_IN_AGAIN)]
+        assert _errors_in(_frames_until_the_hearing_ends(talk)) == []
+        assert len(requests_of(talk)) == 1
+
+
+def test_a_turn_that_failed_after_a_sentence_sends_no_second_frame_for_its_sound() -> (
+    None
+):
+    moving = tool_round(
+        tool_call("call-1", "show_slide", {"number": 3}), content=SENTENCES[0]
+    )
+    with a_talk(moving, Reply(429, {"retry-after": "7"})) as talk:
+        talk.say(A_LINE)
+        # The sound and the failed second round come in either order.
+        frames = [talk.frame()]
+        while not {"audio", "error"} <= {frame["kind"] for frame in frames}:
+            frames.append(talk.frame())
+        (sound,) = [frame for frame in frames if frame["kind"] == "audio"]
+        talk.played(sound["id"], "refused")
+        talk.until_freed()
+
+        errors = _errors_in(frames + _frames_until_the_hearing_ends(talk))
+
+    assert errors == [_error({"reason": "busy"}) | {"retry_after_s": 7}]
 
 
 def test_a_speech_outage_ends_the_answer_and_the_next_line_still_wakes_a_decision() -> (
@@ -333,7 +465,12 @@ def test_a_speech_outage_ends_the_answer_and_the_next_line_still_wakes_a_decisio
 
         frames = talk.until("audio")
 
-    assert [frame["kind"] for frame in frames] == ["heard", "heard", "audio"]
+    assert _errors_in(frames) == [_error(_OUTAGE)]
+    assert [frame["kind"] for frame in frames if frame["kind"] != "error"] == [
+        "heard",
+        "heard",
+        "audio",
+    ]
     assert last_lines_of(talk) == [A_LINE, "Noch eine Zeile."]
 
 

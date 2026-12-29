@@ -15,7 +15,11 @@ from logline import StepTimer, unit_trace
 from logline.testing import captured
 from speech_client.testing import AudioAnswer
 
-from presentator.api.copresenter import SILENT_ANSWER, AnswerFailure
+from presentator.api.copresenter import (
+    GENERIC_ANSWER_FAILURE,
+    SILENT_ANSWER,
+    AnswerFailure,
+)
 from tests.support.speech_answers import AN_UNAVAILABLE_REFUSAL
 from tests.support.talk_drive import (
     A_LINE,
@@ -146,6 +150,9 @@ def test_an_answer_never_spoken_ends_failed_unspoken_and_the_next_line_still_wak
         "failed" if speech_outage else "ok"
     ]
     assert [frame["kind"] for frame in frames].count("audio") == 1
+    assert [frame for frame in frames if frame["kind"] == "error"] == [
+        {"kind": "error", "message": GENERIC_ANSWER_FAILURE}
+    ]
     assert last_lines_of(talk) == [A_LINE, "Noch eine Zeile."]
 
 

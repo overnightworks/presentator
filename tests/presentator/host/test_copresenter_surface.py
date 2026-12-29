@@ -8,7 +8,7 @@ from agents.agent_file import load_agent
 from redis import Redis
 
 from presentator.adapters.shared_redis import SharedRedis
-from presentator.agent.backend import COPRESENTER_AGENT_FILE, SHOW_SLIDE
+from presentator.agent.backend import COPRESENTER_ASK_AGENT_FILE, SHOW_SLIDE
 from presentator.contracts.copresenter import RetryAfter
 from presentator.host.copresenter_surface import (
     ASK_LEASE_MARGIN_SECONDS,
@@ -33,7 +33,7 @@ async def test_the_lease_lasts_the_agents_deadline_plus_the_margin(
     redis_url: str, server: Redis
 ) -> None:
     deadline = load_agent(
-        COPRESENTER_AGENT_FILE, [SHOW_SLIDE.declaration]
+        COPRESENTER_ASK_AGENT_FILE, [SHOW_SLIDE.declaration]
     ).max_duration_seconds
     redis = SharedRedis(redis_url)
     try:
