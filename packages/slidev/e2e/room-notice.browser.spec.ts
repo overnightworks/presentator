@@ -80,6 +80,11 @@ async function phasesSince(page: Page, mark: number) {
   return (await timelineOf(page)).slice(mark).map((entry) => entry.phase).filter((phase) => phase !== null)
 }
 
+const switchOf = (presenter: Page) => presenter.getByRole('switch', { name: wordsEn['controls.switch'] })
+// Slidev loads each view lazily, after the page has opened. A window has armed
+// its notice timers once it shows its slide, and only then may the clock move.
+const slideMounted = (page: Page) => page.locator('.slidev-slide-container').first().waitFor({ state: 'visible' })
+
 type Room = { context: BrowserContext, presenter: Page, projector: Page }
 
 // Keeps what a window receives from the other windows of the room.
@@ -115,6 +120,8 @@ async function inRoom(run: (room: Room) => Promise<void>, { colorScheme = 'light
     const projector = await openPageIn(context, `${state.origin}/1`, 1024, prepareProjector)
     await recordNotice(presenter)
     await recordNotice(projector)
+    await switchOf(presenter).waitFor({ state: 'visible' })
+    await slideMounted(projector)
     await run({ context, presenter, projector })
   } finally {
     await closeBrowser(browser)
@@ -128,7 +135,7 @@ async function recordedProjector(context: BrowserContext) {
 }
 
 async function switchOn(presenter: Page) {
-  const ai = presenter.getByRole('switch', { name: wordsEn['controls.switch'] })
+  const ai = switchOf(presenter)
   await ai.waitFor({ state: 'visible', timeout: 2_000 })
   await ai.click({ timeout: 2_000 })
 }
@@ -205,7 +212,7 @@ describe('the room notice', () => {
         await callFake(presenter, 'endPlayback')
         await showsPhase(projector, 'listening', PILL[language].listening)
         await showsPhase(presenter, 'listening', PILL[language].listening)
-        expect(await presenter.getByRole('switch', { name: wordsEn['controls.switch'] }).textContent()).toBe(wordsEn['controls.switch'])
+        expect(await switchOf(presenter).textContent()).toBe(wordsEn['controls.switch'])
       })
     },
   )
@@ -295,7 +302,7 @@ describe('the room notice', () => {
         if (pending === 'the microphone') await setFakes(presenter, { microphone: 'pending' })
         await switchOn(presenter)
         if (pending === 'the microphone') await waitForMicrophoneRequest(presenter)
-        const ai = presenter.getByRole('switch', { name: wordsEn['controls.switch'] })
+        const ai = switchOf(presenter)
         await ai.click({ timeout: 2_000 })
         expect(await ai.getAttribute('aria-checked')).toBe('false')
         if (pending === '/who') {
@@ -471,7 +478,7 @@ describe('the room notice', () => {
       await switchOn(presenter)
       await passBand(projector)
       await showsPhase(projector, 'listening', PILL.de.listening)
-      await presenter.getByRole('switch', { name: wordsEn['controls.switch'] }).click()
+      await switchOf(presenter).click()
       await clearanceOf([presenter, projector], 'the AI is switched off')
       const marks = [await markTimeline(presenter), await markTimeline(projector)]
       await switchOn(presenter)
@@ -694,7 +701,7 @@ describe('the room notice', () => {
       await switchOn(presenter)
       await showsBand(projector)
       const second = await openPageIn(context, `${state.origin}/presenter/1`, 1024)
-      await second.getByRole('switch', { name: wordsEn['controls.switch'] }).waitFor({ state: 'visible' })
+      await switchOf(second).waitFor({ state: 'visible' })
       await advanceClock(context, 1_000)
       await second.getByTitle('Play Mode', { exact: true }).click()
       await second.waitForURL(`${state.origin}/1`)
@@ -719,6 +726,7 @@ describe('the room notice', () => {
       const projectorA = await openPageIn(context, `${origin}/deck/a/1`, 1024)
       const projectorB = await openPageIn(context, `${origin}/deck/50%25off/1`, 1024)
       await recordNotice(projectorB)
+      await slideMounted(projectorB)
       await switchOn(presenterA)
       await showsBand(projectorA)
       await showsPhase(presenterA, 'listening', PILL.de.listening)
