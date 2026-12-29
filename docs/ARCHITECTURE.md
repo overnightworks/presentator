@@ -112,6 +112,8 @@ let nothing leave but the loopback and the replies of accepted connections, so a
 build and wire uids) reaches only the pod, and the self-check requires `EPERM` as each uid on IPv4
 and IPv6 (or no IPv6 route). The root controller verifies a keyed hello (nonces, HMAC-SHA256, a
 deadline) before it spawns anything. Each life ends the pod and the StatefulSet makes a fresh one.
+Kubernetes asks each pod every few seconds whether its worker is ready, so `host/worker_command.py`
+answers `--ready` from the kernel's socket table and imports the serving program only to run it.
 
 ## 5. Crosscutting Concepts
 

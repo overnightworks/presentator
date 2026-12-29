@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from enum import IntFlag, StrEnum
 from functools import partial
 from pathlib import Path
-from typing import Final, Protocol
+from typing import Protocol
 
 import logline
 
@@ -30,11 +30,10 @@ from presentator.host.environment import ConfigurationError
 from presentator.host.lifecycle import (
     ServerReason,
     StopLine,
-    read_command_line,
-    refuse_argument,
     signals_end_as_a_stop,
     write_failed,
 )
+from presentator.host.worker_command import read_worker_command
 from presentator.host.worker_scratch import (
     HOME_DIRECTORY,
     TEMPORARY_MOUNT,
@@ -83,17 +82,9 @@ from presentator.host.worker_wire import SERVICE_NAME
 logger = logging.getLogger(__name__)
 
 REFUSAL_EXIT_STATUS = 2
-_PORT: Final = "--port"
-_LOWEST_PORT: Final = 1
-_HIGHEST_PORT: Final = 65535
-_KEY_FILE: Final = "--key-file"
-NOT_READY_EXIT_STATUS = 1
 LISTEN_BACKLOG = 4
 ONLY_THE_OWNER = 0o077
 KEY_MODE = 0o400
-SOCKET_TABLE = Path("/proc/net/tcp")
-LISTENING = "0A"
-ESTABLISHED = "01"
 
 
 class StartRefusal(StrEnum):
@@ -137,7 +128,6 @@ class Boundary:
     lower_process_limit: Callable[[], None]
     fix_up_mounts: Callable[[], None]
     read_snapshot: Callable[[], Snapshot]
-    read_socket_table: Callable[[], str]
     load_settings: Callable[[], WorkerSettings]
     serve: Server
 
@@ -219,20 +209,6 @@ def start_listening(listener: socket.socket) -> None:
         listener.listen(LISTEN_BACKLOG)
     except OSError as error:
         raise StartRefusedError(StartRefusal.LISTEN) from error
-
-
-def is_ready(port: int, socket_table: str) -> bool:
-    """Whether the worker listens on the port and no connection is open on it.
-
-    A worker that holds a connection serves its life, so it is not ready; the
-    table is the kernel's, read without connecting, which would spend the life.
-    """
-    states = [
-        fields[3]
-        for fields in map(str.split, socket_table.splitlines()[1:])
-        if int(fields[1].rpartition(":")[2], 16) == port
-    ]
-    return LISTENING in states and ESTABLISHED not in states
 
 
 def child_gate_admits(process_status: str, identity: tuple[int, int]) -> bool:
@@ -394,7 +370,6 @@ REAL_BOUNDARY = Boundary(
     partial(
         read_snapshot, Path("/"), read_sends=partial(send_probes, program_output_as)
     ),
-    SOCKET_TABLE.read_text,
     load_worker_settings,
     ServingOnThisMachine(partial(read_key, controller_uid=0), serve),
 )
@@ -430,15 +405,6 @@ def _self_check_failure(boundary: Boundary) -> Predicate | None:
     return first_failing_predicate(boundary.read_snapshot())
 
 
-def _ready(port: int, boundary: Boundary) -> int:
-    """The readiness probe's exit status: it reads the socket table and nothing else."""
-    try:
-        ready = is_ready(port, boundary.read_socket_table())
-    except OSError, ValueError, IndexError:
-        ready = False
-    return 0 if ready else NOT_READY_EXIT_STATUS
-
-
 def main(argv: Sequence[str] | None = None, boundary: Boundary = REAL_BOUNDARY) -> int:
     """Run the start-up steps; exit status 2 names a refusal.
 
@@ -447,43 +413,13 @@ def main(argv: Sequence[str] | None = None, boundary: Boundary = REAL_BOUNDARY) 
     """
     logline.configure(SERVICE_NAME)
     with signals_end_as_a_stop() as stop_line:
-        return _start(argv, boundary, stop_line)
+        return _start(read_worker_command(argv), boundary, stop_line)
 
 
-def _refuse_unless_given(serving_needs: dict[str, object]) -> None:
-    """Refuse the start in one line naming each argument serving needs and lacks."""
-    missing = [name for name, value in serving_needs.items() if value is None]
-    if missing:
-        refuse_argument(",".join(missing))
-
-
-def _tcp_port(word: str) -> int:
-    """The TCP port `word` names; 0, which binds any free port, is refused too."""
-    port = int(word)
-    if not _LOWEST_PORT <= port <= _HIGHEST_PORT:
-        raise ValueError(port)
-    return port
-
-
-def _start(argv: Sequence[str] | None, boundary: Boundary, stop_line: StopLine) -> int:
-    parser = argparse.ArgumentParser(description=__doc__, exit_on_error=False)
-    parser.add_argument(
-        "--check", action="store_true", help="exit after the self-check"
-    )
-    parser.add_argument(
-        "--ready",
-        action="store_true",
-        help="exit 0 when the worker listens on --port and serves no life",
-    )
-    parser.add_argument(_PORT, type=_tcp_port, help="the TCP port the worker serves")
-    parser.add_argument(_KEY_FILE, type=Path, help="the file holding the hello key")
-    arguments = read_command_line(parser, argv)
-    if arguments.ready:
-        if arguments.port is None:
-            refuse_argument(_PORT)
-        return _ready(arguments.port, boundary)
+def _start(
+    arguments: argparse.Namespace, boundary: Boundary, stop_line: StopLine
+) -> int:
     if not arguments.check:
-        _refuse_unless_given({_PORT: arguments.port, _KEY_FILE: arguments.key_file})
         logger.info("process.started")
     try:
         boundary.set_non_dumpable()

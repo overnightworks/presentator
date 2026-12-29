@@ -255,7 +255,7 @@ type = "forbidden"
 # framework one of them loads stays outside this contract: the web's settings
 # and webauth, whose config loads starlette, are forbidden by name, and a test
 # reads what importing the worker loads.
-source_modules = ["presentator.host.worker"]
+source_modules = ["presentator.host.worker", "presentator.host.worker_command"]
 forbidden_modules = [
     "uvicorn",
     "fastapi",

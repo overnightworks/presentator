@@ -13,6 +13,8 @@ from enum import StrEnum
 from types import FrameType
 from typing import TYPE_CHECKING, Final, NoReturn
 
+from presentator.host.command_parsing import CommandLineError, parse_command_line
+
 if TYPE_CHECKING:
     from presentator.adapters.postgres.migrate import RefusalReason
     from presentator.host.worker import StartRefusal
@@ -91,12 +93,9 @@ def read_command_line(
     text with exit status 0: the answer a person asked for.
     """
     try:
-        asked, unknown = parser.parse_known_args(arguments)
-    except argparse.ArgumentError as refused:
-        refuse_argument(refused.argument_name)
-    if unknown:
-        refuse_argument(None)
-    return asked
+        return parse_command_line(parser, arguments)
+    except CommandLineError as refused:
+        refuse_argument(refused.argument)
 
 
 class StopLine:
