@@ -1,8 +1,8 @@
-<script setup>
+<script setup lang="ts">
 import { useNav } from '@slidev/client'
 
 import CoPresenter from './components/CoPresenter.vue'
-import { controlWords } from './controls-words.js'
+import { controlWords } from './controls-words'
 
 const { isPresenter } = useNav()
 </script>

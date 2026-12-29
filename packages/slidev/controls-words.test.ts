@@ -3,14 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { words as german } from './words/de'
 import { words as english } from './words/en'
 
-type ControlsWords = typeof import('./controls-words.js')
+type ControlsWords = typeof import('./controls-words')
 type Words = ReturnType<ControlsWords['currentWords']>
 
 // The module keeps the account language in module state, so each case loads a
 // fresh copy of it.
 async function freshControlsWords(): Promise<ControlsWords> {
   vi.resetModules()
-  return import('./controls-words.js')
+  return import('./controls-words')
 }
 
 beforeEach(() => {

@@ -12,15 +12,4 @@ export default tseslint.config(
       parserOptions: { parser: tseslint.parser },
     },
   },
-  {
-    files: ['custom-nav-controls.vue', 'global-top.vue', 'room-notice.js', 'components/**/*.vue'],
-    languageOptions: {
-      globals: Object.fromEntries(
-        [
-          'window', 'document', 'navigator', 'fetch', 'AbortController', 'TextDecoder', 'atob',
-          'URL', 'Blob', 'Audio', 'setInterval', 'clearInterval',
-        ].map((name) => [name, 'readonly']),
-      ),
-    },
-  },
 )
