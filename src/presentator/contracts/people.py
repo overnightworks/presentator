@@ -27,7 +27,7 @@ class PersonKind(StrEnum):
     BUILDS = "builds"
     RUNNING_WORK = "running-work"
     SOURCE_CREDENTIAL = "source-credential"
-    HOOK_SECRET_HASH = "hook-secret-hash"  # noqa: S105 - the value names a kind of secret and is not one
+    HOOK_SECRET_HASH = "hook-secret-hash"
     KEY_DRAFT_PRIVATE_KEY = "key-draft-private-key"
 
 

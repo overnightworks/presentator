@@ -6,7 +6,7 @@ import pytest
 
 from presentator.api.failure_frames import failure_frames
 
-_SECRET = "https://objects.example/decks at /srv/decks/a.pdf"  # noqa: S105 - a message, no password
+_SECRET = "https://objects.example/decks at /srv/decks/a.pdf"
 
 
 def _raise_endpoint_failure() -> None:

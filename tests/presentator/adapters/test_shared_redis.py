@@ -207,7 +207,7 @@ async def test_an_unreachable_redis_is_not_ready_and_cannot_tell_the_lease() -> 
     "in_the_url", [False, True], ids=["from-its-file", "in-the-url"]
 )
 def test_the_password_is_sent_to_the_server_on_connect(*, in_the_url: bool) -> None:
-    password = "the-password-only-this-test-has"  # noqa: S105 - a marker the server must receive
+    password = "the-password-only-this-test-has"
     with socket.create_server(("127.0.0.1", 0)) as listener:
         port = listener.getsockname()[1]
         received: list[bytes] = []

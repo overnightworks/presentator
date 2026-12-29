@@ -159,7 +159,7 @@ def test_the_shell_at_a_sources_address_holds_no_minted_secret_or_sent_token() -
     creator, other = two_admin_sessions()
     created = a_created_source(creator)
     renewed = creator.post("/api/sources/talks/webhook-secret").json()["webhook_secret"]
-    renewed_token = "the-token-this-scenario-renews"  # noqa: S105 - scenario data
+    renewed_token = "the-token-this-scenario-renews"
     assert (
         renew(creator, "talks", {"secret": renewed_token}).status_code
         == HTTPStatus.NO_CONTENT

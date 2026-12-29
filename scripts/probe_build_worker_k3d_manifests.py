@@ -53,7 +53,7 @@ POSTGRES_PINNED = (
     "@sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395"
 )
 DATABASE_URL_VARIABLE = "PRESENTATOR_DATABASE_URL"
-DATABASE_PASSWORD_FILE_VARIABLE = "PRESENTATOR_DATABASE_PASSWORD_FILE"  # noqa: S105 - the value names an environment variable and is not a password
+DATABASE_PASSWORD_FILE_VARIABLE = "PRESENTATOR_DATABASE_PASSWORD_FILE"
 # Where the probe's Postgres reads the password the web reads from its own mount.
 POSTGRES_PASSWORD_MOUNT = PurePosixPath("/run/secrets/postgres")
 # The web reaches the object store at the endpoint its environment names. The

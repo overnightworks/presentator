@@ -200,7 +200,7 @@ def _logout_token_form(token: str) -> str:
 def _signed_in_twice(hosts: Hosts) -> None:
     hosts.sign_in(hosts.browser(A_BROWSERS_ADDRESS), A_BROWSERS_ADDRESS)
     hosts.sign_in(hosts.browser(A_TALK_ADDRESS), A_TALK_ADDRESS)
-    assert hosts.session_count() == 2  # noqa: PLR2004
+    assert hosts.session_count() == 2
 
 
 @pytest.mark.parametrize("address", _FOREIGN_ADDRESSES)
@@ -244,7 +244,7 @@ def test_an_invalid_logout_token_under_a_foreign_host_is_refused_as_at_the_lobby
 
     assert refused.status_code == at_the_lobby.status_code
     assert refused.status_code != HTTPStatus.OK
-    assert hosts.session_count() == 2  # noqa: PLR2004
+    assert hosts.session_count() == 2
 
 
 @pytest.mark.parametrize("address", _FOREIGN_ADDRESSES)
@@ -259,7 +259,7 @@ def test_any_method_but_post_on_the_logout_path_under_a_foreign_host_is_not_allo
     assert answer.status_code == HTTPStatus.METHOD_NOT_ALLOWED
     assert "location" not in answer.headers
     assert "set-cookie" not in answer.headers
-    assert hosts.session_count() == 2  # noqa: PLR2004
+    assert hosts.session_count() == 2
 
 
 _NOT_THE_LOGOUT_PATH = [
@@ -295,7 +295,7 @@ def test_every_other_path_under_a_foreign_host_is_a_not_found_without_a_redirect
     assert answer.status_code == _NOT_FOUND
     assert "location" not in answer.headers
     assert "set-cookie" not in answer.headers
-    assert hosts.session_count() == 2  # noqa: PLR2004
+    assert hosts.session_count() == 2
 
 
 @pytest.mark.parametrize(
