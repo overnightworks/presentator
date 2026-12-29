@@ -38,6 +38,7 @@ export type Fakes = {
 }
 
 type PlaybackMethods = Pick<AudioContext, 'decodeAudioData' | 'createBufferSource'>
+type GraphMethods = Pick<AudioContext, 'createMediaStreamSource' | 'createGain' | 'createConstantSource'>
 
 // The fakes are installed as separate init scripts, which run in order and share
 // the page's `__fakes`, so each browser-side function stays small.
@@ -45,6 +46,7 @@ export async function installMediaFakes(page: Page) {
   await page.addInitScript(installControls)
   await page.addInitScript(installMicrophone)
   await page.addInitScript(installPlayback)
+  await page.addInitScript(installAudioGraph)
   await page.addInitScript(installAudioContext)
   await page.addInitScript(installSpeechRecognition)
 }
@@ -138,9 +140,34 @@ function installPlayback() {
   Object.assign(window, { __fakePlayback: methods })
 }
 
+// The nodes of the capture's media graph: the context's methods, published as
+// `__fakeGraph`, and the stream and worklet node the capture builds itself.
+function installAudioGraph() {
+  const methods = {
+    createMediaStreamSource() { return { connect: () => undefined, disconnect: () => undefined } },
+    createGain() {
+      const gain = {
+        value: 1,
+        cancelScheduledValues: () => gain,
+        setValueAtTime: () => gain,
+        linearRampToValueAtTime: () => gain,
+      }
+      return { gain, connect: () => undefined }
+    },
+    createConstantSource() { return { offset: { value: 0 }, connect: () => undefined, start: () => undefined } },
+  }
+  Object.assign(window, { __fakeGraph: methods })
+  window.MediaStream = class {} as unknown as typeof MediaStream
+  window.AudioWorkletNode = class {
+    port = { onmessage: null }
+    disconnect() {}
+  } as unknown as typeof AudioWorkletNode
+}
+
 function installAudioContext() {
   const fakes = (window as unknown as { __fakes: Fakes }).__fakes
   const playback = (window as unknown as { __fakePlayback: PlaybackMethods }).__fakePlayback
+  const graph = (window as unknown as { __fakeGraph: GraphMethods }).__fakeGraph
   const RealAudioContext = window.AudioContext
   const contextOrigin = performance.now()
   class FakeContext {
@@ -181,17 +208,9 @@ function installAudioContext() {
         : new RealAudioContext().audioWorklet.addModule(moduleUrl)),
     }
     destination = {}
-    createMediaStreamSource() { return { connect: () => undefined, disconnect: () => undefined } }
-    createGain() {
-      const gain = {
-        value: 1,
-        cancelScheduledValues: () => gain,
-        setValueAtTime: () => gain,
-        linearRampToValueAtTime: () => gain,
-      }
-      return { gain, connect: () => undefined }
-    }
-    createConstantSource() { return { offset: { value: 0 }, connect: () => undefined, start: () => undefined } }
+    createMediaStreamSource = graph.createMediaStreamSource
+    createGain = graph.createGain
+    createConstantSource = graph.createConstantSource
     decodeAudioData = playback.decodeAudioData
     createBufferSource = playback.createBufferSource
     addEventListener() {}
@@ -199,11 +218,6 @@ function installAudioContext() {
     close() { return Promise.resolve() }
   }
   window.AudioContext = FakeContext as unknown as typeof AudioContext
-  window.MediaStream = class {} as unknown as typeof MediaStream
-  window.AudioWorkletNode = class {
-    port = { onmessage: null }
-    disconnect() {}
-  } as unknown as typeof AudioWorkletNode
 }
 
 function installSpeechRecognition() {
