@@ -21,15 +21,15 @@ export function createMediaObservation(): MediaObservation {
 export type Fakes = {
   microphone: 'ready' | 'pending' | 'denied'
   worklet: 'ready' | 'failing'
-  playback: 'resolve' | 'pending' | 'rejected' | 'second-fails-on-cue'
+  playback: 'resolve' | 'pending' | 'rejected' | 'on-cue'
   // Whether the browser lets the page create an AudioContext from now on.
   audioContext: 'ready' | 'refused'
   // The sources started and not stopped; one sounds while its context runs.
   played: { onended: (() => void) | null, context: { state: string } }[]
   // How many sources were ever started.
   started: number
-  // Set once the second sound's decode waits; the test rejects that decode with it.
-  failSecond: (() => void) | null
+  // Lets the decode that waits on cue finish.
+  releaseDecode: () => void
   releaseMicrophone: () => void
   endPlayback: () => void
   report: (event: string) => void
@@ -55,7 +55,7 @@ function installControls() {
     audioContext: 'ready',
     played: [],
     started: 0,
-    failSecond: null,
+    releaseDecode: () => {},
     releaseMicrophone: () => {},
     endPlayback: () => fakes.played.splice(0).forEach((source) => source.onended?.()),
     report: (event) => {
@@ -98,16 +98,12 @@ function installMicrophone() {
 // The decode and playback methods of the fake AudioContext, published as `__fakePlayback`.
 function installPlayback() {
   const fakes = (window as unknown as { __fakes: Fakes }).__fakes
-  let decodeCalls = 0
   const methods = {
     decodeAudioData() {
       if (fakes.playback === 'pending') return new Promise<object>(() => undefined)
       if (fakes.playback === 'rejected') return Promise.reject(new DOMException('undecodable', 'EncodingError'))
-      decodeCalls += 1
-      if (fakes.playback === 'second-fails-on-cue' && decodeCalls === 2) {
-        return new Promise<object>((_resolve, reject) => {
-          fakes.failSecond = () => reject(new DOMException('undecodable', 'EncodingError'))
-        })
+      if (fakes.playback === 'on-cue') {
+        return new Promise<object>((resolve) => { fakes.releaseDecode = () => resolve({ duration: 1 }) })
       }
       return Promise.resolve({ duration: 1 })
     },

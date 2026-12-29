@@ -7,9 +7,12 @@ import {
   closeBrowser,
   openPageIn,
   openPresenter,
+  errorFrame,
   openRoomBrowser,
   registerOverlayHarness,
+  sendDown,
   sendHeard,
+  sentUp,
   state,
   wordsOf,
 } from './presenter-overlay-harness'
@@ -26,8 +29,6 @@ type Language = (typeof LANGUAGES)[number]
 const otherLanguage = (language: Language): Language => (language === 'de' ? 'en' : 'de')
 
 const scenarioDefaults = {
-  answerMode: state.answerMode,
-  errorEvent: state.errorEvent,
   whoLanguage: state.whoLanguage,
   heardOnConnect: state.heardOnConnect,
 }
@@ -100,7 +101,6 @@ describe('the overlay render pass', () => {
   })
 
   it('marks the heard and answer lines with the utterance language when the controls speak another', async () => {
-    state.answerMode = 'moves-slide'
     state.interfaceLanguage = 'en'
     state.whoLanguage = 'de'
     state.heardLanguage = 'de'
@@ -121,10 +121,11 @@ describe('the overlay render pass', () => {
   })
 
   it.each(CASES)('shows a fault with a number in $language at $width px without cut-off or unworded text', async ({ language, width, height }) => {
-    state.answerMode = 'error-event'
-    state.errorEvent = { reason: 'busy', retry_after_s: 7 }
+    state.heardOnConnect = false
     await inControls(language, width, height, wordsOf[language]['controls.busyIn']({ seconds: '7' }), async (page) => {
       await switchOn(page, language)
+      await expect.poll(() => sentUp('shown')).toHaveLength(1)
+      sendDown(errorFrame('busy', 7))
       const fault = page.locator(`${CONTROLS_ROOT} .fault`)
       await fault.waitFor({ state: 'visible' })
       expect(await fault.textContent()).toBe(wordsOf[language]['controls.busyIn']({ seconds: '7' }))
