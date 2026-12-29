@@ -1,6 +1,10 @@
 """The k3d driver tests' fake platform render: the workloads it holds."""
 
 import json
+from collections.abc import Iterable
+from typing import Protocol
+
+from ruamel.yaml import YAML
 
 from tests.scripts.support.k3d_pods import Document
 
@@ -138,3 +142,18 @@ def named(documents: list[Document], kind: str) -> Document:
 
 def as_yaml_stream(documents: list[Document]) -> str:
     return "\n---\n".join(json.dumps(document) for document in documents)
+
+
+class _YamlReader(Protocol):
+    """The reading of a YAML stream, whose own signature is partly untyped."""
+
+    def load_all(self, stream: str) -> Iterable[Document]: ...
+
+
+def _yaml_reader() -> _YamlReader:
+    return YAML(typ="safe")
+
+
+def read_yaml_stream(text: str) -> list[Document]:
+    """The documents of a YAML stream."""
+    return list(_yaml_reader().load_all(text))

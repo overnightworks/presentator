@@ -11,7 +11,6 @@ from types import ModuleType
 from typing import Any
 
 from logline import Outcome
-from ruamel.yaml import YAML
 
 from presentator.host.worker_self_check import Predicate
 from presentator.host.worker_serving import CONNECTION_EVENT
@@ -27,7 +26,11 @@ from tests.scripts.support.k3d_pods import (
     stamp,
     twin_answer,
 )
-from tests.scripts.support.k3d_render import as_yaml_stream, workload_documents
+from tests.scripts.support.k3d_render import (
+    as_yaml_stream,
+    read_yaml_stream,
+    workload_documents,
+)
 from tests.scripts.support.k3d_witness import witness_end
 from tests.scripts.support.web_client_output import (
     client_output,
@@ -592,11 +595,12 @@ class World:
 
     def applies(self) -> list[list[Document]]:
         """The documents of each apply, in order."""
-        return [
-            list(YAML(typ="safe").load_all(stdin))  # pyright: ignore[reportUnknownMemberType]
-            for command, _, stdin in self.commands
-            if command[:2] == ("kubectl", "apply")
-        ]
+        applies: list[list[Document]] = []
+        for command, _, stdin in self.commands:
+            if command[:2] == ("kubectl", "apply"):
+                assert stdin is not None
+                applies.append(read_yaml_stream(stdin))
+        return applies
 
     def applied(self, kind: str) -> list[Document]:
         """The documents of the given kind that an apply received."""
