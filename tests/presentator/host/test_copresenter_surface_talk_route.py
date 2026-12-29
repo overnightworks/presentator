@@ -371,6 +371,7 @@ def test_a_person_whose_groups_cannot_be_read_mid_talk_is_stopped_before_the_gat
         ),
         pytest.param(delete_the_sessions, _SESSION_ENDED, id="session-gone"),
         pytest.param(the_token_thread_fails, _OUTAGE, id="store-fails"),
+        pytest.param(the_token_endpoint_goes_down, _OUTAGE, id="issuer-down"),
     ],
 )
 @pytest.mark.parametrize(
