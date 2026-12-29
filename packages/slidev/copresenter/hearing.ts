@@ -61,6 +61,16 @@ function captureFor(stream: MediaStream, listener: Listener) {
   return running
 }
 
+// The one place that says what a lost talk shows: nothing for the server's
+// orderly close, nothing but a new connection for a pod that restarts (the
+// sentence being heard is lost), "No hearing" for every other end.
+function ended(end: CaptureEnd, listener: Listener, reopen: () => void) {
+  if (!listener.isActive()) return
+  if (end.kind === 'socket' && end.code === SERVICE_RESTART) reopen()
+  else if (end.kind === 'hop' && end.close === HopClose.NORMAL) listener.closed()
+  else listener.lost()
+}
+
 export function useHearing() {
   // The capture is streaming the microphone, which the room can observe.
   const capturing = ref(false)
@@ -86,24 +96,15 @@ export function useHearing() {
   async function open(stream: MediaStream, listener: Listener) {
     const running = captureFor(stream, listener)
     capture = running
-    void running.ended.then((end) => ended(end, stream, listener))
+    void running.ended.then((end) => ended(end, listener, () => {
+      capturing.value = false
+      listener.restarting()
+      void open(stream, listener)
+    }))
     if (await running.started === 'streaming' && listener.isActive() && capture === running) {
       capturing.value = true
       listener.streaming()
     }
-  }
-
-  // The one place that says what a lost talk shows: nothing for the server's
-  // orderly close, nothing but a new connection for a pod that restarts (the
-  // sentence being heard is lost), "No hearing" for every other end.
-  function ended(end: CaptureEnd, stream: MediaStream, listener: Listener) {
-    if (!listener.isActive()) return
-    if (end.kind === 'socket' && end.code === SERVICE_RESTART) {
-      capturing.value = false
-      listener.restarting()
-      void open(stream, listener)
-    } else if (end.kind === 'hop' && end.close === HopClose.NORMAL) listener.closed()
-    else listener.lost()
   }
 
   // Sends a frame up the talk that is open now.
