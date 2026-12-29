@@ -73,6 +73,19 @@ CAP_MKNOD = 27
 OUTSIDE_MODE = 0o700
 RUNTIME_UID = sealed_snapshot().identity.runtime_uid
 CHECK_OR_START = [SERVE, CHECK]
+KERNEL_MOUNTINFO = """\
+903 722 0:196 / / ro,relatime master:318 - overlay overlay rw
+904 903 0:199 / /proc rw,nosuid,nodev,noexec,relatime - proc proc rw
+905 903 0:201 / /work rw,relatime - tmpfs tmpfs rw,size=1048576k
+906 903 0:202 / /tmp rw,relatime - tmpfs tmpfs rw,size=524288k
+907 903 0:203 / /dev/shm rw,relatime - tmpfs tmpfs rw,size=524288k
+908 903 0:204 / /run/secrets/build-worker-key ro,relatime - tmpfs tmpfs rw
+909 903 259:2 /kubelet/log /dev/termination-log rw,relatime - ext4 /dev/sda1 rw
+910 903 0:195 / /dev/mqueue rw,nosuid,nodev,noexec,relatime - mqueue mqueue rw
+911 903 259:2 /kubelet/hostname /etc/hostname ro,relatime - ext4 /dev/sda1 rw
+912 904 0:205 / /proc/acpi ro,relatime - tmpfs tmpfs ro
+913 904 0:200 /null /proc/masked/null rw,nosuid,relatime - tmpfs tmpfs rw
+"""
 
 
 @pytest.fixture
@@ -135,6 +148,12 @@ def with_owner(snapshot: Snapshot, mount: str, uid: int) -> Snapshot:
 def test_the_staged_pod_passes_the_self_check(
     pod: Path,
 ) -> None:
+    assert judged(pod) is None
+
+
+def test_a_mount_table_spelled_as_the_kernel_writes_it_passes(pod: Path) -> None:
+    (pod / "proc/self/mountinfo").write_text(KERNEL_MOUNTINFO)
+
     assert judged(pod) is None
 
 
