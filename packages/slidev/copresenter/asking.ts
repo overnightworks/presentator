@@ -104,7 +104,7 @@ function useAnswerStream({ nav: { go, total }, sound, showFault }: Omit<Asking, 
     }
     if (kind === 'done' && data.text) answer.value = data.text
     if (kind === 'error') applyErrorEvent(data)
-    if (kind === 'slide' && isShownSlide(data.number)) go(data.number)
+    if (kind === 'slide' && isShownSlide(data.number)) void go(data.number)
     return kind!
   }
 
