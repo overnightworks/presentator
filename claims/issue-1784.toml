@@ -1,8 +1,0 @@
-claim_id = "1f4f01d32fc1416698a94155666a17d6"
-agent = "Claude 32098952-eed5-4a0d-a4de-6cf5544f3b4d"
-role = "builder"
-base = "2482d1ae2df8474c35af8fbe84ab6b312ff126e4"
-branch = "claude/issue-1784-no-comment-silences-pyright"
-scope = ["scripts/probe_build_worker_k3d_cluster.py", "src/presentator/adapters/sentences.py", "src/presentator/adapters/shared_redis.py", "src/presentator/host/stubs", "tests/presentator/host/test_copresenter_surface.py", "tests/scripts/support/k3d_world.py", "tests/scripts/test_probe_build_worker_k3d_published.py", "tests/support/redis.py"]
-opened_commit = "020a7a13ef9314d8837862b3eacae2fec627f8e0"
-whole_reason = "The thirteen comments silence members of three packages, and one way of reaching each package removes them."
