@@ -19,7 +19,8 @@
 		"test": "vitest run --coverage",
 		"drive": "rm -rf ../reports/lobby-coverage/drive && playwright test",
 		"coverage:merge": "node scripts/merge-coverage.ts",
-		"generate:types": "openapi-typescript src/lib/api/openapi.json -o src/lib/api/types.ts"
+		"generate:types": "openapi-typescript src/lib/api/openapi.json -o src/lib/api/types.ts",
+		"generate:talk-frames": "uv run --locked python ../scripts/talk_frames_document.py | openapi-typescript -o ../packages/slidev/copresenter/talk-frames.ts"
 	},
 	"devDependencies": {
 		"@eslint/js": "10.0.1",

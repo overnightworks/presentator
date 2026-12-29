@@ -266,6 +266,9 @@ jobs:
       - name: Check that the OpenAPI document and the wire types are generated
         run: pnpm generate:types && git diff --exit-code -- src/lib/api
 
+      - name: Check that the overlay's frame types are generated
+        run: pnpm generate:talk-frames && git diff --exit-code -- ../packages/slidev/copresenter/talk-frames.ts
+
       - name: Test
         run: pnpm test
 

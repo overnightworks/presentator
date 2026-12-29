@@ -12,6 +12,7 @@
 - `pnpm lint` and `pnpm typecheck` from `packages/slidev/`: lint and types of the deck build.
 - `mise run live:journeys --origin <origin> --storage-state <file>` from the root: runs the live journey through the lobby and the talk; platform's live-check runs it ([runbook](docs/runbooks/run-the-live-journeys.md)), CI never does.
 - `uv run --locked python -m tests.support.lobby_drive openapi frontend/src/lib/api/openapi.json` from the root, then `pnpm generate:types` from `frontend/`: regenerates the OpenAPI document and the wire types.
+- `pnpm generate:talk-frames` from `frontend/`: writes the overlay's frame types from the talk socket's frame models.
 
 ## Rules
 
@@ -19,6 +20,7 @@
 - `sonar-project.properties` carries only the keys the quality gate allows.
 - A new root entry is declared in `quality/config.toml` with a reason, or lives in its owner's directory.
 - A change to the lobby API regenerates `openapi.json` and `types.ts`; CI diffs them.
+- A changed frame of `src/presentator/api/copresenter_talk_frames.py` regenerates `packages/slidev/copresenter/talk-frames.ts`; CI diffs it.
 - Page text comes from the generated words of `frontend/src/lib/catalogs/*.po` (`design-catalogs` writes `frontend/src/lib/words/` and `src/presentator/contracts/words.py`), never a literal in a `.svelte` file. The overlay is its own catalog owner: its words come from `packages/slidev/catalogs/*.po`, written to `packages/slidev/words/`, and never from the lobby's.
 - `legal/` changes only by wording the operator released.
 
