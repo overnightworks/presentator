@@ -106,7 +106,8 @@ def two_modules(
 
 def announce_ready_and_wait_for_go() -> None:
     """In a child: say it is connected, then block until the parent lets both go."""
-    print(READY, flush=True)  # noqa: T201 - the parent reads this line
+    sys.stdout.write(f"{READY}\n")
+    sys.stdout.flush()
     sys.stdin.readline()
 
 

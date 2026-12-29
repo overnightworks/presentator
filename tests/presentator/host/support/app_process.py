@@ -77,7 +77,8 @@ def _answer_the_parent(
                 groups=question["groups"],
                 username=question["subject"],
             )
-        print(ANSWER_PREFIX + answer, flush=True)  # noqa: T201 - the parent reads this line
+        sys.stdout.write(ANSWER_PREFIX + answer + "\n")
+        sys.stdout.flush()
 
 
 def _migrations_directory() -> Path:
