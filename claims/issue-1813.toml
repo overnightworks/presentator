@@ -3,6 +3,6 @@ agent = "Claude 21358abe-0477-44b4-878b-5c2adb78ef57"
 role = "builder"
 base = "5558b03df46f9172c067abc9a6546e5130e12255"
 branch = "claude/issue-1813-light-ready-command"
-scope = ["docs/ARCHITECTURE.md", "src/presentator/host/console.py", "src/presentator/host/worker.py", "tests/presentator/host"]
+scope = ["docs/ARCHITECTURE.md", "pyproject.toml", "src/presentator/host/command_parsing.py", "src/presentator/host/console.py", "src/presentator/host/lifecycle.py", "src/presentator/host/worker.py", "src/presentator/host/worker_command.py", "tests/presentator/host"]
 opened_commit = "cbbfc25f7b6644510aad831db60556ce243ed97b"
 whole_reason = "One command's light path: the entry script, the worker's module it leaves, the document and the tests."
