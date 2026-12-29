@@ -150,7 +150,7 @@ def main() -> None:
         ),
     )
     announce_ready_and_wait_for_go()
-    print(json.dumps(action(stores)))  # noqa: T201 - the parent reads this line
+    sys.stdout.write(json.dumps(action(stores)) + "\n")
     engine.dispose()
 
 

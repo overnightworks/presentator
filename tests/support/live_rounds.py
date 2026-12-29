@@ -6,8 +6,7 @@ it carries no cookie, URL or page content. A status of 0 is a request that got n
 answer.
 """
 
-# ruff: noqa: T201 - the journey's one output is its round and failure counts
-
+import sys
 import time
 from collections import Counter
 from collections.abc import Callable
@@ -147,7 +146,7 @@ def fail_run(rounds: int, failures: Counter[str], note: str = "") -> NoReturn:
     while it discards the output.
     """
     counts = _counts(rounds, failures, note)
-    print(counts)
+    sys.stdout.write(f"{counts}\n")
     pytest.fail(counts, pytrace=False)
 
 
@@ -169,4 +168,4 @@ def report(
     record_property("rounds", rounds)
     record_property("requests", tally.requests)
     record_property("reconnected", reconnected)
-    print(_counts(rounds, failures, note))
+    sys.stdout.write(_counts(rounds, failures, note) + "\n")

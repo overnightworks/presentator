@@ -1,4 +1,3 @@
-# ruff: noqa: T201 - the probe's one output is the line it prints for its test
 """Run the co-presenter's language owners over a words module of other catalogs.
 
 `python -m tests.presentator.host.support.further_language <words.py> <tag>`
@@ -43,7 +42,7 @@ def main() -> None:
         config.load_settings()
     except environment.ConfigurationError as refused:
         reason, variables = str(refused), list(refused.variables)
-    print(
+    sys.stdout.write(
         json.dumps(
             {
                 "offered": offered,
@@ -52,6 +51,7 @@ def main() -> None:
                 "refused_variables": variables,
             }
         )
+        + "\n"
     )
 
 
