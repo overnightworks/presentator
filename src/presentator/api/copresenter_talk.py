@@ -14,7 +14,6 @@ from collections import deque
 from contextlib import suppress
 from dataclasses import dataclass, replace
 from enum import StrEnum
-from functools import partial
 from typing import TYPE_CHECKING, Final, assert_never, cast
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -64,7 +63,7 @@ from presentator.contracts.copresenter import (
 from presentator.contracts.words import Language
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from collections.abc import Awaitable, Callable, Mapping
 
     from presentator.api.copresenter import Admission, CoPresenterSurface, SignedIn
     from presentator.api.copresenter_talk_frames import DownFrame
@@ -99,6 +98,34 @@ class _DownFrames:
             with suppress(WebSocketDisconnect, RuntimeError):
                 await self._socket.send_json(frame)
             self._queue.task_done()
+
+
+class _TalkBrowser:
+    """The browser's socket as the talk's hearing reads and closes it.
+
+    A refused sign-in's frame is on the wire before the close; an outage and an
+    ended session send none.
+    """
+
+    def __init__(self, socket: WebSocket, down: _DownFrames) -> None:
+        self._socket = socket
+        self._down = down
+        self._refused = False
+
+    async def receive(self) -> Mapping[str, object]:
+        return await self._socket.receive()
+
+    def token_read_failed(self, unavailable: CoPresenterUnavailableError) -> None:
+        """Queue a refused sign-in's frame; the close waits for it, not the read."""
+        reason = stop_reason_of(unavailable)
+        if reason is AnswerStopReason.SIGN_IN_AGAIN:
+            self._down.send(ErrorFrame(reason=reason))
+            self._refused = True
+
+    async def close(self, code: int) -> None:
+        if self._refused:
+            await self._down.drained()
+        await self._socket.close(code)
 
 
 class _TalkHearing:
@@ -358,10 +385,12 @@ def _talk_route(
         if asked is None:
             await socket.close(code=POLICY_VIOLATION)
             return
+        down = _DownFrames(socket)
         await _talk_lease(
             _Talk(
                 socket=socket,
-                down=_DownFrames(socket),
+                down=down,
+                browser=_TalkBrowser(socket, down),
                 asked=asked,
                 connection=connection,
                 language=language,
@@ -380,6 +409,7 @@ class _Talk:
 
     socket: WebSocket
     down: _DownFrames
+    browser: _TalkBrowser
     asked: AskedDeck
     connection: SignedIn
     language: str
@@ -410,26 +440,14 @@ async def _talk_lease(
             session_id=talk.connection.session_id,
             use=replace(
                 surface.use,
-                token_read_failed=partial(_name_a_refused_sign_in, talk.down),
+                token_read_failed=talk.browser.token_read_failed,
+                refused_on=talk.browser,
             ),
             guard=guard,
             serve=talking,
         )
     finally:
         await finish_tasks((sender,))
-
-
-async def _name_a_refused_sign_in(
-    down: _DownFrames, unavailable: CoPresenterUnavailableError
-) -> None:
-    """Have a refused sign-in's frame on the wire before the hearing closes on it.
-
-    An outage and an ended session send none.
-    """
-    reason = stop_reason_of(unavailable)
-    if reason is AnswerStopReason.SIGN_IN_AGAIN:
-        down.send(ErrorFrame(reason=reason))
-        await down.drained()
 
 
 def _heard_by(
@@ -499,7 +517,7 @@ async def _talking(
     relay = _relay_task(
         surface,
         Hearing(
-            browser=socket,
+            browser=talk.browser,
             language=talk.language,
             tokens=tokens,
             ended=ended,

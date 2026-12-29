@@ -117,8 +117,11 @@ Raises CoPresenterUnavailableError when they cannot be had.
 """
 
 
-type TokenReadFailed = Callable[[CoPresenterUnavailableError], Awaitable[None]]
-"""Told why a hearing's tokens could not be read, before the hearing ends on it."""
+type TokenReadFailed = Callable[[CoPresenterUnavailableError], None]
+"""Told why a hearing's tokens could not be read, before the hearing ends on it.
+
+A later read of a hearing runs under the service's opening bound, so it must not wait.
+"""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

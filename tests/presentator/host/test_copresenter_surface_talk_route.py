@@ -15,7 +15,7 @@ from logline.testing import captured
 from speech_client import wire
 from speech_client.relay import HopClose
 from speech_client.testing import AudioAnswer, Close
-from starlette.websockets import WebSocketDisconnect
+from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from presentator.agent.backend import COPRESENTER_AGENT_FILE, SHOW_SLIDE
 from presentator.api.copresenter import GENERIC_ANSWER_FAILURE, AnswerFailure
@@ -38,6 +38,7 @@ from tests.support.deck_text_support import A_DECK_TEXT, FakeDeckTexts
 from tests.support.failing_hearing import HearingFaultError
 from tests.support.speech_answers import AN_UNAVAILABLE_REFUSAL
 from tests.support.speech_drive import (
+    THREAD_WAIT_SECONDS,
     WORKLOAD,
     SpeechScenario,
     a_speech_instance,
@@ -86,6 +87,9 @@ _SECOND_SENTENCE_READ: Final = 4
 _SIGN_IN_AGAIN: Final = {"reason": "sign-in-again"}
 _SESSION_ENDED: Final = {"reason": "session-ended"}
 _OUTAGE: Final[dict[str, str]] = {}
+# An opening bound that passes while a slow browser still takes one frame.
+_OPENING_SECONDS: Final = 1.0
+_SLOW_BROWSER_SECONDS: Final = 1.5
 # The `outcome` and `reason` of the `answer.ended` line of each of these.
 _LOGGED_SIGN_IN_AGAIN: Final = ("refused", "sign_in_again")
 _LOGGED_SESSION_ENDED: Final = ("refused", "session_ended")
@@ -583,9 +587,12 @@ def test_a_stopping_pod_closes_a_talk_with_1012_at_open() -> None:
 
 def _read_at_the_opening(
     act: Callable[[Hosts], None],
+    *,
+    hearing_seconds: tuple[float, float] | None = None,
 ) -> tuple[list[dict[str, object]], int]:
     """What a talk gets whose first token read comes after `act`."""
-    with a_speech_instance(SpeechScenario(arrange=act)) as instance:
+    scenario = SpeechScenario(arrange=act, hearing_seconds=hearing_seconds)
+    with a_speech_instance(scenario) as instance:
         url = f"{TALK}?deck={A_DECK}&language=de"
         heard = hear_and_record(instance, url=url, audio=())
     return heard.frames, heard.closed_with
@@ -593,21 +600,26 @@ def _read_at_the_opening(
 
 def _read_at_a_reopening(
     act: Callable[[Hosts], None],
+    *,
+    hearing_seconds: tuple[float, float] | None = None,
 ) -> tuple[list[dict[str, object]], int]:
     """What an open talk gets whose drained hearing reads tokens again after `act`."""
-    with a_talk() as talk:
+    with a_talk(hearing_seconds=hearing_seconds) as talk:
         act(talk.instance.hosts)
         talk.session.play(Close(wire.DRAIN_CLOSE_CODE))
         return talk.frames_until_closed()
 
 
-@pytest.mark.parametrize(
+_AT_EACH_READ: Final = pytest.mark.parametrize(
     "read",
     [
         pytest.param(_read_at_the_opening, id="first-read"),
         pytest.param(_read_at_a_reopening, id="reopening"),
     ],
 )
+
+
+@_AT_EACH_READ
 @pytest.mark.parametrize(
     ("act", "sent", "closed_with"),
     [
@@ -632,12 +644,40 @@ def _read_at_a_reopening(
     ],
 )
 def test_a_talk_whose_hearing_tokens_cannot_be_read_names_only_a_refused_sign_in(
-    read: Callable[[Callable[[Hosts], None]], tuple[list[dict[str, object]], int]],
+    read: Callable[..., tuple[list[dict[str, object]], int]],
     act: Callable[[Hosts], None],
     sent: list[dict[str, object]],
     closed_with: int,
 ) -> None:
     assert read(act) == (sent, closed_with)
+
+
+@pytest.fixture
+def a_slow_browser(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The browser takes each frame only after the shortened opening bound passed."""
+    send_json = WebSocket.send_json
+
+    async def late(socket: WebSocket, data: object) -> None:
+        await anyio.sleep(_SLOW_BROWSER_SECONDS)
+        await send_json(socket, data)
+
+    monkeypatch.setattr(WebSocket, "send_json", late)
+
+
+@pytest.mark.usefixtures("a_slow_browser")
+@pytest.mark.parametrize(
+    "read",
+    [pytest.param(_read_at_a_reopening, id="reopening")],
+)
+def test_a_slow_browser_gets_one_sign_in_again_before_the_close(
+    read: Callable[..., tuple[list[dict[str, object]], int]],
+) -> None:
+    got = read(
+        the_refresh_token_is_revoked,
+        hearing_seconds=(THREAD_WAIT_SECONDS, _OPENING_SECONDS),
+    )
+
+    assert got == ([_error(_SIGN_IN_AGAIN)], HopClose.SERVICE_FAILED)
 
 
 def test_a_sign_in_refused_at_a_reopening_frees_the_running_answers_lease() -> None:
