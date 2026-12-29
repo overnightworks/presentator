@@ -13,6 +13,14 @@ export type Report = (frame: Frames['UpFrame']) => void
 type Handed = { id: number, bytes: ArrayBuffer, report: Report, player: Player }
 type Sound = Handed & { playback: Playback, started: boolean, held: boolean }
 
+function startPlayer() {
+  try {
+    return createPlayer()
+  } catch {
+    return null
+  }
+}
+
 export function useAnswerSound(showFault: (line: string) => void) {
   // `speaking` is true while a sound is in hand.
   const speaking = ref(false)
@@ -31,14 +39,6 @@ export function useAnswerSound(showFault: (line: string) => void) {
   function reportPlayed({ id, report }: Pick<Handed, 'id' | 'report'>, end: Frames['SoundEnd']) {
     if (end !== 'ended') showFault(faultLine(NO_SPEECH))
     report({ kind: 'played', id, end })
-  }
-
-  function startPlayer() {
-    try {
-      return createPlayer()
-    } catch {
-      return null
-    }
   }
 
   function take({ id, wav_b64 }: Frames['AudioFrame'], report: Report) {
