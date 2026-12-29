@@ -25,6 +25,27 @@ export type Listener = {
   lost: () => void
 }
 
+// Echo cancellation and noise suppression stay on as a second layer and are not
+// relied on: the room's speakers are not the browser's loopback. The transcript
+// filter isEcho of the asking path is the first layer.
+function openMicrophone() {
+  return navigator.mediaDevices.getUserMedia({
+    audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
+  })
+}
+
+function captureFor(stream: MediaStream, listener: Listener) {
+  return startCapture({
+    stream,
+    // `http:` becomes `ws:`, `https:` becomes `wss:`.
+    hopUrl: `${window.location.origin.replace(/^http/, 'ws')}${COPRESENTER}/hear?language=${listener.language}`,
+    workletUrl: WORKLET_URL,
+    // The capture hands over no message after it ends, and the server sends
+    // each transcript as a JSON text message.
+    onMessage: (data) => listener.heard(JSON.parse(String(data)) as Transcript),
+  })
+}
+
 export function useHearing() {
   // The capture is streaming the microphone, which the room can observe.
   const capturing = ref(false)
@@ -33,12 +54,7 @@ export function useHearing() {
 
   async function start(listener: Listener) {
     try {
-      // Echo cancellation and noise suppression stay on as a second layer and are
-      // not relied on: the room's speakers are not the browser's loopback. The
-      // transcript filter isEcho of the asking path is the first layer.
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, channelCount: 1 },
-      })
+      const stream = await openMicrophone()
       if (!listener.isActive()) {
         stopStream(stream)
         return
@@ -53,15 +69,7 @@ export function useHearing() {
   // One hearing connection on the microphone the switch holds. The same URL
   // serves a reconnect, which the platform routes to any ready pod.
   async function open(stream: MediaStream, listener: Listener) {
-    const running = startCapture({
-      stream,
-      // `http:` becomes `ws:`, `https:` becomes `wss:`.
-      hopUrl: `${window.location.origin.replace(/^http/, 'ws')}${COPRESENTER}/hear?language=${listener.language}`,
-      workletUrl: WORKLET_URL,
-      // The capture hands over no message after it ends, and the server sends
-      // each transcript as a JSON text message.
-      onMessage: (data) => listener.heard(JSON.parse(String(data)) as Transcript),
-    })
+    const running = captureFor(stream, listener)
     capture = running
     void running.ended.then((end) => ended(end, stream, listener))
     if (await running.started === 'streaming' && listener.isActive() && capture === running) {
