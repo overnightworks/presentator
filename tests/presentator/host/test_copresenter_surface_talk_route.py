@@ -13,6 +13,7 @@ from agents.agent_file import load_agent
 from agents.backend.fake_gateway import Reply, completion, tool_call, tool_round
 from logline.testing import captured
 from speech_client import wire
+from speech_client.relay import HopClose
 from speech_client.testing import AudioAnswer, Close
 from starlette.websockets import WebSocketDisconnect
 
@@ -28,6 +29,7 @@ from tests.support.copresenter_hosts import (
     at_the_refresh,
     delete_the_sessions,
     the_refresh_token_is_revoked,
+    the_session_ends_during_the_grant,
     the_token_endpoint_goes_down,
     the_token_thread_fails,
 )
@@ -35,7 +37,13 @@ from tests.support.copresenter_support import TALK_ORIGIN, a_copresenter_talk_ho
 from tests.support.deck_text_support import A_DECK_TEXT, FakeDeckTexts
 from tests.support.failing_hearing import HearingFaultError
 from tests.support.speech_answers import AN_UNAVAILABLE_REFUSAL
-from tests.support.speech_drive import WORKLOAD, wait_for
+from tests.support.speech_drive import (
+    WORKLOAD,
+    SpeechScenario,
+    a_speech_instance,
+    hear_and_record,
+    wait_for,
+)
 from tests.support.talk_drive import (
     A_LINE,
     SENTENCES,
@@ -571,6 +579,81 @@ def test_a_stopping_pod_closes_a_talk_with_1012_at_open() -> None:
 
     assert closed.value.code == _SERVICE_RESTART
     assert private.speech.hearing_opens == 0
+
+
+def _read_at_the_opening(
+    act: Callable[[Hosts], None],
+) -> tuple[list[dict[str, object]], int]:
+    """What a talk gets whose first token read comes after `act`."""
+    with a_speech_instance(SpeechScenario(arrange=act)) as instance:
+        url = f"{TALK}?deck={A_DECK}&language=de"
+        heard = hear_and_record(instance, url=url, audio=())
+    return heard.frames, heard.closed_with
+
+
+def _read_at_a_reopening(
+    act: Callable[[Hosts], None],
+) -> tuple[list[dict[str, object]], int]:
+    """What an open talk gets whose drained hearing reads tokens again after `act`."""
+    with a_talk() as talk:
+        act(talk.instance.hosts)
+        talk.session.play(Close(wire.DRAIN_CLOSE_CODE))
+        return talk.frames_until_closed()
+
+
+@pytest.mark.parametrize(
+    "read",
+    [
+        pytest.param(_read_at_the_opening, id="first-read"),
+        pytest.param(_read_at_a_reopening, id="reopening"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("act", "sent", "closed_with"),
+    [
+        pytest.param(
+            the_refresh_token_is_revoked,
+            [_error(_SIGN_IN_AGAIN)],
+            HopClose.SERVICE_FAILED,
+            id="refresh-refused",
+        ),
+        pytest.param(
+            the_token_endpoint_goes_down,
+            [],
+            HopClose.SERVICE_FAILED,
+            id="issuer-down",
+        ),
+        pytest.param(
+            the_session_ends_during_the_grant,
+            [],
+            _NORMAL_CLOSURE,
+            id="session-gone",
+        ),
+    ],
+)
+def test_a_talk_whose_hearing_tokens_cannot_be_read_names_only_a_refused_sign_in(
+    read: Callable[[Callable[[Hosts], None]], tuple[list[dict[str, object]], int]],
+    act: Callable[[Hosts], None],
+    sent: list[dict[str, object]],
+    closed_with: int,
+) -> None:
+    assert read(act) == (sent, closed_with)
+
+
+def test_a_sign_in_refused_at_a_reopening_frees_the_running_answers_lease() -> None:
+    with a_talk() as talk:
+        talk.say(A_LINE)
+        talk.next_sound()
+        # Both sentences hold their tokens before the refresh is refused.
+        wait_for(lambda: len(talk.instance.service.speech_requests) == len(SENTENCES))
+        the_refresh_token_is_revoked(talk.instance.hosts)
+        talk.session.play(Close(wire.DRAIN_CLOSE_CODE))
+
+        frames, closed_with = talk.frames_until_closed()
+        talk.until_freed()
+
+    assert _errors_in(frames) == [_error(_SIGN_IN_AGAIN)]
+    assert closed_with == HopClose.SERVICE_FAILED
 
 
 def test_a_decision_writes_one_answer_line_in_the_trace_of_the_line_that_woke_it() -> (
