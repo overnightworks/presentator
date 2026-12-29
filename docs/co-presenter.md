@@ -195,25 +195,31 @@ its `outcome` and the run's span, and the `move_ms` of its first slide move
 (null when nothing moved). The `outcome` is `ok` when the stream ended, the
 stop's `refused` or `failed` with its `reason` when the gateway stopped the run
 after an event, `cancelled` when the stream was closed before its end, and
-`failed` with its `error_type` when another exception ended it. Every
-turn that stops short of its answer writes one `gateway_turn.stopped` with the
-same fields whatever its reason: `outcome` (`refused` or `failed`), `reason` (the
+`failed` with its `error_type` when another exception ended it. Every turn that
+stops short of its answer writes one `gateway_turn.stopped` with the same
+fields whatever its reason: `outcome` (`refused` or `failed`), `reason` (the
 gateway's code, or `request_invalid` for an ask whose message never became a
-request), `stop_outcome` (the wording it ends in), `detail` and `retry_after_s`
-(null where none exists). The loop route writes one `answer.ended` for each
-answer, in the trace of the heard line that woke it, its holds and the
-decisions on them included, so a turn that fails in a hold fails that line. Each
-hold writes one `hold.ended` in the same trace, with its `duration_ms` and its
-`ending` (`went_on`, `continued`, `finished`, `said_then_continued`,
-`answered`, `stopped`, `dropped`, or `cut` when the talk or the model's loop
-ended under it). The route also writes one `echo.dropped`
+request), `stop_outcome` (what the stop means to the person), `detail` and
+`retry_after_s` (null where none exists). On the loop route the person's groups
+can stop a turn: `detail` is then `sign_in_again` for a refused refresh,
+`session_ended` for an ended session and `person_access` for an outage, which
+all share the `stop_outcome` `unavailable`. The loop route writes one
+`answer.ended` for each answer, in the trace of the heard line that woke it,
+its holds and the decisions on them included, so a turn that fails in a hold
+fails that line. Each hold writes one `hold.ended` in the same trace, with its
+`duration_ms` and its `ending` (`went_on`, `continued`, `finished`,
+`said_then_continued`, `answered`, `stopped`, `dropped`, or `cut` when the talk
+or the model's loop ended under it). The route also writes one `echo.dropped`
 for each heard line that repeats the answer just played, without its text. A
 decision the model kept silent (it answered `[silent]` and played no sentence)
 ends `ok` with `reason` `silent` and no `first_output_ms`; an answer the model
 gave that the pod did not speak whole (speech failed, or the browser refused a
-sound) ends `failed` with `reason` `unspoken`; it carries a `first_output_ms`
-when a sound was sent before the cut. No line holds the question, the answer
-or a transcript.
+sound) ends `failed` with `reason` `unspoken`, or `refused` with `reason`
+`sign_in_again` or `session_ended` when the person's speech tokens were refused
+for that; it carries a `first_output_ms` when a sound was sent before the cut.
+On the socket, a decision that a stopped turn or an unspoken answer cuts short
+sends one `error` frame and never a second one, with a `reason` where one is
+named. No line holds the question, the answer or a transcript.
 
 **How soon an answer begins.** The answer start is one turn's time from the end
 of speech to the first audio its answer sends, the figure behind the vision's
