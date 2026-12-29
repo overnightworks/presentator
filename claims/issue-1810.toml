@@ -1,5 +1,5 @@
 claim_id = "0e0b27ab0bf24a6787142dc6f0188345"
-agent = "Claude 32098952-eed5-4a0d-a4de-6cf5544f3b4d"
+agent = "Claude 21358abe-0477-44b4-878b-5c2adb78ef57"
 role = "builder"
 base = "5558b03df46f9172c067abc9a6546e5130e12255"
 branch = "claude/issue-1810-foreign-source-says-so"
