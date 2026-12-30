@@ -681,8 +681,8 @@ voice = [
 
 [[package]]
 name = "overnightworks-design"
-version = "0.56.0"
-source = { git = "https://github.com/overnightworks/design?tag=v0.56.0#4b879ebda1b791e4410b05b3da406834fe7e889d" }
+version = "0.57.0"
+source = { git = "https://github.com/overnightworks/design?tag=v0.57.0#fe2d0aa11f7a1c1f460b7ec393b5c3ea6f8469f3" }
 
 [package.optional-dependencies]
 catalogs = [
@@ -747,7 +747,7 @@ requires-dist = [
     { name = "overnightworks-agents", extras = ["backend", "mcp-server", "voice"], git = "https://github.com/overnightworks/agents?tag=v0.121.0" },
     { name = "overnightworks-logline", git = "https://github.com/overnightworks/logline?tag=v1.24.0" },
     { name = "overnightworks-speech-client", git = "https://github.com/overnightworks/speech?subdirectory=packages%2Fclient&tag=v0.39.0" },
-    { name = "overnightworks-tandem", git = "https://github.com/overnightworks/tandem?tag=v0.22.0" },
+    { name = "overnightworks-tandem", git = "https://github.com/overnightworks/tandem?tag=v0.22.1" },
     { name = "overnightworks-webauth", extras = ["postgres", "redis"], git = "https://github.com/overnightworks/webauth?tag=v0.62.0" },
     { name = "psycopg", extras = ["binary"], specifier = "==3.3.10" },
     { name = "pydantic-settings", specifier = "==2.16.4" },
@@ -760,7 +760,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "coverage", specifier = "==7.18.0" },
-    { name = "overnightworks-design", extras = ["catalogs"], git = "https://github.com/overnightworks/design?tag=v0.56.0" },
+    { name = "overnightworks-design", extras = ["catalogs"], git = "https://github.com/overnightworks/design?tag=v0.57.0" },
     { name = "pypdf", specifier = "==7.4.1" },
     { name = "pyright", specifier = "==1.1.414" },
     { name = "pytest", specifier = "==9.2.0" },
@@ -785,8 +785,8 @@ dependencies = [
 
 [[package]]
 name = "overnightworks-tandem"
-version = "0.22.0"
-source = { git = "https://github.com/overnightworks/tandem?tag=v0.22.0#4760936b767e383274887eb157fbfb3f2ba6c456" }
+version = "0.22.1"
+source = { git = "https://github.com/overnightworks/tandem?tag=v0.22.1#159c8586d0264faa8e0991eaab26f305d86f5a9c" }
 dependencies = [
     { name = "overnightworks-logline" },
     { name = "redis" },
